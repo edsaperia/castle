@@ -25,9 +25,8 @@ export function headUnder(feet: readonly RibFoot[], otherwise: number): Head {
 export function overAbacus({ abacus, springer, stilt }: Head, wide: number, narrow: number): [number, number][] {
   const over: [number, number][] = springer > abacus + 1e-6 ? [[wide, abacus], [wide, springer]] : [];
   if (stilt === undefined || stilt < springer + 0.02) return over;
-  // Up to the rib it carries, with a little cap under it where there is height for one.
-  if (stilt < springer + 0.1) return [...over, [narrow, springer], [narrow, stilt]];
-  return [...over, [narrow, springer], [narrow, stilt - 0.05], [narrow + 0.03, stilt - 0.02], [narrow + 0.03, stilt]];
+  // Straight up to the rib it carries.
+  return [...over, [narrow, springer], [narrow, stilt]];
 }
 
 /** A head that has been drawn, for tests: where, how far its abacus reaches, and how high it and its springer are. */

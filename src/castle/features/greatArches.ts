@@ -3,13 +3,23 @@ import type { GreatArch } from '../../floorplan/floorPlan';
 import type { Point } from '../../grid/grid';
 import { feature, type Building, type Vault } from '../feature';
 import { HALF_BAND, vaultFacets } from '../greatVaults';
-import { frameOf, pier, shaft } from '../halfWall';
+import { CAPITAL_FLARE, frameOf, pier, shaft } from '../halfWall';
 import { FLOOR, FOOTING, PIER } from '../measures';
 import { footAt } from '../overChannel';
 import { isBuilt, pointKey } from '../storeys';
 import { shapeOfArch } from '../vaultBays';
-import { drawRib, vaultRibs, wideHead } from '../vaultRibs';
-import { compoundPier, GREAT_PILLAR, shaftReach, shaftsIn, WIDE_SHAFTS } from '../compoundPier';
+import { coresAt, drawRib, vaultRibs, wideHead, type VaultRib } from '../vaultRibs';
+import { abacusReach, compoundPier, GREAT_PILLAR, shaftReach, shaftsIn, WIDE_SHAFTS } from '../compoundPier';
+
+/** The pillars of the great arches, free and against walls, by their arch's first cell, and the ribs over them (#303). */
+export interface GreatArches {
+  pillars: { arch: string; at: Point; reach: number; abacus: number; springer: number }[];
+  ribs: (VaultRib & { arch: string })[];
+}
+
+declare module '../feature' {
+  interface Made { 'great arches': GreatArches }
+}
 
 export const greatArches = feature({
   name: 'great arches',
@@ -28,33 +38,50 @@ export const greatArches = feature({
 
   make(castle) {
     const { storeys } = castle;
+    const made: GreatArches = { pillars: [], ribs: [] };
     for (const arch of storeys.plan.arches) {
       if (arch.over === 'hall') continue;
       const { rows, bays, linesA, linesB, isAlongA, springing } = shapeOfArch(storeys, arch);
-      // The great piers that are compound pillars, by place.
+      // The great piers that are compound pillars, by place, and the half piers, whose shafts the ribs start over too.
       const free = new Set<string>();
+      const halves = new Set<string>();
+      /** Where each half pier stands, by its key. */
+      const halfAt = new Map<string, Point>();
       for (const { at, from } of arch.piers) {
         const isAgainstWall = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4)
           .some((turn) => isBuilt(storeys.at(from, storeys.cellAt(at[0] + Math.cos(turn) * 0.1, at[1] + Math.sin(turn) * 0.1))));
-        if (isAgainstWall) halfPier(castle, at, arch, springing);
-        else if (compoundGreatPier(castle, at, (from - 1) * FLOOR, springing)) free.add(pointKey(at));
+        if (isAgainstWall) {
+          halfPier(castle, at, arch, springing);
+          halves.add(pointKey(at));
+          halfAt.set(pointKey(at), at);
+        } else if (compoundGreatPier(castle, at, (from - 1) * FLOOR, springing)) free.add(pointKey(at));
         else greatPier(castle, at, (from - 1) * FLOOR, springing, HALF_BAND);
       }
       // Ribs under its creases and its arches, from the shafts of its free pillars.
       const own = new Set(arch.cells);
       const facets = castle.undersideAt(arch.floor - 1, arch.cells[0]) ?? [];
-      for (const rib of vaultRibs(rows, bays, facets, springing, (p) => own.has(storeys.cellAt(...p) ?? ''), (p) => (free.has(pointKey(p)) ? shaftReach(GREAT_PILLAR) : undefined))) {
-        const [x, y] = rib.line[Math.floor(rib.line.length / 2)];
-        drawRib(castle.outsideAt([x, y]), rib);
-      }
       const [ends, across] = isAlongA ? [linesA, linesB] : [linesB, linesA];
       for (const s of [ends[0], ends.at(-1)!]) {
         for (const t of across) {
           const [a, b] = isAlongA ? [s, t] : [t, s];
-          halfPier(castle, [rows.a[0] * a + rows.b[0] * b, rows.a[1] * a + rows.b[1] * b], arch, springing);
+          const at: Point = [rows.a[0] * a + rows.b[0] * b, rows.a[1] * a + rows.b[1] * b];
+          halfPier(castle, at, arch, springing);
+          halves.add(pointKey(at));
+          halfAt.set(pointKey(at), at);
         }
       }
+      // A rib starts over the half pier's own shaft, half its breadth out from the line it stands on.
+      const coreAt = coresAt([...[...free].map((key) => ({ at: arch.piers.find(({ at }) => pointKey(at) === key)!.at, core: shaftReach(GREAT_PILLAR) })), ...[...halves].map((key) => ({ at: halfAt.get(key)!, core: PIER / 2 }))]);
+      for (const rib of vaultRibs(rows, bays, facets, springing, (p) => own.has(storeys.cellAt(...p) ?? ''), coreAt)) {
+        const [x, y] = rib.line[Math.floor(rib.line.length / 2)];
+        drawRib(castle.outsideAt([x, y]), rib);
+        made.ribs.push({ ...rib, arch: arch.cells[0] });
+      }
+      const head = wideHead(springing);
+      for (const key of free) made.pillars.push({ arch: arch.cells[0], at: arch.piers.find(({ at }) => pointKey(at) === key)!.at, reach: abacusReach(GREAT_PILLAR), abacus: head.abacus, springer: head.springer });
+      for (const key of halves) made.pillars.push({ arch: arch.cells[0], at: halfAt.get(key)!, reach: PIER + CAPITAL_FLARE, abacus: head.abacus, springer: head.springer });
     }
+    return made;
   },
 });
 
@@ -118,7 +145,9 @@ function greatPier(castle: Building, at: Point, foot: number, top: number, radiu
   if (foot === 0) castle.standOnGround(at);
   // In a river it goes down to the bed.
   const depth = foot === 0 ? footAt(storeys, at) : 0;
-  const own = shaft(radius, 0, top - foot + 0.02);
+  // Its abacus under the feet of the ribs that start on it, and a springer on that up to the vault (heads.ts).
+  const head = wideHead(top);
+  const own: [number, number][] = [...shaft(radius, 0, head.abacus - foot).slice(0, -1), [radius + CAPITAL_FLARE - 0.01, head.abacus - foot], [radius + CAPITAL_FLARE - 0.01, head.springer - foot + 0.02], [0, head.springer - foot + 0.02]];
   const [below, above] = hasBase ? [radius + 0.05, own] : [radius, [[radius, 0] as [number, number], ...own.slice(3)]];
   const profile = [...(foot === 0 ? [[below, -depth] as const] : []), ...above].map(([r, z]) => [r, z + foot] as const);
   const WEDGES = 12;

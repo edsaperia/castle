@@ -4,9 +4,8 @@ import { compoundPier, GREAT_PILLAR, shaftReach, shaftsIn, shaftStyleOf, WALL_PI
 import { feature, type Vault } from '../feature';
 import { vaultFacets } from '../greatVaults';
 import { FLOOR } from '../measures';
-import { pointKey } from '../storeys';
 import { isWideHall, shapeOfHall } from '../vaultBays';
-import { drawRib, hallPillars, vaultRibs, wideHead, type VaultRib } from '../vaultRibs';
+import { coresAt, drawRib, hallPillars, vaultRibs, wideHead, type VaultRib } from '../vaultRibs';
 
 /** A wide hall's free pillar: where it stands, from its foot to the top of its abacus, the top of the springer on that, and its shafts. */
 export interface HallPillar { room: string; at: Point; foot: number; top: number; springer: number; shafts: readonly PillarShaft[] }
@@ -52,8 +51,8 @@ export const wideHalls = feature({
       const own = new Set(room.cells);
       const { wall } = hallPillars(storeys.plan, storeys, room);
       responds.push(...wall.map((at) => ({ room: room.id, at })));
-      const cores = new Map([...piers.map((at) => [pointKey(at), shaftReach(GREAT_PILLAR)] as const), ...wall.map((at) => [pointKey(at), shaftReach(WALL_PILLAR)] as const)]);
-      for (const rib of vaultRibs(rows, bays, facets, springing, (at) => own.has(storeys.cellAt(...at) ?? ''), (at) => cores.get(pointKey(at)))) {
+      const cores = coresAt([...piers.map((at) => ({ at, core: shaftReach(GREAT_PILLAR) })), ...wall.map((at) => ({ at, core: shaftReach(WALL_PILLAR) }))]);
+      for (const rib of vaultRibs(rows, bays, facets, springing, (at) => own.has(storeys.cellAt(...at) ?? ''), cores)) {
         drawRib(maker, rib);
         ribs.push({ ...rib, room: room.id });
       }

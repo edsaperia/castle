@@ -107,4 +107,24 @@ describe.each(CASES)('the columns of %s', (_, make) => {
     }
     if (heads.length) expect(feet).toBeGreaterThan(0);
   });
+
+  it('have the ribs under the great arches start on their pillars’ abaci, free or against a wall', () => {
+    const { pillars, ribs } = castle['great arches'];
+    let feet = 0;
+    for (const head of pillars) {
+      for (const { line, arch } of ribs) {
+        if (arch !== head.arch) continue;
+        for (const [x, y, z] of [line[0], line.at(-1)!]) {
+          const away = Math.hypot(x - head.at[0], y - head.at[1]);
+          if (away > 0.5) continue;
+          feet++;
+          const where = `a great arch's rib's foot by ${pointKey(head.at)}`;
+          expect(away, where).toBeLessThanOrEqual(head.reach);
+          expect(z - DEEP.wide, where).toBeCloseTo(head.abacus, 6);
+          expect(z, where).toBeLessThanOrEqual(head.springer + 1e-6);
+        }
+      }
+    }
+    if (castle.plan.arches.some(({ over }) => over !== 'hall')) expect(feet).toBeGreaterThan(0);
+  });
 });
