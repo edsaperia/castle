@@ -2,6 +2,8 @@
 import type { CrewName } from './ask';
 import { NAMES } from './crewNames';
 
+/** Mouse sets it going, and Bat has wings. */
+export const ridesLift = (who: CrewName): boolean => who === 'fox' || who === 'dachshund';
 /** What Mouse does, for a goal: "sets the lift going, so that Dog can ride up". */
 export const liftDoes = (forWho: CrewName): string => `sets the lift going, so that ${forWho === 'fox' ? 'I' : NAMES[forWho]} can ride up`;
 /** The link in one short sentence. */
@@ -10,4 +12,4 @@ export const liftWords = (by: CrewName, forWho: CrewName): string => `${NAMES[by
 export const LIFT_LINES = { comes: 'The lift is coming. We wait for it.', here: 'On to the lift, and stand still.', rides: 'Up we go.' } as const;
 
 /** Every line of it that can be said, for whoever records them. */
-export const everyLiftLine = (): string[] => [...(Object.keys(NAMES) as CrewName[]).filter((who) => who !== 'mouse').map((who) => liftWords('mouse', who)), ...Object.values(LIFT_LINES)];
+export const everyLiftLine = (): string[] => [...(Object.keys(NAMES) as CrewName[]).filter(ridesLift).map((who) => liftWords('mouse', who)), ...Object.values(LIFT_LINES)];

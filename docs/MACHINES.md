@@ -121,7 +121,8 @@ Owlscar has it, up the open middle of its stairwell: *weight → far wheel → w
 In a heist the star clock has stopped, and the lift stands at its head and comes to nobody. Mouse sets it going, and it comes down for whoever is next: that is the link (`src/heist/liftLink.ts`).
 
 - **The ask** (`stairwellFor`, `writeAsk.ts`): with a lift, the way up the stairwell is Dog's, or else Fox's, never Mouse's, and does not begin a round.
-- **Mouse's scene** (a beat of the kind `mend`) is put in just before that one. She goes up by another stair where that is no more than 180 m, and else by the one round the lift. On the deck she plays the clockwork, round 3, on the clock's own shelf. Then the picture goes to the lift as it sinks (`callLift`).
+- **Mouse's scene** (a beat of the kind `mend`) is put in before that one, between two scenes of others where there is such a place (`comesBefore`). It begins no more than 40 m from the clock (`endOfWay`), for a long walk with nothing on it is dull; where she goes on from a scene of her own she walks all of it, by the shortest stair. On the deck she plays the clockwork, round 3, on the clock's own shelf. Then the picture goes to the lift as it sinks (`callLift`).
+- **The clock strikes** as whoever it was sent for comes up.
 - **For whoever rides,** the plan's way is still by the stairs, for the graph knows no lift. The words send them to it once it goes (`lineAtLift`), and the guide picks up the way at the top.
 - **Left undone,** the lift stays where it is, and there are the stairs. Nobody guards those yet.
 - **How often:** 18 of heists 1 to 20. In the other two, which are one castle, the rider's own room had nothing to tell it by, and so the lift goes as ever. It costs the plan some 30 ms.

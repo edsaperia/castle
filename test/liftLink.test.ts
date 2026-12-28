@@ -68,6 +68,9 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20,
   }, 60_000);
   const at = () => plan.beats.findIndex(({ kind }) => kind === 'mend');
   const mend = (): Beat => plan.beats[at()];
+  /** The one who rides it, before and after her scene is put in. */
+  const rides0 = () => plan.beats.findIndex(({ needs }) => needs.includes(LIFT_GOES)) - 1;
+  const rider = () => plan.beats[rides0() + 1];
   const laid = () => mend().game!.laid as LaidCogs;
 
   /** As the heist begins: its machines going, and the lift as the plan has it. */
@@ -99,18 +102,21 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20,
   }
   const inShaft = () => { const [x, y] = dressed.storeys.cells.get(liftPlaceOf(dressed.storeys.plan)!.shaft)!.centre; return { x, z: -y }; };
 
-  it('has a scene of Mouse’s to set it going, just before the one who goes up its stairwell, and tells what for', () => {
+  it('has a scene of Mouse’s to set it going, before the one who goes up its stairwell, and tells what for', () => {
     expect(plan.beats).toHaveLength(before.beats.length + 1);
-    const [own, next] = [mend(), plan.beats[at() + 1]];
-    expect([own.who, next.who, own.round]).toEqual(['mouse', rides, next.round]);
-    expect(next.route).toEqual(before.beats[at()].route);
+    const [own, next] = [mend(), rider()];
+    expect(at()).toBeLessThanOrEqual(rides0());
+    expect([own.who, next.who, own.round]).toEqual(['mouse', rides, plan.beats[at() + 1].round]);
+    expect(next.route).toEqual(before.beats[rides0()].route);
     expect([own.leaves, next.needs]).toEqual([[LIFT_GOES], expect.arrayContaining([LIFT_GOES])]);
-    expect(own.links).toEqual([expect.objectContaining({ words: liftWords('mouse', rides), kind: 'lift', for: rides, beat: at() + 1 })]);
+    expect(own.links).toEqual([expect.objectContaining({ words: liftWords('mouse', rides), kind: 'lift', for: rides, beat: rides0() + 1 })]);
     expect(goalOf(plan, at(), nameRooms(dressed)).does).toBe(rides === 'fox' ? 'sets the lift going, so that I can ride up' : 'sets the lift going, so that Dog can ride up');
-    // On from where she was, and up to the topmost landing.
+    // On from where she was, or where that is far, from 40 m short of its end: never a long walk after a cut. Up to the topmost landing.
     const { well } = liftPlaceOf(dressed.storeys.plan)!;
     const last = plan.beats.slice(0, at()).filter(({ who }) => who === 'mouse').at(-1);
-    if (last) expect(own.route.path[0]).toBe(last.route.path.at(-1));
+    if (plan.beats[at() - 1].who !== 'mouse') expect(own.route.length).toBeLessThanOrEqual(20);
+    else expect(own.route.path[0]).toBe(last!.route.path.at(-1));
+    expect(Number.isNaN(graph.height[own.route.path[0]])).toBe(false);
     expect([graph.room[own.route.path.at(-1)!], graph.floor[own.route.path.at(-1)!]]).toEqual([own.where.room, well.to]);
     own.route.path.slice(1).forEach((id, i) => expect(graph.next[own.route.path[i]]).toContain(id));
   });
@@ -124,9 +130,13 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20,
     });
     before.doors?.forEach((door, k) => expect([plan.doors![k].by, plan.doors![k].for]).toEqual([moved(door.by), moved(door.for)]));
     before.places?.forEach((place, k) => place.by.forEach((use, j) => expect(plan.places![k].by[j].beat).toBe(moved(use.beat))));
-    // Her next beat goes on from the clock.
+    // Her next beat goes on from the clock, by no longer a way than it had, or 40 m.
     const next = plan.beats.findIndex(({ who }, i) => i > at() && who === 'mouse');
-    if (next > 0 && plan.beats[next].round === plan.beats[next - 1].round) expect(plan.beats[next].route.path[0]).toBe(mend().route.path.at(-1));
+    if (next > 0 && plan.beats[next].round === plan.beats[next - 1].round) {
+      const was = before.beats[next - 1].route;
+      expect(plan.beats[next].route.path.at(-1)).toBe(was.path.at(-1));
+      expect(plan.beats[next].route.length).toBeLessThanOrEqual(Math.max(20, was.length) + 2);
+    }
   });
 
   it('keeps her clockwork when the other minigames are placed, and has no bench of cogs besides', () => {
@@ -163,9 +173,8 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20,
     const { well } = liftPlaceOf(dressed.storeys.plan)!;
     let player = pass(atFoot(), 6)!;
     expect([lift().moved, isDriven(dressed)]).toEqual([1, false]);
-    const rider = plan.beats[at() + 1];
     const room = mend().where.room;
-    expect(lineAtLift(rider, dressed, room, player)).toBeUndefined();
+    expect(lineAtLift(rider(), dressed, room, player)).toBeUndefined();
 
     const playing = cogs.beginLaid!({ dressed, level: stone } as OpenCastle, laid())!;
     for (let i = 0; i < 60 * 240 && !playing.result; i++) { playing.tick(TICK, NOTHING_ASKED); pass(undefined, TICK / 2); }
@@ -177,11 +186,16 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20,
     expect([lift().moved, isDriven(dressed)]).toEqual([0, true]);
 
     player = atFoot();
-    expect(lineAtLift(rider, dressed, room, player)).toBe(LIFT_LINES.here);
+    expect(lineAtLift(rider(), dressed, room, player)).toBe(LIFT_LINES.here);
     player = pass(player, 6, inShaft())!;
     player = pass(player, 3)!;
-    expect(lineAtLift(rider, dressed, room, player)).toBe(LIFT_LINES.rides);
-    player = pass(player, 25)!;
+    expect(lineAtLift(rider(), dressed, room, player)).toBe(LIFT_LINES.rides);
+    const clock = runs.find(({ machine }) => machine.name === 'star clock')!;
+    expect(clock.rungAgo('small bell')).toBeGreaterThan(3);
+    for (let t = 0; t < 25 && lift().moved < 1; t += 0.1) player = pass(player, 0.1)!;
+    // The clock strikes as they come up.
+    player = pass(player, 1)!;
+    expect(clock.rungAgo('small bell')).toBeLessThan(1);
     expect(player.y).toBeCloseTo((well.to - 1) * 2, 2);
     // And nothing is said of it to anybody else.
     expect(lineAtLift(mend(), dressed, room, atFoot())).toBeUndefined();
@@ -202,6 +216,6 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20,
 
   it('finds whoever goes up its stairwell from foot to head', () => {
     const { well } = liftPlaceOf(dressed.storeys.plan)!;
-    expect(riderIn(plan, graph, mend().where.room, well)).toBe(at() + 1);
+    expect(riderIn(plan, graph, mend().where.room, well)).toBe(rides0() + 1);
   });
 });

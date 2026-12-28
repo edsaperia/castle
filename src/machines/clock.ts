@@ -41,7 +41,7 @@ export function hastenTo(run: MachineRun, seconds: number): void {
   run.put('hands', Math.max(hour, Math.floor(hour + 0.25) + 0.75 - seconds / HOUR));
 }
 
-/** Puts a clock that stands still to just before its next quarter, that it may strike so many seconds after its hands go: never the hour, which can be twelve strokes. */
+/** Puts a clock on to just before its next quarter, that it may strike in so many seconds, or so many after its hands go if it stands still: never the hour, which can be twelve strokes. */
 export function hastenOn(run: MachineRun, seconds: number): void {
   const next = Math.floor(run.movedOf('hands') * 4 + 1e-6) + 1;
   run.put('hands', (next % 4 ? next : next + 1) / 4 - seconds / HOUR);

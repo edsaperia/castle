@@ -26,15 +26,17 @@ export const LIFT_GOES = 'lift goes';
 const SLOWER = 20;
 /** Mouse goes round by another stair up to so far, 180 m; where that is further, she takes the one that the lift goes up in. */
 const ROUND = metres(180);
+/** But nobody walks so far with nothing on the way: her scene begins no further from its end than this, 40 m. */
+const LONGEST = metres(40);
 /** The clockwork begins as she comes so near to where she stands at it. */
 const NEAR = metres(1.6);
 
 const roomsOf = (graph: NavGraph, path: readonly number[]) => path.reduce<string[]>((all, id) => (graph.room[id] && all.at(-1) !== graph.room[id] ? [...all, graph.room[id]] : all), []);
 const routeOf = (graph: NavGraph, path: number[]): PlanRoute => ({ path, length: pathLength(graph, path), through: roomsOf(graph, path).slice(1, -1) });
 
-/** Which beat goes up a lift's stairwell from its foot to its head, and by whom, if any does: not Mouse's, and not a way out. */
+/** Which beat goes up a lift's stairwell from its foot to its head, and by whom, if any does: not Mouse's, nor Bat's, who has wings, and not a way out. */
 export function riderIn({ beats }: Pick<Plan, 'beats'>, graph: NavGraph, room: string, { from, to }: { readonly from: number; readonly to: number }): number {
-  return beats.findIndex(({ who, kind, route: { path } }) => who !== 'mouse' && kind !== 'out' && isUp(graph, path, room, from, to));
+  return beats.findIndex(({ who, kind, route: { path } }) => who !== 'mouse' && who !== 'bat' && kind !== 'out' && isUp(graph, path, room, from, to));
 }
 function isUp(graph: NavGraph, path: readonly number[], room: string, from: number, to: number): boolean {
   const own = path.filter((id) => graph.room[id] === room);
@@ -47,7 +49,24 @@ export function goesUpLift(graph: NavGraph, storeys: Storeys, path: readonly num
   return isRoom(room) && isUp(graph, path, room.id, place!.well.from, place!.well.to);
 }
 
-/** The plan with a scene of Mouse's to set the lift going, just before the one who rides it; as it was, where there is none to put in. */
+/** The end of a way that is longer than so much: from the first place that somebody can be put down at, no further than that from its end. */
+export function endOfWay(graph: NavGraph, route: PlanRoute, most: number): PlanRoute {
+  if (route.length <= most) return route;
+  const { path } = route;
+  const from = path.findIndex((id, i) => pathLength(graph, path.slice(i)) <= most && graph.kind[id] === 'cell' && graph.room[id] !== undefined && !Number.isNaN(graph.height[id]));
+  return from <= 0 || from >= path.length - 1 ? route : routeOf(graph, path.slice(from));
+}
+
+/**
+ * Which beat her scene goes before: the rider's own, or where Mouse has the one before that, the last of another's that
+ * comes after another's. For between two scenes of one player there is no cut, and she would walk all the way.
+ */
+export function comesBefore({ beats }: Pick<Plan, 'beats'>, rider: number): number {
+  for (let i = rider; i > 0; i--) if (beats[i - 1].who !== 'mouse' && beats[i].who !== 'mouse' && !isGathered({ beats }, i)) return i;
+  return rider;
+}
+
+/** The plan with a scene of Mouse's to set the lift going, before the one who rides it; as it was, where there is none to put in. */
 export function withLift(plan: Plan, guide: Guide, dressed: DressedCastle, level: Level): Plan {
   const { graph, storeys } = guide;
   const place = liftPlaceOf(storeys.plan);
@@ -55,10 +74,12 @@ export function withLift(plan: Plan, guide: Guide, dressed: DressedCastle, level
   const shaft = place && storeys.at(place.well.from, place.shaft);
   if (!place || !part || !isRoom(shaft) || !plan.crew.includes('mouse')) return plan;
   const { well } = place;
-  const at = riderIn(plan, graph, shaft.id, well);
-  const rider = plan.beats[at];
+  const rides = riderIn(plan, graph, shaft.id, well);
+  if (rides < 1) return plan;
+  const at = comesBefore(plan, rides);
+  const [rider, before] = [plan.beats[rides], plan.beats[at - 1]];
   // Whoever begins a round goes on from where the last one ended, and nobody has a scene between.
-  if (at < 1 || isGathered(plan, at)) return plan;
+  if (isGathered(plan, at)) return plan;
   const last = plan.beats.slice(0, at).filter(({ who }) => who === 'mouse').at(-1);
   const from = last ? last.route.path.at(-1) : plan.starts?.find(({ who }) => who === 'mouse')?.node;
   const bench = trainPlace(level, part);
@@ -68,9 +89,12 @@ export function withLift(plan: Plan, guide: Guide, dressed: DressedCastle, level
   const isAtHead = (id: number) => graph.room[id] === shaft.id && graph.floor[id] === well.to && graph.kind[id] === 'cell';
   const heads = graph.room.flatMap((_, id) => (isAtHead(id) ? [id] : []));
   const stairs = new Set(graph.room.flatMap((room, id) => (room === shaft.id && !isAtHead(id) ? [id] : [])));
-  const round = routeTo(graph, from, heads, stairs, true);
-  const route = round && round.length <= ROUND ? round : routeTo(graph, from, heads);
-  if (!route || route.path.length < 2) return plan;
+  // Walked on from another scene of hers it is the shortest way, whichever stair that is.
+  const goesOn = before.who === 'mouse';
+  const round = goesOn ? undefined : routeTo(graph, from, heads, stairs, true);
+  const whole = round && round.length <= ROUND ? round : routeTo(graph, from, heads);
+  if (!whole || whole.path.length < 2) return plan;
+  const route = goesOn ? whole : endOfWay(graph, whole, LONGEST);
 
   const { works } = trainOf(part);
   const [carrier] = carriersIn(dressed);
@@ -78,22 +102,22 @@ export function withLift(plan: Plan, guide: Guide, dressed: DressedCastle, level
   const laid: LaidCogs = { place: bench, works, part, ...(seen && { lift: { carrier, from: seen } }) };
   const { x, y, z } = part.at;
   const own: Beat = {
-    kind: 'mend', who: 'mouse', round: rider.round, where: { room: shaft.id, floor: well.to }, hour: plan.beats[at - 1].hour, route,
-    target: Math.round(route.length / HEIST.pace + HEIST.allowance.mend * (rider.round ? ROUNDS[rider.round - 1].allowance : 1)) + COGS[works.round].par,
+    kind: 'mend', who: 'mouse', round: plan.beats[at].round, where: { room: shaft.id, floor: well.to }, hour: before.hour, route,
+    target: Math.round(route.length / HEIST.pace + HEIST.allowance.mend * (before.round ? ROUNDS[before.round - 1].allowance : 1)) + COGS[works.round].par,
     game: { name: 'cogs', round: works.round, seed: works.seed, room: shaft.id, laid, isRough: true, from: { ...bench.stand, within: NEAR, isAnyWay: true } },
     needs: [], leaves: [LIFT_GOES], slower: {}, words: 'Up to the star clock at the head of the stairs, and set it going, for it drives the lift.',
     stages: linesAlong(guide, route, kindOf('mend').act(guide.names.get(shaft.id)!, undefined)).map(({ room, words }) => ({ room, words })), named: { rooms: route.through, landmark: 'the star clock' },
-    links: [{ words: liftWords('mouse', rider.who), for: rider.who, kind: 'lift', beat: at + 1, at: { x, y, z } }],
+    links: [{ words: liftWords('mouse', rider.who), for: rider.who, kind: 'lift', beat: rides + 1, at: { x, y, z } }],
   };
 
   const later = (i: number) => (i >= at ? i + 1 : i);
   const beats = plan.beats.map((beat, i): Beat => ({
     ...beat, ...(beat.links && { links: beat.links.map((link) => ({ ...link, beat: later(link.beat) })) }),
-    ...(i === at && { needs: [...beat.needs, LIFT_GOES], slower: { ...beat.slower, [LIFT_GOES]: SLOWER } }),
+    ...(i === rides && { needs: [...beat.needs, LIFT_GOES], slower: { ...beat.slower, [LIFT_GOES]: SLOWER } }),
   }));
   beats.splice(at, 0, own);
   const end = route.path.at(-1)!;
-  // She walks on from there to where her next beat goes, but where that begins a round, and so begins where the last one ended.
+  // Her next beat goes on from there, by no longer a way than it was, but where that begins a round, and so begins where the last one ended.
   const next = beats.findIndex(({ who }, i) => i > at && who === 'mouse');
   if (next > 0 && !isGathered({ beats }, next) && !beats[next].route.stretches) {
     const beat = beats[next];
@@ -103,13 +127,14 @@ export function withLift(plan: Plan, guide: Guide, dressed: DressedCastle, level
     if (onward && there) {
       // The last steps to a thing are no part of the path.
       const steps = beat.route.length - pathLength(graph, beat.route.path);
-      const on = { ...onward, length: onward.length + steps };
+      const own = endOfWay(graph, onward, Math.max(LONGEST, beat.route.length - steps));
+      const on = { ...own, length: own.length + steps };
       beats[next] = { ...beat, route: on, target: Math.max(1, beat.target + Math.round((on.length - beat.route.length) / HEIST.pace)), stages: linesAlong(guide, on, kindOf(beat.kind).act(there, beat.item, beat.friend)).map(({ room, words }) => ({ room, words })) };
     }
   }
   const waysOut = plan.waysOut?.map((way) => {
-    const before = beats.filter(({ who, round }) => who === way.who && (round ?? 1) <= way.round).at(-1);
-    const out = before === own ? routeTo(graph, end, [way.route.path.at(-1)!]) : undefined;
+    const latest = beats.filter(({ who, round }) => who === way.who && (round ?? 1) <= way.round).at(-1);
+    const out = latest === own ? routeTo(graph, end, [way.route.path.at(-1)!]) : undefined;
     return out ? { ...way, route: routeOf(graph, out.path), target: Math.round(out.length / HEIST.pace) } : way;
   });
   return {

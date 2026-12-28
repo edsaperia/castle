@@ -3,7 +3,7 @@
 // and what they do, made from the beat, so that it never promises what the scene does not have. Plain data.
 import { createRng } from '../../rng';
 import { dinnerDoes } from '../dinnerWords';
-import { liftDoes } from '../liftWords';
+import { liftDoes, ridesLift } from '../liftWords';
 import { doorDoes } from '../links';
 import type { CrewName } from '../ask';
 import { NAMES } from '../crewNames';
@@ -58,7 +58,7 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
       // A door unbarred for another (links.ts).
       ...(Object.keys(NAMES) as CrewName[]).filter((other) => other !== who).map((other) => doorDoes(other)),
       // A lift set going for another, which is Mouse's to do (liftLink.ts).
-      ...(who === 'mouse' ? (Object.keys(NAMES) as CrewName[]).filter((other) => other !== who).map(liftDoes) : []),
+      ...(who === 'mouse' ? (Object.keys(NAMES) as CrewName[]).filter(ridesLift).map(liftDoes) : []),
       // A dinner sent up for the one who waits for it (dinner.ts).
       ...(Object.keys(NAMES) as CrewName[]).map((other) => dinnerDoes(who, other)),
     ];
