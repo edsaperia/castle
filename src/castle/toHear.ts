@@ -14,7 +14,7 @@ export function toHear({ plan, dressed: { lamps, garden }, onLand: { planting },
   const fountains: Running[] = [...garden.pieces.filter(({ isFed }) => !isFed), ...(planting?.pieces ?? [])].filter(({ model: { kind } }) => kind === 'Basin fountain' || kind === 'Tiered fountain')
     .map(({ at: [x, y], model: { width }, fall = 0 }) => ({ x, y: 0.2 * width - fall, z: -y }));
   // One that a machine feeds sinks when it does; and a mill's wheel splashes at its foot while it turns.
-  fountains.push(...going(({ what }) => what === 'fountain', (run, id) => run.movedOf(id)),
+  fountains.push(...going(({ what }) => what === 'fountain' || what === 'goose', (run, id) => run.movedOf(id)),
     ...going(({ kind }) => kind === 'water wheel', (run, id) => run.speedOf(id)).map((wheel) => ({ ...wheel, y: wheel.y - wheel.size })));
   const stones = going(({ what }) => what === 'millstones', (run, id) => run.speedOf(id));
   return { seed: plan.seed, sky, wind: createSky(sky).wind, fires: of('Fireplace'), torches: of('Wall torch'), waters: { ...waters, fountain: fountains }, ...(stones.length && { stones }) };

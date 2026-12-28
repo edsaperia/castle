@@ -86,14 +86,20 @@ export function firstPlan(recipe: RecipeFor, seed: number, options: FloorPlanOpt
   }
 }
 
+/** The least garden, in cells, that a fountain stands in the middle of: wanted where Mouse has it to stop (`heistRecipe`). */
+const FOUNTAIN_CELLS = 4;
+const hasFountainsRoom = ({ machine, grandFeature, crossings }: RecipeRequest, { cloisters: [own], rooms }: FloorPlan): boolean =>
+  machine !== 'waterworks' || grandFeature !== 'cloister' || Boolean(crossings) || (own !== undefined && rooms.find(({ id }) => id === own.garth)!.cells.length >= FOUNTAIN_CELLS);
+
 /** How many more times it is laid out then. */
 const LAID_AGAIN = 2;
 
 /**
  * The plan of a castle built round the heist of its seed, or of the first seed after it whose castle has rooms enough for
  * most of its heist, and a window high in a tall wall for the climb it opens with. A small castle may never have, unless it
- * asks for a tower to climb. One that will not do is laid out again first, with other choices, if only a bridge's piers
- * stand before its window, or if its wall follows its land: that takes far less time than another land does.
+ * asks for a tower to climb. One whose heist has its waterworks has a garden large enough for the fountain, too. One that
+ * will not do is laid out again first, with other choices, if only a bridge's piers stand before its window, or if its wall
+ * follows its land: that takes far less time than another land does.
  */
 export function firstHeistPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOptions | ((seed: number) => FloorPlanOptions) = {}): FloorPlan {
   const first = nextHeistPlan(recipe, seed, options);
@@ -115,6 +121,7 @@ function nextHeistPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOp
     const beats = plan.critical!.stops.filter(({ asked }) => !asked.wayIn);
     const hasJail = !recipe.frees || beats.some(({ asked, given }) => given && asked.purpose === 'dungeon');
     if (!hasJail || beats.filter(({ given }) => given).length < beats.length * HEIST.leastGiven) return { hasJail, has: 'too little' } as const;
+    if (!hasFountainsRoom(recipe, plan)) return { hasJail, has: 'no garden' } as const;
     // A tower built for the climb always has its window, which spares dressing the castle to find out.
     if (plan.climbingTower || (plan.floors.length < LEAST_FLOORS && (recipe.climbingTower ?? 'none') === 'none')) return { hasJail, has: 'all' } as const;
     const { climbTo, isClimbBehindPiers } = plan.floors.length < LEAST_FLOORS ? { climbTo: undefined, isClimbBehindPiers: false } : climbOf(plan);

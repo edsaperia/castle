@@ -71,6 +71,7 @@ export function stopping(place: SluicePlace, run: TugRun, mill: MachineRun): Pla
     par: run.par,
     another: 'Again',
     counts: { clean: ['one pull held', 'pulls held'], mistakes: ['pulled over once', 'times pulled over'] },
+    get isSettled() { return run.flungAt !== undefined; },
     get result() { return run.result; },
     get verdict() { return run.result && resultWords(run.result, run); },
     get ends() { return spot(); },

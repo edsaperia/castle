@@ -122,8 +122,8 @@ export function planFromAnswer(dressed: DressedCastle, whole: NavGraph, level: L
   const askedRoom = ({ id }: HeistStop) => critical.stops.flatMap((one) => (one.given && one.asked.id === id ? [one.room] : []))[0];
   const walkers = new Map<CrewName, Walker>(starts.map(({ who, node }) => [who, { at: node, stepBack: 0, hour: HEIST.firstHour }]));
   const beats: Beat[] = [];
-  /** Whether the way to a stop is to lead through a place that was asked for, and does. */
-  const isForPlace = (to: string) => (critical.places ?? []).some((one) => one.given && one.asked.by.some((use) => 'to' in use && use.to === to));
+  /** Whether the way to a stop is to lead through a place that was asked for, or to it where another of them comes too, and does. */
+  const isForPlace = (stop: string) => (critical.places ?? []).some((one) => one.given && one.asked.by.some((use) => ('to' in use ? use.to === stop : one.asked.by.length > 1 && use.at === stop)));
   /** The beat of each stop that has one. */
   const beatOf = new Map<string, number>();
   const waysOut: WayOut[] = [];

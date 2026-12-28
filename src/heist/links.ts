@@ -292,21 +292,25 @@ function breakIn(plan: Plan, graph: NavGraph, { dressed, level }: RamCastle): Br
 
 /** The plan with Dog's scene in it, just before that of whoever comes after her, and what it leaves for them. */
 function withBreak(plan: Plan, guide: Guide, found: Break): Plan {
-  const { graph, storeys, names } = guide;
+  const { names } = guide;
   const { need, from, to, route, laid } = found;
   const place = names.get(to);
   const own = linkBeat(guide, 'break', 'dachshund', to, route, justBefore(plan, need), 'we break through', `On to ${laid.shut === 'stones' ? 'the walled-up doorway' : 'the jammed door'} into ${place ? called(place) : 'the next room'}: break through.`);
   const linked = walkOn(insertBeats(plan, need, [{ ...own, target: own.target + parOf(found), game: gameOf(found) }]), guide, need, new Set());
-  const way = route.path.at(-2)!;
+  return withBroken(linked, guide, { by: need, need: need + 1, way: route.path.at(-2)!, from, to, laid });
+}
+
+/** The plan with what it leaves for beat `need` that Dog breaks a way open in beat `by`, sent there or on a way of her own (walledUp.ts): what is said of it, and to whoever comes to it. `from` is the room they come from. */
+export function withBroken(linked: Plan, { graph, storeys }: Pick<Guide, 'graph' | 'storeys'>, { by, need, way, from, to, laid }: { by: number; need: number; way: number; from: string; to: string; laid: Break['laid'] }): Plan {
   const { at: { x, z }, wide } = laid.place;
   const opening = storeys.plan.openings.filter(({ floor }) => floor === graph.floor[way]).find(({ edge: [[ax, ay], [bx, by]] }) => Math.hypot((ax + bx) / 2 - x, (ay + by) / 2 + z) < 0.05)!;
-  const door: LinkDoor = { ...doorOf(graph, { way, from, to, opening }, need, need + 1), half: wide / 2, high: laid.place.arch.top, lock: 'ram' };
+  const door: LinkDoor = { ...doorOf(graph, { way, from, to, opening }, by, need), half: wide / 2, high: laid.place.arch.top, lock: 'ram' };
   const fact = doorFact(door);
-  const forWho = linked.beats[need + 1].who;
-  const link: PlanLink = { words: breakWords(forWho, laid.shut), for: forWho, kind: 'door', beat: need + 1, at: { x: door.at[0], y: door.at[2], z: -door.at[1] } };
+  const forWho = linked.beats[need].who;
+  const link: PlanLink = { words: breakWords(forWho, laid.shut), for: forWho, kind: 'door', beat: need, at: { x: door.at[0], y: door.at[2], z: -door.at[1] } };
   const beats = linked.beats.map((beat, i): Beat => {
-    if (i === need) return { ...beat, links: [link], leaves: [...beat.leaves, fact] };
-    if (i === need + 1) return { ...beat, needs: [...beat.needs, fact], slower: { ...beat.slower, [fact]: BREAK.slower } };
+    if (i === by) return { ...beat, links: [...(beat.links ?? []), link], leaves: [...beat.leaves, fact] };
+    if (i === need) return { ...beat, needs: [...beat.needs, fact], slower: { ...beat.slower, [fact]: BREAK.slower } };
     return beat;
   });
   return { ...linked, beats, doors: [...(linked.doors ?? []), door] };

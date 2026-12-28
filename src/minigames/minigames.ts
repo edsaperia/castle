@@ -5,6 +5,7 @@ import { barge } from './barge/onPage';
 import { bonk } from './bonk/onPage';
 import { box } from './box/onPage';
 import { cogs } from './cogs/onPage';
+import { pipes } from './pipes/onPage';
 import { climb } from './climb/onPage';
 import { drop } from './drop/onPage';
 import { evade } from './evade/onPage';
@@ -58,6 +59,7 @@ export const MINIGAMES: readonly Minigame[] = [
   paw,
   box,
   cogs,
+  pipes,
   brew,
   sweep,
   wheel,
