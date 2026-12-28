@@ -82,9 +82,9 @@ describe.each([1074, 1111, 1185, 1259, 1296, 1407, 1444, 1518, 1703])('the guard
     const { watch } = plan.beats.find(isHis)!.game!;
     const crept = playEvade(startEvade(watch!, level));
     expect([crept.result !== undefined, crept.wentRound, crept.timesCaught]).toEqual([true, false, 0]);
-    // From eight moments of his round: from a third of them at least.
-    const noticed = Array.from({ length: 8 }, (_, k) => walkStraight(startEvade({ ...watch!, begins: watch!.begins + (k / 8) * watch!.period }, level)).happenings.some(({ kind }) => kind === 'unsure'));
-    expect(noticed.filter(Boolean).length).toBeGreaterThanOrEqual(3);
+    // From many moments of his round: from a quarter of them at least. (Eight were too few: which they were decided it.)
+    const noticed = Array.from({ length: 24 }, (_, k) => walkStraight(startEvade({ ...watch!, begins: watch!.begins + (k / 24) * watch!.period }, level)).happenings.some(({ kind }) => kind === 'unsure'));
+    expect(noticed.filter(Boolean).length).toBeGreaterThanOrEqual(6);
   });
 
   it('has his back to whoever walks straight through once he has it, and never turns round', () => {

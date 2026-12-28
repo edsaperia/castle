@@ -57,6 +57,7 @@ const READINGS: readonly { fits(counts: Counts, room: Room): boolean; reading: R
   { fits: (c, { purpose }) => purpose === 'dungeon' || has(c, 'Gaoler table') || has(c, 'Key board'), reading: { name: 'dungeon', landmark: 'the barred cells' } },
   { fits: (c, { purpose }) => purpose === 'dungeon cell' || has(c, 'Cell bench') || has(c, 'Wall chain'), reading: { name: 'dungeon cell', landmark: 'the plank bed on chains' } },
   { fits: (_, { purpose }) => purpose === 'bell tower', reading: { name: 'bell tower', landmark: 'the bells overhead', take: { kind: 'Astrolabe', from: ['Desk', 'Reading table'], on: 'the desk' } } },
+  { fits: (_, { purpose }) => purpose === 'mill', reading: { name: 'mill', landmark: 'the millstones', take: { kind: 'Silver ewer', from: ['Chest', 'Console table'], on: 'the chest' } } },
   { fits: (c) => has(c, 'Altar'), reading: { name: 'chapel', landmark: 'the altar', take: { kind: 'Reliquary', from: ['Altar'], on: 'the altar' } } },
   { fits: (c) => has(c, 'Kitchen hearth'), reading: { name: 'kitchen', landmark: 'the big hearth', take: { kind: 'Silver ewer', from: ['Work table'], on: 'the work table' } } },
   { fits: (c) => has(c, 'Stalls'), reading: { name: 'stables', landmark: 'the stalls and the straw' } },
@@ -176,10 +177,10 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
     return seen.length ? seen.map(({ words, at }) => ({ words: `a ${bare} with ${words}`, at })) : [{ words: `a dark ${bare}`, at: [] }];
   };
 
-  // On the desk of a bell tower or a cloister is what the heist asked for there.
+  // On the desk of a bell tower or a cloister, and on a mill's chest, is what the heist asked for there.
   const askedOfDesk = new Map((plan.critical?.stops ?? []).flatMap((stop) => {
     const { purpose, thing } = stop.asked as HeistStop;
-    return stop.given && thing && (purpose === 'bell tower' || purpose === 'cloister') ? [[stop.room, thing] as const] : [];
+    return stop.given && thing && (purpose === 'bell tower' || purpose === 'cloister' || purpose === 'mill') ? [[stop.room, thing] as const] : [];
   }));
 
   const kitchens = new Set((plan.critical?.places ?? []).flatMap((one) => (one.given && one.asked.is === 'great kitchen' ? one.rooms : [])));
