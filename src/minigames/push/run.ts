@@ -30,7 +30,7 @@ export interface PushRun {
   /** Whether there is a move to undo. */
   readonly canUndo: boolean;
   /** What stopped the last step that would not go: a crate with something behind it, no room to back into, or stone. */
-  readonly blocked: 'crate' | 'pull' | 'stone' | undefined;
+  readonly blocked: 'crate' | 'pull' | 'barrel' | 'stone' | undefined;
   /** The square of the crate a tap would take hold of now, if any: the one before the dog, or the only one beside it. */
   readonly wouldTake: number | undefined;
   tick(seconds: number, asked: Asked): void;
@@ -47,6 +47,16 @@ const DEAD = 0.45;
  * and a crate is never moved twice by one push of the thumb. Pointed afresh, the dog goes at once.
  */
 const REPEAT = { walk: 0.12, crate: 0.3 };
+/**
+ * How far up a grille is, 0 to 1: from `GRILLE_WAITS` seconds after the last crate lands, while the camera comes down to
+ * it, over `GRILLE_RISES` seconds, eased.
+ */
+export const GRILLE_WAITS = 0.5;
+export const GRILLE_RISES = 1.4;
+export const grilleUp = (run: Pick<PushRun, 'time' | 'took'>): number => {
+  const k = Math.min(1, Math.max(0, (run.time - run.took - GRILLE_WAITS) / GRILLE_RISES));
+  return k * k * (3 - 2 * k);
+};
 /** How long the dog stands proud before it is over. */
 export const PROUD = 2.4;
 const MOST_KEPT = 24;
@@ -179,7 +189,7 @@ export function startPush(puzzle: Puzzle, round: Round, par: number): PushRun {
       if (!holding) facing = way;
       if (done.what === 'blocked') {
         const ahead = next(board, state.dog, way);
-        blocked = holding && way === backOf(facing) ? 'pull' : ahead >= 0 && state.crates.includes(ahead) ? 'crate' : 'stone';
+        blocked = holding && way === backOf(facing) ? 'pull' : ahead >= 0 && state.crates.includes(ahead) ? 'crate' : puzzle.barrels?.includes(ahead) ? 'barrel' : 'stone';
         if (happenings.at(-1)?.kind !== 'blocked' || time - happenings.at(-1)!.at > 0.6) tell('blocked');
         return;
       }

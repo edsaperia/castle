@@ -43,7 +43,7 @@ await upright.waitForFunction(() => scrollY > 0 && document.querySelector('#beat
 await upright.close();
 step('the timeline page scrolls to its last beat on a phone');
 
-await page.goto('http://localhost:4398/castle/?heist&tavern=no&seed=3&time=noon&season=summer&weather=clear');
+await page.goto('http://localhost:4398/castle/?heist&tavern=no&seed=3&offer=walk&time=noon&season=summer&weather=clear');
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
 await page.waitForFunction(() => (window as any).castleChecks.heist.plan, null, limit);
 await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);
@@ -96,7 +96,7 @@ assert.match(await page.textContent('#heist .heist-clock') as string, /Beat 1 of
 await picture('heist-1-setting-out');
 // The countdown: on the screen, the first scene's time added as it starts, clear of the cog, the stick and the buttons.
 const face = await (await page.waitForFunction(() => (window as any).faces[0], null, { timeout: 10_000 })).jsonValue() as string;
-assert.match(face, /^\d+:\d\d\+\d+:\d\d$/);
+assert.match(face, /^\d+:\d\d\+\d+:\d\d(time for this scene)?$/);
 const countdownClear = await page.evaluate(() => {
   const box = document.querySelector('#heist-countdown')!.getBoundingClientRect();
   return ['#cog', '#move-stick', '#jump', '#crouch', '#heist'].filter((selector) => { const r = document.querySelector(selector)?.getBoundingClientRect(); return r && r.width && box.left < r.right && r.left < box.right && box.top < r.bottom && r.top < box.bottom; });
@@ -415,15 +415,28 @@ for (let i = 0; i < count; i++) {
     assert.match(goal, /^(I unbar|(Mouse|Bat|Dog) unbars) a door, so that (I|Mouse|Bat|Dog) can come through\.$/);
     // In the door's room, a step or two back from it and out of reach, facing it: the line is only "Unbar the door."
     const [x, y, z] = link.door.at;
-    await placeAt({ x: x + link.door.out[0] * 0.9, y: z, z: -(y + link.door.out[1] * 0.9) }, Math.atan2(link.door.out[0], -link.door.out[1]));
-    await page.waitForFunction(() => document.querySelector('#heist .heist-line')?.textContent === 'Unbar the door.', null, { timeout: 10_000 });
+    const near = { x: x + link.door.out[0] * 0.9, y: z, z: -(y + link.door.out[1] * 0.9) };
+    await placeAt(near, Math.atan2(link.door.out[0], -link.door.out[1]));
+    // A minigame in its room is played first, as it would be on the way in; then back to the door.
+    await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+    if (await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying)) {
+      await playOut(page);
+      await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
+      await placeAt(near, Math.atan2(link.door.out[0], -link.door.out[1]));
+    }
+    await page.waitForFunction(() => document.querySelector('#heist .heist-line')?.textContent === 'Unbar the door.', null, { timeout: 10_000 }).catch(async (error: unknown) => {
+      console.log('near the door:', JSON.stringify(await page.evaluate(() => { const { heist, minigames, player } = (window as any).castleChecks; return { line: document.querySelector('#heist .heist-line')?.textContent, beat: heist.clock.beat, state: heist.clock.state, kind: heist.plan.beats[heist.clock.beat].kind, game: minigames.isPlaying, cutting: heist.isCutting, player: player() }; })));
+      throw error;
+    });
     assert.equal(await heist<number>(`heist.doors.find(({ door }) => door.by === ${i} && door.lock !== 'key').share`), 0);
     if (pictures) {
       await page.waitForTimeout(800);
       await picture('heist-link-door-barred');
     }
-    await placeAt(end);
+    // Up to it on its barred side, within reach, as the way there comes: whether sent to it or going through it.
+    await placeAt({ x: x + link.door.out[0] * 0.36, y: z, z: -(y + link.door.out[1] * 0.36) }, Math.atan2(link.door.out[0], -link.door.out[1]));
     await page.waitForFunction((i: number) => (window as any).castleChecks.heist.doors.find(({ door }: { door: { by: number; lock?: string } }) => door.by === i && door.lock !== 'key').share === 1, i, { timeout: 10_000 });
+    await placeAt(end);
     assert.equal(await solid(), false, 'the door is open, and not in the way');
     links.push(goal);
     linkDoor = link.door;
@@ -431,7 +444,7 @@ for (let i = 0; i < count; i++) {
   // A minigame in that room is played first.
   await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
   // The bat's flight in is none of this beat's: it is played once the cut to the bat is over.
-  if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.who !== 'bat'; })) {
+  if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.run.glide === undefined; })) {
     await playOut(page);
     await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
     // Unless the beat is over with the game: the player is the next of the crew then, who would be put here.
@@ -467,16 +480,16 @@ for (let i = 0; i < count; i++) {
   if (i < count - 1 && await heist<string | undefined>('heist.offer')) {
     const offer = await heist<string>('heist.offer');
     assert.match(offer, /^Leave now with .*, or go deeper for .*, worth \d+ more\. (\d+ s|[\d½]+ minutes?) (in hand|behind)\.$/);
-    // On the screen: larger, what each way is for plain at a glance, and the way to each, a shared door said once.
-    assert.match(await words(), /^Leave now, or go deeper\?Leave.+Go deeper.+(in hand|behind)(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)$/);
+    // The choice was told on the plan. On the screen, no larger than any other line: the way to each, a shared door said once.
+    assert.match(await words(), /^Leave now, or go deeper\?(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)(\d+ s|[\d½]+ minutes?) (in hand|behind)$/);
     const clear = await page.evaluate(() => {
       const box = document.querySelector('#heist')!.getBoundingClientRect();
       const others = ['#cog', '#move-stick', '#jump', '#crouch'].flatMap((selector) => { const one = document.querySelector(selector); return one ? [[selector, one.getBoundingClientRect()] as const] : []; });
       const over = others.filter(([, r]) => r.width && box.left < r.right && r.left < box.right && box.top < r.bottom && r.top < box.bottom).map(([selector]) => selector);
-      return { over, size: parseFloat(getComputedStyle(document.querySelector('#heist .heist-offer-title')!).fontSize) };
+      return { over, high: box.height / innerHeight, wide: box.right / innerWidth };
     });
     assert.deepEqual(clear.over, [], `the offer clear of the cog, the stick and the buttons`);
-    assert.ok(clear.size >= 20, `the offer's question at ${clear.size} px`);
+    assert.ok(clear.high < 0.45 && clear.wide < 0.6, `the offer leaves the doors to be seen: ${JSON.stringify(clear)}`);
     if (!offered.length) await picture('heist-offer');
     offered.push(offer);
     await choose('deeper');
@@ -500,7 +513,12 @@ for (let i = 0; i < count; i++) {
   if (i < count - 1) {
     if (await letBatIn(page)) step('the bat flies in, and its beat goes on from the window');
     // The picture is of whoever is next, where they were, and the next beat's line.
-    await isAt(last.get(whose[i + 1])!, whose[i + 1]);
+    // Where they were left, or where the plan has their way begin, on what somebody else has walked already.
+    const begins = await here();
+    const first = await page.evaluate((i: number) => { const { plan, graph } = (window as any).castleChecks.heist; const [id] = plan.beats[i].route.path; return { x: graph.x[id], z: -graph.y[id] }; }, i + 1) as { x: number; z: number };
+    const isAtFirst = begins.animal === whose[i + 1] && Math.hypot(begins.x - first.x, begins.z - first.z) < 2.5;
+    // Whoever walked on to answer an offer was left where they had walked to, and goes on from there.
+    if (!isAtFirst) await isAt(last.get(whose[i + 1])!, whose[i + 1]);
     await page.waitForFunction((n: number) => document.querySelector('#heist .heist-clock')!.textContent!.includes(`Beat ${n} of`), i + 2, { timeout: 10_000 });
     if (pictures) await page.waitForTimeout(600);
     if (i < 4) await picture(`heist-${i + 2}-beat-${i + 2}`);
@@ -615,7 +633,7 @@ for (let i = 0; i < firstRound; i++) {
   await placeAt(await heist<{ x: number; y: number; z: number }>(`heist.endOf(${i})`));
   // A minigame in that room is played first, as above.
   await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
-  if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.who !== 'bat'; })) {
+  if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.run.glide === undefined; })) {
     await playOut(page);
     await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
     if (await heist<number>('heist.clock.beat') === i) await placeAt(await heist<{ x: number; y: number; z: number }>(`heist.endOf(${i})`));
@@ -666,10 +684,13 @@ await page.waitForFunction(() => (document.querySelector('#heist .heist-line')?.
 assert.equal(await page.isVisible('#heist-countdown'), false);
 await picture('heist-8-blown');
 step(`the countdown warns at half a minute and ten seconds left (${warnings.slice(-2).join(', ')}); it reads ${low.face} in its last seconds, at ${low.size} px against ${big} px; at 0:00 the plan is blown, it goes, and the line says so: "${await page.textContent('#heist .heist-line')}"`);
-const scramble = await getOut('scramble', (await page.evaluate(() => (window as any).cuts.length)) as number);
+await placeAt(await heist<{ x: number; y: number; z: number }>('heist.endOf(heist.clock.beat)'));
+// Even at the way out a guard has them by the collar, and there the picture stops, until the table is under it.
+const stopped = await change();
+assert.deepEqual(stopped.parts, ['caught', 'stopped']);
 const scrambled = await words();
-assert.match(scrambled, /^Blown in round 1, but away with nothing\. Left further in: .*the crown\./);
-step(`blown, ${scramble.who.join(', ')} ${scramble.who.length === 1 ? 'scrambles' : 'scramble'} out the same way, and the end says "${scrambled.split('.Done')[0]}."`);
+assert.match(scrambled, /^…and that’s why we didn’t try that\./);
+step(`blown, a guard has them at the last, the picture stops, and the end says "${scrambled.split('.Start')[0]}"`);
 
 // The timeline page shows the same plan for the same seed: each beat's whole sentence.
 const timeline = await context.newPage();

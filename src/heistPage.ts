@@ -50,7 +50,7 @@ function show(seed: number) {
     let flight = flying.next();
     while (!flight.done) flight = flying.next();
     const over = found.value ? startsOver(own, found.value, graph) : own;
-    const { plan: walked, dropped, unkept } = planFromAnswer(dressed, graph, level, flight.value ? startsFlown(over, flight.value, graph) : over)!;
+    const { plan: walked, dropped, unkept } = planFromAnswer(dressed, graph, level, flight.value ? startsFlown(over, flight.value, graph) : over, flight.value ? 'bat' : undefined)!;
     const told = flight.value ? withFlight(walked, flight.value) : walked;
     const names = nameRooms(dressed);
     // Linked as the game links it (links.ts), before its scenes and minigames are placed.

@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import { brushwork, type BrushworkLook } from './brushwork';
 import { boxHedge, gravel } from './garden';
 import { meadowGrass } from './grass';
+import { USUAL_STONE, type HouseStone } from './houseStone';
 import { deriveSeed } from './noise';
 import { ashlarWall, carvedStone, chequeredTileFloor, flagstoneFloor, roofSlates, rubbleWall } from './stone';
 import { normalMap, type Surface } from './surface';
+import { copper } from './copper';
 import { gilding, plankFloor, roughTimber, tapestry, wroughtIron } from './timberMetalCloth';
 import { brushworkWithTones } from './tones';
-import { lessRepeated } from './variedMaterial';
+import { lessRepeated, repaintTones, varietyOf } from './variedMaterial';
 
 /** Every material that repeats, by name. Each is a function from a seed to its surface. */
 export const TILING_MATERIALS = {
@@ -21,13 +23,16 @@ export const TILING_MATERIALS = {
   'Rough timber': roughTimber,
   'Wrought iron': wroughtIron,
   Gilding: gilding,
+  Copper: copper,
   Tapestry: tapestry,
   'Meadow grass': meadowGrass,
   Gravel: gravel,
   'Box hedge': boxHedge,
-} satisfies Record<string, (seed: number) => Surface>;
+} satisfies Record<string, (seed: number, stone: HouseStone) => Surface>;
 
 export type MaterialName = keyof typeof TILING_MATERIALS;
+/** What a castle is built of, which each house has its own of (`houseStone.ts`). */
+export const BUILT_OF = ['Ashlar wall', 'Carved stone', 'Flagstone floor', 'Chequered tile floor', 'Plank floor', 'Roof slates'] as const satisfies readonly MaterialName[];
 export const MATERIAL_NAMES = Object.keys(TILING_MATERIALS) as MaterialName[];
 
 /** How each material takes the brush. The white stone is painted lightly, so that it still looks smooth. */
@@ -42,6 +47,7 @@ const BRUSHWORK: Record<MaterialName, BrushworkLook> = {
   'Rough timber': { stroke: 9, strength: 0.55, broken: 0.6, upright: true },
   'Wrought iron': { stroke: 11, strength: 0.6, broken: 0.8 },
   Gilding: { stroke: 11, strength: 0.6, broken: 0.8 },
+  Copper: { stroke: 7, strength: 0.4, broken: 0.8 },
   Tapestry: { stroke: 7, strength: 0.4, broken: 0.6 },
   'Meadow grass': { stroke: 9, strength: 0.35, broken: 0.6 },
   Gravel: { stroke: 7, strength: 0.4, broken: 0.6 },
@@ -54,9 +60,10 @@ const VARIED: Partial<Record<MaterialName, 'tones' | 'patches'>> = {
   'Chequered tile floor': 'tones', 'Plank floor': 'tones', 'Roof slates': 'tones', 'Meadow grass': 'tones', Gravel: 'tones', 'Box hedge': 'tones', 'Rough timber': 'patches',
 };
 
-export function tilingSurface(name: MaterialName, seed: number): Surface {
+/** `stone` is what the castle of a house is built of. The materials that have no part in that are the same for all. */
+export function tilingSurface(name: MaterialName, seed: number, stone: HouseStone = USUAL_STONE): Surface {
   const own = deriveSeed(seed, name);
-  const [surface, strokes] = [TILING_MATERIALS[name](own), deriveSeed(own, 'brushwork')];
+  const [surface, strokes] = [TILING_MATERIALS[name](own, stone), deriveSeed(own, 'brushwork')];
   if (VARIED[name] === 'tones') return brushworkWithTones(surface, strokes, BRUSHWORK[name]);
   surface.isInPatches = VARIED[name] === 'patches';
   return brushwork(surface, strokes, BRUSHWORK[name]);
@@ -79,6 +86,17 @@ export function texture(pixels: Uint8ClampedArray, { width, height, tiles }: Pic
   result.anisotropy = 4;
   result.needsUpdate = true;
   return result;
+}
+
+/**
+ * The same material with other colours, as a house's livery dyes it (`livery.ts`): its normal map and the rest are
+ * shared, so nothing is worked out again but the colours.
+ */
+export function withColours(material: THREE.MeshStandardMaterial, colour: Uint8ClampedArray, size: Pick<Surface, 'width' | 'height' | 'tiles'>): THREE.MeshStandardMaterial {
+  const dyed = material.clone();
+  dyed.map = texture(colour, size, true);
+  Object.assign(dyed.map, { wrapS: material.map!.wrapS, wrapT: material.map!.wrapT });
+  return dyed;
 }
 
 /** A Three.js material that shows a surface, with its normal map, and its glow if it has one. */
@@ -112,6 +130,8 @@ export interface MaterialLibrary {
   get(name: MaterialName): THREE.MeshStandardMaterial;
   /** The length one repeat of the material covers, in grid units. */
   span(name: MaterialName): number;
+  /** Paints another picture over a material's own, of the same size and span, for whatever shows it. */
+  repaint(name: MaterialName, picture: SurfacePicture): void;
   dispose(): void;
 }
 
@@ -132,6 +152,17 @@ export function createMaterialLibrary(seed: number, ready: ReadonlyMap<MaterialN
     seed,
     get: (name) => make(name).material,
     span: (name) => make(name).span,
+    repaint(name, { colour, facing, tones, width, height, span }) {
+      const { material, span: before } = make(name);
+      const [map, bumps] = [material.map, material.normalMap] as THREE.DataTexture[];
+      const own = varietyOf(material).tones;
+      if (map.image.width !== width || map.image.height !== height || span !== before || !own || !tones) throw new Error(`Another ${name} can only take its place if it is as large`);
+      for (const [shown, pixels] of [[map, colour], [bumps, facing]] as const) {
+        (shown.image.data as Uint8Array).set(pixels);
+        shown.needsUpdate = true;
+      }
+      repaintTones(own, tones);
+    },
     dispose() {
       for (const { material } of made.values()) disposeMaterial(material);
       made.clear();

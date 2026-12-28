@@ -150,7 +150,8 @@ try {
   await page.locator('#music-on').check();
   await page.locator('#music-volume').fill('70');
   await page.keyboard.press('Escape');
-  await heard('Swagger');
+  // As before, unless what was in hand has run down meanwhile: it swaggers with 45 s more than the scene was given (`AHEAD`), and no more than 75 s are carried on.
+  await heard(await checks('checks.heist.countdown.left > checks.heist.given + 46') ? 'Swagger' : 'On plan');
   step(`the cog turns it down (${loud.toFixed(1)} to ${quiet.toFixed(1)} dB), off and on, and keeps the choice`);
 
   const hide = (hidden: boolean) => page.evaluate((hidden: boolean) => {

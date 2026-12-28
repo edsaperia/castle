@@ -10,6 +10,7 @@ import type { HeistPlay } from '../heist/play';
 import { worth } from '../heist/rounds';
 import { behind, lateness, type Clock } from '../heist/clock';
 import { time } from '../heist/hud';
+import { INSTEAD } from '../heist/scenes/wentWrong';
 import { called, type NamedRoom } from '../heist/places';
 import { totalTarget, type Plan } from '../heist/plan';
 import type { WayIn } from '../recipe/criticalRoute';
@@ -22,7 +23,7 @@ export interface Line {
 }
 
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
-const count = (many: number, one: string, more = `${one}s`) => `${NUMBERS[many] ?? many} ${many === 1 ? one : more}`;
+export const count = (many: number, one: string, more = `${one}s`) => `${NUMBERS[many] ?? many} ${many === 1 ? one : more}`;
 const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 
 const STANDS: Readonly<Record<FloorPlan['recipe']['siteKind'], string>> = {
@@ -68,6 +69,8 @@ export function whoDoesWhat(plan: Plan, names: ReadonlyMap<string, NamedRoom>, i
  * was carried out and its worth, and what each of the crew did, after a scramble too.
  */
 export function outcomeOf(plan: Plan, clock: Clock, names: ReadonlyMap<string, NamedRoom>, story?: HeistPlay['story']): Outcome {
+  // It was thought of, and not tried: there is nothing to add up.
+  if (story?.isBlown) return { words: INSTEAD, beats: [], deeds: story.deeds };
   const late = lateness(behind(plan, clock));
   const told = story && {
     words: `${story.headline} ${story.left > 0 ? `${clockFace(story.left)} to spare` : 'The time ran out'}.`,

@@ -1,5 +1,7 @@
 // What is said in the scene past the guards: where to, what one of them always does, what matters just now, and how it went.
 // Never when to go, nor which way he will look next: that is for the player to see.
+import type { CrewName } from '../../heist/ask';
+import { NAMES } from '../../heist/crewNames';
 import type { MinigameResult } from '../frame';
 import type { EvadeRun } from './evade';
 import type { Watch } from './place';
@@ -15,12 +17,18 @@ export function wayOutOf({ exit }: Watch, { x, z, yaw }: { x: number; z: number;
   return Math.abs(side) < 0.6 ? 'ahead' : Math.abs(side) > 2.4 ? 'behind you' : side > 0 ? 'on your left' : 'on your right';
 }
 
-/** The task. `to` is what lies beyond the way out, by name, and `where` the way out is for them now. */
-export const taskOf = (watch: Watch, to: string | undefined, where: string): string =>
-  `Past the ${watch.guards.length > 1 ? 'guards' : 'guard'}, unseen, and out by the doorway ${where}${to ? `, to ${to}` : ''}.`;
+/** The task. `to` is what lies beyond the way out, by name, `by` what is beside it, and `where` the way out is for them now. */
+export const taskOf = (watch: Watch, to: string | undefined, where: string, by?: string): string =>
+  `Past the ${watch.guards.length > 1 ? 'guards' : 'guard'}, unseen, and out by the doorway ${by ? `by ${by}, ` : ''}${where}${to ? `, to ${to}` : ''}.`;
 
 /** Something is by a guard's post within this of it. */
 const BY = metres(2.2);
+
+/** What the way out can be told by from the room's other doorways: something beside it that there is only one of. */
+export function besideOf({ exit }: Watch, sights: readonly Sight[]): string | undefined {
+  const far = ({ x, y }: Sight) => Math.hypot(x - exit.x, y + exit.z);
+  return sights.filter((one) => far(one) < BY && sights.filter(({ words }) => words === one.words).length === 1).sort((a, b) => far(a) - far(b))[0]?.words;
+}
 
 /** What one of them always does, if there is anything by where he stands to tell it by, and only one such in the room. */
 export function habitOf({ guards }: Watch, sights: readonly Sight[]): string | undefined {
@@ -33,10 +41,18 @@ export function habitOf({ guards }: Watch, sights: readonly Sight[]): string | u
 const SAID_FOR = 2.2;
 export const HELD = '“Got you!” By the scarf, too.';
 
-export function saysNow(run: EvadeRun): string | undefined {
+/** Said once, where the dark hides whoever plays (Ed's rule on #94). */
+export const IN_THE_DARK = 'It’s dark in there. He’ll hardly see past his nose.';
+
+/** Led off, it is said who has gone: the player is about to be somebody else. */
+const NABBED = 1.5;
+export const nabbed = (who: CrewName | undefined): string => `Oh dear. ${who === 'fox' ? 'I have' : `${who ? NAMES[who] : 'One of us'} has`} been nabbed.`;
+
+/** `who` is whoever plays it, where that is known. Fox is the one who tells it. */
+export function saysNow(run: EvadeRun, who?: CrewName): string | undefined {
   const { happenings, time, heldFor, guards, watch } = run;
   if (run.isLooking) return 'That’s the way out.';
-  if (heldFor !== undefined) return heldFor > 0.5 ? HELD : undefined;
+  if (heldFor !== undefined) return run.isTaken && heldFor > NABBED ? nabbed(who) : heldFor > 0.5 ? HELD : undefined;
   const latest = (kind: string) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
   if (latest('put back')) return 'Wriggled free, and back into hiding.';
   if (guards.some(({ state }) => state !== 'patrolling')) return 'He’s seen something. Out of his light!';

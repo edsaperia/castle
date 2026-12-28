@@ -6,9 +6,11 @@ import type { Furnishings } from './furnish';
 import { approach } from './features/approach';
 import { bridgePiers } from './features/bridgePiers';
 import { buttresses } from './features/buttresses';
+import { candlelit } from './features/candlelit';
 import { chapel } from './features/chapel';
 import { clatter } from './features/clatter';
 import { cloths } from './features/cloths';
+import { bells } from './features/bells';
 import { corbelledTowers } from './features/corbelledTowers';
 import { crown } from './features/crown';
 import { crypts } from './features/crypts';
@@ -20,11 +22,14 @@ import { gaoler } from './features/gaoler';
 import { entrances } from './features/entrances';
 import { furnishings } from './features/furnishings';
 import { garden } from './features/garden';
+import { globes } from './features/globes';
 import { greatArches } from './features/greatArches';
 import { guards } from './features/guards';
 import { heist } from './features/heist';
 import { lamps } from './features/lamps';
 import { lightWells } from './features/lightWells';
+import { machines } from './features/machines';
+import { wheelGuard } from './features/wheelGuard';
 import { minigames } from './features/minigames';
 import { mouldings } from './features/mouldings';
 import { openWindow } from './features/openWindow';
@@ -32,6 +37,7 @@ import { overChannel } from './features/overChannel';
 import { planting } from './features/planting';
 import { prototypes } from './features/prototypes';
 import { railings } from './features/railings';
+import { ropes } from './features/ropes';
 import { secretPassage } from './features/secretPassage';
 import { stairs } from './features/stairs';
 import { walkways } from './features/walkways';
@@ -47,6 +53,7 @@ export const FEATURES: readonly AnyFeature[] = [
   stairs,
   bridgePiers,
   greatArches,
+  bells,
   corbelledTowers,
   overChannel,
   wideHalls,
@@ -65,6 +72,7 @@ export const FEATURES: readonly AnyFeature[] = [
   chapel,
   crypts,
   furnishings,
+  candlelit,
   dungeon,
   linkDoors,
   gaoler,
@@ -72,10 +80,14 @@ export const FEATURES: readonly AnyFeature[] = [
   cloths,
   mouldings,
   openWindow,
+  ropes,
+  machines,
+  wheelGuard,
   wallParts,
   guards,
   heist,
   clatter,
+  globes,
   minigames,
 ];
 

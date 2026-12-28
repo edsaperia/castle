@@ -44,10 +44,15 @@ One that goes over comes apart, each piece in its own time (the armour's helmet 
 
 - **They are not in the `Level`.** The player's movement knows nothing of them. Each tick of walking is taken first, and `walk.settle` puts it right afterwards. So what `movement.ts` does to help the body round a corner (*Going round*) can neither steer anybody round one of these, nor into one, and until the touch a run is exactly the run it would have been.
 - `kinds.ts` has each kind's size and pieces; `clatter.ts` the rules; `pieces.ts` the falls; `play.ts` joins them to the page, `live.ts` to the drawing. All are plain data. `src/props/clatter.ts` has the shapes, and `src/castle/features/clatter.ts` draws all pieces of one shape in one draw, only of the things in sight, lit as the stone near them is. With 54 of them in castle 5, as many as any of the forty has, that is 11 draws and 9,000 triangles more in a picture on average along its ways, 21,000 at the most, and 0.004 ms for a tick on a computer.
+- **Kept off some cells:** nothing is put down on any cell of a place the heist asked for, such as a crossing, nor on Dog's board (`keptCellsOf` in `play.ts`, `keepOffCells` in `place.ts`): players took candlesticks there for Dog's sacks. They are placed again, before the heist starts, once Dog's board is laid in the plan. The castle's own suits of armour stay where they stand, as its furniture does.
 - **A crash is told** to whoever asks: `clatter.onCrash(({ at, room, by, kind, carries }) => …)`, with the place in the drawing's coordinates and how far it is heard. The page's clock listens, and the page says it again on the window as `heist-noise`, `{ at, carries }`, for guards. `clatter.keepOff(places)` clears those that stand where something else needs room, such as a way past guards.
 - **A new kind** needs a line in `FallKind`, its entry in `FALLS`, a shape for each new piece, its rooms in `place.ts`, its name in `words.ts` and its sounds in `sounds.ts`.
 
 **What fresh players said** (six, 2026-12-27, with pictures and words only). The first three saw nearly everything in good time, knocked nothing over, and asked for more in the way; one brushed a candlestick by a door that the fox's own head had hidden. The next three rocked two and knocked two over, and found that the funniest part, "easily the best moment". All of them asked for the same two things, which they have since got: to see past the fox, and to be told what a clink meant and what a crash had cost.
+
+## Globes
+
+The globes in studies, libraries and games rooms **spin when they are brushed past**, whichever way one goes by, faster for a run, and slow down by themselves. They never fall, and nobody hears them but the player (the coordinator's ruling, 2026-12-27, after a player ran at one and was let down). They do it in every castle, with a heist or without. `src/clatter/globes.ts` has the rules, and `src/castle/features/globes.ts` draws a thin ball over the globe in the room's furniture, once it has been touched: until then there is nothing more to draw. `test/globes.test.ts` checks the rules.
 
 ## Checks
 

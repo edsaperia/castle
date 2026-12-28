@@ -101,7 +101,8 @@ describe.each(CASTLES)('a link in a castle %s', (name, recipe, seed) => {
       // From where their last beat left them, or where they came in.
       const last = linked.beats.slice(0, door.by).filter((beat) => beat.who === opener.who).at(-1);
       expect(opener.route.path[0]).toBe(last ? last.route.path.at(-1) : linked.starts!.find((start) => start.who === opener.who)!.node);
-      expect(opener.route.length).toBeLessThanOrEqual(LINK_DOOR.farthest);
+      // No further than so far, unless they come from a scene a link put in before, and walk on from there (links.ts `walkOn`).
+      if (!last || !['key', 'pass'].includes(last.kind)) expect(opener.route.length).toBeLessThanOrEqual(LINK_DOOR.farthest);
       // Their next beat walks on from the door.
       const next = linked.beats.slice(door.by + 1).find((beat) => beat.who === opener.who);
       if (next) expect(next.route.path[0]).toBe(opener.route.path.at(-1));
@@ -130,13 +131,13 @@ describe.each(CASTLES)('a link in a castle %s', (name, recipe, seed) => {
     expect(linked.beats[door.by].leaves).toContain(fact);
     expect(linked.beats[door.for].needs).toContain(fact);
     expect(linked.beats[door.for].slower[fact]).toBe(LINK_DOOR.slower);
-    const [link] = linked.beats[door.by].links!;
+    const [link] = linked.beats[door.by].links!.filter(({ kind }) => kind === 'door');
     expect(link).toMatchObject({ kind: 'door', for: linked.beats[door.for].who, beat: door.for });
     expect(link.words).toBe(doorWords(linked.beats[door.by].who, linked.beats[door.for].who));
     expect(checkPlan(linked, dressed, graph, level).map(String)).toEqual([]);
     // Until its beat is done, the link is not on the plan handed on.
     expect(madeLinks(linked, door.by).beats[door.by].links).toBeUndefined();
-    expect(madeLinks(linked, door.by + 1).beats[door.by].links).toEqual([link]);
+    expect(madeLinks(linked, door.by + 1).beats[door.by].links).toContainEqual(link);
   });
 });
 
@@ -184,8 +185,8 @@ describe.each(CASTLES)('a key in a castle %s', (name) => {
     const need = linked.beats[locked.for];
     expect(crossingOf(graph, need.route.path, locked)).toEqual({ from: locked.room, to: locked.other });
     for (const beat of linked.beats.slice(0, locked.for)) expect(crossingOf(graph, beat.route.path, locked)).toBeUndefined();
-    // Nor do the key's own walks go through the other link's door before it is open.
-    for (const { beat } of key.hands) for (const own of linked.doors!) if (own.for > beat) expect(crossingOf(graph, linked.beats[beat].route.path, own)).toBeUndefined();
+    // Nor do the key's own walks go through the other link's door before the scene that opens it.
+    for (const { beat } of key.hands) for (const own of linked.doors!) if (own !== locked && own.by > beat) expect(crossingOf(graph, linked.beats[beat].route.path, own)).toBeUndefined();
   });
 
   it('stops the one it is for while the door is locked, and lets them through once it is open', () => {

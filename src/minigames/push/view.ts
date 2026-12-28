@@ -2,14 +2,17 @@
 // comes, paw prints for the next move. Five draws.
 import * as THREE from 'three';
 import { lightByCarried } from '../../castle/carriedLight';
-import { setLid } from '../../castle/lid';
+import { coverWithLid, setLid } from '../../castle/lid';
+import { portcullis } from '../../props/doors';
 import { metres } from '../../scale';
-import { crateShape, flagstonesShape, jointsShape, stoneSquaresShape, frameShape, pawsShape, plateShape, squareShape } from '../../props/pushThings';
+import { barrelsShape, crateShape, sackShape, flagstonesShape, jointsShape, stoneSquaresShape, frameShape, pawsShape, plateShape, squareShape } from '../../props/pushThings';
 import type { MinigameStage } from '../stage';
 import { SQUARE } from './measures';
 import { squareAt, type PushFloor } from './place';
 import { AHEAD, next, type Way } from './puzzle';
-import type { PushRun } from './run';
+import { GRILLE_RISES, grilleUp, type PushRun } from './run';
+import type { CellRun } from './cellRun';
+import type { CellFloor } from './cellsOnPage';
 
 export interface PushView {
   /** `lift` is how far the room's lid is off, from 0 to 1. */
@@ -84,7 +87,23 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
   stones.position.copy(chalk.position);
   stones.position.y += LIFT;
   stones.rotation.y = turn;
-  group.add(chalk, lamp, ground, stones, ...plates, crates, paws, here, held, aim);
+  // Barrels where the puzzle has stone and the room's floor has none: they can't be moved.
+  const barrelSquares = run.puzzle.barrels ?? [];
+  const barrels = new THREE.InstancedMesh(barrelsShape(SQUARE), material, Math.max(1, barrelSquares.length));
+  barrels.count = barrelSquares.length;
+  barrelSquares.forEach((square, i) => {
+    const { x, y, z } = squareAt(floor, square);
+    barrels.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, y + ON_STONE, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), square * 1.3), new THREE.Vector3(1, 1, 1)));
+  });
+  barrels.frustumCulled = false;
+  // The grille the plates lift, the castle's own iron, cut by the lid as the walls round it are; it goes up into the wall.
+  const grille = (floor.grille && library && portcullis(library, floor.grille.way)) || new THREE.Group();
+  if (floor.grille) {
+    grille.position.set(floor.grille.at.x, floor.grille.at.y, floor.grille.at.z);
+    grille.rotation.y = floor.grille.yaw;
+    coverWithLid(grille);
+  }
+  group.add(grille, chalk, lamp, ground, stones, barrels, ...plates, crates, paws, here, held, aim);
   const matrix = new THREE.Matrix4();
   const [place, quarter, size] = [new THREE.Vector3(), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), new THREE.Vector3(1, 1, 1)];
   const at = (square: number) => squareAt(floor, square);
@@ -94,6 +113,7 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
   return {
     draw(own, lift) {
       const { state, moving } = own;
+      if (floor.grille) grille.position.y = floor.grille.at.y + floor.grille.way.top * grilleUp(own);
       const half = SQUARE / 2;
       setLid(lift <= 0 ? undefined : {
         origin: floor.origin, right: floor.right, away: floor.away, room: floor.extent,
@@ -157,13 +177,202 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
     },
     dispose() {
       setLid(undefined);
-      group.remove(chalk, lamp, ground, stones, ...plates, crates, paws, here, held, aim);
+      // Its iron is the castle's own material, and stays; only its shapes go.
+      grille.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
+      group.remove(grille, chalk, lamp, ground, stones, barrels, ...plates, crates, paws, here, held, aim);
       lamp.dispose();
       for (const mesh of [chalk, ground, stones, paws, here, held, aim]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();
       }
-      for (const mesh of [...plates, crates]) {
+      for (const mesh of [...plates, crates, barrels]) {
+        mesh.geometry.dispose();
+        mesh.dispose();
+      }
+      material.dispose();
+    },
+  };
+}
+
+/** On the castle's own cells: a crate or a pair of sacks is so wide, in grid units, and the dog's mark round it so wide. */
+export const CELL_THING = 1.1;
+const CELL_MARK = 0.55;
+/** A cell's outline is a band from its rim in to so much of the way to its middle. */
+const CELL_BAND = 0.9;
+/** A side of a cell as it is outlined: how far in its band reaches, as a share of the way to the middle, its colour and how solid. */
+const EDGES = {
+  wide: { inner: CELL_BAND, tint: 0xf3d27a, alpha: 0.45 },
+  narrow: { inner: 0.94, tint: 0xe0873a, alpha: 0.8 },
+  wall: { inner: 0.8, tint: 0x1a0f07, alpha: 0.92 },
+} as const;
+/** The cells beside the board are darkened so much, from a little over the floor: over what is left of their walls too. */
+const BESIDE_DARK = 0.82;
+const BESIDE_UP = metres(0.05);
+/** The lamp on the grille at the end: how bright. */
+const GRILLE_LAMP = 1.2;
+
+/**
+ * The drawing of Dog's push on the castle's own cells (#94): the plates, crates, sacks, a mark round the cell the dog is on
+ * and round the sack it holds, paw prints on the thing moved last once it can no longer be done, and the grille the plate
+ * lifts. The room's lid comes off over the whole board.
+ */
+export function createCellView({ group, carried, library }: MinigameStage, floor: CellFloor, run: CellRun): { draw(run: CellRun, lift: number): void; dispose(): void } {
+  const { board } = run;
+  const material = lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true }), carried);
+  const lamp = new THREE.PointLight(0xffdcae, LAMP.strength * 2, 0, 2);
+  lamp.position.set(floor.middle.x, floor.middle.y + LAMP.high * 1.6, floor.middle.z);
+  const plates = [false, true].map((isHeld) => {
+    const mesh = new THREE.InstancedMesh(plateShape(CELL_THING, isHeld), material, Math.max(1, board.plates.length));
+    mesh.frustumCulled = false;
+    return mesh;
+  });
+  const crates = new THREE.InstancedMesh(crateShape(CELL_THING), material, Math.max(1, run.start.crates.length));
+  const sacks = new THREE.InstancedMesh(sackShape(CELL_THING), material, Math.max(1, run.start.sacks.length));
+  for (const mesh of [crates, sacks]) mesh.frustumCulled = false;
+  const glow = (opacity: number) => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  /** How far up the grille is, from 0 to 1 before it is eased, and the run's time at the last picture. */
+  let [grilleShare, drawnAt] = [0, 0];
+  // A ring round the dog's cell: nothing like a plate.
+  const here = new THREE.Mesh(new THREE.RingGeometry(CELL_MARK * 0.8, CELL_MARK, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const held = new THREE.Mesh(frameShape(CELL_THING * 1.05), glow(0.9));
+  const aim = new THREE.Mesh(frameShape(CELL_THING * 1.05), glow(0.45));
+  const paws = new THREE.Mesh(pawsShape(CELL_THING), glow(0.85));
+  const grille = (floor.grille && library && portcullis(library, floor.grille.way)) || new THREE.Group();
+  if (floor.grille) {
+    grille.position.set(floor.grille.at.x, floor.grille.at.y, floor.grille.at.z);
+    grille.rotation.y = floor.grille.yaw;
+  }
+  // A lamp on the grille from where it is seen at the end, so that it is seen to go up.
+  const onGrille = new THREE.PointLight(0xffd9a8, 0, 0, 2);
+  if (floor.grille && floor.seen) {
+    const { at, way } = floor.grille;
+    const k = 0.45;
+    onGrille.position.set(at.x + (floor.seen.x - at.x) * k, at.y + way.top * 0.8, at.z + (floor.seen.z - at.z) * k);
+  }
+  group.add(onGrille);
+  // Each cell of the board outlined, a band just inside its rim, so that it is plain where a thing can stand.
+  // Each cell outlined, a band just inside its rim, coloured side by side: gold where a thing goes through, orange where only
+  // the dog does, and dark where there is a wall; inside that, the plate's cell ringed in gold and Mouse's way in blue.
+  const band: number[] = [];
+  const tints: number[] = [];
+  const colour = new THREE.Color();
+  const strip = (i: number, k: number, outer: number, inner: number, tint: number, alpha: number) => {
+    const { x, z, rim = [] } = board.cells[i];
+    const y = floor.floors[i] + LIFT * 1.5;
+    const at = (corner: number, share: number) => { const [rx, rz] = rim[corner % rim.length]; return [x + (rx - x) * share, y, z + (rz - z) * share]; };
+    band.push(...at(k, outer), ...at(k + 1, outer), ...at(k + 1, inner), ...at(k, outer), ...at(k + 1, inner), ...at(k, inner));
+    colour.set(tint);
+    for (let n = 0; n < 6; n++) tints.push(colour.r, colour.g, colour.b, alpha);
+  };
+  board.cells.forEach(({ rim = [], edges = [] }, i) => {
+    rim.forEach((_, k) => {
+      const edge = edges[k] ?? 'wide';
+      strip(i, k, 1, EDGES[edge].inner, EDGES[edge].tint, EDGES[edge].alpha);
+      if (board.plates.includes(i)) strip(i, k, 0.86, 0.64, 0xffc640, 0.95);
+      else if (board.clear.includes(i)) strip(i, k, 0.86, 0.7, 0x8fd0ff, 0.7);
+    });
+  });
+  const outlines = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(band, 3)).setAttribute('color', new THREE.Float32BufferAttribute(tints, 4)),
+    new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+  outlines.frustumCulled = false;
+  // The cells round the board that are not in its rooms, darkened, so that the rooms the board is in stand out, whole.
+  const shade: number[] = [];
+  for (const rim of floor.beside) {
+    for (let k = 1; k + 1 < rim.length; k++) for (const [x, z] of [rim[0], rim[k], rim[k + 1]]) shade.push(x, floor.middle.y + BESIDE_UP, z);
+  }
+  const besideMaterial = new THREE.MeshBasicMaterial({ color: UNDER.colour, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 });
+  const beside = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(shade, 3)), besideMaterial);
+  beside.frustumCulled = false;
+  group.add(beside);
+  group.add(grille, lamp, outlines, ...plates, crates, sacks, here, held, aim, paws);
+  const matrix = new THREE.Matrix4();
+  const [place, turned, size] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)];
+  const up = new THREE.Vector3(0, 1, 0);
+  const cellAt = (cell: number) => ({ ...board.cells[cell], y: floor.floors[cell] });
+  /** Where a thing stands as a step moves it: from its cell toward the next, part of the way. */
+  const thingsAt = (from: readonly number[], to: readonly number[], k: number) => from.map((cell) => {
+    const gone = !to.includes(cell);
+    const into = gone ? to.find((one) => !from.includes(one)) : undefined;
+    const [a, b] = [cellAt(cell), into === undefined ? undefined : cellAt(into)];
+    return b ? { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k, cell } : { ...a, cell };
+  });
+  const placeAll = (mesh: THREE.InstancedMesh, at: readonly { x: number; y: number; z: number; cell: number }[], turn: (cell: number) => number) => {
+    mesh.count = at.length;
+    at.forEach(({ x, y, z, cell }, i) => mesh.setMatrixAt(i, matrix.compose(place.set(x, y + LIFT, z), turned.setFromAxisAngle(up, turn(cell)), size)));
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  const mark = (mesh: THREE.Object3D, cell: number | undefined) => {
+    mesh.visible = cell !== undefined;
+    if (cell === undefined) return;
+    const { x, y, z } = cellAt(cell);
+    mesh.position.set(x, y + LIFT * 2, z);
+    mesh.rotation.y = floor.yaw;
+  };
+  return {
+    draw(own, lift) {
+      const { state, moving } = own;
+      // Up while the plate is held, and down again if the crate leaves it: as soon as it is held, whatever is left to do.
+      const isHeld = board.plates.length > 0 && board.plates.every((plate) => state.crates.includes(plate));
+      grilleShare = Math.min(1, Math.max(0, grilleShare + ((isHeld ? 1 : -1) * Math.max(0, own.time - drawnAt)) / GRILLE_RISES));
+      drawnAt = own.time;
+      if (floor.grille) grille.position.y = floor.grille.at.y + floor.grille.way.top * grilleShare * grilleShare * (3 - 2 * grilleShare);
+      // Once it is over, the castle draws the things where Dog left them, and this draws nothing.
+      const isOver = own.result !== undefined;
+      for (const one of [grille, lamp, outlines, ...plates, crates, sacks, here, held, aim, paws, beside]) one.visible = !isOver;
+      if (isOver) {
+        setLid(undefined);
+        onGrille.intensity = 0;
+        return;
+      }
+      onGrille.intensity = own.took < own.time ? GRILLE_LAMP : 0;
+      besideMaterial.opacity = BESIDE_DARK * lift;
+      beside.visible = lift > 0;
+      setLid(lift <= 0 ? undefined : { origin: floor.middle, right: floor.right, away: floor.away, room: floor.walls, board: floor.board, knee: OVER + (KNEE - OVER) * lift, walls: OVER + (KEPT - OVER) * lift });
+      const counts = [0, 0];
+      for (const plate of board.plates) {
+        const isHeld = state.crates.includes(plate) ? 1 : 0;
+        const { x, y, z } = cellAt(plate);
+        plates[isHeld].setMatrixAt(counts[isHeld]++, matrix.compose(place.set(x, y + LIFT, z), turned.setFromAxisAngle(up, floor.yaw), size));
+      }
+      plates.forEach((mesh, k) => {
+        mesh.count = counts[k];
+        mesh.instanceMatrix.needsUpdate = true;
+      });
+      const k = moving ? Math.min(1, moving.done) : 0;
+      const [from, to] = moving ? [moving.from, moving.to] : [state, state];
+      placeAll(crates, thingsAt(from.crates, to.crates, k), () => floor.yaw);
+      // A sack lies with its neck toward the dog, as it is dragged.
+      const dog = moving ? moving.to.dog : state.dog;
+      placeAll(sacks, thingsAt(from.sacks, to.sacks, k), (cell) => {
+        const [a, b] = [cellAt(cell), cellAt(dog)];
+        return cell === dog ? floor.yaw : Math.atan2(-(b.x - a.x), -(b.z - a.z));
+      });
+      mark(here, dog);
+      mark(held, moving ? undefined : own.holding);
+      mark(aim, moving ? undefined : own.wouldTake);
+      const prints = moving ? undefined : own.prints;
+      paws.visible = prints !== undefined;
+      if (prints) {
+        const [a, b] = [cellAt(prints.at), cellAt(prints.back)];
+        paws.position.set((a.x * 2 + b.x) / 3, Math.max(a.y, b.y) + CELL_THING * 0.62 + LIFT * 3, (a.z * 2 + b.z) / 3);
+        paws.rotation.set(0, Math.atan2(-(b.x - a.x), -(b.z - a.z)), 0);
+      }
+      group.updateMatrixWorld(true);
+    },
+    dispose() {
+      setLid(undefined);
+      grille.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
+      group.remove(beside, onGrille);
+      onGrille.dispose();
+      beside.geometry.dispose();
+      besideMaterial.dispose();
+      group.remove(grille, lamp, outlines, ...plates, crates, sacks, here, held, aim, paws);
+      lamp.dispose();
+      for (const mesh of [here, held, aim, paws, outlines]) {
+        mesh.geometry.dispose();
+        (mesh.material as THREE.Material).dispose();
+      }
+      for (const mesh of [...plates, crates, sacks]) {
         mesh.geometry.dispose();
         mesh.dispose();
       }

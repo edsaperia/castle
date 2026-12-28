@@ -1,0 +1,10 @@
+// The machines of the castle being walked in, going: their drawing (the `machines` feature's view) sets them here and moves
+// them on, and whatever works them, sounds them or mends them finds them here.
+import type { MachineRun } from './run';
+
+let current: { readonly dressed: object; readonly runs: readonly MachineRun[] } | undefined;
+export const setMachinesInPlay = (dressed: object, runs: readonly MachineRun[] | undefined): void => {
+  if (runs) current = { dressed, runs };
+  else if (current?.dressed === dressed) current = undefined;
+};
+export const machinesInPlay = (dressed: object): readonly MachineRun[] => (current?.dressed === dressed ? current.runs : []);

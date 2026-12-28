@@ -13,7 +13,11 @@
     "test:recorded": "vitest run -t '\\[to be recorded\\]' test/narratorRecordings.test.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.worker.json",
     "watches": "CASTLES=48 vitest run test/watches1.test.ts test/watches2.test.ts",
+    "camerawalk": "CASTLES=12 vitest run --silent=false test/cameraWalk1.test.ts test/cameraWalk2.test.ts",
+    "holds": "CASTLES=12 vitest run --silent=false test/holds1.test.ts test/holds2.test.ts",
     "clatter": "vitest run --config tools/clatter/vitest.config.ts",
+    "dog-arches": "vitest run --config tools/dogArches/vitest.config.ts",
+    "boxes": "vite build --logLevel error --ssr tools/box/make.ts --outDir node_modules/.boxes && node node_modules/.boxes/make.js > src/minigames/box/lids.ts",
     "hunt": "node tools/hunt/run.ts",
     "hunt:pictures": "node tools/hunt/pictures.ts"
   },

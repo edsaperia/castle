@@ -6,10 +6,15 @@ import { gaolerInPlay, setSleepingGaoler } from '../../guards/live';
 import { GUARD_MODELS } from '../../guards/storybook/houses';
 import { createHouseGuard, type HouseGuard } from '../../guards/storybook/view';
 import { houseOf } from '../../houses';
+import { castleNamed } from '../../campaign/castles';
+import { SLEEPER } from '../../heist/lightSleeper';
+import { underMachines } from '../../machines/cover';
 import { feature } from '../feature';
 
 /** How lit he is by the lamp on his wall, besides his candle. */
 const LAMP = 0.75;
+/** In the campaign's later castles he can be woken. Elsewhere he only stirs. */
+const soundness = castleNamed(new URLSearchParams(globalThis.location?.search ?? '').get('castle'))?.isGaolerLight ? SLEEPER.soundness : 1;
 
 export const gaoler = feature({
   name: 'gaoler',
@@ -20,13 +25,13 @@ export const gaoler = feature({
     if (!dungeon || !source) return {};
     const object = new THREE.Group();
     object.name = 'Gaoler';
-    const own = createGaoler({ at: dungeon.gaoler, soundness: 1 });
+    const own = createGaoler({ at: dungeon.gaoler, soundness });
     setSleepingGaoler(dressed, own);
     let guard: HouseGuard | undefined;
     let [isSeen, last] = [false, 0];
     void source.load();
     // A crash near by makes him stir; one that a scene has is told by the scene.
-    const hears = ({ detail }: Event & { detail?: Noise }) => { if (detail) own.hears(loudnessOf(detail, dungeon.gaoler)); };
+    const hears = ({ detail }: Event & { detail?: Noise }) => { if (detail) own.hears(loudnessOf(underMachines(dressed, detail), dungeon.gaoler)); };
     globalThis.window?.addEventListener('heist-noise', hears);
     return {
       object,

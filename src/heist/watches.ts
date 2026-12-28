@@ -3,6 +3,7 @@
 // guards' rounds cross. Only where a way past has been found, and never where there is another minigame.
 import type { DressedCastle } from '../castle/dressCastle';
 import type { Point } from '../grid/grid';
+import { howLitIn } from '../guards/howLit';
 import type { NavGraph } from '../guards/navigation';
 import type { Player } from '../player/movement';
 import { JOINS, parOf } from '../minigames/evade/evade';
@@ -11,7 +12,8 @@ import type { Level } from '../player/level';
 import { createRng } from '../rng';
 import { metres } from '../scale';
 import type { Round } from '../minigames/frame';
-import { placeGames } from './games';
+import { placeGames, placeRough, type RoughAsked } from './games';
+import { withDogsWork } from './dogsPlace';
 import { called, type NamedRoom } from './places';
 import type { Beat, Plan } from './plan';
 
@@ -35,9 +37,10 @@ export function throughs({ route }: Pick<Beat, 'route'>, graph: NavGraph): Throu
   });
 }
 
-/** Every minigame of a plan: the shots, and then the scenes past the guards. It stops every few milliseconds, for a page that has pictures to draw meanwhile. */
-export function* placeScenes(plan: Plan, dressed: Pick<DressedCastle, 'storeys'>, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph): Generator<void, Plan> {
-  return yield* placeWatches(yield* placeGames(plan, dressed, level, names), dressed, level, names, graph);
+/** Every minigame of a plan: the shots, the scenes past the guards, and then the rough ones that are being tried. It stops every few milliseconds, for a page that has pictures to draw meanwhile. */
+export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph, rough?: RoughAsked): Generator<void, Plan> {
+  const settled = yield* placeWatches(yield* placeGames(withDogsWork(plan, dressed.storeys, graph, names), dressed, level, names), dressed, level, names, graph);
+  return yield* placeRough(settled, plan, dressed, level, names, { ...rough, graph });
 }
 
 /** The same all at once, for a page that has nothing else to do. */
@@ -49,7 +52,10 @@ export function withScenes(...asked: Parameters<typeof placeScenes>): Plan {
   }
 }
 
-export function* placeWatches(plan: Plan, { storeys }: Pick<DressedCastle, 'storeys'>, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph): Generator<void, Plan> {
+export function* placeWatches(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph): Generator<void, Plan> {
+  const { storeys } = dressed;
+  // As light as it is while everything burns: what is put out by then only makes it easier.
+  const howLit = howLitIn({ dressed });
   const rng = createRng(plan.seed ^ 0x3e19);
   const beats = [...plan.beats];
   const taken = new Set(beats.flatMap(({ game }) => (game ? [game.room] : [])));
@@ -63,7 +69,7 @@ export function* placeWatches(plan: Plan, { storeys }: Pick<DressedCastle, 'stor
     search: for (const own of HARDER[Math.min(round, HARDER.length) - 1]) {
       for (const { beat, i, through } of ways) {
         const seed = plan.seed * 37 + i;
-        const watch = yield* findWatch(storeys, level, own, seed, through);
+        const watch = yield* findWatch(storeys, level, own, seed, through, howLit);
         if (!watch) continue;
         const { room } = through;
         const place = names.get(room);

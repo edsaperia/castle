@@ -4,7 +4,7 @@ import { deviceStore } from '../player/settings';
 import { SITE } from '../site/site';
 import { CASTLES, castleNamed, crewOf } from './castles';
 import { drawMap, pawnSpots, spotOf } from './drawMap';
-import { freePlay, tavernOf } from './links';
+import { freePlay, onlyWalk, tavernOf } from './links';
 import { createRecord } from './record';
 
 /** Seconds the crew take from one castle to the next, and how long after the first each of the others sets out. */
@@ -15,6 +15,10 @@ const record = createRecord(deviceStore);
 const show = () => { element('#map').innerHTML = drawMap({ record, link: (castle) => tavernOf(castle, SITE) }); };
 show();
 element<HTMLAnchorElement>('#free').href = freePlay(SITE);
+const walk = element<HTMLAnchorElement>('#walk');
+const walkIn = onlyWalk(SITE);
+if (walkIn) walk.href = walkIn;
+else walk.remove();
 
 /** The castle just won, if it opened the one they stand at now: they walk there from it. */
 const from = castleNamed(new URLSearchParams(location.search).get('from'));

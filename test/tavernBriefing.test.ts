@@ -81,6 +81,11 @@ describe('how it went', () => {
     expect(deeds).toEqual(['Fox took the reliquary.']);
   });
 
+  it('adds nothing up for a plan that was blown, for it was thought of and not tried', () => {
+    const story = { ending: '', headline: '', left: 0, carried: ['Reliquary'] as const, deeds: ['That one ran out of time round about the chapel.'], isBlown: true };
+    expect(outcomeOf(PLAN, { state: 'done', beat: 2, elapsed: 0, took: [45, 70] }, NAMES, story)).toEqual({ words: 'So. Instead…', beats: [], deeds: story.deeds });
+  });
+
   it('says a plan was blown, by how much, and leaves the beats that were not done without a time', () => {
     const { words, beats } = outcomeOf(PLAN, { state: 'blown', beat: 1, elapsed: 90, took: [50] }, NAMES);
     expect(words).toBe('The plan is blown: 30 s behind.');

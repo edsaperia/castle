@@ -3,7 +3,7 @@
 // time, and are put back where they last hid. It ends at the way out, or by another way round. Plain data, no drawing.
 import { CALM, think, type Mind } from '../../guards/brain';
 import type { GuardBody } from '../../guards/guards';
-import { crouchedTuning, hearingOf, sightOf, turnBetween, yawTowards, type Pace } from '../../guards/senses';
+import { ALL_LIT, coneOf, crouchedTuning, hearingOf, lightBefore, sightOf, turnBetween, yawTowards, type Cone, type HowLit, type Pace } from '../../guards/senses';
 import type { Level } from '../../player/level';
 import { STEEPEST_LOOK, WALK_SPEED } from '../../player/measures';
 import { placePlayer, tick as walkOn, type Player } from '../../player/movement';
@@ -33,6 +33,8 @@ const HOLDS_UP = 1;
 /** Whoever is walking already goes on from where they are, if that is so near to the start. */
 export const JOINS = metres(4);
 const STEP = 1 / 60;
+/** How light it is before the guards is looked at once in so many steps. */
+const LOOKS_EVERY = 4;
 
 export interface EvadeRun {
   readonly watch: Watch;
@@ -40,8 +42,9 @@ export interface EvadeRun {
   /** Since it began, without what being caught has cost; and with it. */
   readonly time: number;
   readonly took: number;
-  /** How far the guards see whoever plays, as they are now: less far when they are crouched. Their light is drawn just so far. */
-  readonly sees: number;
+  /** How large each guard's cone is now, by how light it is where he looks and by whether whoever plays is crouched: what he sees, and what is drawn. */
+  readonly cones: readonly Cone[];
+
   /** Whether it is still opening, with the look at the way out. The rounds go on, but nobody walks. */
   readonly isLooking: boolean;
   /** While they are held up by the scarf: for how long so far. */
@@ -53,6 +56,8 @@ export interface EvadeRun {
   readonly happenings: readonly Happening<EvadeKind>[];
   readonly par: number;
   readonly result: MinigameResult | undefined;
+  /** Whoever has them is leading them off. */
+  readonly isTaken: boolean;
   /** They went round by some other way, and never got past. */
   readonly wentRound: boolean;
   tick(seconds: number, asked: Asked): void;
@@ -62,7 +67,7 @@ export interface EvadeRun {
   joins(player: Pick<Player, 'x' | 'y' | 'z'>): void;
 }
 
-export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTheScarf): EvadeRun {
+export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTheScarf, howLit: HowLit = ALL_LIT): EvadeRun {
   const tuning = tuningOf(watch.round);
   const low = crouchedTuning(tuning);
   const isClear = isClearIn(level);
@@ -90,6 +95,10 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
   });
 
   const peopled = withPeople(level, lookers);
+  /** How light it is where each of them looks, which is how large his light is. */
+  let [lights, looked] = [[] as number[], 0];
+  const look = () => { lights = lookers().map((guard) => lightBefore({ x: guard.x, y: guard.y, z: guard.z, yaw: guard.look }, howLit, isClear, tuning)); };
+  look();
 
   function paceOf({ vx, vz, crouching }: Player): Pace {
     const speed = Math.hypot(vx, vz);
@@ -99,11 +108,12 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
   function end(isRound: boolean) {
     wentRound = isRound;
     happens(isRound ? 'another way' : 'past');
-    result = judge({ seconds: time + cost, par, noises: 0, mistakes: timesCaught, clean: timesCaught === 0 && noises === 0 ? 1 : 0, lost: cost });
+    result = { ...judge({ seconds: time + cost, par, noises: 0, mistakes: timesCaught, clean: timesCaught === 0 && noises === 0 ? 1 : 0, lost: cost }), ...(isRound && { isMissed: true }) };
   }
 
   function once(asked: Asked) {
     time += STEP;
+    if (++looked % LOOKS_EVERY === 0) look();
     if (looking > 0) {
       looking -= STEP;
       rounds += STEP;
@@ -117,6 +127,10 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
     if (held) {
       held.capture.tick(STEP);
       if (!held.capture.isOver) return;
+      if (held.capture.isTaken) {
+        result = { ...judge({ seconds: time + cost, par, noises: 0, mistakes: timesCaught, clean: 0, lost: cost }), isTaken: true };
+        return;
+      }
       player = { ...placePlayer(hide.x, hide.y, hide.z, yawTowards(hide, exit)), standing: true };
       minds = watch.guards.map(() => CALM);
       aside = aside.map(() => 0);
@@ -131,7 +145,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
     const own = player.crouching ? low : tuning;
     lookers().forEach((guard, i) => {
       const looker = { x: guard.x, y: guard.y, z: guard.z, yaw: guard.look };
-      const sight = sightOf(looker, player, 1, isClear, own);
+      const sight = sightOf(looker, player, lights[i], isClear, own);
       // Whoever is seen is not heard as well, or close by there would be no time between his ? and his !.
       const hearing = sight > 0 ? 0 : hearingOf(guard, player, pace, isClear, tuning);
       const before = minds[i];
@@ -181,7 +195,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
     watch, par,
     get player() { return held?.capture.player ?? player; },
     get isLooking() { return looking > 0; },
-    get sees() { return (player.crouching ? low : tuning).sightRange; },
+    get cones() { return lights.map((light) => coneOf(light, player.crouching ? low : tuning)); },
     get time() { return time; },
     get took() { return time + cost; },
     get heldFor() { return held?.capture.since; },
@@ -197,6 +211,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
         };
       });
     },
+    get isTaken() { return held?.capture.isTaken ?? false; },
     get hide() { return hide; },
     get timesCaught() { return timesCaught; },
     happenings,

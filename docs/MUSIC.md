@@ -62,12 +62,13 @@ Whoever shows the tavern and the flight says so to `heistMusic.opening` (`heistM
 |---|---|---|
 | `tavern({ flight })` | the tavern is shown | the theme as a small band in the corner would play it: slow, swung and ornamented, dull and from the left. The lute leads, then the recorder, the vielle, and the lute with the bombard, round and round. Under it the fire, on the right, and a few people talking. It is all made at once, and heard from the first tap |
 | `candleOut()` | the candle is blown out | a breath, and the band stops dead. The fire goes on |
+| `cough()` | they are back at the table with a plan that will not do | somebody coughs |
 | `flight(seconds)` | the flight begins | everybody runs up the scale as the band comes out of its corner, then the tune by the whole band. **Its last hit falls just as the fox is on the wall**, 7 to 12 s on. Give `tavern` the same length, or its sounds have to be made as it starts |
 | `landed()` | the fox is on the wall, or the flight was skipped | nothing more, or straight to the hit; then the road, and the heist's music takes over with no gap |
 | `end()` | the tavern is left with no heist | it dies away |
 
 - **The corner** is an effect on the whole band (`PLACES` in `player.ts`): nothing above 1,900 Hz, quieter, and from one side.
-- **The fire and the voices** are loops of 17 and 23 s made by code (`src/sounds/air.ts`). The voices are six people whose vowels and pauses are drawn by chance, so no word is ever said. They have the *Sounds* switch, not the music's ([SOUNDS.md](SOUNDS.md)).
+- **The fire and the voices** are loops of 17 and 23 s made by code (`src/sounds/air.ts`). The voices are in the next room, dulled by the wall, for nobody but the crew is in this one ([TAVERN.md](TAVERN.md)). The voices are six people whose vowels and pauses are drawn by chance, so no word is ever said. They have the *Sounds* switch, not the music's ([SOUNDS.md](SOUNDS.md)).
 - **One way out:** `src/sounds/speaker.ts` holds the page's only sound context, for the music and everything else, and opens it at the first tap. The tavern, the flight and the castle have to be on one page, or the sound breaks between them.
 
 ## From tune to sound

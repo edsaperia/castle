@@ -6,9 +6,11 @@ import { isRoom } from '../castle/storeys';
 import type { NavGraph } from '../guards/navigation';
 import type { Level } from '../player/level';
 import { BEAT_KINDS } from './beats';
+import { isGathered } from './goingOn';
 import type { Plan } from './plan';
 import { nameRooms } from './places';
-import { gatePlace } from './route';
+import { gatePlace, stretchesOf, withPassages } from './route';
+import { KINDS_OF } from './ways';
 import { roomsOf } from './stages';
 
 export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, level?: Level): string[] {
@@ -37,6 +39,16 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
       }
     }
   }
+  for (const { id, room, by, offers, overlooked } of plan.places ?? []) {
+    if (overlooked && (plan.beats[overlooked.beat]?.where.room !== overlooked.room || !offers.overlookedFrom.includes(overlooked.room))) problems.push(`the place ${id} is not looked down into from ${overlooked.room}`);
+    if (!rooms.has(room)) problems.push(`the place ${id} is in ${room}, and there is no such room`);
+    by.forEach(({ who, beat, endsThere }, i) => {
+      const own = plan.beats[beat];
+      if (!own || own.who !== who) problems.push(`the place ${id} has ${who} in beat ${beat + 1}, which is not theirs`);
+      else if (endsThere ? own.where.room !== room : !own.route.path.some((node) => graph.room[node] === room)) problems.push(`beat ${beat + 1} does not go to the place ${id}`);
+      if (i > 0 && beat <= by[i - 1].beat) problems.push(`the place ${id} is come to by ${who} before ${by[i - 1].who}`);
+    });
+  }
   plan.beats.forEach((beat, i) => {
     const say = (what: string) => problems.push(`beat ${i + 1} (${beat.kind} to ${beat.where.room}): ${what}`);
     if (!BEAT_KINDS.some(({ kind }) => kind === beat.kind)) say('no such kind of beat');
@@ -46,8 +58,19 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
 
     // The way: from where the last beat ended, joined all along, into the room.
     const { path } = beat.route;
-    if (path[0] !== ats.get(beat.who)) say(`its way does not start where ${beat.who}’s beat before ended`);
-    path.forEach((id, k) => { if (k > 0 && !graph.next[path[k - 1]].includes(id)) say(`its way is broken between places ${path[k - 1]} and ${id}`); });
+    // Whoever begins a new round goes on from where the last one ended; and in any after the first, a scene may begin further
+    // on, where somebody has walked already.
+    const own = isGathered(plan, i) ? plan.beats[i - 1].route.path.at(-1) : ats.get(beat.who);
+    const isFurther = (beat.round ?? 1) > 1 && plan.beats[i - 1].who !== beat.who && plan.beats.slice(0, i).some((other) => other.route.path.includes(path[0]));
+    if (path[0] !== own && !isFurther) say(`its way does not start where ${beat.who}’s beat before ended`);
+    const stretches = stretchesOf(beat.route);
+    const { next } = withPassages(graph, stretches.flatMap(({ passage }) => (passage ? [passage] : [])));
+    if (stretches[0].from !== 0 || stretches.at(-1)!.to !== path.length - 1 || stretches.some((one, k) => k > 0 && one.from !== stretches[k - 1].to)) say('its stretches do not make up its way');
+    for (const { kind, passage } of stretches) {
+      if (!KINDS_OF[beat.who].includes(kind)) say(`a stretch of its way is ${kind}, which ${beat.who} does not do`);
+      if (kind !== 'walked' && graph.passages?.find(({ id }) => id === passage)?.kind !== kind) say(`there is no passage ${passage} that is ${kind}`);
+    }
+    path.forEach((id, k) => { if (k > 0 && !next[path[k - 1]].includes(id)) say(`its way is broken between places ${path[k - 1]} and ${id}`); });
     const end = path.at(-1)!;
     if (graph.room[end] !== beat.where.room) say('its way does not end in the room');
     ats.set(beat.who, end);

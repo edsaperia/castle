@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { beastPath } from '../src/campaign/arms';
-import { CASTLES, castleNamed, crewOf } from '../src/campaign/castles';
+import { CASTLES, castleNamed, crewOf, isCalled } from '../src/campaign/castles';
 import { drawMap, pawnSpots, roadPoints, roadTo, SHEET, spotOf, tavernSpot } from '../src/campaign/drawMap';
-import { freePlay, mapFrom, tavernOf } from '../src/campaign/links';
+import { freePlay, mapFrom, onlyWalk, tavernOf } from '../src/campaign/links';
 import { createRecord } from '../src/campaign/record';
 import { setOutOf, verdictOn, type SetOut } from '../src/campaign/verdict';
 import { settle } from '../src/castle/wish';
@@ -38,11 +38,11 @@ describe('the campaign’s castles', () => {
   });
 
   it('have the ids that players’ stars are kept by: never change one', () => {
-    expect(CASTLES.map(({ id }) => id).sort()).toEqual(['belfry-crag', 'foxhall', 'goosemere', 'houndsmoor', 'mousehold', 'owlscar', 'peacock-bridge']);
+    expect(CASTLES.map(({ id }) => id).sort()).toEqual(['bearbridge', 'belfry-crag', 'foxhall', 'goosemere', 'houndsmoor', 'mousehold', 'owlscar']);
   });
 
   it('have a house each, whose arms are on the map', () => {
-    expect(CASTLES.map(({ recipe }) => recipe.house)).toEqual(['crumb', 'dangle', 'drool', 'honk', 'preen', 'hoot', 'swank']);
+    expect(CASTLES.map(({ recipe }) => recipe.house)).toEqual(['crumb', 'dangle', 'drool', 'honk', 'scratch', 'hoot', 'swank']);
     const beasts = CASTLES.map(({ recipe }) => beastPath(recipe.house));
     expect(new Set(beasts).size).toBe(7);
     // As many dots as the arms themselves have.
@@ -149,6 +149,18 @@ describe('what is kept', () => {
     expect(CASTLES.filter(record.isOpen)).toEqual([mousehold, belfry, houndsmoor, goosemere]);
   });
 
+  it('knows a castle’s stars by an id that it had before, and leaves them where they are', () => {
+    const renamed = CASTLES.map((castle) => (castle === belfry ? { ...castle, id: 'bell-rock', was: ['belfry-crag'] } : castle));
+    const store = kept({ mousehold: 1, 'belfry-crag': 2 });
+    const record = createRecord(store, renamed);
+    expect([record.starsOf('bell-rock'), record.furthest.id]).toEqual([2, 'houndsmoor']);
+    expect([record.won('bell-rock', 1), record.starsOf('bell-rock')]).toEqual([undefined, 2]);
+    record.won('bell-rock', 3);
+    expect(record.starsOf('bell-rock')).toBe(3);
+    expect(JSON.parse(store.all.get('castle campaign')!).stars).toEqual({ mousehold: 1, 'belfry-crag': 2, 'bell-rock': 3 });
+    expect(['bell-rock', 'belfry-crag', 'mousehold'].map((id) => isCalled(renamed[1], id))).toEqual([true, true, false]);
+  });
+
   it('sets aside what it cannot read, and begins again', () => {
     for (const text of ['{"version":1,"stars', '[]', '7', '{"version":1}', '{"stars":[3]}']) {
       const store = storeOf(text);
@@ -158,6 +170,20 @@ describe('what is kept', () => {
       expect(record.starsOf('mousehold')).toBe(1);
       expect(store.all.get('castle campaign unread')).toBe(text);
     }
+  });
+
+  it('keeps the stars that a castle won under the name it had before', () => {
+    const [bearbridge, owlscar] = CASTLES.slice(4, 6);
+    expect([castleNamed('peacock-bridge'), castleNamed('bearbridge'), castleNamed(null)]).toEqual([bearbridge, bearbridge, undefined]);
+    const store = kept({ mousehold: 1, 'peacock-bridge': 2 });
+    const record = createRecord(store);
+    expect([record.starsOf('bearbridge'), record.furthest]).toEqual([2, owlscar]);
+    // Fewer are not taken, and more are kept under its name now; the old ones stay for an older version.
+    expect([record.won('bearbridge', 1), record.starsOf('bearbridge')]).toEqual([undefined, 2]);
+    expect([record.won('bearbridge', 3), record.starsOf('bearbridge')]).toEqual([undefined, 3]);
+    expect(JSON.parse(store.getItem('castle campaign')!).stars).toEqual({ mousehold: 1, 'peacock-bridge': 2, bearbridge: 3 });
+    const ids = CASTLES.flatMap(({ id, was = [] }) => [id, ...was]);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('reads nothing but whole stars from none to three', () => {
@@ -217,6 +243,7 @@ describe('the campaign’s addresses', () => {
   it('stay in the site they are on', () => {
     expect([tavernOf(mousehold, SITES.heist), tavernOf(mousehold, SITES.castle)]).toEqual(['./?castle=mousehold', './?castle=mousehold&heist=']);
     expect([freePlay(SITES.heist), freePlay(SITES.castle)]).toEqual(['./?free', './?heist']);
+    expect([onlyWalk(SITES.heist), onlyWalk(SITES.castle)]).toEqual([undefined, './?free']);
     expect([mapFrom(), mapFrom(mousehold)]).toEqual(['map.html', 'map.html?from=mousehold']);
     expect([castleNamed('mousehold'), castleNamed('nowhere'), castleNamed(null)]).toEqual([mousehold, undefined, undefined]);
   });

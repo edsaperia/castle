@@ -1,14 +1,14 @@
 // The player's own light, worked out by hand and through the shader itself.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { CARRIED_LIGHT, carriedBy, carriedFlicker, lightByCarried } from '../src/castle/carriedLight';
+import { CARRIED_LIGHT, carriedBy, carriedFlicker, HEIST_LIGHT, lightByCarried, USUAL_LIGHT } from '../src/castle/carriedLight';
 import { createCastleLight, lightByCorner, lightInRoom } from '../src/castle/castleLight';
 import { runGlsl } from './helpers/glsl';
 
 /** The light on a face, held at 0 and pointing along -z. */
 const shader = runGlsl(CARRIED_LIGHT, 'vec3 light = carriedOn(place, facing, already);', 'light');
-const lightAt = (place: number[], facing = [0, 0, 1], already = [0, 0, 0]) =>
-  (shader([['carriedAt', [0, 0, 0]], ['carriedAhead', [0, 0, -1]], ['carriedColour', [1, 0.5, 0.25]], ['place', place], ['facing', facing], ['already', already]]) as number[]);
+const lightAt = (place: number[], facing = [0, 0, 1], already = [0, 0, 0], near = USUAL_LIGHT.near) =>
+  (shader([['carriedAt', [0, 0, 0]], ['carriedAhead', [0, 0, -1]], ['carriedColour', [1, 0.5, 0.25]], ['place', place], ['facing', facing], ['already', already], ['carriedNear', near]]) as number[]);
 
 describe('the light the player carries', () => {
   it('falls off as worked out by hand, and is gone at 6 m', () => {
@@ -18,6 +18,31 @@ describe('the light the player carries', () => {
     expect(lightAt([0, 0, -2])[0]).toBeCloseTo(0.14976, 4);
     expect(lightAt([0, 0, -3])).toEqual([0, 0, 0]);
     expect(lightAt([0, 0, -20])).toEqual([0, 0, 0]);
+  });
+
+  it('is four times the usual at 4 m in a heist, and close by it does not glare', () => {
+    const [usual, heist] = [USUAL_LIGHT, HEIST_LIGHT].map(({ strength, near }) => (ahead: number) => strength * lightAt([0, 0, -ahead], undefined, undefined, near)[0]);
+    expect(heist(2)).toBeCloseTo(4 * usual(2), 6);
+    // At 1 m under half of what four times all over gave; at half a metre hardly more than usual.
+    expect(heist(0.5)).toBeLessThan(0.5 * 4 * usual(0.5));
+    expect(heist(0.25)).toBeLessThan(1.25 * usual(0.25));
+    // Never less than usual, and always less further off.
+    for (let ahead = 0.1; ahead < 2.9; ahead += 0.1) {
+      expect(heist(ahead)).toBeGreaterThan(usual(ahead));
+      expect(heist(ahead + 0.1)).toBeLessThan(heist(ahead));
+    }
+  });
+
+  it('is what the page says, and the usual until then', () => {
+    const { uniforms, hold, flicker } = createCastleLight();
+    const red = () => { flicker(0); return uniforms.carriedColour.value.r; };
+    const before = red();
+    expect(uniforms.carriedNear.value).toBe(USUAL_LIGHT.near);
+    hold(HEIST_LIGHT);
+    expect(red() / before).toBeCloseTo(HEIST_LIGHT.strength / USUAL_LIGHT.strength, 9);
+    expect(uniforms.carriedNear.value).toBe(HEIST_LIGHT.near);
+    hold(USUAL_LIGHT);
+    expect([red(), uniforms.carriedNear.value]).toEqual([before, USUAL_LIGHT.near]);
   });
 
   it('is the colour of its flame', () => {

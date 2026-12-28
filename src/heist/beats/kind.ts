@@ -21,7 +21,7 @@ export interface BeatKind {
   readonly kind: string;
   /** Whether a room can be the place of such a beat, and with what thing. Undefined if it cannot. */
   fits(place: NamedRoom): { item?: PlanItem } | undefined;
-  /** What to do there, as the words say it: "look for the big hearth". For whoever is to be let out, whether the keys are in hand makes a difference. */
-  act(place: NamedRoom, item: PlanItem | undefined, friend?: Friend, hasKeys?: boolean): string;
+  /** What to do there, as the words say it: "look for the big hearth". For whoever is to be let out, once their door is what is left to find, where that is from the player: "on your left". */
+  act(place: NamedRoom, item: PlanItem | undefined, friend?: Friend, door?: string): string;
   isDone(beat: Beat, now: Now): boolean;
 }

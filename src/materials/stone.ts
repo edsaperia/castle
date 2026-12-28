@@ -1,4 +1,6 @@
+import { CHEQUER, CHEQUER_SPAN } from '../grid/chequer';
 import { createRng, type Rng } from '../rng';
+import { USUAL_STONE, type HouseStone } from './houseStone';
 import { metres } from '../scale';
 import { clamp01, deriveSeed, hash01, lerp, noiseField, smoothstep, wrap } from './noise';
 import { createSurface, mix, pick, setPixel, type Colour, type Surface } from './surface';
@@ -69,6 +71,8 @@ interface StoneLook {
   shadow: number;
   /** How much moss grows in the joints and hollows, from 0 to 1. */
   moss: number;
+  /** Stones of another kind, numbered from here on. */
+  others?: { from: number; stones: readonly Colour[] };
 }
 
 const MOSS: Colour = [92, 98, 58];
@@ -76,6 +80,8 @@ const MOSS: Colour = [92, 98, 58];
 function paintStones(seed: number, span: number, { stone, inside }: StoneMap, look: StoneLook): Surface {
   const surface = createSurface(SIZE, SIZE, span);
   surface.pieces = { of: stone };
+  const { others } = look;
+  if (others) surface.pieces.kinds = Uint8Array.from({ length: 2 * others.from }, (_, id) => Number(id >= others.from));
   const field = (label: string, cells: number, octaves: number) =>
     noiseField(SIZE, SIZE, deriveSeed(seed, label), { cells: [cells, cells], octaves });
   const lumps = field('lumps', 12, 4);
@@ -89,7 +95,7 @@ function paintStones(seed: number, span: number, { stone, inside }: StoneMap, lo
     const rough = (lumps[i] - 0.5) * 2 * look.roughness + (grain[i] - 0.5) * 2 * look.grain;
     surface.relief[i] = face * (look.rise * (0.8 + 0.4 * hash01(id, seed)) + rough) + (1 - face) * (grain[i] - 0.5) * 2 * look.grain;
 
-    const base = pick(look.stones, hash01(id, seed + 1));
+    const base = pick(others && id >= others.from ? others.stones : look.stones, hash01(id, seed + 1));
     const bright = 1 + (hash01(id, seed + 2) - 0.5) * 2 * look.variety;
     const weather = 1 + look.mottle * (0.28 * (lumps[i] - 1) + 0.3 * (grain[i] - 0.5) + 0.3 * (stains[i] - 0.5));
     // Joints and the feet of the stones lie in shadow, even where no light is drawn.
@@ -114,11 +120,9 @@ const startsOf = (lengths: readonly number[]): number[] => {
 };
 
 /** Oblong slabs of many sizes, fitted together like a puzzle. */
-export function flagstoneFloor(seed: number): Surface {
-  const rng = createRng(seed);
-  const cells = 8;
-  const widths = unevenLengths(rng, SIZE, cells, 0.3);
-  const heights = unevenLengths(rng, SIZE, cells, 0.3);
+function puzzle(rng: Rng, cells: number, uneven: number): Slab[] {
+  const widths = unevenLengths(rng, SIZE, cells, uneven);
+  const heights = unevenLengths(rng, SIZE, cells, uneven);
   const [xs, ys] = [startsOf(widths), startsOf(heights)];
   // The lines start off the edge, so that the edge of the picture crosses slabs like any other place.
   const [shiftX, shiftY] = [rng() * SIZE, rng() * SIZE];
@@ -140,9 +144,67 @@ export function flagstoneFloor(seed: number): Surface {
       slabs.push({ x: xs[c] + shiftX, y: ys[r] + shiftY, width: sum(widths, c, across), height: sum(heights, r, up) });
     }
   }
-  return paintStones(seed, metres(4), mapSlabs(slabs, 7, wobble(seed, 10, 3)), {
-    stones: [[204, 199, 188], [184, 182, 176], [212, 203, 184], [170, 170, 170], [194, 184, 170], [180, 186, 188]],
-    mortar: [160, 154, 143], joint: 0.4, bevel: 4, mottle: 0.7, shadow: 0.08, rise: 1, roughness: 1.2, grain: 0.3, chips: 1.4, variety: 0.06, moss: 0.15,
+  return slabs;
+}
+
+/** Rows of slabs, each row as broad as it comes and its slabs about three times as long. */
+function rowsOfSlabs(rng: Rng, rows: number, uneven: number): Slab[] {
+  const heights = unevenLengths(rng, SIZE, rows, uneven);
+  const shiftY = rng() * SIZE;
+  return startsOf(heights).flatMap((y, row) => {
+    const widths = unevenLengths(rng, SIZE, Math.max(2, Math.round(rows / 3)), uneven + 0.1);
+    const shiftX = rng() * SIZE;
+    return startsOf(widths).map((x, k) => ({ x: x + shiftX, y: y + shiftY, width: widths[k], height: heights[row] }));
+  });
+}
+
+/** Blocks three cells long and one broad, lying and standing by turns up a slant. `cells` is a multiple of six. */
+function herringbone(cells: number): Slab[] {
+  const side = SIZE / cells;
+  const slabs: Slab[] = [];
+  for (let y = 0; y < cells; y++) {
+    for (let x = 0; x < cells; x++) {
+      const step = wrap(x - y, 6);
+      // Half a cell in, so that the picture's edge crosses blocks and not their joints.
+      const at = { x: (x + 0.5) * side, y: (y + 0.5) * side };
+      if (step === 0) slabs.push({ ...at, width: 3 * side, height: side });
+      if (step === 5) slabs.push({ ...at, width: side, height: 3 * side });
+    }
+  }
+  return slabs;
+}
+
+/** Large squares. The small ones at their corners are laid over them (`dotAt`). */
+function squares(cells: number): Slab[] {
+  const side = SIZE / cells;
+  return Array.from({ length: cells * cells }, (_, k) => ({ x: ((k % cells) + 0.5) * side, y: (Math.floor(k / cells) + 0.5) * side, width: side, height: side }));
+}
+
+/** How large a corner's small square is: its half diagonal, as a share of a large one's side. */
+const DOT = 0.17;
+
+/** Puts a small square, turned a quarter, over each corner of the large ones. They are numbered after those. */
+function dot(cells: number, { stone, inside }: StoneMap): void {
+  const side = SIZE / cells;
+  for (let i = 0; i < stone.length; i++) {
+    const [x, y] = [(i % SIZE) / side - 0.5, Math.floor(i / SIZE) / side - 0.5];
+    const [c, r] = [Math.round(x), Math.round(y)];
+    const depth = ((DOT - Math.abs(x - c) - Math.abs(y - r)) * side) / Math.SQRT2;
+    if (depth > 0) [stone[i], inside[i]] = [cells * cells + wrap(r, cells) * cells + wrap(c, cells), depth];
+    else inside[i] = Math.min(inside[i], -depth);
+  }
+}
+
+/** The castle's paving, out of doors and in. */
+export function flagstoneFloor(seed: number, { paving: { pattern, cells, uneven, stones, mortar, dots, shadow, variety } }: HouseStone = USUAL_STONE): Surface {
+  const rng = createRng(seed);
+  const slabs = pattern === 'puzzle' ? puzzle(rng, cells, uneven) : pattern === 'courses' ? rowsOfSlabs(rng, cells, uneven) : pattern === 'herringbone' ? herringbone(cells) : squares(cells);
+  const isLaidFine = pattern === 'herringbone' || pattern === 'dotted';
+  const map = mapSlabs(slabs, isLaidFine ? 2 : 7, wobble(seed, 10, isLaidFine ? 0.8 : 3));
+  if (pattern === 'dotted') dot(cells, map);
+  return paintStones(seed, metres(4), map, {
+    stones, mortar, joint: 0.4, bevel: isLaidFine ? 2.5 : 4, mottle: 0.7, shadow, rise: 1, roughness: 1.2, grain: 0.3, chips: isLaidFine ? 0.8 : 1.4, variety, moss: 0.15,
+    ...(dots && { others: { from: slabs.length, stones: [dots] } }),
   });
 }
 
@@ -150,23 +212,20 @@ export function flagstoneFloor(seed: number): Surface {
  * The castle's main stone (Ed, 2026-12-26: "mostly made of a smooth, white stone"): squared white blocks,
  * finely jointed in level courses, the upright joints broken from one course to the next.
  */
-export function ashlarWall(seed: number): Surface {
+export function ashlarWall(seed: number, { ashlar: { across, courses, stray, stones, mortar, shadow, variety, mottle, bevel, ...uneven } }: HouseStone = USUAL_STONE): Surface {
   const rng = createRng(seed);
   const slabs: Slab[] = [];
   const shiftY = rng() * SIZE;
-  const heights = unevenLengths(rng, SIZE, 8, 0.12);
+  const heights = unevenLengths(rng, SIZE, courses, uneven.unevenCourses);
   startsOf(heights).forEach((y, course) => {
-    const widths = unevenLengths(rng, SIZE, 4, 0.22);
-    const shiftX = (course % 2) * (SIZE / 8) + (rng() - 0.5) * 24 + SIZE / 16;
+    const widths = unevenLengths(rng, SIZE, across, uneven.unevenLengths);
+    const shiftX = (course % 2) * (SIZE / across / 2) + (rng() - 0.5) * stray + SIZE / across / 4;
     startsOf(widths).forEach((x, k) => {
       slabs.push({ x: x + shiftX, y: y + shiftY, width: widths[k], height: heights[course] });
     });
   });
   return paintStones(seed, metres(2.4), mapSlabs(slabs, 3, wobble(seed, 8, 1)), {
-    // The blocks are told apart by close, quiet tones and hardly at all by their edges, like old whitewash
-    // (Ed, 2026-12-26). The other stones follow, each in its own colours.
-    stones: [[240, 238, 232], [233, 229, 220], [224, 224, 222], [235, 230, 218], [216, 214, 210], [229, 228, 227], [226, 220, 212]],
-    mortar: [217, 213, 205], joint: 0, bevel: 2.5, mottle: 0.45, shadow: 0.05, rise: 0.45, roughness: 0.5, grain: 0.12, chips: 0.6, variety: 0.025, moss: 0.05,
+    stones, mortar, joint: 0, bevel, mottle, shadow, rise: 0.45, roughness: 0.5, grain: 0.12, chips: 0.6, variety, moss: 0.05,
   });
 }
 
@@ -223,7 +282,7 @@ export function rubbleWall(seed: number): Surface {
 }
 
 /** Smooth white stone with fine chisel marks and no joints, for columns, surrounds and tracery. */
-export function carvedStone(seed: number): Surface {
+export function carvedStone(seed: number, { carved: { light, grey, warm } }: HouseStone = USUAL_STONE): Surface {
   const size = 256;
   const surface = createSurface(size, size, metres(1));
   const chisel = noiseField(size, size, deriveSeed(seed, 'chisel'), { cells: [48, 8], octaves: 2 });
@@ -231,14 +290,14 @@ export function carvedStone(seed: number): Surface {
   const clouds = noiseField(size, size, deriveSeed(seed, 'clouds'), { cells: [2, 2], octaves: 3 });
   for (let i = 0; i < size * size; i++) {
     surface.relief[i] = (chisel[i] - 0.5) * 0.7 + (lumps[i] - 0.5) * 2;
-    setPixel(surface.colour, i, mix(mix([240, 237, 230], [212, 212, 212], lumps[i]), [226, 213, 194], smoothstep(0.4, 0.75, clouds[i]) * 0.7), 0.94 + 0.1 * chisel[i]);
+    setPixel(surface.colour, i, mix(mix(light, grey, lumps[i]), warm, smoothstep(0.4, 0.75, clouds[i]) * 0.7), 0.94 + 0.1 * chisel[i]);
   }
   return surface;
 }
 
-/** Dark and light fired tiles, worn pale along the way people walk. */
-export function chequeredTileFloor(seed: number): Surface {
-  const across = 4;
+/** Large dark and light tiles, worn pale along the way people walk, as the castle's halls have them (`src/grid/chequer.ts`). */
+export function chequeredTileFloor(seed: number, { tiles: { colours } }: HouseStone = USUAL_STONE): Surface {
+  const across = CHEQUER;
   const side = SIZE / across;
   const slabs = Array.from({ length: across * across }, (_, k) => ({
     // Half a tile in, so that the picture's edge crosses the tiles' middles.
@@ -250,8 +309,8 @@ export function chequeredTileFloor(seed: number): Surface {
     [[128, 58, 42], [210, 182, 132]],
     [[58, 74, 66], [204, 194, 162]],
   ];
-  const [dark, light] = pick(schemes, createRng(deriveSeed(seed, 'scheme'))());
-  const surface = createSurface(SIZE, SIZE, metres(1.6), { roughness: 0.6 });
+  const [dark, light] = colours ?? pick(schemes, createRng(deriveSeed(seed, 'scheme'))());
+  const surface = createSurface(SIZE, SIZE, CHEQUER_SPAN, { roughness: 0.42 });
   const isDarkTile = (id: number) => ((id % across) + Math.floor(id / across)) % 2 === 0;
   surface.pieces = { of: stone, kinds: Uint8Array.from(slabs, (_, id) => Number(isDarkTile(id))) };
   const wear = noiseField(SIZE, SIZE, deriveSeed(seed, 'wear'), { cells: [3, 3], octaves: 6 });
@@ -272,13 +331,12 @@ export function chequeredTileFloor(seed: number): Surface {
 }
 
 /** Overlapping slates in courses, thickest at their lower edges, each a little out of line. */
-export function roofSlates(seed: number): Surface {
+export function roofSlates(seed: number, { roof: { across, courses, round, ragged: raggedness, pieces: slates, lichen: moss, lichenShare, variety } }: HouseStone = USUAL_STONE): Surface {
   const rng = createRng(seed);
-  const courses = 8;
   const rise = SIZE / courses;
   const rows = Array.from({ length: courses }, (_, course) => {
-    const widths = unevenLengths(rng, SIZE, 8, 0.25);
-    return { starts: startsOf(widths), shift: (course % 2) * (SIZE / 16) + rng() * 10 + 12, drops: widths.map(() => rng() * 9) };
+    const widths = unevenLengths(rng, SIZE, across, 0.25 * Math.min(raggedness, 1));
+    return { starts: startsOf(widths), shift: (course % 2) * (SIZE / across / 2) + rng() * 10 + 12, drops: widths.map(() => rng() * 9 * raggedness) };
   });
   const surface = createSurface(SIZE, SIZE, metres(2), { roughness: 0.72 });
   const pieces = new Int32Array(SIZE * SIZE);
@@ -286,7 +344,9 @@ export function roofSlates(seed: number): Surface {
   const ragged = noiseField(SIZE, SIZE, deriveSeed(seed, 'ragged'), { cells: [32, 32], octaves: 2 });
   const layers = noiseField(SIZE, SIZE, deriveSeed(seed, 'layers'), { cells: [6, 24], octaves: 4 });
   const lichen = noiseField(SIZE, SIZE, deriveSeed(seed, 'lichen'), { cells: [9, 9], octaves: 4 });
-  const slates: readonly Colour[] = [[92, 101, 114], [80, 87, 98], [104, 108, 114], [92, 88, 100], [100, 110, 108]];
+  /** How much higher the lower edge is near a corner, where that is rounded off. */
+  const corner = (round * SIZE) / across / 2;
+  const lifted = (side: number) => (side < corner ? corner - Math.sqrt(corner ** 2 - (corner - side) ** 2) : 0);
   /** The slate of a course under a pixel: its number, and how far the pixel is from its sides. */
   const slateAt = (course: number, x: number) => {
     const { starts, shift } = rows[course];
@@ -301,7 +361,7 @@ export function roofSlates(seed: number): Surface {
       // Each slate hangs a little below its course's line, by a different amount.
       let course = Math.floor((y + 12) / rise);
       let slate = slateAt(course % courses, x);
-      let above = y + 12 - course * rise - rows[course % courses].drops[slate.k] - ragged[i] * 5;
+      let above = y + 12 - course * rise - rows[course % courses].drops[slate.k] - ragged[i] * 5 * raggedness - lifted(slate.side);
       let shadow = 1;
       if (above < 0) {
         shadow = lerp(0.72, 1, smoothstep(0, 9, -above));
@@ -314,8 +374,8 @@ export function roofSlates(seed: number): Surface {
       const gap = smoothstep(0.6, 2.6, slate.side + (ragged[i] - 0.5) * 2);
       const upSlope = clamp01(above / rise);
       surface.relief[i] = gap * (3 - 2.6 * upSlope) + (layers[i] - 0.5) * 3 + (hash01(id, seed) - 0.5) * 2;
-      const light = shadow * lerp(0.8, 1, gap) * (0.76 + 0.48 * hash01(id, seed + 3)) * (0.78 + 0.44 * layers[i]);
-      const colour = mix(pick(slates, hash01(id, seed + 4)), [150, 148, 112], 0.6 * smoothstep(0.62, 0.78, lichen[i]));
+      const light = shadow * lerp(0.8, 1, gap) * (1 + (0.48 * hash01(id, seed + 3) - 0.24) * variety) * (0.78 + 0.44 * layers[i]);
+      const colour = mix(pick(slates, hash01(id, seed + 4)), moss, lichenShare * smoothstep(0.62, 0.78, lichen[i]));
       setPixel(surface.colour, i, colour, light);
     }
   }

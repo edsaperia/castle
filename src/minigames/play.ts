@@ -14,8 +14,16 @@ import type { MinigameResult, Round, Touch } from './frame';
 import { createMinigameHud } from './hud';
 import type { Playing, Seen, Spot } from './minigame';
 import { minigameNamed } from './minigames';
-import { askedFor } from './names';
+import { crossbowIn } from './fit/crossbow/onPage';
+import { askedFor, asksForCrossbow } from './names';
 import { minigameStage } from './stage';
+
+/** How a heist's plan begins one: just as it was found; and, for one that is being tried, with a way out of it. */
+export interface BeginsAs {
+  readonly laid?: unknown;
+  /** It can be left once it has been played for a while, and an error in it ends it and nothing else. */
+  readonly isRough?: boolean;
+}
 
 export interface MinigamePlay {
   /** Whether one is under way, and has the stick, the button and the camera. */
@@ -23,7 +31,7 @@ export interface MinigamePlay {
   /** A castle that can be walked in now. If the address asks for a minigame, it begins. */
   open(castle: OpenCastle, sky: Sky): void;
   /** Begins one in the castle being walked in, by its name or as it has been laid out already, in one room of it if one is named. `done` is told how it went. False if the castle has no place for it. */
-  begin(which: string | ((castle: OpenCastle) => Playing), round: Round, seed: number, done?: (result: MinigameResult, ends: Spot) => void, room?: string): boolean;
+  begin(which: string | ((castle: OpenCastle) => Playing), round: Round, seed: number, done?: (result: MinigameResult, ends: Spot) => void, room?: string, as?: BeginsAs): boolean;
   /**
    * Begins one that is laid out already. It is drawn, but stands still until `isHeld` is set to false. With `isSeen`, it has the
    * body and the camera from the first, for a picture that cuts to it.
@@ -57,6 +65,9 @@ const INTRO = 2;
 const FURTHEST_BACK = 8;
 /** And to come from it, when the heist begins one. */
 const COMES_IN = 0.7;
+/** A rough one can be left after so long, in seconds. */
+export const LEAVE_AFTER = 30;
+const LEAVE = { name: 'leave it', label: 'Leave it', key: 'KeyL' } as const;
 /** How long over the top before the card comes. */
 const CARD_AFTER = 1.2;
 
@@ -64,6 +75,11 @@ const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const turnTo = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
 const between = (a: View, b: View, k: number) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k), yaw: turnTo(a.yaw, b.yaw, k), pitch: lerp(a.pitch, b.pitch, k) });
+/**
+ * The page's view with a minigame's camera `seen` in place of the walk's own. The body is drawn whole unless that camera says
+ * otherwise, as the follow camera of one walked behind the shoulder does; with the eye where its head is, it is not drawn.
+ */
+export const seenIn = <Own extends View>(own: Own, seen: Seen) => ({ ...own, distance: 10, isFirstPerson: false, ...seen, body: seen.body ?? (seen.distance === 0 ? 0 : 1) });
 
 /** `surface` is the view: on a phone a touch anywhere on its right half is a press of the button. */
 export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: HTMLElement = document.body): MinigamePlay {
@@ -92,6 +108,10 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   let before: View | undefined;
   let near = 0;
   let card: ReturnType<typeof setTimeout> | undefined;
+  /** Rough: it may be left; and it is to be, by the player or because something in it went wrong. */
+  let [isRough, isLeft] = [false, false];
+  /** How long it has been played, by the page's own clock. */
+  let playedFor = 0;
 
   const hud = createMinigameHud(body, document.querySelector<HTMLElement>('#jump'), {
     again: () => alone(),
@@ -104,8 +124,27 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       alone();
     },
     leave: () => { location.href = 'minigames.html'; },
-    act(name) { if (playing && !playing.result && !isHeld) playing.act?.(name); },
+    act,
   });
+
+  function act(name: string) {
+    if (!playing || playing.result || isHeld) return;
+    if (name === LEAVE.name) isLeft = isRough && playedFor > LEAVE_AFTER;
+    else playing.act?.(name);
+  }
+  /** What a minigame is asked to do. A rough one that fails at it is over, and the heist goes on. */
+  function guarded<Got>(ask: () => Got, otherwise: Got): Got {
+    if (!isRough) return ask();
+    try {
+      return ask();
+    } catch (error) {
+      if (!isLeft) console.warn('A rough minigame went wrong, and is left:', error);
+      isLeft = true;
+      return otherwise;
+    }
+  }
+  /** Its own small buttons, and the way out of a rough one. */
+  const actionsOf = (own: Playing): NonNullable<Playing['actions']> => [...(own.actions ?? []), ...(isRough && playedFor > LEAVE_AFTER ? [LEAVE] : [])];
 
   // The button is held for as long as any of them is: a finger on the right half, the mouse, the round button or Space.
   const press = (by: string) => {
@@ -115,6 +154,8 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   };
   surface.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'touch' && page.placeOf(event).x < page.width / 2) return;
+    // Where one walks, the right thumb looks round: only the button itself is a press.
+    if (playing?.walksToo) return;
     press(`pointer ${event.pointerId}`);
   });
   document.querySelector('#jump')?.addEventListener('pointerdown', (event) => press(`pointer ${(event as PointerEvent).pointerId}`));
@@ -123,8 +164,8 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     if (code === 'Space' && !repeat) press(code);
     if (code === 'KeyR' && !repeat) isTurned = true;
     // A minigame's own small buttons have keys of their own.
-    const action = !repeat && playing && !playing.result && !isHeld ? playing.actions?.find(({ key }) => key === code) : undefined;
-    if (action && !action.isOff) playing!.act?.(action.name);
+    const action = !repeat && playing && !playing.result && !isHeld ? actionsOf(playing).find(({ key }) => key === code) : undefined;
+    if (action && !action.isOff) act(action.name);
   });
   window.addEventListener('keyup', ({ code }) => held.delete(code));
   // What is let go while the page is not looking is never heard of.
@@ -171,23 +212,49 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   function stop() {
     clearTimeout(card);
     shut(false);
-    playing?.dispose();
+    guarded(() => playing?.dispose(), undefined);
     playing = undefined;
     told = undefined;
-    isHeld = false;
+    [isHeld, isRough, isLeft] = [false, false, false];
     hud.hide();
     setGuardsInPlay(undefined);
   }
 
-  function begin(which: string | ((castle: OpenCastle) => Playing), own: Round, seed: number, done?: typeof told, room?: string): boolean {
+  function begin(which: string | ((castle: OpenCastle) => Playing | undefined), own: Round, seed: number, done?: typeof told, room?: string, as: BeginsAs = {}): boolean {
     stop();
+    [isRough, playedFor] = [as.isRough === true, 0];
     [last, back, near] = [undefined, 0, asked ? 0 : 1];
-    playing = castle && (typeof which === 'string' ? minigameNamed(which)?.begin(castle, own, seed, room) : which(castle));
+    const from = castle;
+    playing = from && guarded(() => {
+      if (typeof which !== 'string') return which(from);
+      const game = minigameNamed(which);
+      return as.laid !== undefined && game?.beginLaid ? game.beginLaid(from, as.laid) : game?.begin(from, own, seed, room);
+    }, undefined);
     if (playing?.isCutTo) near = 0;
     told = done;
     isJoining = !asked;
     beginAfresh();
     return playing !== undefined;
+  }
+
+  /** The page has the player again. */
+  function over() {
+    shut(false);
+    setGuardsInPlay(undefined);
+    hud.hide();
+    back = 1;
+  }
+  /** Out of a rough one: the player is where it would have ended, or as they were if it cannot say, and it cost its time. */
+  function leave(walk: Walk, own: Playing) {
+    const done = told;
+    const ends = guarded<Spot | undefined>(() => own.ends, undefined);
+    const took = playedFor;
+    over();
+    if (ends) walk.advance(1 / 60, STAND_STILL, (player) => ({ ...player, ...ends, pitch: 0, vx: 0, vz: 0, vy: 0, standing: true, crouching: false }));
+    guarded(() => own.dispose(), undefined);
+    [playing, told, isRough, isLeft] = [undefined, undefined, false, false];
+    const { x, y, z, yaw } = walk.player;
+    done?.({ quality: 0, grade: 'badly', seconds: took, par: took, noises: 0, mistakes: 0, clean: 0 }, ends ?? { x, y, z, yaw });
   }
 
   /** As the address asks, by itself. */
@@ -197,7 +264,8 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     address.set('round', String(round));
     address.set('turn', String(turn));
     history.replaceState(null, '', `?${address}`);
-    if (!begin(asked.name, round, castle.plan.seed + turn * 7919)) hud.refuse('This castle has no place for it. Try another castle.');
+    const seed = castle.plan.seed + turn * 7919;
+    if (!begin(asksForCrossbow(location.search) ? (from) => crossbowIn(from, round, seed) : asked.name, round, seed)) hud.refuse('This castle has no place for it. Try another castle.');
   }
 
   return {
@@ -227,44 +295,46 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     advance(walk, seconds, wish, press, turned = { left: 0, up: 0 }) {
       const own = playing;
       if (!own) return;
+      if (!isHeld) playedFor += seconds;
       if (press && performance.now() >= heedsFrom) isPressed = true;
       let { left, up } = turned;
-      walk.advance(seconds * this.pace, STAND_STILL, (player): Player => {
+      walk.advance(seconds * this.pace, STAND_STILL, (player): Player => guarded(() => {
         if (isJoining) own.joins?.(player);
         isJoining = false;
         if (!isHeld) own.tick(1 / 60, { right: wish.right, up: wish.forward, press: isPressed, isHeld: held.size > 0 || isPressed, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
         [isPressed, isTurned, left, up, touches] = [false, false, 0, 0, []];
         const { x, y, z, yaw, standing, vy, walks } = own.body;
         return { ...player, x, y, z, yaw, pitch: 0, vx: 0, vz: 0, vy, standing, crouching: false, ...walks };
-      });
+      }, player));
+      if (isLeft) return leave(walk, own);
       const others = own.others;
       setGuardsInPlay(castle && others.length ? { dressed: castle.dressed, bodies: () => others, lightOf: () => light } : undefined);
       if (!own.result) {
-        hud.show(own, asked !== undefined, !asked && own.seconds < INTRO ? own.intro : undefined);
+        guarded(() => hud.show(own, asked !== undefined, !asked && own.seconds < INTRO ? own.intro : undefined, actionsOf(own)), undefined);
         return;
       }
-      shut(false);
-      setGuardsInPlay(undefined);
-      hud.hide();
-      back = 1;
+      over();
       const [result, done] = [own.result, told];
       told = undefined;
       done?.(result, own.ends);
       if (!asked) hud.tell(own.verdict ?? '');
       else card = setTimeout(() => hud.end(own, result), CARD_AFTER * 1000);
     },
-    get doing() { return playing?.body.doing ?? {}; },
-    get facing() { return playing?.body.walks ? undefined : playing?.body.yaw ?? 0; },
+    get doing() { return guarded(() => playing?.body.doing, undefined) ?? {}; },
+    get facing() { return guarded(() => (playing?.body.walks ? playing.body.faces : playing?.body.yaw ?? 0), 0); },
     view(own, seconds) {
       if (playing && !playing.result && (!isHeld || isSeen)) {
-        last = playing.camera(seconds);
+        const game = playing;
+        const seen = guarded<Seen | undefined>(() => game.camera(seconds), last);
+        if (!seen) return own;
+        last = seen;
         // From somewhere far off, or somebody else, it is a cut.
         if (before && Math.hypot(last.x - before.x, last.y - before.y, last.z - before.z) > FURTHEST_BACK) near = 0;
         if (near > 0 && before) {
           near = Math.max(0, near - seconds / COMES_IN);
           last = between(before, last, 1 - near * near * (3 - 2 * near));
         }
-        return { ...own, distance: 10, isFirstPerson: false, ...last };
+        return seenIn(own, last);
       }
       before = own;
       // The player may be somebody else by now, somewhere else: that is a cut.
@@ -272,11 +342,12 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       if (!last || back <= 0) return own;
       back = Math.max(0, back - seconds / HAND_BACK);
       const k = 1 - back * back * (3 - 2 * back);
-      return { ...own, ...between(last, own, k), distance: 10, isFirstPerson: false };
+      return { ...own, ...between(last, own, k), distance: 10, isFirstPerson: false, body: 1 };
     },
-    heard: (animal) => playing?.heard?.(animal) ?? [],
+    heard: (animal) => guarded(() => playing?.heard?.(animal), undefined) ?? [],
     draw(seconds, paws) {
-      if (playing && minigameStage.latest) playing.draw(minigameStage.latest, seconds, paws);
+      const [own, stage] = [playing, minigameStage.latest];
+      if (own && stage) guarded(() => own.draw(stage, seconds, paws), undefined);
     },
   };
 }

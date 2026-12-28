@@ -16,14 +16,14 @@ export type EffectName =
   | `step on ${Surface}` | 'claws' | 'board creaks' | 'landing' | 'jump'
   | 'climbing' | 'hook thrown' | 'hook bites' | 'rope creaks'
   | 'bow looses' | 'bow winds' | 'bolt on stone' | 'bolt in a target'
-  | 'taken' | 'put down'
+  | 'taken' | 'put down' | 'strains' | 'catches a breath'
   | 'paws catch' | 'clean spring' | 'leap' | 'paws scrabble' | 'leaves' | 'ivy tears' | 'stone breaks' | 'stone lands' | 'rope falls' | 'who is there'
   | 'breath in' | 'breath out' | 'gasps' | 'heart beats' | 'bow is ready' | 'glass breaks' | 'flame goes out' | 'rope is cut' | 'sack lands' | 'bell rings'
   | 'armour clinks' | 'armour lands' | 'vase chinks' | 'vase breaks' | 'lid rings'
-  | 'guard mutters' | 'guard shouts' | 'guard grumbles' | 'guard groans' | 'thunder'
+  | 'guard mutters' | 'guard shouts' | 'guard grumbles' | 'guard groans' | 'bonk' | 'guard snores' | 'thunder'
   | HouseSound
   | 'blackbird' | 'sparrows' | 'rook' | 'owl' | 'owl calls';
-export type LoopName = 'fire' | 'torch' | 'wind' | 'rain' | 'river' | 'lapping' | 'sea' | 'fountain';
+export type LoopName = 'fire' | 'torch' | 'wind' | 'rain' | 'river' | 'lapping' | 'sea' | 'fountain' | 'millstones';
 
 /** Something of every sound of the houses' own. */
 export const mapped = <T>(of: (own: (typeof HOUSE_SOUNDS)[HouseSound]) => T): Record<HouseSound, T> => Object.fromEntries(Object.entries(HOUSE_SOUNDS).map(([name, own]) => [name, of(own)])) as Record<HouseSound, T>;
@@ -32,11 +32,11 @@ export const mapped = <T>(of: (own: (typeof HOUSE_SOUNDS)[HouseSound]) => T): Re
 export const VERSIONS: Readonly<Record<EffectName, number>> = {
   'step on stone': 5, 'step on tile': 5, 'step on wood': 5, 'step on rug': 4, 'step on grass': 5, 'step on gravel': 5, claws: 4, 'board creaks': 3, landing: 2, jump: 2,
   climbing: 4, 'hook thrown': 1, 'hook bites': 2, 'rope creaks': 3, 'bow looses': 2, 'bow winds': 1, 'bolt on stone': 3, 'bolt in a target': 1,
-  taken: 2, 'put down': 2,
+  taken: 2, 'put down': 2, strains: 3, 'catches a breath': 3,
   'paws catch': 5, 'clean spring': 3, leap: 3, 'paws scrabble': 3, leaves: 3, 'ivy tears': 2, 'stone breaks': 3, 'stone lands': 3, 'rope falls': 1, 'who is there': 4,
   'breath in': 2, 'breath out': 2, gasps: 2, 'heart beats': 2, 'bow is ready': 2, 'glass breaks': 3, 'flame goes out': 2, 'rope is cut': 2, 'sack lands': 2, 'bell rings': 2,
   'armour clinks': 3, 'armour lands': 4, 'vase chinks': 2, 'vase breaks': 2, 'lid rings': 2,
-  'guard mutters': 4, 'guard shouts': 3, 'guard grumbles': 3, 'guard groans': 2, thunder: 2,
+  'guard mutters': 4, 'guard shouts': 3, 'guard grumbles': 3, 'guard groans': 2, bonk: 2, 'guard snores': 3, thunder: 2,
   ...mapped(({ versions }) => versions),
   blackbird: 4, sparrows: 3, rook: 2, owl: 2, 'owl calls': 1,
 };
@@ -45,16 +45,20 @@ export const EFFECT_RATE = 24000;
 export const LOOPS: Readonly<Record<LoopName, { readonly seconds: number; readonly rate: number }>> = {
   fire: { seconds: 17, rate: 24000 }, torch: { seconds: 7, rate: 12000 }, wind: { seconds: 21, rate: 8000 },
   rain: { seconds: 9, rate: 24000 }, river: { seconds: 13, rate: 16000 }, lapping: { seconds: 19, rate: 8000 }, sea: { seconds: 34, rate: 12000 }, fountain: { seconds: 8, rate: 24000 },
+  // Four turns of the stones, about as fast as the river turns them.
+  millstones: { seconds: 14, rate: 8000 },
 };
 /** Those with nothing high in them are made at a lower rate, for a phone's memory. */
-const LOWER: Readonly<Partial<Record<EffectName, number>>> = { 'who is there': 12000, 'guard mutters': 12000, 'guard shouts': 12000, 'guard grumbles': 12000, 'guard groans': 12000, thunder: 8000, 'heart beats': 8000, 'bell rings': 12000, owl: 12000 };
+const LOWER: Readonly<Partial<Record<EffectName, number>>> = { 'who is there': 12000, 'guard mutters': 12000, 'guard shouts': 12000, 'guard grumbles': 12000, 'guard groans': 12000, 'guard snores': 12000, thunder: 8000, 'heart beats': 8000, 'bell rings': 12000, owl: 12000 };
 export const rateOf = (name: EffectName): number => (isHouseSound(name) ? HOUSE_SOUNDS[name].rate : LOWER[name]) ?? EFFECT_RATE;
 
 /** Which are made only when there is something to make them: most players never have a guard or a minigame near. */
-export type EffectGroup = 'always' | 'minigames' | 'guards' | `guards of ${HouseName}` | 'storm' | 'clatter';
-const GROUPED: Readonly<Record<'minigames' | 'guards' | 'storm' | 'clatter', readonly EffectName[]>> = {
-  minigames: ['paws catch', 'clean spring', 'leap', 'paws scrabble', 'leaves', 'ivy tears', 'stone breaks', 'stone lands', 'rope falls', 'breath in', 'breath out', 'gasps', 'heart beats', 'bow is ready', 'glass breaks', 'flame goes out', 'rope is cut', 'sack lands', 'bell rings'],
-  guards: ['who is there', 'guard mutters', 'guard shouts', 'guard grumbles', 'guard groans'],
+export type EffectGroup = 'always' | 'minigames' | 'guards' | `guards of ${HouseName}` | 'storm' | 'clatter' | 'machines';
+const GROUPED: Readonly<Record<'minigames' | 'guards' | 'storm' | 'clatter' | 'machines', readonly EffectName[]>> = {
+  minigames: ['paws catch', 'clean spring', 'leap', 'paws scrabble', 'leaves', 'ivy tears', 'stone breaks', 'stone lands', 'rope falls', 'breath in', 'breath out', 'gasps', 'heart beats', 'glass breaks', 'flame goes out', 'rope is cut', 'sack lands'],
+  // A clock's tick is a catch that falls to, as a crossbow's is; a chain is armour, and a bridge a sack and a stone, played low. Minigames have them too.
+  machines: ['bow is ready', 'bell rings', 'armour clinks', 'armour lands', 'lid rings', 'sack lands', 'stone lands'],
+  guards: ['who is there', 'guard mutters', 'guard shouts', 'guard grumbles', 'guard groans', 'bonk', 'guard snores'],
   storm: ['thunder'],
   clatter: ['armour clinks', 'armour lands', 'vase chinks', 'vase breaks', 'lid rings'],
 };
@@ -299,6 +303,18 @@ function raw(name: EffectName, rate: number, rng: Rng): Float32Array {
       sigh(out, rate, rng, 0.01, about(0.5), [1500, 800], 1);
       return out;
     }
+    // Shut-mouthed, and let go: whoever it is, by the pitch it is played at.
+    case 'strains': {
+      const out = grunts(rate, rng, about(128, 0.05), [[about(0.16), 0.95, 1.12, MM, 0.8, 0.01], [about(0.1), 1.1, 0.8, EH, 0.6, 0.12]], 0.14);
+      sigh(out, rate, rng, 0.24, 0.13, [900, 600], 0.5);
+      return out;
+    }
+    // In, quick and small, and held.
+    case 'catches a breath': {
+      const out = blank(0.34, rate);
+      sigh(out, rate, rng, 0.01, about(0.17), [about(900), about(2100)], 1);
+      return out;
+    }
     case 'gasps': {
       const out = blank(1.3, rate);
       sigh(out, rate, rng, 0.01, 0.28, [1700, 850], 1.1);
@@ -429,6 +445,24 @@ function raw(name: EffectName, rate: number, rng: Rng): Float32Array {
       return own;
     }
     case 'guard groans': return grunts(rate, rng, about(120, 0.05), [[0.08, 1.5, 1.3, AH, 1, 0.03], [about(0.7), 1.1, 0.62, OH, 0.7, 0]], 0.16);
+    // By hand, and as in a cartoon: something hollow, whose note drops as it lands, on a tin hat that rings after it.
+    case 'bonk': {
+      const out = blank(0.7, rate);
+      const note = about(560, 0.04);
+      whistle(out, rate, 0, [[0, note, 1], [0.045, note * 0.74, 0.8], [0.3, note * 0.7, 0]]);
+      ring(out, rate, 0, [[note * 0.5, 24, 0.5], [note * 2.3, 40, 0.25]]);
+      ring(out, rate, 0.012, [[about(1870), 9, 0.12], [about(2930), 13, 0.07]]);
+      burst(out, rate, rng, { size: 1, dies: 0.008, filter: lowPass(rate, 1400) });
+      return out;
+    }
+    // In, rattling, and out again with a small whistle.
+    case 'guard snores': {
+      const out = blank(2.6, rate);
+      out.set(grunts(rate, rng, about(62, 0.06), [[about(0.95), 0.85, 1.15, EH, 1, 0]], 0.5));
+      sigh(out, rate, rng, 1.2, 1.1, [900, 520], 0.3);
+      whistle(out, rate, 1.4, [[0, about(1150), 0], [0.3, about(1050), 0.05], [0.75, about(820), 0]]);
+      return out;
+    }
     // It cracks, if it is near, and rolls on round the hills.
     case 'thunder': {
       const seconds = 6.5;
@@ -585,6 +619,17 @@ export function loop(name: LoopName): Float32Array {
           foam += size * (since < 2.5 ? 0 : Math.min(1, (since - 2.5) / 0.5) * Math.exp(-(since - 2.5) / 2.2));
         }
         return low(x) * body + high(x) * 0.5 * foam + far(x) * 0.35;
+      });
+    });
+  }
+  if (name === 'millstones') {
+    // Stone on stone: a deep grumble that comes and goes once a turn, where the upper one rides a little high, and the grit under it.
+    return goesRound(seconds, rate, (length) => {
+      const [deep, body, grit, waver] = [lowPass(rate, 95), bandPass(rate, 210, 0.9), bandPass(rate, 1300, 0.7), wander(rate, 5, rng)];
+      return Float32Array.from({ length }, (_, k) => {
+        const [x, turn] = [noise(rng), (k / rate / 3.5) * 2 * Math.PI];
+        const rides = 0.68 + 0.24 * Math.sin(turn) + 0.08 * Math.sin(turn * 3 + 1);
+        return (deep(x) * 1.6 + body(x) * 0.7 * (0.8 + 0.2 * waver())) * rides + grit(x) * 0.09 * rides * rides;
       });
     });
   }

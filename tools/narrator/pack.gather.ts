@@ -7,11 +7,15 @@ import { it } from 'vitest';
 import { writePack } from '../../src/narrator/pack';
 
 /** As make.py names them. */
-const fileOf = (key: string) => `${key.slice(0, -1).replace(/[^a-z0-9]+/g, '-')}.${key.endsWith('.') ? 'ends' : 'on'}.wav`;
+const fileOf = (key: string) => {
+  const [, who, line] = key.match(/^(\w+): (.+)$/) ?? [];
+  if (who) return `own-${who}-${line.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.wav`;
+  return `${key.slice(0, -1).replace(/[^a-z0-9]+/g, '-')}.${key.endsWith('.') ? 'ends' : 'on'}.wav`;
+};
 
 const folder = process.env.CLIPS;
 it.runIf(folder)('packs the recordings', () => {
-  const keys = JSON.parse(readFileSync('tools/narrator/phrases.json', 'utf8')) as string[];
+  const keys = ['own', 'phrases'].flatMap((list) => JSON.parse(readFileSync(`tools/narrator/${list}.json`, 'utf8')) as string[]);
   const missing = keys.filter((key) => !existsSync(join(folder!, fileOf(key))));
   const recordings = new Map(keys.filter((key) => !missing.includes(key)).map((key) => [key, new Uint8Array(
     execFileSync('ffmpeg', ['-loglevel', 'error', '-i', join(folder!, fileOf(key)), '-ac', '1', '-ar', '24000', '-b:a', '32k', '-map_metadata', '-1', '-f', 'mp3', '-']),

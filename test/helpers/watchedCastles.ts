@@ -3,8 +3,13 @@ import { placeGames } from '../../src/heist/games';
 import { checkPlan } from '../../src/heist/checkPlan';
 import type { Plan } from '../../src/heist/plan';
 import { beginsAt, placeWatches } from '../../src/heist/watches';
+import { startBonk } from '../../src/minigames/bonk/bonk';
+import { lengthOf } from '../../src/minigames/bonk/lead';
+import { playPatiently } from '../../src/minigames/bonk/patience';
+import { leadIn, leastLength } from '../../src/minigames/bonk/place';
 import { WATCHING } from '../../src/minigames/evade/measures';
 import { parOf, startEvade } from '../../src/minigames/evade/evade';
+import { howLitIn } from '../../src/guards/howLit';
 import { heistInHooks, type HeistCastle } from './heistCastles';
 import { playEvade } from './playEvade';
 
@@ -29,7 +34,7 @@ export function checkWatchesOf(seeds: readonly number[], found: Map<number, numb
     const withAtMost = (watches: number) => {
       const { dressed: { storeys }, level, names, graph } = castle;
       const asked = Object.assign(Object.create(Object.getPrototypeOf(storeys)), storeys, { plan: { ...storeys.plan, recipe: { ...storeys.plan.recipe, watches } } }) as typeof storeys;
-      return all(placeWatches(before, { storeys: asked }, level, names, graph));
+      return all(placeWatches(before, { ...castle.dressed, storeys: asked }, level, names, graph));
     };
     heistInHooks(seed, (own) => { castle = own; });
     beforeAll(() => {
@@ -61,6 +66,18 @@ export function checkWatchesOf(seeds: readonly number[], found: Map<number, numb
       expect(withAtMost(0)).toEqual(before);
     });
 
+    it('has a stretch on which a guard who leads somebody off can be come up behind and bonked, in every round', () => {
+      const { dressed: { storeys }, level } = castle;
+      for (const round of [1, 3, 5] as const) {
+        const lead = leadIn(storeys, level, round, seed)!;
+        expect(lead, `round ${round}`).toBeDefined();
+        expect(lengthOf(lead.way)).toBeGreaterThanOrEqual(leastLength(round) - 0.01);
+        const run = playPatiently(startBonk(lead, level));
+        expect(run.happenings.map(({ kind }) => kind)).not.toContain('unsure');
+        expect(run.isFreed).toBe(true);
+      }
+    });
+
     it('begins by its start, and never where it would have to move them', () => {
       for (const { game } of plan.beats) {
         if (!game?.watch) continue;
@@ -77,7 +94,7 @@ export function checkWatchesOf(seeds: readonly number[], found: Map<number, numb
         const { margin } = WATCHING[watch.round];
         // Early is late by all but so much of a round.
         for (const late of [0, margin, watch.period - margin]) {
-          const run = playEvade(startEvade(watch, castle.level), late);
+          const run = playEvade(startEvade(watch, castle.level, undefined, howLitIn(castle)), late);
           expect(run.happenings.map(({ kind }) => kind).filter((kind) => kind !== 'hidden'), `${late.toFixed(1)} s late in ${watch.room}`).toEqual(['past']);
         }
       }

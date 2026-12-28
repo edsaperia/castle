@@ -2,9 +2,11 @@
 // at what hour, what to do, a target time, the facts it needs and leaves, and a slower way for each fact it needs and
 // does not have. Nothing here draws or moves anything.
 import type { ThingKind } from '../play/carry';
-import type { WayIn } from '../recipe/criticalRoute';
+import type { PlaceGiven } from '../floorplan/floorPlan';
+import type { PlaceKind, WayIn, WayKind } from '../recipe/criticalRoute';
 import type { Round as GameRound } from '../minigames/frame';
 import type { Watch } from '../minigames/evade/place';
+import type { DogsWork } from './dogsWork';
 import type { Name } from '../minigames/minigame';
 import type { CrewName } from './ask';
 import type { Friend } from './friend';
@@ -49,7 +51,12 @@ export interface PlanRoute {
   length: number;
   /** The rooms passed through on the way, in order, without the first and the last. */
   through: string[];
+  /** How it is gone along, stretch by stretch (docs/WAYS.md), where any of it is not walked: from which of the path's places to which. Left out, all of it is walked. */
+  stretches?: Stretch[];
 }
+
+/** A stretch of a way: walked, or by one of the castle's passages. Each begins at the place where the one before it ends. */
+export interface Stretch { kind: WayKind; from: number; to: number; passage?: string }
 
 /** What a beat makes so for a later one, as the plan on the table and the narrator tell it (docs/HEIST.md, *Links*). */
 export interface PlanLink {
@@ -80,7 +87,13 @@ export interface Beat {
   /** A minigame on the way: it begins as the player comes into its room, which the way goes through or ends in. How hard it is, and the seed it is laid out from. */
   game?: { name: Name; round: GameRound; seed: number; room: string;
     /** For a scene past the guards, the whole of it, as it was found: it begins a little before its room. */
-    watch?: Watch };
+    watch?: Watch;
+    /** The place as it was found, for one that begins just so (`Minigame.beginLaid`). */
+    laid?: unknown;
+    /** One that is being tried: it can be left, and costs nothing but time (`games/game.ts`). */
+    isRough?: true;
+    /** For Dog's push on the castle's own cells, the work as it was laid (dogsPlace.ts). */
+    work?: DogsWork };
   /** A minigame that it begins with, before the way: the bat's flight in, as its first scene. Its end is where the way begins. */
   comesIn?: { name: Name; round: GameRound; seed: number };
   route: PlanRoute;
@@ -162,6 +175,20 @@ export interface WayOut {
   target: number;
 }
 
+/** A place where the ways of two of the crew cross (docs/CRITICAL_ROUTE.md): in which room, in which beats, and what it offers a minigame. */
+export interface PlanPlaceShared {
+  id: string;
+  /** A crossing, or the castle's own grand feature. */
+  is: PlaceKind;
+  room: string;
+  floor: number;
+  /** Who comes there, in the order they do, in which beat: it ends there, or its way goes through. */
+  by: { who: CrewMember; beat: number; endsThere: boolean }[];
+  offers: PlaceGiven['offers'];
+  /** Who looks down into it, from which room, whose door is on a gallery in this one, and the beat that ends in that room. */
+  overlooked?: { who: CrewMember; room: string; beat: number };
+}
+
 export interface Plan {
   /** The castle's seed: the same castle and seed always give the same plan. */
   seed: number;
@@ -174,6 +201,8 @@ export interface Plan {
   starts?: Start[];
   /** For the same: what hangs by the ways out at forks that words alone can't tell plainly. */
   signs?: Sign[];
+  /** For the same: where the ways of two of them cross, if it was asked for and the beats came out so. */
+  places?: PlanPlaceShared[];
   /** For the same: each one's way out after each round, for the offer to leave or go deeper. */
   waysOut?: WayOut[];
   /** The doors that links keep shut until they are opened (links.ts). */

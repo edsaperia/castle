@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { createMaterialLibrary, type MaterialLibrary } from '../src/materials/library';
-import { chandelier, createFlicker, floorCandelabrum, tableCandelabrum, wallTorch } from '../src/props/candles';
+import { chandelier, createFlicker, floorCandelabrum, lantern, tableCandelabrum, wallTorch } from '../src/props/candles';
 import { banner, lectern, painting, woodenDoor } from '../src/props/furnishings';
 import { projectUVs, propBounds } from '../src/props/parts';
 import { pointedWindow, roseWindow, traceriedWindow } from '../src/props/windows';
@@ -17,6 +17,7 @@ const CASES: readonly [string, (library: MaterialLibrary) => THREE.Object3D, Siz
   ['Floor candelabrum', (l) => floorCandelabrum(l, { height: 0.7, width: 0.3, candles: 7 }), { x: 0.3, y: 0.7 }],
   ['Table candelabrum', (l) => tableCandelabrum(l, { height: 0.3, width: 0.2 }), { x: 0.2, y: 0.3 }],
   ['Wall torch', (l) => wallTorch(l, { height: 0.5, projection: 0.2 }), { y: 0.5, z: 0.2 }],
+  ['Lantern', (l) => lantern(l, { height: 0.36, projection: 0.3, flame: 0.13 }), {}],
   ['Landscape painting', (l) => painting(l, { width: 0.9, height: 0.6, depth: 0.05 }), { x: 0.9, y: 0.6, z: 0.05 }],
   ['Portrait painting', (l) => painting(l, { subject: 'portrait', width: 0.5, height: 0.7, depth: 0.04 }), { x: 0.5, y: 0.7, z: 0.04 }],
   ['Banner', (l) => banner(l, { width: 0.6, height: 1.4 }), { x: 0.6, y: 1.4 }],
@@ -38,7 +39,7 @@ describe('props', () => {
 
   it('fit a storey of 2 units and an octagon wall of 1 unit, at the sizes they come in', () => {
     // Between the floor and the underside of the next, which is 0.1 thick, there is 1.9.
-    for (const make of [floorCandelabrum, tableCandelabrum, wallTorch, painting, banner, woodenDoor, lectern, pointedWindow, traceriedWindow, roseWindow]) {
+    for (const make of [floorCandelabrum, tableCandelabrum, wallTorch, lantern, painting, banner, woodenDoor, lectern, pointedWindow, traceriedWindow, roseWindow]) {
       const prop = make(library);
       const size = propBounds(prop).getSize(new THREE.Vector3());
       expect(size.y, `${prop.name}, height`).toBeLessThanOrEqual(1.9);
@@ -56,7 +57,7 @@ describe('props', () => {
   });
 
   it('that go on a wall have nothing behind it', () => {
-    for (const make of [wallTorch, painting, banner, woodenDoor]) expect(propBounds(make(library)).min.z).toBeGreaterThanOrEqual(-1e-6);
+    for (const make of [wallTorch, lantern, painting, banner, woodenDoor]) expect(propBounds(make(library)).min.z).toBeGreaterThanOrEqual(-1e-6);
   });
 
   it('have as many flames as candles asked for', () => {
@@ -65,6 +66,7 @@ describe('props', () => {
     expect(flames(floorCandelabrum(library, { candles: 7 }))).toBe(7);
     expect(flames(tableCandelabrum(library, { candles: 1 }))).toBe(1);
     expect(flames(wallTorch(library))).toBe(1);
+    expect(flames(lantern(library))).toBe(1);
   });
 
   it('flicker without growing past their size', () => {

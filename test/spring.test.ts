@@ -4,20 +4,25 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { CASTLES } from '../src/campaign/castles';
 import { bothLevels, buildLand, buildStone, planFor, type Outdoors, type Planned, type Stone } from '../src/castle/createCastle';
 import { openDungeon, withDungeonWays, type Dungeon } from '../src/castle/dungeon';
+import { NOTHING_ASKED } from '../src/minigames/frame';
+import { fitIn, fitting } from '../src/minigames/fit/onPage';
+import { propsOf } from '../src/castle/features';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { BARS_AHEAD, HUG_APART } from '../src/crew/storybook/together';
 import { metres } from '../src/scale';
 import { NAMES } from '../src/heist/crewNames';
 import { checkPlan } from '../src/heist/checkPlan';
-import { atTheBars, comingOut, letOut, REACH } from '../src/heist/friend';
+import { atTheBars, comingOut, isAtDoor, letOut, REACH } from '../src/heist/friend';
 import { planFromAnswer } from '../src/heist/fromAnswer';
-import { nameRooms } from '../src/heist/places';
+import { kindOf } from '../src/heist/beats';
+import { bearing, sideWords } from '../src/heist/guide';
+import { nameRooms, type NamedRoom } from '../src/heist/places';
 import { crewAfter, type Beat, type Plan } from '../src/heist/plan';
 import { crewDeeds, endingHeadline, endingWords, endOf, offerHeld, offerWords } from '../src/heist/rounds';
 import { everyGoal, goalOf } from '../src/heist/scenes/goals';
 import { progressOf } from '../src/heist/scenes/progress';
-import { shotOfTwo } from '../src/heist/scenes/shots';
+import { FACE, shotOfTwo } from '../src/heist/scenes/shots';
 import { FREED, timelineOf } from '../src/heist/scenes/timeline';
 import { doneWords } from '../src/heist/scenes/words';
 import { writeAsk } from '../src/heist/writeAsk';
@@ -25,6 +30,11 @@ import type { Level } from '../src/player/level';
 import { openMeshLevel } from '../src/player/meshLevel';
 import type { Point } from '../src/grid/grid';
 import { placePlayer, type Player } from '../src/player/movement';
+import { onRing } from '../src/minigames/snatch/lay';
+import { RING } from '../src/minigames/snatch/measures';
+import { snatching } from '../src/minigames/snatch/onPage';
+import { fitter, FITTERS, TICK } from './helpers/fitters';
+import { snatcher, SNATCHERS } from './helpers/snatchers';
 import { walkTo, type Waypoint } from './helpers/walkRoutes';
 
 const FIRST_THREE = CASTLES.slice(0, 3);
@@ -39,10 +49,12 @@ describe('the ask', () => {
     for (const { recipe } of FIRST_THREE) {
       const frees = recipe.frees!;
       for (let seed = 1; seed <= 40; seed++) {
-        const beats = writeAsk(recipe.pathsToTopRoom!, 2, seed, 'everyRound', frees).stops.filter(({ wayIn }) => !wayIn);
+        const beats = writeAsk(seed, recipe.pathsToTopRoom, 2, 'everyRound', frees).stops.filter(({ wayIn }) => !wayIn);
         const first = beats.filter(({ round }) => round === 1);
         expect(first.map(({ purpose }) => purpose).indexOf('dungeon'), `${seed}`).toBe(first.length - 1);
         expect(first.at(-1)).toMatchObject({ purpose: 'dungeon', rank: 'must' });
+        // Let out by one who has a way of their own with a cell, where there is one.
+        expect(first.at(-1)!.who === 'fox').toBe(recipe.pathsToTopRoom === 1);
         const second = beats.filter(({ round }) => round === 2);
         expect(second.map(({ playedBy }) => playedBy)).toEqual(second.map((_, i) => (i === 0 && second.length > 1 ? frees : undefined)));
       }
@@ -50,15 +62,14 @@ describe('the ask', () => {
   });
   it('is as it always was where nobody is to be sprung', () => {
     for (let seed = 1; seed <= 40; seed++) for (const crew of [1, 2, 3, 4]) {
-      const { stops } = writeAsk(crew, 3, seed);
+      const { stops } = writeAsk(seed, crew, 3);
       expect(stops.some(({ purpose, playedBy }) => purpose === 'dungeon' || playedBy)).toBe(false);
     }
   });
 });
 
-// Of each: the first seed, and those whose way to the jail was once shut: by an outside stair, and by goods in the jail's
-// own doorway. 240 seeds were tried when it was made, and all of them have their jail (docs/HEIST.md).
-describe.each([[0, 1], [0, 9], [1, 12], [1, 24], [2, 1], [2, 9], [2, 24]] as const)('campaign castle %i, seed %i', (which, seed) => {
+// 240 seeds were tried when it was made, 80 of each, and all of them could be won (docs/HEIST.md).
+describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as const)('campaign castle %i, seed %i', (which, seed) => {
   const { frees, recipe: wish } = FIRST_THREE[which];
   const recipe = settle(wish, seed);
   let planned: Planned;
@@ -93,6 +104,37 @@ describe.each([[0, 1], [0, 9], [1, 12], [1, 24], [2, 1], [2, 9], [2, 24]] as con
     expect(beat.words).toContain(NAMES[frees!]);
   });
 
+  it('has nothing standing in the ways into its jail and across it', () => {
+    const { storeys } = stone.dressed;
+    const jail = storeys.plan.rooms.find(({ id }) => id === beat.where.room)!;
+    const lanes = storeys.plan.openings.filter(({ floor }) => floor === jail.floor).flatMap(({ between, edge: [[ax, ay], [bx, by]] }) =>
+      between.filter((cell) => jail.cells.includes(cell)).map((cell) => [storeys.cells.get(cell)!.centre, [(ax + bx) / 2, (ay + by) / 2]] as const));
+    expect(lanes.length).toBeGreaterThan(0);
+    for (const { props: { models, pieces } } of propsOf(stone.dressed)) for (const { room, model, block, at: [x, y], facing } of pieces) {
+      // The cells' own bars are beyond the lanes, and what hangs on a wall is not on the floor.
+      if (room !== jail.id || !block || block.to - block.from < 0.1) continue;
+      const [ox, oy] = [Math.cos(facing), Math.sin(facing)];
+      for (const [[fx, fy], [tx, ty]] of lanes) for (let k = 0; k <= 10; k++) {
+        const [dx, dy] = [fx + ((tx - fx) * k) / 10 - x, fy + ((ty - fy) * k) / 10 - y];
+        const [out, along] = [dx * ox + dy * oy, Math.abs(-dx * oy + dy * ox)];
+        const away = Math.hypot(Math.max(0, block.from - out, out - block.to), Math.max(0, along - block.width / 2));
+        expect(away, `the ${models[model].kind.toLowerCase()}`).toBeGreaterThan(0.18);
+      }
+    }
+  });
+
+  it('has a way round each outside stair that stands in a court', () => {
+    const { plan: own, cells } = stone.dressed.storeys;
+    const all = buildNavGraph(stone.dressed.storeys);
+    for (const cell of own.walkways.filter(({ kind }) => kind === 'outsideStair').flatMap(({ sides }) => sides.map((side) => side.cell))) {
+      if (!all.cell.includes(cell)) continue;
+      const [x, y] = cells.get(cell)!.centre;
+      const round = all.x.flatMap((ox, id) => (all.kind[id] === 'round' && Math.hypot(ox - x, all.y[id] - y) < 1.4 ? [id] : []));
+      expect(round.length, cell).toBeGreaterThanOrEqual(3);
+      expect(round.some((id) => all.next[id].some((one) => all.kind[one] === 'way')), cell).toBe(true);
+    }
+  });
+
   it('is won by the player’s own movement: to the keys, then to the door, and not before', () => {
     dungeon.reset();
     const { friend, route } = beat;
@@ -103,18 +145,59 @@ describe.each([[0, 1], [0, 9], [1, 12], [1, 24], [2, 1], [2, 9], [2, 24]] as con
     let player = goes(placePlayer(graph.x[path[0]], graph.height[path[0]] + 0.05, -graph.y[path[0]], 0), path.map(at));
     const { door } = dungeon.cells[friend!.cell];
     // At the door with no keys, nothing happens.
-    player = goes(player, [spot(door, 0.4)]);
+    player = goes(player, wayOver(level, player, spot(door, 0.4).at));
     expect(letOut(dungeon, friend!, player, 5)).toBe(dungeon.keys.isTaken && door.share >= 1);
     dungeon.reset();
-    // Up to the keys, and back to the door, over whatever floor of the jail is open.
-    player = goes(player, wayOver(level, player, spot(dungeon.keys, 0.32).at));
-    expect(Math.hypot(player.x - dungeon.keys.x, player.z - dungeon.keys.z)).toBeLessThan(REACH.keys);
-    expect(letOut(dungeon, friend!, player, 0.02)).toBe(false);
-    expect(dungeon.keys.isTaken).toBe(true);
-    player = goes(player, wayOver(level, player, spot(door, 0.4).at));
-    let took = 0;
-    while (!letOut(dungeon, friend!, player, 0.05) && took < 5) took += 0.05;
-    expect(took).toBeLessThan(2);
+    if (friend!.by === 'lock') {
+      // Mouse needs no keys: at the door the lock begins, and filled, it swings that very door open.
+      expect(beat.who).toBe('mouse');
+      expect(isAtDoor(dungeon, friend!, player)).toBe(true);
+      const own = fitIn({ dressed: stone.dressed, dungeon, level }, friend!.game!.round, friend!.game!.seed, dungeon.cells[friend!.cell].room)!;
+      const picking = fitting(own.locked, own.puzzle, level);
+      expect(dungeon.cells.map(({ door: one }) => one.share)).toEqual(dungeon.cells.map(() => 0));
+      const picks = fitter(FITTERS.middling);
+      for (let t = 0; t < 200 && !picking.result; t += TICK) picking.tick(TICK, picking.run.homes < picking.run.pieces.length ? picks(picking.run) : NOTHING_ASKED);
+      expect(dungeon.cells.map(({ door: one }) => one.share)).toEqual(dungeon.cells.map((_, k) => (k === friend!.cell ? 1 : 0)));
+      expect(dungeon.keys.isTaken).toBe(false);
+      player = placePlayer(picking.ends.x, picking.ends.y + 0.02, picking.ends.z, picking.ends.yaw);
+      picking.dispose();
+      player = goes(player, wayOver(level, player, spot(door, 0.4).at));
+    } else if (friend!.by === 'snatch') {
+      // Bat takes them on the wing: from where he stands in the jail, twice down and once back up, and never through stone.
+      expect(beat.who).toBe('bat');
+      // His ring is in free air all round, and from each light the way on is straight at what he is after.
+      const own = friend!.ring!;
+      for (let k = 0; k < 24; k++) { const { x, y, z } = onRing(own, (k * Math.PI) / 12); expect(level.nearest(x, z, y - 0.1, y + 0.1, RING.airs[2] - 0.01), `the ring at ${k}`).toBeUndefined(); }
+      for (const { at: to, leaves } of [own.keys, own.lock]) {
+        const from = onRing(own, leaves);
+        const [dx, dz] = [to.x - from.x, to.z - from.z];
+        expect((-Math.sin(leaves) * dx + Math.cos(leaves) * dz) * own.way / Math.hypot(dx, dz)).toBeCloseTo(1, 6);
+      }
+      const flying = snatching(own, dungeon, NAMES[friend!.who]);
+      flying.joins!(player);
+      const presses = snatcher(SNATCHERS.middling, seed);
+      for (let t = 0; t < 120 && !flying.result; t += TICK) {
+        flying.tick(TICK, presses(flying.run));
+        const { at, part } = flying.run;
+        if (part !== 'up' && part !== 'lands' && part !== 'waits') expect(level.nearest(at.x, at.z, at.y - 0.05, at.y + 0.05, metres(0.16)), `${part} at ${at.x.toFixed(2)}, ${at.z.toFixed(2)}`).toBeUndefined();
+      }
+      expect(dungeon.keys.isTaken).toBe(true);
+      expect(dungeon.cells.map(({ door: one }) => one.share)).toEqual(dungeon.cells.map((_, k) => (k === friend!.cell ? 1 : 0)));
+      player = placePlayer(flying.ends.x, flying.ends.y + 0.02, flying.ends.z, flying.ends.yaw);
+      flying.dispose();
+      expect(door.share).toBe(1);
+      player = goes(player, wayOver(level, player, spot(door, 0.4).at));
+    } else {
+      // Up to the keys, and back to the door, over whatever floor of the jail is open.
+      player = goes(player, wayOver(level, player, spot(dungeon.keys, 0.32).at));
+      expect(Math.hypot(player.x - dungeon.keys.x, player.z - dungeon.keys.z)).toBeLessThan(REACH.keys);
+      expect(letOut(dungeon, friend!, player, 0.02)).toBe(false);
+      expect(dungeon.keys.isTaken).toBe(true);
+      player = goes(player, wayOver(level, player, spot(door, 0.4).at));
+      let took = 0;
+      while (!letOut(dungeon, friend!, player, 0.05) && took < 5) took += 0.05;
+      expect(took).toBeLessThan(2);
+    }
 
     // And whoever is let out can walk from behind the bars to where they go on from, and back out of the jail.
     const { from, to, stands } = comingOut(dungeon, friend!, level);
@@ -123,7 +206,8 @@ describe.each([[0, 1], [0, 9], [1, 12], [1, 24], [2, 1], [2, 9], [2, 24]] as con
     expect(Math.hypot(from.x - door.x, from.z - door.z)).toBeCloseTo(metres(BARS_AHEAD), 6);
     expect(Math.hypot(to.x - stands.x, to.z - stands.z)).toBeCloseTo(metres(HUG_APART), 6);
     const flat = ({ x, z }: { x: number; z: number }): Waypoint => ({ at: [x, -z], height: NaN, name: 'out' });
-    expect(() => goes(placePlayer(from.x, from.y + 0.05, from.z, from.yaw), [flat(to), flat(stands), at(friend!.node), ...[...path].reverse().map(at)])).not.toThrow();
+    const out = goes(placePlayer(from.x, from.y + 0.05, from.z, from.yaw), [flat(to), flat(stands)]);
+    expect(() => goes(goes(out, wayOver(level, out, at(friend!.node).at)), [...path].reverse().map(at))).not.toThrow();
   });
 
   it('is seen, both of them at once, by a camera with stone behind it and not before it', () => {
@@ -132,8 +216,8 @@ describe.each([[0, 1], [0, 9], [1, 12], [1, 24], [2, 1], [2, 9], [2, 24]] as con
     const shot = shotOfTwo(level, { who: beat.who, at: stands, facing: stands.yaw }, { who: beat.friend!.who, at: to, facing: to.yaw }, side);
     for (const share of [0, 0.5, 1]) {
       const { x, y, z } = shot(share);
-      for (const one of [to, stands]) {
-        const [dx, dy, dz] = [one.x - x, one.y + 0.42 - y, one.z - z];
+      for (const one of [{ ...to, high: FACE[beat.friend!.who] }, { ...stands, high: FACE[beat.who] }]) {
+        const [dx, dy, dz] = [one.x - x, one.y + one.high - y, one.z - z];
         const far = Math.hypot(dx, dy, dz);
         expect(far).toBeGreaterThan(0.4);
         expect(level.cast!(x, y, z, dx / far, dy / far, dz / far, far - 0.06)?.distance).toBeUndefined();
@@ -201,6 +285,13 @@ function wayOver(level: Level, { x, y, z }: Player, [toX, toY]: Point): Waypoint
 }
 
 describe('the words of it', () => {
+  it('say which door the keys are for, as the player stands', () => {
+    const friend = { who: 'bat', cell: 1, by: 'keys', node: 0 } as const;
+    const act = (door?: string) => kindOf('spring').act({} as NamedRoom, undefined, friend, door);
+    expect(act()).toBe('find the keys, and let Bat out');
+    expect(act(sideWords(bearing({ x: 0, y: 0 }, 0, { x: -3, y: 0 })))).toBe('you have the keys. Now Bat’s door, on your left');
+    expect(act(sideWords(bearing({ x: 0, y: 0 }, 0, { x: 0, y: -3 })))).toBe('you have the keys. Now Bat’s door, behind you');
+  });
   const beats = [{ kind: 'walk', who: 'fox', round: 1, where: { room: 'a' } }, { kind: 'spring', who: 'fox', round: 1, where: { room: 'jail' }, friend: { who: 'mouse', cell: 0, by: 'keys', node: 1 } }, { kind: 'pick up', who: 'mouse', round: 2, where: { room: 'b' }, item: { kind: 'Crown' } }] as unknown as Beat[];
   const plan = { crew: ['fox'], friend: 'mouse', beats } as unknown as Plan;
   it('begin with the friend, at the offer and at the end', () => {
@@ -208,7 +299,6 @@ describe('the words of it', () => {
     expect(offerWords(['Silver ewer'], [], 40, 'bat')).toBe('Leave now with Bat, and the silver ewer, worth 10, or go deeper. 40 s in hand.');
     expect([offerHeld([], 'dachshund'), offerHeld(['Silver ewer'], 'dachshund')]).toEqual(['Dog', 'Dog, and the silver ewer, worth 10']);
     expect(endingHeadline([], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, with Mouse.');
-    expect(endingHeadline([], true, 2, 2, 'mouse')).toBe('Blown in round 2, but Mouse is out.');
     expect(endingWords(['Silver ewer'], ['Crown'], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, away with Mouse, and the silver ewer, worth 10. Left further in: the crown.');
   });
   it('say what each did, and who is still in the dungeon', () => {

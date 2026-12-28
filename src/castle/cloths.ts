@@ -12,6 +12,8 @@ import { chanceOf } from './chance';
 import type { DressedCastle } from './dressCastle';
 import { away, strip } from './footprint';
 import { FLOOR, HALF_WALL, PIER, wayThrough } from './measures';
+import { LANTERN } from './lamps';
+import { isUnderChains } from './machines/wheelPlace';
 import type { Place } from './meshData';
 import { FINIAL_TOP, PINNACLE, SPIRE_PROFILE, spireShape, type SpireShape } from './roofs';
 import { isBuilt, isIndoors, isRoom, type PlanCell, type Side, type Storeys } from './storeys';
@@ -357,12 +359,12 @@ function facesOf({ onWalls, storeys, roofs, windows, lamps }: Hangable): Face[] 
     const { face, start, end } = faceOf({ from, to });
     face.taken.push({ from: start - SPARE, to: end + SPARE, low: low - SPARE, high: high + SPARE });
   }
-  for (const { room, at: [x, y, z] } of lamps) {
+  for (const { kind, room, at: [x, y, z] } of lamps) {
     if (room !== null) continue;
     for (const { along, out, off, taken } of faces.values()) {
       const away = dot([x, y], out) - off;
-      // Room for the torch, and well over its flame.
-      if (away > 0 && away < 0.4) taken.push({ from: dot([x, y], along) - 0.25, to: dot([x, y], along) + 0.25, low: z - 0.3, high: z + 1 });
+      // Room for the torch, and well over its flame. A lantern has a roof.
+      if (away > 0 && away < 0.4) taken.push({ from: dot([x, y], along) - 0.25, to: dot([x, y], along) + 0.25, low: z - 0.3, high: kind === 'Lantern' ? z + LANTERN.high + SPARE : z + 1 });
     }
   }
   return [...faces.values()].filter(({ walls }) => walls.length > 0);
@@ -501,6 +503,8 @@ function hangOutside(dressed: Hangable, chance: Chance): HungCloth[] {
 function hangOverhead({ plan, storeys, lamps, wideCeilings }: Hangable, chance: Chance): HungCloth[] {
   return plan.rooms.flatMap((room) => {
     if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell' || room.cells.length < 2) return [];
+    // Up a bell tower one looks at its bells.
+    if (room.rises) return [];
     const own = lamps.filter((lamp) => lamp.room === room.id && lamp.kind === 'Chandelier');
     // All the banners of a room face one way: along one of the lines its cells run in.
     const facing = chance(`overhead way ${room.id}`) < 0.5 ? Math.PI / 4 : -Math.PI / 4;
@@ -509,6 +513,7 @@ function hangOverhead({ plan, storeys, lamps, wideCeilings }: Hangable, chance: 
       const { cell, centre } = storeys.cells.get(id)!;
       const top = storeys.topFloorOf(room, id);
       if (top === room.floor || cell.shape === 'joining' || cell.shape === 'diamond' || id === plan.crown.cell || hung.length >= MOST_OVERHEAD) continue;
+      if (isUnderChains(storeys, room.id, id)) continue;
       if (own.some(({ at }) => Math.hypot(at[0] - centre[0], at[1] - centre[1]) < 1.2)) continue;
       if (plan.walkways.some(({ over, sides }) => over === room.id && sides.some((side) => side.cell === id))) continue;
       if (hung.some(({ at }) => Math.hypot(at[0] - centre[0], at[1] - centre[1]) < BANNERS_APART)) continue;

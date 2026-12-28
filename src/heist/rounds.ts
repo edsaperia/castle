@@ -8,10 +8,11 @@ import type { ThingKind } from '../play/carry';
 import type { CrewName } from './ask';
 import { CROWNED, NAMES } from './crewNames';
 import { thingName } from './beats/pickUp';
-import { linesAlong, type Guide } from './guide';
+import { linesAlong, sideWords, type Guide } from './guide';
 import { LOOT } from './loot';
 import { HEIST } from './measures';
 import { routeTo } from './route';
+import { WHY_NOT } from './scenes/wentWrong';
 import { crewAfter, type Beat, type Plan, type WayOut } from './plan';
 
 
@@ -69,20 +70,30 @@ export const offerHeld = (held: readonly ThingKind[], friend?: CrewName): string
 export const offerNext = (next: readonly ThingKind[]): string => (next.length ? `${capital(listed(next))}, worth ${worth(next)} more` : 'What is further in');
 
 /** Where the player is on one of an offer's two ways, by its guide, and whether they are at the very end of it. */
-export interface OnWay { readonly at: number; readonly segments: readonly unknown[]; readonly still: number; readonly isAtEnd: boolean }
-/** Standing so long at the place that the way deeper leads to, in seconds, is going deeper. */
+export interface OnWay { readonly at: number; readonly segments: readonly unknown[]; readonly still: number; readonly isAtEnd: boolean; /** Out of the castle altogether, by whatever door. */ readonly isOutside?: boolean }
+/** Standing so long at the end of one of the two ways, in seconds, is taking it. */
 const SETTLED = 0.5;
 
 /**
  * Which of an offer's two ways is taken, if either is yet: by the first room that is on one of them and not the other. Where
- * all of one is the beginning of the other there is no such room. Then it is by its end: going up to the way out itself is
- * leaving; and stopping at the place further in is going deeper, for whoever is on their way out only passes it.
+ * all of one is the beginning of the other there is no such room. Then it is by stopping at its end, for whoever is on the
+ * other way only passes it: the way deeper can go by the very window that is the way out. And whoever stands on the grass has left.
  */
 export function offerTaken(out: OnWay, deeper: OnWay): 'out' | 'deeper' | undefined {
-  if ((out.at > 0 && deeper.at === 0) || (out.at === out.segments.length - 1 && out.isAtEnd)) return 'out';
-  if ((deeper.at > 0 && out.at === 0) || (deeper.at > 0 && deeper.at === deeper.segments.length - 1 && deeper.isAtEnd && deeper.still >= SETTLED)) return 'deeper';
+  const isSettled = ({ at, segments, isAtEnd, still }: OnWay) => at === segments.length - 1 && isAtEnd && still >= SETTLED;
+  if (out.isOutside || (out.at > 0 && deeper.at === 0) || isSettled(out)) return 'out';
+  if ((deeper.at > 0 && out.at === 0) || (deeper.at > 0 && isSettled(deeper))) return 'deeper';
   return undefined;
 }
+
+/** What to do in the room that the way out is in, where `side` is how it lies from the player: "the gate is on your left; stop there, and away". */
+export function outAct(outBy: string, side: string, isAtEnd: boolean): string {
+  const what = { 'by the gate': 'the gate is', 'over the wall': 'your way over the wall is' }[outBy] ?? 'the way you came is';
+  return isAtEnd ? 'stop here, and away' : `${what} ${side}; stop there, and away`;
+}
+
+/** Each of those there is, for whoever records them. */
+export const everyOutAct = (): string[] => ['by the gate', 'over the wall', 'the way you came'].flatMap((outBy) => [0, 1, -1, Math.PI].flatMap((turn) => [true, false].map((isAtEnd) => outAct(outBy, sideWords(turn), isAtEnd))));
 
 /**
  * The way to each, from the guide's two lines. When both begin through the same door, that door is said once: "Just here on
@@ -137,18 +148,18 @@ function roomBefore(graph: NavGraph, path: readonly number[]): string | undefine
 
 /** The end in a few words, for the head of home, where what was carried out is listed: "Out after round 1 of 3." */
 export function endingHeadline(out: readonly ThingKind[], isBlown: boolean, roundsDone: number, rounds: number, friend?: CrewName): string {
-  if (friend && isBlown) return `Blown in round ${roundsDone}, but ${NAMES[friend]} is out.`;
+  if (isBlown) return WHY_NOT;
   if (friend && roundsDone < rounds) return `Out after round ${roundsDone} of ${rounds}, with ${NAMES[friend]}.`;
-  if (isBlown) return out.length ? `Blown in round ${roundsDone}, but not empty-handed.` : `Blown in round ${roundsDone}, and away with nothing.`;
   if (roundsDone >= rounds) return CROWNED;
   return out.length ? `Out after round ${roundsDone} of ${rounds}.` : `Out after round ${roundsDone} of ${rounds}, with nothing.`;
 }
 
 /** What was got away with, and what was left: for the end of a heist. */
 export function endingWords(out: readonly ThingKind[], left: readonly ThingKind[], isBlown: boolean, roundsDone: number, rounds: number, friend?: CrewName): string {
+  if (isBlown) return WHY_NOT;
   const things = out.length ? `${listed(out)}, worth ${worth(out)}` : '';
   const away = `away with ${friend ? `${NAMES[friend]}${things && `, and ${things}`}` : things || 'nothing'}`;
-  const how = isBlown ? `Blown in round ${roundsDone}, but ${away}` : roundsDone >= rounds ? `${CROWNED} ${away[0].toUpperCase()}${away.slice(1)}` : `Out after round ${roundsDone} of ${rounds}, ${away}`;
+  const how = roundsDone >= rounds ? `${CROWNED} ${away[0].toUpperCase()}${away.slice(1)}` : `Out after round ${roundsDone} of ${rounds}, ${away}`;
   const behind = left.length ? ` Left further in: ${listed(left)}.` : '';
   return `${how}.${behind}`;
 }

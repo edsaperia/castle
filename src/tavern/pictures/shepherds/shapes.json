@@ -14,9 +14,9 @@
  "step": 0.00025,
  "parts": {
   "room": {
-   "corners": 6201,
+   "corners": 5462,
    "size": 3,
-   "triangles": 12036
+   "triangles": 10360
   },
   "front": {
    "corners": 2532,
@@ -40,7 +40,7 @@
    "most": {
     "candle": 0.4807,
     "fire": 1.15,
-    "moon": 0.7587
+    "moon": 0.7586
    }
   },
   "front": {
@@ -52,7 +52,7 @@
    ],
    "most": {
     "candle": 1.15,
-    "fire": 0.8319,
+    "fire": 0.8323,
     "moon": 0.1493
    }
   }

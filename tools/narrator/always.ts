@@ -3,9 +3,10 @@ import { EVERY_WORD } from '../../src/heist/places';
 import { everyGoal } from '../../src/heist/scenes/goals';
 import { everyLastLine } from '../../src/heist/scenes/words';
 import { CASTLES } from '../../src/campaign/castles';
-import { beginning, GROANS } from '../../src/heist/spoken';
-import { INTRO as FIT } from '../../src/minigames/fit/words';
-import { INTRO as GLIDE } from '../../src/minigames/glide/words';
+import { beginning } from '../../src/heist/spoken';
+import { everyTask } from '../../src/minigames/bonk/words';
+import { everyOutAct } from '../../src/heist/rounds';
+import { everyIntro } from './intros';
 import { LOOT } from '../../src/heist/loot';
 
 const THINGS = Object.values(LOOT).map(({ name }) => name);
@@ -33,11 +34,11 @@ export const ALWAYS: readonly string[] = [
   // Home, and the campaign's castles.
   ...[2, 3].flatMap((rounds) => Array.from({ length: rounds - 1 }, (_, i) => `Out after round ${i + 1} of ${rounds}.`)), ...[1, 2, 3].map((round) => `Blown in round ${round}, but not empty-handed.`), 'And away with nothing. With nothing.',
   ...CASTLES.map(({ name }) => `${name} is won.`), 'Is not won.',
- 'Then: out by the gate; or deeper.', 'Out over the wall: the way you came.', 'Out the way you came.', 'Deeper.',
+ ...everyOutAct().map((act) => `The gate hall: ${act}.`), 'Then: out by the gate; or deeper.', 'Out over the wall: the way you came.', 'Out the way you came.', 'Deeper.',
   // Springing a friend (`beats/`), and home with them.
   ...NAMES.flatMap((name) => [`Find the keys, and let ${name} out.`, `You have the keys. Now ${name}’s door.`, `Out after round 1 of 3, with ${name}.`, `Blown in round 1, but ${name} is out.`]), 'Look for the barred cells.',
-  // As a minigame begins, and when somebody is caught.
-  beginning(undefined), FIT, GLIDE, 'Too much light in here. Out with the crossbow.', 'This lot needs shifting. Over to you, Dog.', GROANS,
+  // As a minigame begins.
+  beginning(undefined), ...everyTask(), ...everyIntro(),
   'Thirty seconds.', 'Ten seconds. Quickly, now.',
   // Of the briefing, and home: what is said depends on how hard it is, and on how it went.
   '60 seconds in hand to begin with, and more as each of us sets out. If the time runs out, the plan is blown.', '30 seconds in hand to begin with, 20 seconds in hand to begin with, and so on.', 'The time ran out.', 'As planned.',

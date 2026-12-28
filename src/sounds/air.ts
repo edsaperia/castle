@@ -73,13 +73,13 @@ function talker(out: Float32Array, pitch: number, size: number, rate: number, rn
   }
 }
 
-/** A few people talking across a room: several voices at once, softened by the distance. */
+/** A few people talking in the next room: several voices at once, dulled by the wall between, for the crew's own room is empty. */
 export function voices(seconds: number, rate: number, seed: number): Float32Array {
   const rng = createRng(seed);
   return goesRound(seconds, rate, (length) => {
     const out = new Float32Array(length);
     for (const pitch of [98, 112, 121, 134, 188, 205]) talker(out, pitch * (1 + 0.05 * noise(rng)), 0.7 + 0.6 * rng(), rate, rng);
-    const far = chain(lowPass(rate, 1000), lowPass(rate, 1500), highPass(rate, 130));
+    const far = chain(lowPass(rate, 800), lowPass(rate, 1200), highPass(rate, 130));
     return out.map(far);
   });
 }
@@ -92,6 +92,23 @@ export function puff(rate: number, seed: number): Float32Array {
   for (let k = 0; k < out.length; k++) {
     const t = k / rate;
     out[k] = (air(noise(rng)) + 0.4 * lips(noise(rng))) * Math.min(1, t / 0.04) * Math.exp(-Math.max(0, t - 0.09) / 0.07);
+  }
+  return endSoftly(out, rate);
+}
+
+/** Somebody clears a small throat, twice: the breath bursts out, with a little voice in it, through an open mouth. */
+export function cough(rate: number, seed: number): Float32Array {
+  const rng = createRng(seed);
+  const [chest, mouth, air] = [bandPass(rate, 620, 1.6), bandPass(rate, 1350, 2.2), bandPass(rate, 3000, 0.8)];
+  const out = new Float32Array(Math.round(0.95 * rate));
+  let phase = 0;
+  for (let k = 0; k < out.length; k++) {
+    const t = k / rate;
+    let much = 0;
+    for (const [at, loud] of [[0.02, 1], [0.36, 0.7]]) if (t > at) much += loud * Math.min(1, (t - at) / 0.012) * Math.exp(-(t - at) / 0.075);
+    phase += (210 - 60 * ((t * 2.9) % 1)) / rate;
+    const breath = noise(rng) * (0.75 + 0.25 * Math.sin(2 * Math.PI * phase)) + 0.5 * Math.sin(2 * Math.PI * phase);
+    out[k] = much * (chest(breath) + 0.8 * mouth(breath) + 0.3 * air(breath));
   }
   return endSoftly(out, rate);
 }

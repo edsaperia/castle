@@ -53,7 +53,7 @@
 /* A film has nothing over it. */
 body.in-change #cog,
 body.in-change #help,
-body.in-change #heist,
+body.in-change:not(.change-opens) #heist,
 body.in-change #heist-countdown,
 body.in-change #jump,
 body.in-change #crouch,
@@ -65,17 +65,119 @@ body.in-change #look-hint {
 #heist-skip {
   position: fixed;
   z-index: 3;
-  right: calc(16px + var(--safe-right));
+  /* Not where the cog comes back as the change ends: a thumb would open it. */
+  left: calc(16px + var(--safe-left));
   top: calc(14px + var(--safe-top));
   margin: 0;
   color: #fffdf8;
   font: 14px Georgia, serif;
-  text-shadow: 0 0 4px #000;
-  opacity: 0.6;
+  /* It has to be read over a cream tablecloth too. */
+  text-shadow: 0 0 2px #000, 0 0 5px #000, 0 0 10px #000;
+  opacity: 0.8;
   pointer-events: none;
 }
 
 /* The finished plan stays until the tavern is there under it (src/tavern/menu.css). */
 body.heist-ended #heist-plan {
   z-index: 3;
+}
+
+/* The offer between rounds, answered on the plan (offerButtons.ts): its two ways are drawn and named above, and these are
+   under the thumbs, in place of the narrator's words, which say the same. */
+#heist-plan .offer-answers {
+  position: absolute;
+  z-index: 1;
+  right: calc(14px + var(--safe-right));
+  bottom: calc(10px + var(--safe-bottom));
+  left: calc(14px + var(--safe-left));
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#heist-plan .offer-answers[hidden] {
+  display: none;
+}
+
+#heist-plan .offer-answer {
+  box-sizing: border-box;
+  width: min(320px, 0.36 * var(--drawn-wide));
+  min-height: 56px;
+  margin: 0;
+  padding: 7px 14px 8px;
+  border: 2px solid;
+  border-radius: 10px;
+  background: rgb(16 35 63 / 94%);
+  color: #f4e6c8;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 45%);
+  font: 14px/1.25 Georgia, 'Times New Roman', serif;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+#heist-plan .offer-answer span {
+  display: block;
+}
+
+#heist-plan .offer-answer .offer-title {
+  color: #ffd98a;
+  font-size: 21px;
+  font-style: italic;
+  font-weight: 600;
+}
+
+#heist-plan .offer-answer .offer-risk {
+  margin-top: 2px;
+  color: #ffc9b8;
+  font-size: 13px;
+}
+
+#heist-plan .offer-answer:focus-visible,
+#heist-plan .offer-answer:active {
+  outline: 3px solid #ffd98a;
+  outline-offset: 2px;
+}
+
+#heist-plan .offer-time {
+  margin: 0;
+  padding-bottom: 6px;
+  color: #f4e6c8;
+  font: 15px/1.25 Georgia, 'Times New Roman', serif;
+  text-align: center;
+  text-shadow: 0 0 2px #000, 0 0 6px #000, 0 0 10px #000;
+}
+
+#heist-plan .offer-time span {
+  display: block;
+}
+
+#heist-plan .offer-time .offer-stands {
+  font-size: 13px;
+  font-style: italic;
+}
+
+body.offer-asked #heist-says {
+  visibility: hidden;
+}
+
+/* The first of the way is told as the picture opens, where the words to skip were. */
+body.change-opens #heist-skip {
+  display: none;
+}
+
+/* The end of a plan that is blown: the picture stops, and goes the colour of something remembered. */
+body.heist-stopped #view {
+  filter: brightness(1.55) sepia(0.5) saturate(0.8);
+}
+
+body.heist-stopped::after {
+  content: '';
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  box-shadow: inset 0 0 calc(var(--drawn-high) * 0.22) rgb(20 10 4 / 60%);
+  pointer-events: none;
 }

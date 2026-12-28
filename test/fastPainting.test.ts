@@ -54,7 +54,7 @@ describe('fast painting', () => {
 
 describe('work shared out between threads', () => {
   it('paints every material of the castle once', () => {
-    expect(MATERIAL_SHARES.flat().sort()).toEqual(['Ashlar wall', 'Box hedge', 'Carved stone', 'Chequered tile floor', 'Flagstone floor', 'Gilding', 'Gravel', 'Meadow grass', 'Plank floor', 'Roof slates', 'Rough timber', 'Tapestry', 'Wrought iron']);
+    expect(MATERIAL_SHARES.flat().sort()).toEqual(['Ashlar wall', 'Box hedge', 'Carved stone', 'Chequered tile floor', 'Copper', 'Flagstone floor', 'Gilding', 'Gravel', 'Meadow grass', 'Plank floor', 'Roof slates', 'Rough timber', 'Tapestry', 'Wrought iron']);
     // The first crew of furnishers is not lent its pictures.
     for (const name of FOR_FURNISHINGS) expect(MATERIAL_SHARES[0]).toContain(name);
   });
@@ -110,7 +110,7 @@ describe('work shared out between threads', () => {
 
   it('makes the same pieces with pictures that are lent as with its own', () => {
     const models: Model[] = [{ kind: 'Trestle table', width: 0.4, length: 0.6, version: 0 }, { kind: 'High-backed chair', width: 0.3, length: 0.3, version: 0 }];
-    const pictures = TASKS.materials(FOR_FURNISHINGS);
+    const pictures = TASKS.materials({ names: FOR_FURNISHINGS });
     expect([...pictures.keys()]).toEqual([...FOR_FURNISHINGS]);
     TASKS.lend(structuredClone(pictures));
     expect(TASKS.furnishings(models)).toEqual(createModelMaker(createMaterialLibrary(1))(models));

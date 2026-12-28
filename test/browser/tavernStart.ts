@@ -260,6 +260,9 @@ for (const name of ['I ', 'Mouse', 'Bat', 'Dog']) assert.ok(waysOut.some((words)
 await page.waitForSelector('.tavern-outcome', limit);
 assert.match((await page.textContent('.tavern-outcome h2'))!, /^We have the crown\. \d+:\d\d to spare\.$/);
 assert.equal(await page.locator('.tavern-outcome ol li').count(), beats);
+// Fox says how it went, and then one of them has a word of their own (src/narrator/crew.ts).
+await page.waitForFunction(() => /^“.+” says (Fox|Mouse|Bat|Dog)\.$/.test((window as any).castleChecks.narrator.voice.last), null, { timeout: 40_000 });
+step(`home: ${await page.evaluate(() => (window as any).castleChecks.narrator.voice.last)}`);
 // What was carried out, each with its worth, and in all; a line for what each of the crew did, and one that nothing was knocked over.
 assert.match((await page.textContent('.tavern-haul'))!, /Crown200.*In all\d+$/);
 assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length + 1);
@@ -296,15 +299,17 @@ while (await page.evaluate(() => (window as any).castleChecks.heist.clock.state)
 await skipChange(page);
 await until('home');
 await page.waitForSelector('.tavern-outcome', limit);
-// Blown, they scramble out; with nothing carried out, the table is bare, and that is said.
-assert.match((await page.textContent('.tavern-outcome h2'))!, /^Blown in round 1, and away with nothing\. The time ran out\.$/);
-assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length + 1);
+// Blown, it was never tried: nothing is added up, but where the time ran out is said.
+assert.equal(await page.textContent('.tavern-outcome h2'), 'So. Instead…');
+assert.match((await page.textContent('.tavern-deeds p'))!, /^That one ran out of time /);
+assert.equal(await page.locator('.tavern-outcome li').count(), 0);
+assert.equal(await page.textContent('.tavern-choices small'), 'Play another castle');
 await page.waitForTimeout(pictures ? 4000 : 500);
 await picture('home-blown');
-await page.tap('.tavern-outcome button:has-text("Plan another")');
+await page.tap('.tavern-outcome button:has-text("What did we do instead?")');
 await until('table');
 await page.waitForFunction((seed: string) => { const now = document.querySelector('.by-plan .tavern-now')?.textContent; return now && /^Seed \d+$/.test(now) && now !== `Seed ${seed}`; }, seed, limit);
-step('blown, the table is bare; *Plan another* draws another castle on it');
+step('blown, they are still at the table, with a new sheet; *What did we do instead?* draws another castle on it');
 assert.deepEqual(errors, []);
 await browser.close();
 await new Promise((done) => server.httpServer.close(done));

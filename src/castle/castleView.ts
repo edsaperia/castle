@@ -16,6 +16,7 @@ import type { Extent } from './extents';
 import type { FeatureView } from './feature';
 import { FEATURES, lightsOf, propsOf } from './features';
 import { createFurnishingsView, type FurnishingsView, type ModelStore } from './furnishingsView';
+import type { HeldLight } from './carriedLight';
 import type { CastleMaterials } from './castleMaterials';
 import type { CastleShape } from './createCastle';
 import { turnSky } from './ground';
@@ -85,6 +86,8 @@ export interface CastleView {
   addFigure(object: THREE.Object3D, material: THREE.MeshLambertMaterial): void;
   /** Makes the next `draw` draw, even if nothing has changed: for a picture that must be copied as it is drawn. */
   redrawNext(): void;
+  /** Which light the player carries, from the next picture on. */
+  hold(light: HeldLight): void;
   readonly effort: Effort;
 }
 
@@ -230,12 +233,20 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   new ResizeObserver(resize).observe(canvas);
 
   let sight: Sight | undefined;
+  /** What any of several places sees. */
+  const sightOfAll = (all: readonly Sight[]): Sight => ({
+    rooms: new Set(all.flatMap(({ rooms }) => [...rooms])),
+    outside: all.some(({ outside }) => outside),
+    waysOut: all.some(({ waysOut }) => waysOut === null) ? null : all.flatMap(({ waysOut }) => waysOut ?? []),
+    seesInRoom: (...asked) => all.some((one) => one.seesInRoom(...asked)),
+  });
 
   /** What the camera sees and a little more, for the turn the player may make before it is worked out again. */
   const wide = new THREE.PerspectiveCamera();
   const inFront = new THREE.Frustum();
   const lookedAlong = { yaw: 0, pitch: 0 };
   let lookedFromInside: View['sightFrom'];
+  let lookedFromToo: View['alsoFrom'];
 
   /** Shows what is in sight and in front of the player: stone, land, pieces and lamps. */
   function showParts({ rooms: groups, sheets, stone, land, sightlines, features, props }: Shown, view: View, half: number) {
@@ -377,7 +388,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       materials.light.setSky(seen);
       // A room seen from too far off to look into: a little of the sky, and a little candlelight.
       darkMaterial.color.setHex(seen.ambient.sky).multiplyScalar(seen.ambient.strength * 0.03).add(CANDLELIT);
-      materials.light.setLamps(lightsOf(dressed), dressed.roomNumbers);
+      materials.light.setLamps(lightsOf(dressed), dressed.roomNumbers, castle.snuffed, new Set(dressed.candlelit.map(({ room }) => room)));
       scene.add(object);
       light.direct.updateMatrixWorld();
       // Everything casts its shadow, in sight or not, so this once it is all there. The dark sheets are not things.
@@ -391,10 +402,10 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       changed = true;
     },
 
-    async furnish({ dressed }, store) {
+    async furnish({ dressed, snuffed }, store) {
       const into = shown;
       if (!into) return;
-      const props = propsOf(dressed).map(({ name, props: own }) => createFurnishingsView(own, dressed.propLight[name], dressed.roomNumbers, store));
+      const props = propsOf(dressed).map(({ name, props: own }) => createFurnishingsView(own, dressed.propLight[name], dressed.roomNumbers, store, snuffed));
       const all = groupOf(props.map(({ object }) => object));
       all.traverse((one) => { one.matrixAutoUpdate = one.matrixWorldAutoUpdate = false; });
       coverWithLid(all);
@@ -416,6 +427,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
     },
 
     redrawNext() { changed = true; },
+    hold(light) { materials.light.hold(light); },
     draw(view, seconds, carrier = view, aimed = 1) {
       const zoom = aimed * (view.zoom ?? 1);
       const fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2)) / Math.max(1, zoom)));
@@ -444,14 +456,18 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const place = [view.x, view.y, view.z].map((value) => value.toFixed(1)).join(' ');
       const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2)) * camera.aspect);
       const turned = Math.max(Math.abs(Math.atan2(Math.sin(view.yaw - lookedAlong.yaw), Math.cos(view.yaw - lookedAlong.yaw))), Math.abs(view.pitch - lookedAlong.pitch));
-      const isOld = stoodAt === '' || isResized || view.sightFrom !== lookedFromInside || turned > TURN_AGAIN / 2 || Math.hypot(view.x - lookedFrom.x, view.y - lookedFrom.y, view.z - lookedFrom.z) > LOOK_AGAIN;
+      const isOld = stoodAt === '' || isResized || view.sightFrom !== lookedFromInside || view.alsoFrom !== lookedFromToo || turned > TURN_AGAIN / 2 || Math.hypot(view.x - lookedFrom.x, view.y - lookedFrom.y, view.z - lookedFrom.z) > LOOK_AGAIN;
       if (isOld) {
         lookedFrom.set(view.x, view.y, view.z);
         Object.assign(lookedAlong, { yaw: view.yaw, pitch: view.pitch });
         // Not all round, for that would take three times as long; but all round from inside a room whose lid is off.
         const { sightFrom: from } = view;
         lookedFromInside = from;
+        lookedFromToo = view.alsoFrom;
         sight = from ? shown.sightlines.from(from.x, -from.z, from.y - EYE_HEIGHT, from.y) : shown.sightlines.from(view.x, -view.z, view.y - EYE_HEIGHT, view.y, facingOf(view, half + TURN_AGAIN));
+        // From several rooms at once, what any of them sees.
+        const { sightlines } = shown;
+        if (from && view.alsoFrom?.length) sight = sightOfAll([sight, ...view.alsoFrom.map((one) => sightlines.from(one.x, -one.z, one.y - EYE_HEIGHT, one.y))]);
       }
       // A step of a hand's breadth is worth choosing again how finely to draw what is near.
       if (place !== stoodAt) {

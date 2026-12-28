@@ -15,8 +15,8 @@ export interface Round { readonly about: Spot; readonly round: number; readonly 
 /** A shot: where the camera is at a share of its time, from 0 to 1. */
 export type Shot = (share: number) => View;
 
-const mix = (a: number, b: number, k: number) => a + (b - a) * k;
-const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+export const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+export const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 /** From 0 to 1, still at both ends. */
 export const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * k * (k * (k * 6 - 15) + 10); };
 
@@ -24,7 +24,7 @@ export const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); retu
 const outward = (round: number, high: number) => [-Math.sin(round) * Math.cos(high), Math.sin(high), -Math.cos(round) * Math.cos(high)] as const;
 
 /** Free air wanted round a camera, 18 cm: more than the corners of its nearest picture plane. */
-const AIR = metres(0.18);
+export const AIR = metres(0.18);
 
 /**
  * How far out the camera can stand, up to `far`: nothing between it and whoever is looked at, and nothing within its own
@@ -147,6 +147,8 @@ export function shotOfTwo(level: Level, one: Subject, other: Subject, better: re
     const long = Math.hypot(dx, dy, dz);
     return !level.cast || (level.cast(from.x, from.y, from.z, dx / long, dy / long, dz / long, long)?.distance ?? long) > long - metres(0.1);
   };
+  // A little from the shorter one's side: from the other, the taller one hides them as they hug.
+  const shorter = Math.sign(FACE[one.who] - FACE[other.who]);
   let best = { round: across + Math.PI / 2, high: 0.2 };
   let most = -Infinity;
   for (const high of [0.12, 0.3, 0.5, 0.75, 1]) {
@@ -157,7 +159,7 @@ export function shotOfTwo(level: Level, one: Subject, other: Subject, better: re
       const far = Math.min(...views.map(({ free }) => free));
       const { at } = views[1];
       const isSeen = (face: Spot) => views.every((view) => sees(view.at, face));
-      const worth = far / OF_TWO + 1.6 * Math.abs(Math.sin(round - across)) + 0.5 * Math.sign(better[0] * (at.x - about.x) + better[1] * (at.z - about.z)) - 0.7 * high - (isSeen(a) ? 0 : 1) - (isSeen(b) ? 0 : 1) - (far < TOO_NEAR ? 1.5 : 0);
+      const worth = far / OF_TWO + 1.6 * Math.abs(Math.sin(round - across)) + 0.45 * shorter * Math.cos(round - across) + 0.5 * Math.sign(better[0] * (at.x - about.x) + better[1] * (at.z - about.z)) - 0.7 * high - (isSeen(a) ? 0 : 2) - (isSeen(b) ? 0 : 2) - (far < TOO_NEAR ? 1.5 : 0);
       if (worth > most) [best, most] = [{ round, high }, worth];
     }
   }

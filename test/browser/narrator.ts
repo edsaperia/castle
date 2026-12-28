@@ -82,6 +82,10 @@ try {
   await page.goto('http://localhost:4397/castle/?heist&seed=12&time=noon&season=summer&weather=clear&slack=900');
   await page.waitForSelector('.tavern-go', { timeout: 120_000 });
   await until('checks && checks.heist.plan && checks.narrator.voice.has("The door straight ahead.")', 240_000);
+  // Sitting down, one of the four has a word, once a tap lets it out.
+  await page.touchscreen.tap(422, 60);
+  await until('/^“.+” says (Fox|Mouse|Bat|Dog)\\.$/.test(checks.narrator.voice.last)', 30_000);
+  step(`at the table: ${await checks<string>('checks.narrator.voice.last')}`);
   await page.tap('.tavern-go');
   const briefing: string[] = [];
   while (await page.isVisible('.tavern-line')) {
@@ -118,18 +122,26 @@ try {
     const { x, y, z } = await checks<{ x: number; y: number; z: number }>(`checks.heist.endOf(${beat})`);
     await page.evaluate(([x, y, z]: number[]) => (window as any).castleChecks.placePlayer(x, y + 0.02, z, 0), [x, y, z]);
     await until(`checks.heist.clock.beat > ${beat}`, 90_000);
-    // The plan is told, and then the way of whoever is next.
+    // The plan is told; an offer is held there until it is answered; and then the way of whoever is next.
+    await until('checks.scenes.isAsking || (!checks.heist.isChanging && checks.heist.toSay)', 180_000);
+    if (await checks('checks.scenes.isAsking')) await page.tap('.offer-answer[data-answer=deeper]');
     await until(`!checks.heist.isChanging && !checks.minigames.isPlaying && checks.heist.toSay`, 180_000);
     // Slow pictures are slow time: the way is said as soon as a third of a second of play has gone.
-    await page.waitForFunction(() => { const { said, plans } = window as any; return !plans.includes(said.at(-1)) && !said.at(-1).startsWith('Leave now'); }, null, { timeout: 60_000 });
+    await page.waitForFunction(() => { const { said, plans } = window as any; return !plans.includes(said.at(-1)) && !/^(Leave now|“)/.test(said.at(-1)); }, null, { timeout: 60_000 });
   }
   const { plans, said } = await page.evaluate(() => ({ plans: (window as any).plans, said: (window as any).said })) as { plans: string[]; said: string[] };
   assert.ok(plans.length >= 2);
+  assert.ok(said.some((line) => /^“.+” says (Fox|Mouse|Bat|Dog)\.$/.test(line)), `nobody but Fox: ${JSON.stringify(said)}`);
   // The offer is said without its sums.
   for (const words of plans) assert.ok(said.includes(words) || (words.startsWith('Leave now') && said.some((line) => line.startsWith('Leave now, or go deeper'))), `not said: “${words}”, but ${JSON.stringify(said)}`);
   assert.ok(!plans.includes(said.at(-1)!) && !said.at(-1)!.startsWith('Leave now'), `nothing after the plan: ${JSON.stringify(said)}`);
   assert.deepEqual(await checks('checks.narrator.voice.unsaid'), []);
   step(`two scenes, with the plan between them: ${said.map((line) => `“${line}”`).join(' ')}`);
+  // One of the crew cries out in their own voice, when a guard has them.
+  await until('!(checks.narrator.isTelling && checks.narrator.voice.isSpeaking)');
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('heist-capture', { detail: { who: 'mouse', phase: 'led off' } })));
+  await until('checks.narrator.voice.last === "“Mind the bottles! Mind the bottles!” says Mouse."', 20_000);
+  step('Mouse cries out in her own voice as a guard takes her');
   // A minigame: one line as it begins.
   assert.equal(await checks('checks.minigames.begin("shot", 1, 1)'), true);
   await until('/^(Too much light in here\\. )?Out with the crossbow\\.$/.test(checks.narrator.voice.last)', 60_000);

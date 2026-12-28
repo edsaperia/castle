@@ -47,6 +47,8 @@ const MAKINGS = {
   'Bottle rack': { designs: ['Wine'], widths: [1.4, 0.95], depth: 0.4, height: 1.7, front: 0.5 },
   Ropes: { designs: ['On pegs'], widths: [1.1], depth: 0.6, height: 1.6, front: 0.45 },
   Firewood: { designs: ['Split logs'], widths: [1.6, 1.1], depth: 0.5, height: 1.1, front: 0.45 },
+  // A clock tower's: the iron bed that its wheels stand on (docs/MACHINES.md).
+  'Clock frame': { designs: ['Iron'], widths: [1.2], depth: 0.8, height: 2.45, front: 0.75 },
   // A library's.
   'Tall bookcase': { designs: ['Books', 'Books and scrolls'], widths: [2.1, 1.5, 1], depth: 0.38, height: 2.38, front: 0.5 },
   'Bookcase and ladder': { designs: ['Books'], widths: [2.1, 1.5], depth: 0.9, height: 2.38, front: 0.4 },

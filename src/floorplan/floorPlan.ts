@@ -1,5 +1,5 @@
 import type { CutMap, Point } from '../grid/grid';
-import type { CriticalStop, CriticalWay, StopPurpose, WayIn } from '../recipe/criticalRoute';
+import type { CriticalPlace, CriticalStop, CriticalWay, StopPurpose, WayIn, PassageKind } from '../recipe/criticalRoute';
 import type { CastleRecipe } from '../recipe/recipe';
 
 /**
@@ -8,7 +8,7 @@ import type { CastleRecipe } from '../recipe/recipe';
  * - `gateHall`: the hall behind the front gate, where every route starts.
  * - `topRoom`: the special destination room on the top floor, where every route ends.
  * - `destinationRoom`: any other room the topology asks for.
- * - `greatHall`, `chamber`: rooms of the castle's own, on no route. A great hall is two floors high, or up to four in a
+ * - `greatHall`, `chamber`: rooms of the castle's own, on no route, but for a hall that a heist asked for as the castle's grand feature. A great hall is two floors high, or up to four in a
  *   castle of large or grand rooms. There a chamber may also be one that a route goes through (`isWayThrough`).
  * - `towerRoom`: a chamber that is one octagon.
  * - `corridor`: a way between rooms, one cell wide. A junction or waypoint of the topology is one cell of it.
@@ -41,6 +41,8 @@ export interface Room {
   connection: { from: string; to: string } | null;
   /** Only for a stop of a critical route, or its dungeon: what it is to be furnished for. */
   purpose?: RoomPurpose;
+  /** Only for a tower that is a castle's grand feature: how many storeys it goes on over the plan's floors, open all the way up. */
+  rises?: number;
 }
 
 /** Whether a room is a chamber that a route goes through, or a link between two of them: it stands for a part of the topology. */
@@ -282,6 +284,22 @@ export interface Dungeon {
   breach: { room: string; from: string; cell: string; edge: [Point, Point] } | null;
 }
 
+/**
+ * The tower that a heist's climber goes up the outside of. It stands outside the curtain wall and against it, and nothing
+ * else of the castle does so.
+ */
+export interface ClimbingTower {
+  /** Its chambers, from the one with the door to the wall-walk to the highest, the one of them whose window is climbed to, and its stair. */
+  rooms: string[];
+  window: string;
+  stair: string;
+  /** Three along the wall, or two, and then as many more before them. On the floors below `entry` they are solid. */
+  cells: string[];
+  /** The floors of the first of its chambers and the last. */
+  entry: number;
+  to: number;
+}
+
 export interface FloorLayout {
   floor: number;
   /** The cut of every grid square in the footprint. */
@@ -302,6 +320,24 @@ export type Given<Asked, What> = { asked: Asked; given: true } & What | { asked:
 /** A way through a room's door, by the cell on this side of it and the one beyond, and the room there. */
 export interface WayOn { from: string; to: string; room: string }
 
+/** A place that a castle has as it was asked for, and what it offers, measured from the plan: a minigame is matched to that. */
+export interface PlaceGiven {
+  rooms: string[];
+  floor: number;
+  /** Everybody who was asked to come, in that order, each with the door they come in by and the one they leave by. One whose route ends there leaves by none. */
+  by: { who: string; in: WayOn | null; out: WayOn | null }[];
+  offers: {
+    cells: number;
+    /** Its largest block of tilted squares, the shorter side first. */
+    squares: readonly [number, number];
+    high: number;
+    isOpenToSky: boolean;
+    isOverWater: boolean;
+    /** Rooms on a floor above that look down into it, by a gallery or an opening. */
+    overlookedFrom: string[];
+  };
+}
+
 /** A room on a way with more than one way on: which to take, and which not. What is by one of them can say which it is. */
 export interface Fork { way: { from: string; to: string }; room: string; floor: number; take: WayOn; not: WayOn[] }
 
@@ -309,13 +345,35 @@ export interface Fork { way: { from: string; to: string }; room: string; floor: 
  * What a castle that was built round a critical route has of it (docs/CRITICAL_ROUTE.md). Each stop and each way that was
  * asked for is there once, given or not. Whether a room could be furnished for its purpose is known only once it has been.
  */
+/**
+ * A way between two rooms, or within one, that is not simply walked (docs/WAYS.md): along a beam, through a pipe, over a
+ * roof. Only a way that asked for its kind goes by it, and no guard does.
+ */
+export interface Passage {
+  id: string;
+  kind: PassageKind;
+  /** What it is, for the words that tell the way: "the beam", "the crack in the skirting". */
+  called: string;
+  /** Its two ends: the cells that one steps off and on to. It can be gone along either way, unless `isOneWay`. */
+  from: Spot & { room: string };
+  to: Spot & { room: string };
+  /** The line that is gone along between them: plan x and y, and the height over the plan's ground. */
+  line: readonly (readonly [number, number, number])[];
+  isOneWay?: boolean;
+}
+
+/** A stretch of a given way that goes by a passage: from room `after` of its `rooms` on. */
+export interface PassageTaken { kind: PassageKind; passage: string; after: number; isBackwards?: true }
+
 export interface CriticalAnswer {
   stops: Given<CriticalStop, { room: string; floor: number; /** For one who comes in over the wall or from above: the cell they come to, and the open one that they come from. */ entry?: { cell: string; beyond: string } }>[];
   /** `rooms` go from stop to stop, both among them. `passed` counts the things between: rooms, stairs, and stretches of corridor. */
-  ways: Given<CriticalWay, { rooms: string[]; passed: number; second?: { given: true; rooms: string[]; passed: number } | { given: false; why: string } }>[];
+  ways: Given<CriticalWay, { rooms: string[]; passed: number; /** Where it goes by a passage. All else is walked. */ stretches?: PassageTaken[]; /** The kinds asked for that it has not, and why. */ without?: { kind: PassageKind; why: string }[]; second?: { given: true; rooms: string[]; passed: number } | { given: false; why: string } }>[];
   forks: Fork[];
   /** The nearest way out from each one's last stop of each round, `rooms` from there to the way out: the gate, the wall, or for one who came from above, the window. */
   waysOut: { who: string; round: number; from: string; by: 'gate' | WayIn; rooms: string[]; passed: number }[];
+  /** Each place that was asked for, once: given only if everybody who was to come there does. Left out where none was asked for. */
+  places?: Given<CriticalPlace, PlaceGiven>[];
   /** Rooms between the paths of two of the crew, where they can meet. */
   meetings: { who: [string, string]; room: string; floor: number }[];
 }
@@ -348,6 +406,8 @@ export interface FloorPlan {
   /** With more than one of the recipe's `scales`, each size of the shape that repeats. Otherwise empty. */
   scales: ScaledShape[];
   walkways: Walkway[];
+  /** The ways that are not simply walked, where any was asked for. */
+  passages?: Passage[];
   cloisters: Cloister[];
   /** On a site with a river or a gorge, what runs through the castle. */
   channel?: Channel;
@@ -355,6 +415,8 @@ export interface FloorPlan {
   underground?: Underground;
   /** In a castle whose critical route asks for one, if there was a place for it. */
   dungeon?: Dungeon;
+  /** In a heist's castle that asks for one, if there was a place for it. */
+  climbingTower?: ClimbingTower;
   /** One for each of the topology's paths, in its order. */
   routes: Route[];
   /** Whether the whole plan is its own image across the diagonal x = y through the gate. */

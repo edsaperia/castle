@@ -1,18 +1,15 @@
 // The minigames in a heist's plan (docs/HEIST.md, *Minigames*). A finished plan goes in, and the same plan comes out with
-// at most one shot in each round, in a room that one of its beats goes through or ends in and that has a place for it.
-// Harder with each round.
-import type { DressedCastle } from '../castle/dressCastle';
-import type { Round } from '../minigames/frame';
-import { findRange } from '../minigames/shot/place';
-import { parOf } from '../minigames/shot/shot';
-import { taskOf } from '../minigames/shot/words';
+// at most one of the settled ones in each round, in a room that one of its beats goes through or ends in and that has a
+// place for it, harder with each round; and besides them, the rough ones that are being tried. The list is in `games/`.
 import type { Level } from '../player/level';
+import type { DressedCastle } from '../castle/dressCastle';
 import { createRng } from '../rng';
+import type { NavGraph } from '../guards/navigation';
+import type { Round } from '../minigames/frame';
+import type { GamePlace, HeistGame } from './games/game';
+import { HEIST_GAMES, heistGameNamed } from './games/list';
 import type { Beat, Plan } from './plan';
 import { called, type NamedRoom } from './places';
-
-/** The minigame's own rounds that each round of the heist may ask for, the wished one first. */
-export const HARDER: readonly (readonly Round[])[] = [[2, 1], [3, 2, 1], [4, 3, 2, 1]];
 
 /** `castle` is the plan's own, with its furniture. The same plan always gets the same minigames. */
 export function withGames(...asked: Parameters<typeof placeGames>): Plan {
@@ -23,34 +20,98 @@ export function withGames(...asked: Parameters<typeof placeGames>): Plan {
   }
 }
 
-/** The same, stopping every few milliseconds, for a page that has pictures to draw meanwhile. */
-export function* placeGames(plan: Plan, { storeys, lamps = [] }: Pick<DressedCastle, 'storeys'> & Partial<Pick<DressedCastle, 'lamps'>>, level: Level, names: ReadonlyMap<string, NamedRoom>): Generator<void, Plan> {
+/** The rooms that a beat goes through, and the one it ends in, but where somebody is let out of a cell. */
+const roomsOf = ({ route, friend, where }: Beat) => [...route.through, ...(friend ? [] : [where.room])];
+/** Whether a beat before this one goes through the doorway that it goes on from a room by, either way: shut, it would stop them. */
+export function isUsedBefore(beats: readonly Beat[], i: number, room: string): boolean {
+  const wayOf = ({ route, where }: Beat) => [...route.through, where.room];
+  const own = wayOf(beats[i]);
+  const on = own[own.indexOf(room) + 1];
+  if (on === undefined) return false;
+  return beats.slice(0, i).some((beat) => { const way = wayOf(beat); return way.some((one, k) => (one === room && way[k + 1] === on) || (one === on && way[k + 1] === room)); });
+}
+const roundsFor = ({ harder }: HeistGame, round: number) => harder[Math.min(round, harder.length) - 1];
+
+/** The settled ones: at most one in each round. It stops every few milliseconds, for a page that has pictures to draw meanwhile. */
+export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, games: readonly HeistGame[] = HEIST_GAMES): Generator<void, Plan> {
   const rng = createRng(plan.seed ^ 0x51a7);
   const beats = [...plan.beats];
-  const taken = new Set<string>();
+  // Not on a beat that has its minigame already (Dog's push), nor in its room.
+  const taken = new Set(plan.beats.flatMap(({ game }) => (game ? [game.room] : [])));
+  // A room with lamps that a later beat of another goes through or into: there the shot puts out what is seen later (links.ts, the lamps out).
+  const lit = new Set(dressed.lamps.flatMap(({ room, kind }) => (room !== null && kind !== 'Fireplace' ? [room] : [])));
+  const isLitForLater = (room: string, i: number) => lit.has(room) && plan.beats.some((other, j) => j > i && other.who !== plan.beats[i].who && (other.route.through.includes(room) || other.where.room === room));
   for (const round of new Set(plan.beats.map((beat) => beat.round))) {
     if (round === undefined) continue;
-    // A room with lamps that a later beat of another goes through or into first: there its lamps shot out can be a link (links.ts, the lamps out).
-    const lit = new Set(lamps.flatMap(({ room, kind }) => (room !== null && kind !== 'Fireplace' ? [room] : [])));
-    const isCrossedAfter = (room: string, i: number) => lit.has(room) && plan.beats.some((other, j) => j > i && other.who !== plan.beats[i].who && (other.route.through.includes(room) || other.where.room === room));
-    const places = plan.beats.flatMap((beat, i) => (beat.round === round ? [...beat.route.through, ...(beat.friend ? [] : [beat.where.room])].map((room) => ({ beat, i, room, order: rng(), isCrossed: isCrossedAfter(room, i) })) : []))
+    const places = plan.beats.flatMap((beat, i) => (beat.round === round && !beat.game ? roomsOf(beat).map((room) => ({ beat, i, room, order: rng() })) : []))
       .filter(({ room }) => !taken.has(room)).sort((a, b) => a.order - b.order);
-    // The harder one in any of them, before an easier; but in a room crossed after, at any, before any other room.
-    search: for (const [own, isCrossed] of [true, false].flatMap((crossed) => HARDER[Math.min(round, HARDER.length) - 1].map((one) => [one, crossed] as const))) {
-      for (const { beat, i, room } of places.filter((place) => place.isCrossed === isCrossed)) {
-        const seed = plan.seed * 31 + i;
-        const range = yield* findRange(storeys, level, own, seed, room);
-        if (!range) continue;
-        beats[i] = withShot(beat, room, own, seed, parOf(range), taskOf(range), names.get(room));
-        taken.add(room);
-        break search;
+    search: for (const game of games.filter(({ isRough }) => !isRough)) {
+      // The harder one in any of them, before an easier; but the shot, in a room that another crosses later, before any other room.
+      const tries = game.name === 'shot' ? [true, false].flatMap((crossed) => roundsFor(game, round).map((own) => ({ own, at: places.filter(({ i, room }) => isLitForLater(room, i) === crossed) })))
+        : roundsFor(game, round).map((own) => ({ own, at: places }));
+      for (const { own, at } of tries) {
+        for (const { beat, i, room } of at) {
+          if (game.who && game.who !== beat.who) continue;
+          const seed = plan.seed * 31 + i;
+          const found = yield* game.place({ dressed, level }, { room, round: own, seed, beat });
+          if (!found) continue;
+          beats[i] = withGame(beat, game, room, own, seed, found, names.get(room));
+          taken.add(room);
+          break search;
+        }
       }
     }
   }
   return { ...plan, beats };
 }
 
-function withShot(beat: Beat, room: string, round: Round, seed: number, par: number, task: string, place: NamedRoom | undefined): Beat {
+/** Which of the rough ones to have: how often each has been seen on this device, for the least seen to come first; and one asked for by name, wherever there is a place for it. */
+export interface RoughAsked { readonly seen?: Readonly<Record<string, number>>; readonly wants?: string; readonly games?: readonly HeistGame[]; readonly graph?: NavGraph }
+
+/**
+ * The rough ones, once the rest are placed: at most one in a round, none twice, the least seen first, on beats that have
+ * no minigame yet. A castle that has a place for one only where another minigame is has it there instead: every heist has
+ * one that can. `bare` is the plan as it was before any were placed. One that goes wrong as it looks is left out.
+ */
+export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, { seen = {}, wants, games = HEIST_GAMES, graph }: RoughAsked = {}): Generator<void, Plan> {
+  const rng = createRng(plan.seed ^ 0x2b8d);
+  const beats = [...plan.beats];
+  const order = games.filter(({ isRough }) => isRough).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
+  const wanted = heistGameNamed(wants, games);
+  const had = new Set<number>();
+
+  function* put(game: HeistGame, mayReplace: boolean): Generator<void, boolean> {
+    const places = bare.beats.flatMap((beat, i) => {
+      if (beat.round === undefined || beat.kind === 'out' || had.has(beat.round) || (game.who && game.who !== beat.who) || (beats[i].game && !mayReplace)) return [];
+      const others = new Set(beats.flatMap((one, j) => (one.game && j !== i ? [one.game.room] : [])));
+      return [...new Set(roomsOf(beat))].filter((room) => !others.has(room) && !(game.isInTheWay && isUsedBefore(bare.beats, i, room))).map((room) => ({ beat, i, room, round: beat.round! }));
+    });
+    for (const { beat, i, room, round } of places) for (const own of roundsFor(game, round)) {
+      const seed = plan.seed * 31 + i;
+      try {
+        const found = yield* game.place({ dressed, level, graph }, { room, round: own, seed, beat });
+        if (!found) continue;
+        beats[i] = withGame(beat, game, room, own, seed, found, names.get(room), game.isRough);
+        had.add(round);
+        return true;
+      } catch (error) {
+        console.warn(`The minigame “${game.name}” could not be placed:`, error);
+        return false;
+      }
+    }
+    return false;
+  }
+
+  if (wanted) yield* put(wanted, true);
+  for (const game of order) if (game !== wanted) yield* put(game, false);
+  if (had.size === 0) for (const game of order) if (yield* put(game, true)) break;
+  return { ...plan, beats };
+}
+
+function withGame(beat: Beat, { name }: HeistGame, room: string, round: Round, seed: number, { par, task, laid }: GamePlace, place: NamedRoom | undefined, isRough?: boolean): Beat {
   const where = place ? called(place) : 'a room on the way';
-  return { ...beat, game: { name: 'shot', round, seed, room }, target: beat.target + par, words: `${beat.words} In ${where}: ${task[0].toLowerCase()}${task.slice(1)}` };
+  return {
+    ...beat, game: { name, round, seed, room, ...(laid !== undefined && { laid }), ...(isRough && { isRough }) }, target: beat.target + par,
+    words: `${beat.words} In ${where}: ${task[0].toLowerCase()}${task.slice(1)}`,
+  };
 }
