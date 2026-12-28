@@ -80,7 +80,7 @@ const LONGEST_WAIT = 22;
  * `apart`, him between `near` and `far` off, and the light so far before him inside the picture's edge. Where there is no such place, it looks at him and then turns to the
  * door, no further than `turns`.
  */
-const BOTH = { turns: 2.4, spread: 1.25, apart: 0.2, near: metres(2), far: metres(11), light: metres(1.6), edge: 0.8 } as const;
+const BOTH = { turns: 2.4, spread: 1.25, apart: 0.2, near: metres(2), far: metres(11), light: metres(1.6), edge: 0.8, wide: metres(0.3), open: metres(1.8) } as const;
 /** The found way goes on so far past the middle of the doorway. */
 const THROUGH = metres(0.7);
 
@@ -395,20 +395,25 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
     const lookAtBoth = (eye: Spot, m: number, isTurning: boolean): Pick<Watch['glance'], 'yaw' | 'from'> | undefined => {
       const toDoor = yawTowards(eye, door);
       for (const guard of guards) {
-        const poses = (isTurning ? [0, 0.25, 0.5] : [0, 0.5, 1]).map((k) => poseAt(guard, m * beat + k * EVADE.looksFor));
+        const poses = (isTurning ? [0, 0.15, 0.3, 0.45, 0.6] : [0, 0.25, 0.5, 0.75, 1]).map((k) => poseAt(guard, m * beat + k * EVADE.looksFor));
         const sides = poses.map((at) => turnBetween(toDoor, yawTowards(eye, at)));
         const [low, high] = [Math.min(0, ...sides), Math.max(0, ...sides)];
         if (isTurning ? high - low < BOTH.apart || high - low > BOTH.turns : high - low > BOTH.spread || high - low < BOTH.apart) continue;
-        const yaw = isTurning ? toDoor + sides[1] : toDoor + (low + high) / 2;
+        const yaw = isTurning ? toDoor + sides[2] : toDoor + (low + high) / 2;
         const isShown = poses.every((at) => {
           const far = Math.hypot(at.x - eye.x, at.z - eye.z);
-          if (far < BOTH.near || far > BOTH.far || !isClear(eye, { x: at.x, y: at.y + metres(1.2), z: at.z })) return false;
+          if (far < BOTH.near || far > BOTH.far) return false;
+          // All of him, and not a sleeve past a corner.
+          const [ax, az] = [((at.z - eye.z) / far) * BOTH.wide, (-(at.x - eye.x) / far) * BOTH.wide];
+          if (![-1, 0, 1].every((side) => [0.5, 1.7].every((up) => isClear(eye, { x: at.x + ax * side, y: at.y + metres(up), z: at.z + az * side })))) return false;
           if (isTurning) return true;
           const looks = lookOf(at);
           const light = { x: at.x - Math.sin(looks) * BOTH.light, y: at.y + metres(0.1), z: at.z - Math.cos(looks) * BOTH.light };
           return Math.abs(turnBetween(yaw, yawTowards(eye, light))) < BOTH.edge && isClear(eye, light);
         });
-        if (isShown) return isTurning ? { yaw: toDoor, from: yaw } : { yaw };
+        // Round to the way out it never looks at a wall right before it.
+        const isOpen = !isTurning || [0.25, 0.5, 0.75].every((k) => { const way = yaw + turnBetween(yaw, toDoor) * k; return isClear(eye, { x: eye.x - Math.sin(way) * BOTH.open, y: eye.y, z: eye.z - Math.cos(way) * BOTH.open }); });
+        if (isShown && isOpen) return isTurning ? { yaw: toDoor, from: yaw } : { yaw };
       }
       return undefined;
     };

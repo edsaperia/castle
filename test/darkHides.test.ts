@@ -174,7 +174,7 @@ describe('whoever stands before a guard', () => {
   const level = createMeshLevel([new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2)]);
   const { sightRange } = tuningOf(1);
   /** He stands at the middle of an open floor, facing along -z, and turns his head to both sides. */
-  const standsBefore = (howLit: HowLit, far: number, own = level, angle = 0) => {
+  const standsBefore = (howLit: HowLit, far: number, own = level, angle = 0, looksAway = false) => {
     const post = { x: 0, y: 0, z: 0, yaw: 0, stands: 60 };
     const start = { x: far * Math.sin(angle), y: 0, z: -far * Math.cos(angle) };
     const watch: Watch = {
@@ -182,6 +182,9 @@ describe('whoever stands before a guard', () => {
       hides: [start], begins: 0, glance: { ...start, yaw: 0 }, places: [start], way: [{ ...start, at: 0 }], straight: [start], takes: 0, walk: 0,
     };
     const run = startEvade(watch, own, undefined, howLit);
+    // Half round at once, as soon as the opening look lets them.
+    const began = run.player.yaw;
+    while (looksAway && run.player.yaw === began && run.time < 14) run.tick(TICK, { ...STILL, turnLeft: Math.PI });
     while (run.time < 14 && run.timesCaught === 0) run.tick(TICK, STILL);
     return run;
   };
@@ -199,6 +202,8 @@ describe('whoever stands before a guard', () => {
     const post = (half: number) => createMeshLevel([new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.CylinderGeometry(half, half, 2, 16).translate(Math.sin(angle), 1, -Math.cos(angle))]);
     const kinds = (half: number) => new Set(standsBefore(() => 1, sightRange * 0.6, post(half), angle).happenings.map(({ kind }) => kind));
     expect(kinds(0.06)).toEqual(new Set(['nearly']));
+    // With their back to him they would not know what it was about.
+    expect(standsBefore(() => 1, sightRange * 0.6, post(0.06), angle, true).happenings).toEqual([]);
     // Behind a broad one there is nothing to tell.
     expect(kinds(0.3)).toEqual(new Set());
   });

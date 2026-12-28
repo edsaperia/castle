@@ -206,6 +206,8 @@ async function play(own: URLSearchParams): Promise<string> {
   const act = own.get('act');
   if (act) await page.evaluate((name: string) => (window as any).castleChecks.minigames.playing.act?.(name), act);
   const [turn, fast, crouch] = [(-Number(own.get('turn') ?? 0) * Math.PI) / 180, own.has('run'), own.has('crouch')];
+  // As on the page, the hint to swipe goes once they have looked round.
+  if (turn) await page.evaluate(() => { const hint = document.querySelector<HTMLElement>('#look-hint'); if (hint) hint.hidden = true; });
   const start = await page.evaluate(({ moments, touches, ...how }: { touches: { at: number; kind: string; x: number; y: number }[]; right: number; up: number; turn: number; fast: boolean; crouch: boolean; moments: string[] }) => {
     const { playing } = (window as any).castleChecks.minigames;
     const from = playing.run?.time ?? playing.seconds;
