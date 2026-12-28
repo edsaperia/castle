@@ -94,7 +94,7 @@ export function fitting(locked: LockedDoor, puzzle: Puzzle, level: Level): Playi
       const left = puzzle.pieces.length - run.homes;
       return { task: TASK, left: left === 0 ? 'full' : left === 1 ? 'one piece left' : `${left} pieces left`, ...(now && { now }) };
     },
-    intro: INTRO,
+    intro: locked.intro ?? INTRO,
     button: 'Take',
     meter: undefined,
     meterName: '',
@@ -107,6 +107,8 @@ export function fitting(locked: LockedDoor, puzzle: Puzzle, level: Level): Playi
     ends: stand,
     ...(locked.way && { shuts: locked.way }),
     others: [],
+    // Not on the lock itself, close to.
+    get shines() { return locked.isLit === undefined || isClose ? undefined : { x: mix(stand.x, far.x, 0.6), y: stand.y + metres(1.1), z: mix(stand.z, far.z, 0.6), strength: locked.isLit }; },
     heard: ears,
     draw(stage, seconds) { (view ??= createFitView(stage, run, locked)).draw(run, seconds, isClose); },
     dispose() {

@@ -14,8 +14,8 @@ const LOCK = { aside: 0.22, off: metres(0.1) } as const;
 
 export interface LaidLock { readonly locked: LockedDoor; readonly puzzle: Puzzle; /** With Bat's lantern on the floor beside. */ readonly isByLantern?: true }
 
-/** The lock there, if somebody can stand before it. */
-export function greatLock({ dressed, level }: Pick<OpenCastle, 'dressed' | 'level'>, round: Round, seed: number): LaidLock | undefined {
+/** The lock there, if somebody can stand before it. `hasKey`, that Bat has brought its key. */
+export function greatLock({ dressed, level }: Pick<OpenCastle, 'dressed' | 'level'>, round: Round, seed: number, hasKey = false): LaidLock | undefined {
   const door = familysDoor(dressed, level);
   if (!door) return undefined;
   const { at, out, right, width, face, hinges } = door;
@@ -28,7 +28,7 @@ export function greatLock({ dressed, level }: Pick<OpenCastle, 'dressed' | 'leve
   const still = { hinge: [left.x, -left.z] as Point, facing: Math.atan2(-out.z, out.x) };
   return {
     locked: {
-      cell: { open() {} }, opens: 'There. Now for the wheel.', isLeft: true, off: face + LOCK.off, width, base: at.y, into: door.into, before: door.room,
+      cell: { open() {} }, opens: 'There. Now for the wheel.', ...(hasKey && { intro: 'Our bat’s key turns the first bolt. The rest want small paws.' }), isLit: 0.4, isLeft: true, off: face + LOCK.off, width, base: at.y, into: door.into, before: door.room,
       shut: still, open: still, swing: 0, lockAt: width / 2 + aside, bolt: hinges === 1 ? -1 : 1, stand: { ...stand, yaw: Math.atan2(out.x, out.z) },
     },
     puzzle: layPuzzle(round, seed),

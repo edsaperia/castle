@@ -94,6 +94,8 @@ export function hauling<Place extends HaulPlace>(place: Place, run: TugRun, what
     par: run.par,
     another: 'Again',
     counts: { clean: ['one pull held', 'pulls held'], mistakes: ['pulled over once', 'times pulled over'] },
+    isAllButton: true,
+    get isDone() { return isLetGo(); },
     get isSettled() { return run.flungAt !== undefined; },
     get result() { return isOver() ? run.result : undefined; },
     get verdict() { return isOver() ? what.result(run.result!, run) : undefined; },

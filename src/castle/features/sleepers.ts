@@ -30,6 +30,8 @@ declare module '../feature' {
 const DIM = 0.3;
 /** By the candle on a table, as the gaoler is. */
 const BY_CANDLE = 0.75;
+/** The cousin's brush is out beside his chair: behind it, seen from its end, it is only a large pale shape before the crown's hook. */
+const BRUSH_ASIDE = -1.1;
 const SUPPER_CANDLE = { strength: 0.8, reach: 3 } as const;
 
 /** The day between two curtains that swing, one across and one high: as bright as it is in the middle, and fading over the cloths and to its ends. */
@@ -189,7 +191,7 @@ export const sleepers = feature({
             }
             day = Math.max(day, swings > 0 ? share : 0);
           }
-          one.guard?.show(one.own.body, seconds, one.how === 'seated' ? BY_CANDLE : DIM + 0.6 * day, seen.has(one.room));
+          one.guard?.show(one.isGuest ? { ...one.own.body, tailAside: BRUSH_ASIDE } : one.own.body, seconds, one.how === 'seated' ? BY_CANDLE : DIM + 0.6 * day, seen.has(one.room));
         });
       },
       dispose() {

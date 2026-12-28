@@ -16,7 +16,8 @@ const COLOURS = { gold: new THREE.Color(0xffc648), red: new THREE.Color(0xe8503a
 const [DULL, NIGHT] = [new THREE.Color(0x6a4a30), new THREE.Color(0x1a120c)];
 
 export function strainSpots(add: Add) {
-  const mesh = add(new THREE.InstancedMesh(pipShape(metres(0.85)), new THREE.MeshBasicMaterial({ vertexColors: true, depthTest: false }), SPOTS * 4));
+  const mesh = add(new THREE.InstancedMesh(pipShape(metres(0.85)), new THREE.MeshBasicMaterial({ vertexColors: true, depthTest: false, transparent: true }), SPOTS * 4));
+  // Drawn with what can be seen through, as the crew are, and after them: one who stood by hid some of the spots.
   mesh.renderOrder = 5;
   const [matrix, at, turn, scale] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3()];
   return {
