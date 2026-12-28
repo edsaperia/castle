@@ -8,6 +8,7 @@ import type { Vec } from '../../play/vec';
 import type { Level } from '../../player/level';
 import type { View } from '../../player/walk';
 import { metres } from '../../scale';
+import { STANDING_WATER } from '../../castle/wetCellar';
 import { inFrom } from '../doorway';
 import { sightFrom, viewFrom } from '../tug/place';
 
@@ -25,6 +26,8 @@ export interface SluicePlace {
   readonly camera: View;
   /** Where the stones are seen to stop from, once she has let go, if there is anywhere. */
   readonly after?: View;
+  /** In a castle whose mill has its water standing in a cellar, where that is seen to run off from: the head of its stair. */
+  readonly down?: View;
 }
 
 /** How far from the wheel's middle she is in the middle of it, and how far that shifts either way. */
@@ -35,6 +38,18 @@ const LEVEL = metres(0.08);
 const millOf = (machines: readonly Machine[]) => machines.find(({ name }) => name === 'mill');
 /** The mill as it goes, if the castle has one that can be stopped. */
 export const millIn = (dressed: object): MachineRun | undefined => machinesInPlay(dressed).find(({ machine }) => machine.name === 'mill' && machine.parts.some(({ id }) => id === HAND_WHEEL));
+
+/** At the stair's head the eye is so high and so far down it, and looks at a place so far down it and so low. */
+const DOWN = { high: metres(1.7), on: metres(0.5), at: metres(4.4), low: metres(2.1) } as const;
+function downTheStair(level: Level, water: Part | undefined): View | undefined {
+  if (!water?.to) return undefined;
+  const { at, to } = water;
+  const far = Math.hypot(at.x - to.x, at.z - to.z);
+  const on = (by: number, y: number) => ({ x: to.x + ((at.x - to.x) / far) * by, y: to.y + y, z: to.z + ((at.z - to.z) / far) * by });
+  const [eye, mark] = [on(DOWN.on, DOWN.high), on(DOWN.at, -DOWN.low)];
+  if (!sightFrom(level, eye)(on(DOWN.at, -DOWN.low + metres(0.2)))) return undefined;
+  return { ...eye, yaw: Math.atan2(-(mark.x - eye.x), -(mark.z - eye.z)), pitch: Math.atan2(mark.y - eye.y, DOWN.at - DOWN.on) };
+}
 
 /** Always the same for the same castle. It stops now and then as it looks. */
 export function* findSluicePlace({ dressed, level }: { readonly dressed: Pick<OpenCastle['dressed'], 'machines'>; readonly level: Level }, inRoom?: string): Generator<void, SluicePlace | undefined> {
@@ -95,5 +110,6 @@ export function* findSluicePlace({ dressed, level }: { readonly dressed: Pick<Op
     }
     yield;
   }
-  return { room: wheel.room, ...place, wheel: wheel.at, radius: wheel.size, camera: best.view, ...(then && { after: then.view }) };
+  const down = downTheStair(level, parts!.find(({ id }) => id === STANDING_WATER));
+  return { room: wheel.room, ...place, wheel: wheel.at, radius: wheel.size, camera: best.view, ...(then && { after: then.view }), ...(down && { down }) };
 }
