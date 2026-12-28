@@ -1,6 +1,7 @@
 // A castle's grand feature that two of the crew stop in, one after the other (docs/CRITICAL_ROUTE.md, *Crossings*).
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
+import { planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
@@ -12,7 +13,7 @@ import type { Plan } from '../src/heist/plan';
 import { heistRecipe } from '../src/heist/writeAsk';
 import { criticalRefusals } from '../src/recipe/criticalRoute';
 import type { GrandFeature } from '../src/recipe/recipe';
-import { firstCastle } from './helpers/firstCastle';
+import { firstInHooks } from './helpers/firstCastle';
 
 const recipeOf = (id: string, seed: number) => settle({ ...castleNamed(id)!.recipe, crossings: 1 }, seed);
 const FEATURES = [['belfry-crag', 'great tower', 'bell tower', 80], ['houndsmoor', 'great hall', 'great hall', 60], ['goosemere', 'cloister', 'cloister', 30]] as const;
@@ -56,7 +57,11 @@ it('a cloister, whose walk is narrow, takes the squares that Dog has a stop in f
 
 describe.each(['belfry-crag', 'houndsmoor', 'goosemere'])('a grand feature that two of them stop in, in the first castle of %s that has one', (id) => {
   let made: FloorPlan, dressed: DressedCastle, graph: NavGraph, plan: Plan;
-  beforeAll(() => { made = firstCastle(id, { crossings: 1 }, ({ critical }) => critical!.places?.some(({ given, asked }) => given && asked.id === 'feature' && asked.by.length > 1) === true); }, 60_000);
+  // A seed in each hook, for all that were looked at in one took nearly twenty seconds.
+  firstInHooks({ what: 'a grand feature that two of them stop in', has: (seed) => {
+    const { plan } = planFor(settle({ ...castleNamed(id)!.recipe, crossings: 1 }, seed), seed, true);
+    return plan.critical!.places?.some(({ given, asked }) => given && asked.id === 'feature' && asked.by.length > 1) ? plan : undefined;
+  } }, (found) => { made = found; });
   beforeAll(() => { dressed = dressCastle(made); }, 60_000);
   beforeAll(() => {
     graph = buildNavGraph(dressed.storeys);

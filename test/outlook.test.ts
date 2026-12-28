@@ -14,6 +14,7 @@ import { isBuilt, type Storeys } from '../src/castle/storeys';
 import type { Room } from '../src/floorplan/floorPlan';
 import type { RecipeRequest } from '../src/recipe/recipe';
 import { createRng } from '../src/rng';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
 
 type Place = [x: number, y: number, z: number];
 interface Looked { name: string; dressed: DressedCastle; sightlines: Sightlines; tree: MeshBVH; /** For each triangle: its room, or its mesh outside. */ owners: (string | MeshData)[] }
@@ -23,10 +24,14 @@ const RECIPES: [string, RecipeRequest, number][] = [
   ['the demo', DEMO_RECIPE, 12], ['over a river', { ...DEMO_RECIPE, siteKind: 'river' }, 5], ['over a gorge', { ...DEMO_RECIPE, siteKind: 'gorge' }, 6],
   ['two rings', { floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'eightfold', curtainWall: 'concentric' }, 1],
 ];
-let castles: Looked[] = [];
-beforeAll(() => {
-  castles = RECIPES.map(([name, recipe, seed]) => {
-    const dressed = dressCastle(firstPlan(recipe, seed));
+const castles: Looked[] = [];
+// Each castle planned, dressed and made into what is looked through in hooks of its own, for all four in one took a
+// quarter of a minute.
+RECIPES.forEach(([name, recipe, seed], i) => {
+  let [plan, dressed] = [] as unknown as [FloorPlan, DressedCastle];
+  beforeAll(() => { plan = firstPlan(recipe, seed); });
+  beforeAll(() => { dressed = dressCastle(plan); });
+  beforeAll(() => {
     const all = [...[...dressed.rooms].flatMap(([owner, meshes]) => meshes.map((mesh) => ({ owner, mesh }))),
       // Plants are seen through between their leaves, and water is.
       ...dressed.outside.flat().filter(({ material }) => material !== 'Ledge plants' && material !== 'Water').map((mesh) => ({ owner: mesh, mesh }))];
@@ -42,9 +47,9 @@ beforeAll(() => {
       count += mesh.index.length;
     }
     const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3)).setIndex(new THREE.BufferAttribute(index, 1));
-    return { name, dressed, sightlines: new Sightlines(dressed.storeys), tree: new MeshBVH(geometry, { indirect: true }), owners };
+    castles[i] = { name, dressed, sightlines: new Sightlines(dressed.storeys), tree: new MeshBVH(geometry, { indirect: true }), owners };
   });
-}, 60_000);
+});
 
 /** Whether a line goes through a wall where there is no way: by a hair's breadth between two pieces of stone, as castle.test.ts allows for. */
 function isThroughCrack(storeys: Storeys, from: Place, to: Place): boolean {
