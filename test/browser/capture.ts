@@ -190,7 +190,8 @@ for (const how of ['bonked', 'late', 'nobody', 'blown'] as const) {
   if (!isAlone) assert.deepEqual(heard.slice(cry + 1, task), [`Meanwhile, ${NAMES[rescuer]}…`]);
   assert.equal(thanks > cry, isBonked, JSON.stringify(heard));
   // Those from before the tap were only not let out. The lines of a cell opened by a lock or on the wing are still to be recorded.
-  if (isBonked) assert.deepEqual(await page.evaluate(() => { const { voice } = (window as any).castleChecks.narrator; return voice.unsaid.filter((line: string) => !voice.has(line)); }), []);
+  // So are Fox's for a slip, which `test/narratorRecordings.test.ts` lists.
+  if (isBonked) assert.deepEqual((await page.evaluate(() => { const { voice } = (window as any).castleChecks.narrator; return voice.unsaid.filter((line: string) => !voice.has(line)); })).filter((line: string) => !BACKUPS.includes(line)), []);
   step(`heard: ${heard.slice(cry).join(' ')}`);
   // The other two may be too: but nobody twice.
   assert.deepEqual(await page.evaluate(() => { const { drawnOthers, fox } = (window as any).castleChecks; return drawnOthers().includes(fox().animal); }), false);

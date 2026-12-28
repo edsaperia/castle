@@ -135,3 +135,17 @@ it('what is kept of the slips by a beat’s number still belongs to that beat on
   expect([0, 1, 2, 3].map((beat) => slips.nthOf(beat))).toEqual([1, undefined, undefined, 2]);
   expect(slips.now()).toBe(3);
 });
+
+it('whatever tells of a later beat by its number means the same one once the backup is put in, and the scene they were caught in is behind them', () => {
+  const beat = (words: string, more: object = {}) => ({ words, who: 'fox', kind: 'walk', route: { path: [], length: 0, through: [] }, ...more });
+  const before = {
+    beats: [beat('a', { links: [{ kind: 'door', beat: 2 }, { kind: 'key', beat: 0 }] }), beat('b', { game: { name: 'evade', room: 'hall' } }), beat('c')],
+    places: [{ id: 'p1', by: [{ who: 'fox', beat: 0 }, { who: 'fox', beat: 2 }] }],
+  } as unknown as Plan;
+  const { beats, places } = withBackup(before, 1, beat('sprung') as unknown as LockedUp['beat'], { path: [7], length: 1, through: [] });
+  expect(beats.map(({ words }) => words)).toEqual(['a', 'sprung', 'b', 'c']);
+  expect(beats[0].links!.map((link) => link.beat)).toEqual([3, 0]);
+  expect(places![0].by.map((one) => one.beat)).toEqual([0, 3]);
+  expect(beats[2].game).toBeUndefined();
+  expect(beats[2].route.path).toEqual([7]);
+});
