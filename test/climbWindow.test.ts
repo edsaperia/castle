@@ -19,6 +19,9 @@ import { cameraAt, placeOn } from '../src/minigames/climb/wall';
 import type { OpenCastle } from '../src/castle/createCastle';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
+import { createFollowCamera } from '../src/player/followCamera';
+import { EYE_HEIGHT } from '../src/player/measures';
+import { metres } from '../src/scale';
 import { play, playerNamed } from './helpers/climbers';
 
 const SEED = 5;
@@ -98,6 +101,11 @@ describe('the open window of a heist’s castle', () => {
     const { x, y, z } = climb.top.arrival;
     expect(y).toBeCloseTo((dressed.climbTo!.floor - 1) * 2, 1);
     expect(dressed.storeys.under(x, y, z)).toMatchObject({ id: dressed.climbTo!.room });
+    // So far in that the camera has room behind them, and the first picture inside has them in it.
+    const { yaw } = climb.top.arrival;
+    const seen = createFollowCamera(level).follow({ x, y: y + EYE_HEIGHT, z, yaw, pitch: 0 }, 0);
+    expect(seen.distance).toBeGreaterThan(metres(2.4));
+    expect(seen.body).toBe(1);
   });
 
   it('is come to sooner with care than by hammering the button, whether the stick is pushed or not', () => {

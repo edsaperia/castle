@@ -118,8 +118,28 @@ async function begin(own: URLSearchParams): Promise<string> {
         tick.call(playing, seconds, { right: asked.right, up: asked.up, press, isHeld, turnLeft, fast: asked.fast, crouch: asked.crouch, touches, wide: innerWidth / innerHeight });
       };
     };
-    wrap();
-    setInterval(wrap, 50);
+    // A guard out of the picture is only heard: in words, for whoever has no ears here.
+    const boots = (window as any).playtestBoots = [] as { side: string; far: number }[];
+    const listen = () => {
+      const { playing } = minigames;
+      if (!playing?.heard || !playing.run?.guards || playing.hasEars) return;
+      playing.hasEars = true;
+      const heard = playing.heard;
+      playing.heard = (...own: unknown[]) => {
+        const all = heard.apply(playing, own);
+        const { x, z, yaw } = playing.run.player;
+        for (const { name, at, near } of all) {
+          if (!at || near === undefined) continue;
+          const turn = Math.atan2(x - at.x, z - at.z) - yaw;
+          const round = Math.atan2(Math.sin(turn), Math.cos(turn));
+          if (Math.abs(round) < 0.9) continue;
+          boots.push({ side: `${name.startsWith('step on') ? 'a guard’s boots' : 'a guard’s voice'} ${Math.abs(round) > 2.3 ? 'right behind you' : round > 0 ? 'on your left' : 'on your right'}`, far: Math.hypot(at.x - x, at.z - z) });
+        }
+        return all;
+      };
+    };
+    listen();
+    setInterval(() => { wrap(); listen(); }, 50);
   });
   // Its first tick puts the body in its place.
   await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.seconds > 0);
@@ -216,7 +236,11 @@ async function play(own: URLSearchParams): Promise<string> {
     }), start + at);
     taken.push({ ...(await picture(page)), at });
   }
-  return shoot(out, taken);
+  const boots: { side: string; far: number }[] = await page.evaluate(() => (window as any).playtestBoots.splice(0));
+  const [first, last] = [boots[0], boots.at(-1)];
+  const hears = last && `${last.side}, ${last.far * 2 < 3 ? 'very close' : last.far * 2 < 7 ? 'some steps off' : 'far off'}${boots.length < 2 ? '' : last.far > first.far + 0.15 ? ', going away' : last.far < first.far - 0.15 ? ', coming nearer' : ''}`;
+  const answer = await shoot(out, taken);
+  return hears ? JSON.stringify({ ...JSON.parse(answer), 'you hear': hears }, null, 1) : answer;
 }
 
 createServer((request, response) => {

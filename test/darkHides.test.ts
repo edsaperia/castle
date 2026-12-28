@@ -179,7 +179,7 @@ describe('whoever stands before a guard', () => {
     const start = { x: far * Math.sin(angle), y: 0, z: -far * Math.cos(angle) };
     const watch: Watch = {
       round: 1, seed: 1, room: '', guards: [{ posts: [post, { ...post, z: 5 }], pace: 0.4 }], period: 145, start, exit: { x: 15, y: 0, z: 15 }, out: { x: 1, z: 0 },
-      hides: [start], begins: 0, glance: start, places: [start], way: [{ ...start, at: 0 }], straight: [start], takes: 0, walk: 0,
+      hides: [start], begins: 0, glance: { ...start, yaw: 0 }, places: [start], way: [{ ...start, at: 0 }], straight: [start], takes: 0, walk: 0,
     };
     const run = startEvade(watch, own, undefined, howLit);
     while (run.time < 14 && run.timesCaught === 0) run.tick(TICK, STILL);

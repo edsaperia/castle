@@ -36,8 +36,12 @@ export function leavesBetween({ pieces }: Pick<Level, 'pieces'>, camera: At, pla
 const uniforms = { goneLeaves: { value: Array.from({ length: LEAF.most }, () => new THREE.Vector4(0, -1e6, 0, 0)) } };
 const middleOf = ({ hinge, run, length }: OpenLeaf) => [hinge[0] + (run[0] * length) / 2, hinge[1] + (run[1] * length) / 2] as const;
 
+/** The line of sight from the camera to the player in the picture being drawn, for others who draw doors; none with the camera at their eye. */
+export const lineOfSight: { ends?: { readonly camera: At; readonly player: At } } = {};
+
 /** Says once in each picture which leaves are to go, or that none is. Those that are to go do so in a moment, and come back so. */
 export function clearLeaves(level: Pick<Level, 'pieces'> | undefined, camera: At, player: At | undefined, seconds: number): void {
+  lineOfSight.ends = player && { camera, player };
   const between = level && player ? leavesBetween(level, camera, player).slice(0, LEAF.most) : [];
   const slots = uniforms.goneLeaves.value;
   const isOf = (slot: THREE.Vector4, leaf: OpenLeaf) => { const [x, z] = middleOf(leaf); return slot.w > 0 && Math.hypot(slot.x - x, slot.z - z) < 1e-3 && Math.abs(slot.y - leaf.base) < 1e-3; };

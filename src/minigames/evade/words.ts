@@ -4,6 +4,7 @@ import type { CrewName } from '../../heist/ask';
 import { NAMES } from '../../heist/crewNames';
 import type { MinigameResult } from '../frame';
 import type { EvadeRun } from './evade';
+import { EVADE } from './measures';
 import type { Watch } from './place';
 import { turnBetween, yawTowards } from '../../guards/senses';
 import { metres } from '../../scale';
@@ -64,7 +65,7 @@ export const saysOfBells = (bells: Bells | undefined): string | undefined => (be
 /** `who` is whoever plays it, where that is known. Fox is the one who tells it. What he goes by is told `late` seconds later, after something else. */
 export function saysNow(run: EvadeRun, who?: CrewName, bells?: Bells, late = 0): string | undefined {
   const { happenings, time, heldFor, guards, watch } = run;
-  if (run.isLooking) return 'That’s the way out.';
+  if (run.isLooking) return watch.glance.from !== undefined && time < EVADE.looksFor * EVADE.looksAtHim[0] ? (guards.length > 1 ? 'There’s one of them.' : 'There he is.') : 'That’s the way out.';
   if (heldFor !== undefined) return run.isTaken && heldFor > NABBED ? nabbed(who) : heldFor > 0.5 ? HELD : undefined;
   const latest = (kind: string) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
   if (latest('put back')) return 'Wriggled free, and back into hiding.';
