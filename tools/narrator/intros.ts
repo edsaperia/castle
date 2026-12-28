@@ -4,6 +4,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 const FOLDER = 'src/minigames';
 
 export const everyIntro = (): string[] => readdirSync(FOLDER).flatMap((name) => ['onPage.ts', 'words.ts'].map((file) => `${FOLDER}/${name}/${file}`)).filter((path) => existsSync(path))
-  .flatMap((path) => readFileSync(path, 'utf8').split('\n').filter((line) => /\bintro: |\bINTRO = /.test(line)))
+  .flatMap((path) => readFileSync(path, 'utf8').split('\n').filter((line) => /\bintro: |\bINTRO\w* = /.test(line)))
   // The sentences, and not the words that choose between them.
   .flatMap((line) => [...line.matchAll(/'([A-Z][^']*[.!?])'/g)].map(([, words]) => words));
