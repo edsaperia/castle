@@ -4,7 +4,7 @@
 import { createRng } from '../../rng';
 import { dinnerDoes, ridesDoes } from '../dinnerWords';
 import { liftDoes, ridesLift } from '../liftWords';
-import { doorDoes } from '../links';
+import { darkDoes, doorDoes, keyDoes, passDoes } from '../links';
 import type { CrewName } from '../ask';
 import { NAMES } from '../crewNames';
 import { thingName } from '../beats/pickUp';
@@ -57,8 +57,8 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
       ...TAKES[who].flatMap((one) => things.map((thing) => one.replace('*', `the ${thing}`))),
       ...GOES[who].flatMap((one) => places.map((place) => one.replace('*', place))),
       ...WITH_A_SHOT, ...PAST_THE_GUARDS, ...PAST_A_GUARD, ...Object.values(NAMES).filter((name) => name !== NAMES[who]).map(springing), ...(who === 'bat' ? [...BY_AIR, ...OVER_THE_ROOFS] : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
-      // A door unbarred for another (links.ts).
-      ...(Object.keys(NAMES) as CrewName[]).filter((other) => other !== who).map((other) => doorDoes(other)),
+      // A door unbarred for another, a key taken and brought, the lamps shot out (links.ts).
+      ...(Object.keys(NAMES) as CrewName[]).filter((other) => other !== who).flatMap((other) => [doorDoes(other), keyDoes(other), passDoes(other), darkDoes(other)]),
       // A lift set going for another, which is Mouse's to do (liftLink.ts).
       ...(who === 'mouse' ? (Object.keys(NAMES) as CrewName[]).filter(ridesLift).map(liftDoes) : []),
       // A dinner sent up for the one who waits for it (dinner.ts).
@@ -95,8 +95,12 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'>, i: number, names: Rea
   const there = place ? called(place).replace(/ (on|under) the .*$/, '') : 'the next room';
   // A link's own scene says why, in Ed's form: "Meanwhile, Dog unbars the cellar door, so that Mouse can get out".
   const link = beat.kind === 'unbar' ? beat.links?.find(({ kind }) => kind === 'door') : undefined;
+  const key = beat.kind === 'key' || beat.kind === 'pass' ? beat.links?.find(({ kind }) => kind === 'key') : undefined;
+  const dark = beat.links?.find(({ kind }) => kind === 'dark');
   const lift = beat.kind === 'mend' ? beat.links?.find(({ kind }) => kind === 'lift') : undefined;
   const does = link ? doorDoes(link.for)
+    : key ? (beat.kind === 'key' ? keyDoes : passDoes)(key.for)
+    : dark ? darkDoes(dark.for)
     : lift ? liftDoes(lift.for)
     : beat.dinner?.rides ? ridesDoes(beat.dinner.for)
     : beat.dinner ? dinnerDoes(who, beat.dinner.for)
