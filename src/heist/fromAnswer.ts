@@ -100,10 +100,14 @@ export function startsOf(dressed: DressedCastle, graph: NavGraph): Start[] {
  * the plan says so. Undefined if the castle was built round none. `starts` is
  * where each of them starts, if not where `startsOf` has them; `flies`, who comes in from the sky, wherever the others are; `hasRope`, that Bat strings the castle's rope in his first scene (batRope.ts), for whoever comes after. The graph must be cleared of furniture (`clearJoins`).
  */
-export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: Level, starts: Start[] = startsOf(dressed, graph), flies?: CrewName, hasRope = false): ToldPlan | undefined {
+export function planFromAnswer(dressed: DressedCastle, whole: NavGraph, level: Level, starts: Start[] = startsOf(dressed, whole), flies?: CrewName, hasRope = false): ToldPlan | undefined {
   const { critical, gate, seed } = dressed.storeys.plan;
   if (!critical) return undefined;
   const names = nameRooms(dressed);
+  // What is walled up is no way until Dog has a way through it.
+  const { walled } = whole;
+  const graph: { -readonly [Of in keyof NavGraph]: NavGraph[Of] } = { ...whole };
+  const setWalled = (isWalled: boolean) => { graph.walled = isWalled ? walled : undefined; };
   const atGate = gatePlace(graph, gate);
   const inside = reachable(graph, atGate);
   const making = { graph, level, names, storeys: dressed.storeys, marks: marksOf(dressed), inside };
@@ -140,6 +144,8 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
       // Whoever has only just been sprung goes on from the jail; if they have not been, it is the other's after all.
       const who = stop.playedBy && walkers.has(stop.playedBy) ? stop.playedBy : stop.who;
       const own = walkers.get(who);
+      const isBroken = beats.some(({ route }) => route.path.includes(walled!));
+      setWalled(!isBroken && who !== 'dachshund');
       // Whoever goes on with a new round begins where the last one ended, so that nobody walks again what has just been walked.
       const isGathered = before !== undefined && beats.at(-1)!.round !== round && !(who === flies && beats.every((beat) => beat.who !== who));
       const walker = own && isGathered ? { ...own, at: before!.at, stepBack: before!.stepBack } : own;
@@ -189,6 +195,7 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
       if (friend) walkers.set(friend.who, { ...beat.walker });
       hour = beat.walker.hour;
     }
+    setWalled(!beats.some(({ route }) => route.path.includes(walled!)));
     for (const { who, by, where } of starts) waysOut.push(wayOut(who, by, where.room, round));
   }
 
