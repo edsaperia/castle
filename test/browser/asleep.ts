@@ -1,5 +1,6 @@
 // One of the house asleep by day, in a real Chromium (docs/ASLEEP.md):
-//   node test/browser/asleep.ts [folder for pictures]
+//   node test/browser/asleep.ts [folder for pictures] [owlscar]
+// In Owlscar it is the owls, in their beds, and no sun.
 // In Belfry Crag by day three of the bats hang asleep behind drawn curtains. Whoever creeps up to one is not heard; whoever
 // runs about there has them stir and wake, and is had up, which takes 12 s off the countdown. It needs a global Playwright.
 import assert from 'node:assert/strict';
@@ -17,9 +18,10 @@ const server = await preview({ logLevel: 'silent', build: { outDir }, preview: {
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 844, height: 390 }, serviceWorkers: 'block' });
 const errors: string[] = [];
+const id = process.argv[3] ?? 'belfry-crag';
 page.on('pageerror', (error: Error) => errors.push(error.message));
-const picture = async (name: string) => { if (process.argv[2]) await page.screenshot({ path: join(process.argv[2], `asleep-${name}.jpg`), type: 'jpeg', quality: 85 }); };
-await page.goto('http://localhost:4394/castle/?castle=belfry-crag&heist&tavern=no&seed=5&slack=300');
+const picture = async (name: string) => { if (process.argv[2]) await page.screenshot({ path: join(process.argv[2], `asleep-${id}-${name}.jpg`), type: 'jpeg', quality: 85 }); };
+await page.goto(`http://localhost:4394/castle/?castle=${id}&heist&tavern=no&seed=5&slack=300`);
 await page.waitForFunction(() => (window as any).castleChecks?.heist.plan && document.querySelector<HTMLElement>('#view')!.dataset.furnished, null, limit);
 await page.evaluate(() => {
   (window as any).told = [];
@@ -40,23 +42,27 @@ await page.waitForFunction(() => {
 const asleep = await page.evaluate(() => (window as any).castleChecks.castle().dressed.sleepers.asleep.length);
 assert.equal(asleep, 3);
 /** About two metres from one of them, where they can see each other, with space to run to and fro. */
-const byOne = () => page.evaluate(() => {
+const byOne = () => page.evaluate((isInBed: boolean) => {
   const { castle, placePlayer } = (window as any).castleChecks;
   const { level, dressed } = castle();
-  for (const { at: [px, py, y] } of dressed.sleepers.asleep) for (let k = 0; k < 24; k++) for (const far of [1, 1.3, 0.8]) {
+  for (const { room, at: [px, py] } of dressed.sleepers.asleep) for (let k = 0; k < 24; k++) for (const far of [1, 1.3, 0.8, 1.6, 1.9]) {
+    const y = (dressed.storeys.plan.rooms.find((one: any) => one.id === room).floor - 1) * 2;
     const [sx, sz] = [px, -py];
     const [x, z] = [sx + Math.cos((k / 12) * Math.PI) * far, sz + Math.sin((k / 12) * Math.PI) * far];
-    const isSeen = level.cast(sx, y + 0.65, sz, (x - sx) / far, 0, (z - sz) / far, far) === undefined;
+    // One in bed has the bed about them; it is enough to be in their room.
+    const isSeen = isInBed ? dressed.storeys.plan.rooms.find((one: any) => one.id === room).cells.includes(dressed.storeys.cellAt(x, -z)) : level.cast(sx, y + 0.65, sz, (x - sx) / far, 0, (z - sz) / far, far) === undefined;
     if (isSeen && !level.nearest(x, z, y + 0.1, y + 0.8, 0.35) && level.surfaceBelow(x, z, y + 0.2, y - 0.2) !== undefined) return placePlayer(x, y + 0.02, z, Math.atan2(x - sx, z - sz));
   }
   throw new Error('no space by anybody asleep');
-});
+}, id === 'owlscar');
 await byOne();
+/** Whoever woke has dropped off again, and forgotten it. */
+const allAsleep = () => page.waitForFunction(() => (window as any).castleChecks.sleepers().every(({ own }: any) => own.state === 'asleep' && own.roused === 0), null, { timeout: 60_000 });
 const heard = () => page.evaluate(() => (window as any).told.filter((words: string) => /light|stirs|awake|dream/.test(words))) as Promise<string[]>;
 await page.waitForFunction(() => (window as any).told.includes('This one sleeps lightly. So nobody runs.'), null, { timeout: 20_000 });
 await page.waitForTimeout(1500);
 await picture('hangs');
-console.log('ok  one hangs asleep, and it is said that nobody runs');
+console.log('ok  one is asleep, and it is said that nobody runs');
 
 /** To and fro, `times` half seconds, or until it is seen. */
 const goes = async (times: number) => {
@@ -104,8 +110,9 @@ await page.waitForFunction(() => (window as any).told.some((words: string) => wo
 console.log('ok  a curtain brushed past swings, and the day that comes in has him stir');
 
 const crouches = async (wanted: boolean) => { if (await page.evaluate(() => (window as any).castleChecks.fox().crouching) !== wanted) await page.keyboard.press('KeyC'); };
+if (id === 'belfry-crag') {
 // The line of sun between two of them, crept through to and fro where nobody is near a curtain: he feels it flicker.
-await page.waitForTimeout(12_000);
+await allAsleep();
 await page.evaluate(() => {
   const { castle, placePlayer, sleepers } = (window as any).castleChecks;
   const { level } = castle();
@@ -135,11 +142,14 @@ for (let k = 0; k < 14 && !(await isStirred()); k++) {
 await page.waitForFunction(() => (window as any).told.includes('Not through the line of sun. This one feels it flicker.') && (window as any).told.includes('He stirs. That was the light on him. We keep out of it.'), null, { timeout: 20_000 });
 await crouches(false);
 console.log('ok  the line of sun, gone through again and again, has him stir');
+}
 // Asleep again, and back beside one.
-await page.waitForTimeout(12_000);
+await allAsleep();
 await byOne();
+await allAsleep();
 await page.evaluate(() => { (window as any).told = ['This one sleeps lightly. So nobody runs.']; });
 
+await crouches(false);
 await page.keyboard.down('ShiftLeft');
 await goes(20);
 await page.keyboard.up('ShiftLeft');
@@ -149,12 +159,13 @@ await picture('awake');
 console.log('ok  whoever runs there wakes him, and 12 s are gone');
 
 // Awake, one sees whoever stands in their room, whatever furniture is in between; of whoever crouches behind it, nothing.
-await page.waitForTimeout(12_000);
+await allAsleep();
 const behind = (isCrouched: boolean) => page.evaluate(async (isCrouched: boolean) => {
   const { castle, placePlayer, sleepers, fox } = (window as any).castleChecks;
   const { level, dressed } = castle();
   for (const { room, own } of sleepers()) for (const id of dressed.storeys.plan.rooms.find((one: any) => one.id === room).cells) for (const [ax, ay] of [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]]) {
-    const { x, y, z } = own.body;
+    const { x, z } = own.body;
+    const y = (dressed.storeys.plan.rooms.find((one: any) => one.id === room).floor - 1) * 2;
     const [cx, cy] = dressed.storeys.cells.get(id).centre;
     const [px, pz] = [cx + ax, -(cy + ay)];
     const far = Math.hypot(px - x, pz - z);

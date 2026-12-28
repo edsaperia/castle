@@ -86,6 +86,9 @@ export const sleepers = feature({
       }
       // Each of the room's curtains, and the day behind it, which is seen as it swings.
       const isWokenByDay = dressed.plan.recipe.household === 'asleep by day';
+      // Whoever is in bed is higher than that.
+      const theirs = dressed.storeys.plan.rooms.find(({ id }) => id === room)!;
+      const floor = (theirs.floor - 1) * FLOOR - dressed.storeys.dropOf(theirs);
       const curtains = !isWokenByDay ? [] : dressed.windows.filter((window) => window.isCurtained && window.room === room).map((window) => {
         const { cell, side: i, width, foot, top } = window;
         const side = dressed.storeys.cells.get(cell)!.sides[i];
@@ -102,7 +105,7 @@ export const sleepers = feature({
         const line = sun && new THREE.Group();
         const flickers = { now: 1 };
         if (line) {
-          const { air, stripe } = lineOfSun(sun, z);
+          const { air, stripe } = lineOfSun(sun, floor);
           for (const [shape, isAir] of [[air, true], [stripe, false]] as const) {
             const one = new THREE.Mesh(shape, dayMaterial.clone());
             one.renderOrder = 1;
@@ -111,7 +114,7 @@ export const sleepers = feature({
           }
           object.add(line);
         }
-        return { from, to, floor: z, swings: 0, sun, isIn: false, line, flickers, glare, width };
+        return { from, to, floor, swings: 0, sun, isIn: false, line, flickers, glare, width };
       });
       return { room, at, bar, own, how, curtains, guard: undefined as HouseGuard | undefined, ...(how === 'curled' && { says: GOOSE_SAYS }), ...(dressed.plan.recipe.household === 'asleep until spring' && { says: BEAR_SAYS }) };
     });

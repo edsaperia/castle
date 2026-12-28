@@ -56,7 +56,7 @@ Give it to what `make` returns in `src/castle/features/sleepers.ts`, in `asleep`
 - `test/asleep.test.ts`: how each stirs, wakes and drops off, and that each house has the movements; three castles by day, and the same castles otherwise.
 - `test/shutUp.test.ts`: which lamps burn in a house shut up, and that the drawing and the guards agree on it.
 - `test/untilSpring.test.ts`: the bears on their beds, all up as the plan is blown, the shot of one, and three castles put up for the winter.
-- `node test/browser/asleep.ts [folder]`: in the page, whoever creeps is not heard, whoever runs costs 12 s, a curtain brushed past or the line of sun has one stir, and he sees whoever stands in his room but nobody who crouches behind his bed.
+- `node test/browser/asleep.ts [folder] [owlscar]`, in Belfry Crag or there: in the page, whoever creeps is not heard, whoever runs costs 12 s, a curtain brushed past or the line of sun has one stir, and he sees whoever stands in his room but nobody who crouches behind his bed.
 
 ## Playtests
 Four strangers in Belfry Crag by day (2026-12-28), each as Bat on the way to the earrings. Two set out from the jail and ran out of time on the way, without seeing a sleeper; two began a room away and took them.
