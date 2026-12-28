@@ -50,7 +50,7 @@ export function riding(course: Course, film: Film, run: TrayRun, called?: readon
         ...spot(), standing: true, vy: 0,
         doing: endedAt !== undefined && time - endedAt > 0.7 ? { feels: 'delighted' as const, play: 'proud' }
           : wound !== undefined ? { feels: 'straining' as const, play: 'run' }
-          : { play: 'sit', feels: isHurt ? 'afraid' as const : isOff ? (run.isDug ? 'straining' as const : 'delighted' as const) : 'sly' as const },
+          : { play: 'sit', seat: 0, feels: isHurt ? 'afraid' as const : isOff ? (run.isDug ? 'straining' as const : 'delighted' as const) : 'sly' as const },
       };
     },
     camera(seconds): Seen {

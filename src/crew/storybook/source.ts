@@ -1,5 +1,6 @@
 // An animal's file, fetched once when it is first wanted and kept for everyone who draws it, and its outfits' files likewise.
 import { dressed, OWN_OUTFIT, type Outfit } from './outfits';
+import { readPainted } from './painted';
 import { readModel, type Model } from './readModel';
 
 export interface ModelSource {
@@ -35,7 +36,12 @@ export function modelSource(url: string, outfitAt: (outfit: Outfit) => string | 
   async function own() {
     if (!models.has(OWN_OUTFIT)) {
       const file = await fetched(url, 'its plain figure');
-      if (file && !models.has(OWN_OUTFIT)) models.set(OWN_OUTFIT, readModel(file));
+      if (file && !models.has(OWN_OUTFIT)) {
+        const model = readModel(file);
+        // Its painted cloth too, or whoever is drawn in it at once has a white hood for a moment.
+        await readPainted(model.picture);
+        if (!models.has(OWN_OUTFIT)) models.set(OWN_OUTFIT, model);
+      }
       files.delete(url);
     }
     return models.get(OWN_OUTFIT);
@@ -57,7 +63,9 @@ export function modelSource(url: string, outfitAt: (outfit: Outfit) => string | 
       const [first, file] = await Promise.all([own(), from ? fetched(from, 'the animal in its own clothes') : undefined]);
       if (!first || !from || models.has(outfit)) return models.get(outfit);
       if (file) {
-        models.set(outfit, dressed(first, file));
+        const model = dressed(first, file);
+        await readPainted(model.picture);
+        if (!models.has(outfit)) models.set(outfit, model);
         missing.delete(outfit);
       } else missing.add(outfit);
       files.delete(from);
