@@ -20,6 +20,7 @@ const NOTHING_GRAND = {
   climbingTower: 'none',
   grandFeature: 'none',
   machine: 'none',
+  strongroom: 'none',
   roomSizes: 'usual',
   chapel: 'any',
   greatTowers: 0,

@@ -463,6 +463,13 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     }
     const [isWide, roll] = [hole.width > 0.7, chance(`door ${name}`)];
     const isOutside = !isIndoors(a) || !isIndoors(b);
+    // The strongroom's is drawn as its great door (`strongroom.ts`): one leaf, that opens to where it is seen from, and else inwards.
+    const strong = plan.strongroom;
+    if (strong && [a, b].some(({ id }) => id === strong.room)) {
+      const [inside, before] = strong.between;
+      if (![before, inside].some((id) => hang(GRAND_SINGLE, floor, id, edge, name))) hang(SINGLE, floor, inside, edge, name);
+      continue;
+    }
     // A stable is open to its court.
     if (isOutside && [a, b].some(({ id }) => workRooms.get(id)?.use === 'stable')) continue;
     const grand = isGrand(a) || isGrand(b);

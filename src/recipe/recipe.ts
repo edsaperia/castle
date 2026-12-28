@@ -59,6 +59,11 @@ export type GrandFeature = 'none' | 'great hall' | 'great tower' | 'cloister' | 
 
 export type LootChoice = 'chance' | 'everyRound';
 
+/** What a strongroom's door may be opened by. Each has a line in `OPENS` in `src/castle/strongroom.ts`. */
+export const STRONGROOM_OPENERS = ['clock'] as const;
+export type StrongroomOpener = (typeof STRONGROOM_OPENERS)[number];
+export type StrongroomChoice = 'none' | StrongroomOpener;
+
 /** How many of a castle's outside walls have buttresses against them, and flying buttresses to walk under. */
 export type ButtressChoice = 'none' | 'some' | 'many';
 
@@ -142,6 +147,8 @@ export interface CastleRecipe {
   grandFeature: GrandFeature;
   /** Which working machine it has (docs/MACHINES.md), where it has space for it. The plan is the same whatever it is. */
   machine: MachineChoice;
+  /** Whether it has a strongroom (#407), a vault on its lowest floor that nobody opens alone, and what opens its door: the star clock as it strikes. Without a heist it makes no difference, and the rest of the plan is the same whatever it is. */
+  strongroom: StrongroomChoice;
 }
 
 /** Those who can be locked up: the fox comes for them. */
@@ -194,6 +201,7 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   climbingTower: 'none',
   grandFeature: 'none',
   machine: 'none',
+  strongroom: 'none',
 };
 
 type CountProperty = 'size' | 'rounds' | 'watches' | 'crossings' | 'overlooks' | 'shortWalks' | 'ownWays' | 'highBridges' | 'wetCellar' | 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
@@ -258,6 +266,7 @@ const CHOICES = {
   loot: { name: 'loot', values: ['chance', 'everyRound'] },
   grandFeature: { name: 'grand feature', values: ['none', 'great hall', 'great tower', 'cloister', 'stairwell', 'great kitchen'] },
   machine: { name: 'machine', values: [...MACHINE_NAMES, 'all', 'none'] },
+  strongroom: { name: 'strongroom', values: ['none', ...STRONGROOM_OPENERS] },
   climbingTower: { name: 'climbing tower', values: ['none', 'one', 'low'] },
   walkways: { name: 'walkways', values: ['none', 'some', 'many'] },
   buttresses: { name: 'buttresses', values: ['none', 'some', 'many'] },
