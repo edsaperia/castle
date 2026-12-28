@@ -5,7 +5,7 @@ import { stairRunner } from '../props/stairRunner';
 import { stoneBeast } from '../props/stoneBeast';
 import { nicheThing } from '../props/nicheThings';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { FurnitureKind } from '../furnitureFitting';
+import { SMALL_BED, type FurnitureKind } from '../furnitureFitting';
 import type { MaterialLibrary } from '../materials/library';
 import { suitOfArmour, wallArms, weaponRack } from '../props/arms';
 import { bookshelf } from '../props/bookshelves';
@@ -23,6 +23,7 @@ import { railingPost, railings, stoneBay } from '../props/railings';
 import { FINE_WORK } from '../props/sheetWork';
 import { cushion } from '../props/cushion';
 import { honeyPots } from '../props/honeyPots';
+import { nightLight } from '../props/nightLight';
 import { bootRack } from '../props/bootRack';
 import { slippers } from '../props/slippers';
 import { banquetTable, chair } from '../props/tables';
@@ -63,9 +64,15 @@ export interface PackedModel {
 export interface PackedModels { models: PackedModel[]; pictures: Map<string, PropPicture> }
 
 /** Each is as large as its model says, so whatever is asked for fits. */
-function build(library: MaterialLibrary, { kind, width, length, version, design, door, railing, arms, furniture: made, painting: choice, house, livery, breakfasts, isLeft, isPutUp, isEmpty, stair }: Model): THREE.Group | undefined {
+function build(library: MaterialLibrary, { kind, width, length, version, design, door, railing, arms, furniture: made, painting: choice, house, livery, breakfasts, isLeft, isPutUp, isSmall, isEmpty, stair }: Model): THREE.Group | undefined {
   // A hair more than its size, so that rounding never makes it fit one unit fewer.
   const [w, l] = [width + 1e-3, length + 1e-3];
+  if (made && isSmall) {
+    const [by, small] = [SMALL_BED, 1 / SMALL_BED];
+    const bed = furniture(library, kind as FurnitureKind, { width: w * small, depth: made.depth * small + 1e-3, height: l * small }, { ...made, isLamp: false });
+    bed?.children.forEach((part) => (part as THREE.Mesh).geometry.scale(by, by, by));
+    return bed;
+  }
   if (made) return furniture(library, kind as FurnitureKind, { width: w, depth: made.depth + 1e-3, height: l }, { ...made, isLamp: false });
   if (arms) {
     const { display } = arms;
@@ -109,6 +116,7 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
     case 'Cell bars': return cellBars(library, { ...wayThrough(width > 1 ? 'greatGrille' : 'grille', 1), width, top: length });
     case 'Cushion': return cushion(library, width, length);
     case 'Honey pots': return honeyPots(library, version, isEmpty);
+    case 'Night light': return nightLight(library);
     case 'Boot rack': return bootRack(library, version);
     case 'Slippers': return slippers(library, version);
     case 'Drawn curtains': return drawnCurtains(library, { width: w / metres(1), height: l / metres(1) });

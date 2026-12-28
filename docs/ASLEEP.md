@@ -22,6 +22,7 @@ They are the gaoler of [HEIST.md](HEIST.md) (*A gaoler who can be woken*) in ano
 | `seated` | on a stool, head on the table | his own movement | sits up |
 | `lying` (the owls, in bed) | as their house drops off when it is knocked down: an owl sits, a mouse is on their back | turns to and fro | gets up beside themselves, and drops off again |
 | `curled` (the goose of Goosemere, `src/castle/sittingGoose.ts`) | on a cushion, her head under her wing | lifts her head a little way | looks about her |
+| `onBack` (mice) | on their back in a very small bed | turns to and fro | never |
 | `inBed` (bears) | on their front on the covers, chin over the foot of the bed | turns to and fro | sits up in it, legs under the covers |
 | `hanging` (bats) | from the bar, by one foot | swings to and fro | hangs awake |
 
@@ -42,6 +43,16 @@ Bearbridge, in winter at dusk: `household: 'asleep until spring'` in a recipe. T
 - **In the briefing** the last line, how long there is, is told over a shot of one of them asleep (`shotOfSleeper`, `src/heist/scenes/lootShots.ts`), as Goosemere's is over its geese.
 - **As the plan is blown all of them wake** (`wakeAll`, `src/guards/live.ts`), in any castle that has sleepers, and Fox says nothing then of each. Whoever has the crew by the collar in such a castle has just got up: no helmet, no halberd, only his lantern.
 - **What Fox says** of one: `BEAR_SAYS` (`lightSleeper.ts`).
+
+## By night
+Mousehold: `household: 'asleep by night'`. *"Small castle, small beds, good silver."* It is the first castle of all, so its sleepers are there to be smiled at, and to teach nothing yet: nothing wakes them.
+
+- **Every bed in it is very small** (`makeBedsSmall`, `src/castle/furnish.ts`): 60% of its size (`SMALL_BED`), four-posters too, where it stood, with its head to the wall.
+- **In two or three of them a mouse of the usual size** (`onBack`, `sleepers.ts`), on his back in his nightcap (`src/props/nightcap.ts`), his feet over the end.
+- **A night light by each** (`src/props/nightLight.ts`), a stub of candle on a stool: the one thing that burns there. The curtains are drawn as in the others.
+- **What Fox says** (`MOUSE_SAYS`): *Fast asleep, and nothing wakes him. Look at the size of that bed.*, and of one who hears a run, *He turns over, and that is all he does.*
+- **In the briefing** the last line is told over one of them, as over Bearbridge's bears.
+- **Not there yet:** the kitchen that gets up to bake is heard as the time runs out, and not seen.
 
 ## Putting one somewhere else
 Give it to what `make` returns in `src/castle/features/sleepers.ts`, in `asleep`:

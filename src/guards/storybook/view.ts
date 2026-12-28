@@ -9,6 +9,7 @@ import { createModelFigure } from '../../crew/storybook/modelFigure';
 import type { Model } from '../../crew/storybook/readModel';
 import { hangingBar } from '../../props/hangingBar';
 import { napkin } from '../../props/napkin';
+import { nightcap } from '../../props/nightcap';
 import { cheeseWedge, IN_A_PAW } from '../../props/spitWorks';
 import type { HouseName } from '../../houses';
 import type { Surface } from '../../materials/surface';
@@ -74,6 +75,7 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
   let out = 0;
   /** Round his neck, on the bone of his chest: made the first time he has one. */
   let bib: THREE.Mesh | undefined;
+  let cap: THREE.Mesh | undefined;
   /** And his cheese, for how long he has been at it. */
   let cheese: THREE.Mesh | undefined;
   let nibbled = 0;
@@ -137,6 +139,8 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
         bones.chest.add(bib);
       }
       if (bib) bib.visible = body.hasNapkin === true;
+      if (body.hasNightcap && !cap) bones.head.add((cap = new THREE.Mesh(nightcap(), material)));
+      if (cap) cap.visible = body.hasNightcap === true;
       // Out of a pocket.
       out = Math.max(0, Math.min(1, out + (acting.showsTreat ? seconds : -seconds) / COMES_OUT));
       bones.treat.scale.setScalar(body.hasCheese ? GONE : Math.max(GONE, out * (2 - out)));
@@ -163,6 +167,7 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
     dispose() {
       figure.dispose();
       bib?.geometry.dispose();
+      cap?.geometry.dispose();
       cheese?.geometry.dispose();
       material.dispose();
     },

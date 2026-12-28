@@ -148,7 +148,7 @@ function whereTheyAre({ onLand: { geese }, dressed: { sleepers, storeys, furnish
   if (geese) return (share) => shotOfLake(geese, share);
   for (const one of sleepers.asleep) {
     const face = faceOf(one);
-    const shot = one.how === 'inBed' && shotOfSleeper(level, seenIn(storeys, face, one.room), face.yaw);
+    const shot = (one.how === 'inBed' || one.how === 'onBack') && shotOfSleeper(level, seenIn(storeys, face, one.room), face.yaw);
     if (shot) return shot;
   }
   // They are all out, and it is what they got up from that is seen.

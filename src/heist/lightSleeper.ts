@@ -149,3 +149,5 @@ export const BEAR_SAYS = {
   wakes: 'He’s awake! It isn’t spring.',
   sees: 'He has seen us. A dream, he decides. He has had longer ones.',
 } as const satisfies SleeperSays;
+/** And of a mouse in his own bed, whom nothing wakes. */
+export const MOUSE_SAYS = { ...SLEEPER_SAYS, near: 'Fast asleep, and nothing wakes him. Look at the size of that bed.', stirs: 'He turns over, and that is all he does.' } as const satisfies SleeperSays;

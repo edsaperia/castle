@@ -3,6 +3,7 @@
 import type { Point } from '../grid/grid';
 import type { HOW_ASLEEP } from '../guards/gaoler';
 import type { HouseName } from '../houses';
+import { SMALL_BED } from '../furnitureFitting';
 import { metres } from '../scale';
 import type { Room } from '../floorplan/floorPlan';
 import type { CastleWindow } from './dressCastle';
@@ -32,7 +33,7 @@ export const ASLEEP = {
 } as const;
 
 /** Where one hangs: the place on the floor under the middle of its bar, facing the way they do, in plan coordinates and a height. */
-export interface Sleeper { readonly room: string; readonly at: readonly [x: number, y: number, z: number]; readonly facing: number; /** Hanging from a bar, flat on a floor, in a bed, on a stool at a table, or a goose with her head under her wing. */ readonly how: keyof typeof HOW_ASLEEP; /** One of the family, asleep from the ball: unarmed, with nothing to guard, and nothing wakes him. */ readonly isGuest?: true }
+export interface Sleeper { readonly room: string; readonly at: readonly [x: number, y: number, z: number]; readonly facing: number; /** Hanging from a bar, flat on a floor, in a bed, on a stool at a table, or a goose with her head under her wing. */ readonly how: keyof typeof HOW_ASLEEP; /** One of the family, asleep from the ball: unarmed, with nothing to guard, and nothing wakes him. */ readonly isGuest?: true; /** Where the flame of a night light by the bed is, for one who does not care for the dark. */ readonly nightLight?: readonly [x: number, y: number, z: number] }
 
 export interface Sleepers extends Furnishings { readonly asleep: readonly Sleeper[] }
 
@@ -42,7 +43,7 @@ const COVERS: Partial<Record<FurnishingKind, number>> = { 'Four-poster bed': met
 export const SLEEPS: Partial<Record<HouseName, 'hanging' | 'lying'>> = { dangle: 'hanging', hoot: 'lying' };
 
 interface Within {
-  readonly how: 'hanging' | 'lying' | 'inBed';
+  readonly how: 'hanging' | 'lying' | 'inBed' | 'onBack';
   readonly storeys: Storeys;
   readonly windows: readonly CastleWindow[];
   readonly furnishings: Pick<RoomFurnishings, 'models' | 'pieces'>;
@@ -60,15 +61,17 @@ interface Within {
 /** How far in from its foot a bear is, whose chin is then on the footboard: he is as long as his bed, and went to it the wrong way round. And how far from its head an owl sits. */
 const CHIN_ON = metres(0.86);
 const SITS = metres(0.85);
-/** On top of the covers of a room's own bed: a bear is too warm for under them, and an owl sits, facing its foot. */
-function onBed({ furnishings }: Pick<Within, 'furnishings'>, room: Room, how: 'lying' | 'inBed'): Sleeper | undefined {
+/** And one on his back, his head on the pillow, in a bed that ends long before he does. */
+const ON_BACK = metres(1.2);
+/** On top of the covers of a room's own bed: a bear is too warm for under them, and an owl sits, facing its foot, and a mouse is on his back. */
+function onBed({ furnishings }: Pick<Within, 'furnishings'>, room: Room, how: 'lying' | 'inBed' | 'onBack'): Sleeper | undefined {
   // The widest there is.
   const [bed] = furnishings.pieces.filter((piece) => piece.room === room.id && furnishings.models[piece.model].kind in COVERS).sort((a, b) => furnishings.models[b.model].width - furnishings.models[a.model].width);
   if (!bed) return undefined;
-  const { kind, furniture } = furnishings.models[bed.model];
-  const isSitting = how === 'lying';
-  const out = isSitting ? SITS : furniture!.depth - CHIN_ON;
-  return { room: room.id, at: [bed.at[0] + Math.cos(bed.facing) * out, bed.at[1] + Math.sin(bed.facing) * out, bed.at[2] + COVERS[kind]!], facing: bed.facing + (isSitting ? 0 : Math.PI), how };
+  const { kind, furniture, isSmall } = furnishings.models[bed.model];
+  const isBears = how === 'inBed';
+  const out = isBears ? furniture!.depth - CHIN_ON : how === 'onBack' ? ON_BACK : SITS;
+  return { room: room.id, at: [bed.at[0] + Math.cos(bed.facing) * out, bed.at[1] + Math.sin(bed.facing) * out, bed.at[2] + COVERS[kind]! * (isSmall ? SMALL_BED : 1)], facing: bed.facing + (how === 'lying' ? 0 : Math.PI), how };
 }
 
 /** Where the face of one in bed is, in the drawing, and which way, as a yaw: over the foot of the bed. */
