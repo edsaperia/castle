@@ -17,6 +17,7 @@ Ed's rule holds for every part: "A game is elegant when features or mechanics ar
 | `rate` | how far it moves in a second: radians, one way or the other |
 | `to` | for a rope, a chain or a pipe: where it comes from. `at` is its end |
 | `ends`, `back` | it moves from 0 to 1 and stays: a bridge, a basin. With `back` it goes back when nothing drives it |
+| `rests` | with `ends`: it goes to and fro between them for as long as it is driven, waiting so many seconds at each: a dumb waiter, a lift |
 | `fault` | why it does not go: *missing*, *broken*, *jammed* or *shut* |
 
 `machineRefusals` says what is wrong with a machine as written; a castle is not made with one that it refuses.
@@ -42,7 +43,7 @@ It is made after the doors, the entrances, the furniture and the garden, so it c
 
 **What stands on the floor** is best a piece of furniture, as the clock's frame is (`src/furnitureFitting.ts`, and `wantsOf` in `src/castle/chambers.ts`): then the room keeps clear of it, people walk round it, and it is lit like the rest. The machine reads where it was put.
 
-**What is heard:** `src/machines/ears.ts`: a pendulum in its room, and a bell all over the castle. **What a bell hides:** for 2 s after each stroke a noise carries a quarter as far (`cover.ts`): the gaoler and the guards of a scene hear by that.
+**What is heard:** `src/machines/ears.ts`: a pendulum in its room, a bell all over the castle, a treadwheel and its chain, a mill's axle, shoe and hoist, and a bridge or a grille as it comes to its end. They are sounds that the castle has already, played lower: a bridge lands as a sack and a stone do, and a grille falls as armour does. What goes on without a break, as millstones and the water at a wheel's foot do, is a loop of the world's sounds, as loud as its part goes (`src/castle/toHear.ts`). **What hides a noise** (`cover.ts`, one rule for all): for 2 s after a bell's stroke a noise carries a quarter as far, anywhere; within 6 m of a treadwheel that turns, half as far, within 12 m of a water wheel, a third, and within 14 m of millstones, a quarter. The gaoler and the guards of a scene hear by that. In a scene past the guards nobody hears whoever walks or runs while a bell does so.
 
 ## The clock
 
@@ -52,11 +53,12 @@ Belfry Crag has it (`machine: 'clock'`), and any castle with a great tower as it
 
 - **The face** is chosen before the windows (`src/castle/clockFace.ts`): on the tower's highest two storeys, on the side that whoever comes to the gate sees best. There is no window behind it.
 - **The hour** is that of the castle's sky as one comes, and goes four times as fast as a watch: an hour of the clock is 15 minutes. So in a heist one sees the minute hand move and hears a quarter every 3¾ minutes: two small bells for each quarter gone, and the great bell for the hours.
-- **`untilItStrikes`** says how many seconds until then.
+- **`untilItStrikes`** says how many seconds until then, and `hastenTo` puts the clock on to strike a quarter in so many. The first scene past the guards does so, to give the chance ([MINIGAMES.md](MINIGAMES.md)).
 - **Blown,** it is the great bell that tolls, where the castle has a clock.
 - **For Mouse:** the three wheels on the plate, at the height of the clockwork's bench: *first wheel*, *going wheel*, *last wheel*. With one of them `missing` the hands and the bells stand still, and the pendulum goes on. `FRAME` (`src/props/clockFrame.ts`) has the plate's place.
 - **For Bat:** `dressed.bells` has the bells, their beams and their ropes; `ring` swings a bell, sounds it and hides a noise.
 - **For Fox:** `dressed.clockFace` has the middle, the way it faces and the radius; `movedOf('hands')` is the hour, so the minute hand is at that share of a turn.
+- **The bells** are cast in `src/props/bell.ts`, the shot's small one too.
 - Of seeds 1 to 40, 36 have it. Three have no great tower, and one has no wall free for the frame.
 
 ## The water
@@ -65,6 +67,7 @@ Shapes in `src/props/waterWorks.ts`: a **water wheel**, a **sluice** with its wi
 
 - **Waterworks** (`waterworks.ts`, Goosemere): tank upstairs → pipe → panel in the cloister's walk → the fountain in the cloister's garden. Of 20 heists' castles 14 have all of it, one a fountain that goes by itself, and in 5 the cloister's garden is under 4 cells and has no space for one. It has no drain: with doors, barrels and wine racks, no cellar has a free wall and floor for a sluice.
 - **The mill** (`mill.ts`, Bearbridge): a sluice lets the river on to a wheel 7 m across against the wall of a room on the bank. Its axle comes in and turns a **pit wheel**, whose 24 pegs turn a lantern pinion of 9 staves on an **upright shaft**; that turns the **millstones** on their frame, and works a **sack hoist** (`src/props/millWorks.ts`). `millPlace.ts` chooses the room from the plan alone, so that nothing is stood where the works are, and it has torches. Of 20 heists' castles 8 have a place for it, and 5 of those have floor for the hoist too; elsewhere the river's walls are under vaults, or the rooms are too shallow.
+- **The mill is heard:** the stones rumble, through walls too, the shoe clacks against the shaft three times a turn, the wheel splashes and its axle groans, and the hoist creaks and sets its sack down. **Shut the sluice** (`run.fail('sluice', 'shut')`) and within two seconds it all stops, part by part, and so does what it hid; `mend('sluice')` starts it again. No puzzle does that yet.
 
 **The rooms they want,** to be asked for in the plan: a cloister with a garden of 3 cells by 3; beside its walk, under it, a sluice room of 4 cells by the moat with nothing stored in it; and by a river, a mill of 4 cells on the bank with one wall on the water, and two cells of river before it with nothing built over them.
 
@@ -73,15 +76,31 @@ Shapes in `src/props/waterWorks.ts`: a **water wheel**, a **sluice** with its wi
 A wheel 3 m across with one of the house's guards walking in it, in the open in the gate hall, beside the line in from the gate. Its drum winds a chain that goes up over everybody's heads to a pulley on the wall over the gate, for the drawbridge, and along to a second, for the portcullis.
 
 - **Where** (`src/castle/machines/wheelPlace.ts`): the hall's middle row, one cell to the left or right of the gate, wherever none of the castle's ways goes. In Houndsmoor's castles that is 43 of 45, and the campaign's Houndsmoor asks for it. Nothing is stood there, and no banner or chandelier hangs in its cell or in the chain's way.
-- **The wheel** (`src/props/treadwheel.ts`) has spokes on one side alone, so that one sees who is in it and can get in. Its drum is on its axle and drawn with it.
-- **The guard** (`wheel guard`, `src/castle/features/wheelGuard.ts`) walks as fast as it turns, by the movement `treads`, with his halberd and his lantern on the floor behind.
+- **The wheel** (`src/props/treadwheel.ts`) has spokes on one side alone, so that one sees who is in it and can get in. Its drum is loose on the axle, and held to it by a catch until all the chain is out. Then the wheel turns by itself, and the catch clacks over its teeth.
+- **The guard** (`wheel guard`, `src/castle/features/wheelGuard.ts`) walks as fast as it turns, by the movement `treads`, with his halberd and his lantern on the floor behind. When it stops he gets out to look ([GUARDS.md](GUARDS.md), *The guard in the wheel*).
 - **What it works** is the front gate's own: the drawbridge (`src/props/drawbridge.ts`) and both portcullises, which the entrance's stone and the doors leave out in such a castle. 1 is the bridge down and the grilles up, which is how one finds them; at 0 the bridge stands up before the arch.
 - **What is solid** (`gateWorks.ts`): the wheel on its trestles, and the bridge's deck. Each grille shuts its way while it is not up, and nobody is let on to the bridge's place while it is not down. The moat can be waded, so what keeps the castle shut is the grilles.
-- **Not yet:** nothing in the game shuts the gate, it makes no sound, and a guard on his round does not know that a way is shut.
+- **Not yet:** nothing in the game shuts the gate.
+
+## The great spit (`spit`)
+
+Mousehold has it (`machine: 'spit'`), in the great kitchen that its heist goes to. It fills a wall, and all it roasts is one small piece of cheese.
+
+*Kitchen fire → flue → fan → small cog → great cog*, and from that two ways: *spit chain → spit wheel → great spit*; and *waiter rope → winder → dumb waiter*, which goes up into the hall over the kitchen, waits there, and comes down again for as long as the fan turns. Each time it is up it rings the *dinner bell* in the hall (`ringsForDinner`), which is a small bell: it is heard a room or two away, and hides only a noise made within 10 m of it. The *lever* on the breast lies over while the flue is open.
+
+- **Where** (`src/castle/machines/spitPlace.ts`): on two walls chosen from the plan alone, before windows, lamps and furniture. Both are clear of every doorway and of the ways between them. The hearth is on the one that whoever comes in sees best, near the waiter; the waiter's is one that the kitchen and the hall both have, one over the other. The wheels are laid the other way round where the waiter is to the left.
+- **Of seeds 1 to 40** all have the spit, and 24 have the waiter. In the others the hall is not over the kitchen, or a doorway is beside each wall that they share.
+- **The hearth** is the kitchen's own piece of furniture in a larger design, *Great spit* (`src/props/kitchen.ts`), so that it is lit, solid and known to the heist as *the big hearth*. It goes up to the ceiling, which is of timber there and not a vault.
+- **Its sizes** are in `src/spitMeasures.ts`: one side of a cell is 3.4 m, and its piers leave 2.6 m.
+- **To find it shut:** `isShut` gives the flue the fault `shut`; `mend('flue')` opens it, and dinner is up in the hall some 10 seconds later. Nothing in the game shuts or opens it yet.
+- **What is heard** (`ears.ts`): a tooth's click for each quarter turn of the spit, the waiter's rope as it goes, its tray set down at each end, and the bell.
+- **Not yet:** no smoke comes out of a chimney, the fire burns on while the flue is shut, and nobody can ride the waiter.
 
 ## Tests
 
-`test/castleWater.test.ts`: the water's way from part to part, the wheel's place in the river, and the mill's gearing.
+`test/greatSpit.test.ts`: that its teeth meet and its wheels are between the piers; what stops when the flue is shut or a cog is gone; the waiter's way up and down, with one stroke of the bell for each; and in six castles, that nothing else is where it stands.
+
+`test/castleWater.test.ts`: the water's way from part to part, the wheel's place in the river, the mill's gearing, what is heard of it, what it hides, and that shutting the sluice ends all of that.
 
 `test/machines.test.ts`: what is refused; a change that runs along a machine part by part, and back; the same on a slow phone; and that a castle which asks for none has none.
 

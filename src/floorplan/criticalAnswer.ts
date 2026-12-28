@@ -356,7 +356,8 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
       const [before, after] = [into, out].map((way) => (way?.given ? way.rooms : []));
       return { who: use.who, in: doorTo(before[before.indexOf(room.id) - 1]), out: after.includes(room.id) ? doorTo(after[after.indexOf(room.id) + 1]) : null };
     });
-    return { asked: place, given: true, rooms: [room.id], floor: room.floor, by, offers };
+    const under = place.is === 'great kitchen' ? hallOver(plan, room) : undefined;
+    return { asked: place, given: true, rooms: [room.id], floor: room.floor, by, offers, ...(under ? { under } : {}) };
   }
 
   return {
@@ -396,6 +397,19 @@ export function offersOf(plan: FloorPlan, { id, floor, floorsHigh, rises = 0, ce
   const overlookedFrom = [...new Set(plan.walkways.filter(({ over, floor: on }) => over === id && on > floor).flatMap(({ doors }) => doors.flatMap(({ floor: on, between: [inner] }) =>
     plan.rooms.filter((room) => room.id !== id && on >= room.floor && on < room.floor + room.floorsHigh && room.cells.includes(inner)).map((room) => room.id))))];
   return { cells: cells.length, squares, high: floorsHigh + rises, isOpenToSky: openToSky, isOverWater: cells.some((cell) => plan.channel?.cells.includes(cell)), overlookedFrom };
+}
+
+/** The great hall over a kitchen, and the walls that both have. */
+function hallOver(plan: FloorPlan, { floor, cells }: Room): PlaceGiven['under'] {
+  const hall = plan.rooms.find((room) => (room.purpose === 'great hall' || room.kind === 'greatHall') && room.floor === floor + 1 && room.cells.some((cell) => cells.includes(cell)));
+  if (!hall) return undefined;
+  const doors = new Set(plan.openings.flatMap(({ floor: on, between }) => [between, [...between].reverse()].map((two) => `${on} ${two.join(' ')}`)));
+  const open = (on: number, cell: string) => plan.rooms.every((room) => room.openToSky || on < room.floor || on >= room.floor + room.floorsHigh || !room.cells.includes(cell)) && !plan.floors[on - 1]?.solid.includes(cell);
+  const storeys = Array.from({ length: hall.floorsHigh }, (_, i) => hall.floor + i);
+  const walls = hall.cells.filter((cell) => cells.includes(cell)).flatMap((cell) => besides(cell)
+    .filter((beyond) => !cells.includes(beyond) && !hall.cells.includes(beyond) && ![floor, ...storeys].some((on) => doors.has(`${on} ${cell} ${beyond}`)))
+    .map((beyond) => ({ cell, beyond, isOutside: storeys.every((on) => open(on, beyond)) })));
+  return { room: hall.id, walls };
 }
 
 /** Rooms that join the paths of two of the crew: a destination room with a way in from each, or a room on a link. */

@@ -54,6 +54,8 @@ export interface Part {
   readonly ends?: true;
   /** While it does not go it moves back so much in a second: a basin that empties. Only for one with `ends`. */
   readonly back?: number;
+  /** It goes to and fro between its ends for as long as it is driven, waiting so many seconds at each: a dumb waiter. Only for one with `ends`. */
+  readonly rests?: number;
   /** Where its movement begins: 0 unless this is said. */
   readonly starts?: number;
   /** What is wrong with it as one finds the castle. */
@@ -72,12 +74,13 @@ export function machineRefusals({ name, parts }: Machine): string[] {
   const byId = new Map(parts.map((part) => [part.id, part]));
   if (!parts.length) found.push(`The ${name} has no parts.`);
   if (byId.size < parts.length) found.push(`Two parts of the ${name} have the same name.`);
-  for (const { id, needs = [], by = [], back, ends, rate, starts = 0 } of parts) {
+  for (const { id, needs = [], by = [], back, rests, ends, rate, starts = 0 } of parts) {
     const drivers = by.map((one) => byId.get(one));
     for (const one of by) if (!byId.has(one)) found.push(`The ${id} is driven by the ${one}, which is not there.`);
     for (const need of needs) if (!drivers.some((one) => one && (one.gives ?? PART_KINDS[one.kind]) === need)) found.push(`The ${id} needs ${need}, and nothing gives it.`);
     if (by.length && !needs.length) found.push(`The ${id} is driven, and does not say what it needs.`);
     if (back !== undefined && !ends) found.push(`The ${id} goes back, and has no ends.`);
+    if (rests !== undefined && (!ends || back !== undefined || rests < 0)) found.push(`The ${id} goes to and fro, and has no ends, or goes back by itself.`);
     if (ends && (rate < 0 || starts < 0 || starts > 1)) found.push(`The ${id} goes from 0 to 1, and not so.`);
   }
   if (!found.length && drivenOrder(parts).length < parts.length) found.push(`The ${name} drives itself.`);

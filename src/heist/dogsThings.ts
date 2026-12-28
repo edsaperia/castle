@@ -2,8 +2,20 @@
 // them and after, the plates and the grille, and the ways they shut, which nobody walks through. Plain data.
 import type { ShutWay } from '../castle/shutWays';
 import type { DogsWork } from './dogsWork';
-import type { DogsThings } from './live';
 import type { CellState } from '../minigames/push/cells';
+
+/** Dog's things on the castle's own cells, where they stand now. */
+export interface DogsThings {
+  readonly crates: readonly { x: number; y: number; z: number }[];
+  readonly sacks: readonly { x: number; y: number; z: number }[];
+  /** Which way they stand square to, as a turn about the upright. */
+  readonly yaw: number;
+  readonly plates: readonly { readonly at: { x: number; y: number; z: number }; readonly held: boolean }[];
+  /** The grille the plate lifts: the middle of its doorway's foot, the way across it, the doorway, and whether it is up. */
+  readonly grille?: { readonly at: { x: number; y: number; z: number }; readonly yaw: number; readonly way: { width: number; springing: number; top: number }; readonly isUp: boolean };
+  /** While the push is played, which draws them itself. */
+  readonly isHidden: boolean;
+}
 
 /** A crate or a pair of sacks is so wide and so high, in grid units, as Dog's push draws them. */
 const THING = { wide: 1.1, high: 0.7 };

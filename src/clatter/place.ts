@@ -18,6 +18,8 @@ export interface PlacingAsked {
   readonly ways: readonly Way[];
   /** What must stay easy to get to and to see: things to be taken, and signs. */
   readonly keepOff: readonly Vec[];
+  /** Cells where nothing stands, by the height of their floor: those of a place the heist asked for, and Dog's board. */
+  readonly keepOffCells?: readonly { readonly cell: string; readonly height: number }[];
   readonly starts: readonly Vec[];
   readonly seed: number;
   /** So many rounds on in how near they stand and how many there are, for a harder heist. */
@@ -60,7 +62,7 @@ function offLine(px: number, py: number, ax: number, ay: number, bx: number, by:
 }
 
 /** It stops every few places tried, for a page that has pictures to draw. */
-export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, { ways, keepOff, starts, seed, harder = 0, suits = [] }: PlacingAsked): Generator<void, Placed[]> {
+export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, { ways, keepOff, keepOffCells = [], starts, seed, harder = 0, suits = [] }: PlacingAsked): Generator<void, Placed[]> {
   const rng = createRng(seed ^ 0x7c1a);
   const rooms = new Map(storeys.plan.rooms.map((room) => [room.id, room]));
   const placed: Placed[] = [];
@@ -170,6 +172,9 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
       // Where one who cuts the corner goes by: half way from a little before to a little after.
       const [from, to] = [at(Math.max(0, s - CUTS)), at(s + CUTS)];
 
+      /** Whether any of a thing standing there, with so much round it, would be on a cell kept clear. */
+      const isOnKeptCell = (x: number, y: number, height: number, radius: number) => keepOffCells.length > 0 && [[0, 0], [radius, 0], [-radius, 0], [0, radius], [0, -radius]]
+        .some(([dx, dy]) => { const cell = storeys.cellAt(x + dx, y + dy); return keepOffCells.some((one) => one.cell === cell && Math.abs(one.height - height) < 1); });
       /** Puts one there, on the side that is asked for if one is: the nearest to where corners are cut of the places that will do. */
       const put = (beside?: Vec): Vec | undefined => {
         const kind = kinds[Math.floor(rng() * kinds.length)];
@@ -183,7 +188,7 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
           // The other of a pair is over the way from the first.
           .filter(({ x, y }) => !beside || (x - on.x) * (beside.x - on.x) + (y - on.y) * (-beside.z - on.y) < -0.8 * off * Math.hypot(beside.x - on.x, -beside.z - on.y))
           .map((spot) => ({ ...spot, cut: offLine(spot.x, spot.y, from.x, from.y, to.x, to.y) })).sort((a, b) => a.cut - b.cut);
-        const best = spots.find(({ x, y }) => nearestWay(x, y, floor) >= off - 1e-6
+        const best = spots.find(({ x, y }) => nearestWay(x, y, floor) >= off - 1e-6 && !isOnKeptCell(x, y, floor, radius)
           && isApart(x, y, others, APART.others) && isApart(x, y, keepOff, things) && isApart(x, y, begins, APART.starts)
           && isClearOfDoors(x, y, on.room, radius, wayIn) && isClearOfCrooks(x, y, floor, radius) && stands(x, y, floor, radius, height) && isPlain(x, y, floor, height, radius));
         if (!best) return undefined;
