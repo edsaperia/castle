@@ -1,8 +1,8 @@
 // Every minigame's words and buttons in a heist, on `vite preview` of the build: no two of the boxes on the screen are over
 // one another, on a phone held sideways (844 by 390 and 667 by 375) and upright (390 by 844, which is drawn sideways).
-//   node test/browser/hudRoom.ts [folder for pictures, or -] [names, or all]
+//   node test/browser/hudRoom.ts [folder for pictures, or -] [names, or all, or 1/2]
 // Each is begun in a heist's castle that has a place for it. It is looked at as it is, and again at its worst: its line
-// as long as any game's, and the countdown at its largest, in its last seconds with time just added. CI does not run it;
+// as long as any game's, and the countdown at its largest, in its last seconds with time just added. GitHub runs it (docs/CHECKS.md);
 // it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync } from 'node:fs';
@@ -15,14 +15,16 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : undefined;
 /** Every minigame's name, as `src/minigames/names.ts` lists them. */
 const NAMES = [...readFileSync(new URL('../../src/minigames/names.ts', import.meta.url), 'utf8').matchAll(/\{ name: '([a-z]+)'/g)].map(([, name]) => name);
-const asked = process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : NAMES;
+/** `2/3` is the second third of them. */
+const [share, shares] = process.argv[3]?.split('/').map(Number) ?? [];
+const asked = shares ? NAMES.filter((_, i) => i % shares === share - 1) : process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : NAMES;
 const outDir = mkdtempSync(join(tmpdir(), 'castle-hud-room-'));
 const limit = { timeout: 180_000 };
 /** The castles looked in, by seed: those with places for every game between them. */
 const SEEDS = [3, 5, 9, 12, 21, 30];
 const STARTS = ['shot', 'box', 'cogs', 'brew'];
 /** Those that only one castle of the campaign has, begun there. */
-const OWN: Readonly<Record<string, string>> = { sluice: 'castle=bearbridge&seed=5', wheel: 'castle=houndsmoor&seed=3' };
+const OWN: Readonly<Record<string, string>> = { pipes: 'castle=goosemere&seed=15', sluice: 'castle=bearbridge&seed=5', wheel: 'castle=houndsmoor&seed=3' };
 const SIZES = [{ name: 'sideways', width: 844, height: 390 }, { name: 'small sideways', width: 667, height: 375 }, { name: 'upright', width: 390, height: 844 }];
 /** Everything that stands on the screen in a minigame: the heist's words and clock, the cog, the minigame's own, and the thumbs'. */
 const BOXES = ['#heist', '#heist-countdown', '#cog', '#minigame', '#minigame-now', '#minigame-meter', '#minigame-actions', '#move-stick', '#jump'];
@@ -65,17 +67,18 @@ const boxesNow = (selectors: readonly string[], isWorst: boolean) => page.evalua
   }
   return found;
 }, { selectors, isWorst }) as Promise<Box[]>;
-/** Has the game say the longest line, from now on, as it would itself: its introduction too. */
-const sayLong = (long: string) => page.evaluate((long: string) => {
+/** Has the game say this line, or none, from now on, as it would itself: its introduction too. */
+const say = (words: string | undefined) => page.evaluate((long: string | undefined) => {
   const playing = (window as any).castleChecks.minigames.playing;
   if (!playing) return false;
+  playing.itsOwn ??= { says: Object.getOwnPropertyDescriptor(playing, 'says'), intro: Object.getOwnPropertyDescriptor(playing, 'intro') };
   let says: PropertyDescriptor | undefined;
   for (let at = playing; at && !says; at = Object.getPrototypeOf(at)) says = Object.getOwnPropertyDescriptor(at, 'says');
   const own = says?.get ? says.get.bind(playing) : () => says?.value;
   Object.defineProperty(playing, 'says', { configurable: true, get: () => ({ ...own(), now: long }) });
   Object.defineProperty(playing, 'intro', { configurable: true, value: long });
   return true;
-}, long) as Promise<boolean>;
+}, words) as Promise<boolean>;
 
 const overlapsOf = (boxes: readonly Box[]) => boxes.flatMap((one, i) => boxes.slice(i + 1).flatMap((other) => {
   const [wide, high] = [Math.min(one.right, other.right) - Math.max(one.left, other.left), Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top)];
@@ -108,9 +111,12 @@ for (const { seed, address } of visits) {
       }
       await page.setViewportSize(size);
       await page.waitForTimeout(250);
+      // Drawn twice at this size, however slowly, and a line that was fading as it changed is gone.
+      await page.evaluate(() => new Promise((drawn) => { requestAnimationFrame(() => requestAnimationFrame(drawn)); }));
+      await page.waitForTimeout(300);
       for (const isWorst of [false, true]) {
         if (isWorst) {
-          if (!(await sayLong(LONG))) {
+          if (!(await say(LONG))) {
             faults.push(`${name}, ${size.name}: over before it could be looked at its worst`);
             continue;
           }
@@ -119,6 +125,17 @@ for (const { seed, address } of visits) {
         const found = overlapsOf(await boxesNow(BOXES, isWorst));
         if (found.length) faults.push(`${name}, ${size.name}${isWorst ? ', at its worst' : ''}: ${found.join('; ')}`);
       }
+      // As its line fades, which has to stay where it was read until it is gone: slowly, for a machine that draws slowly.
+      await page.evaluate(() => { document.querySelector<HTMLElement>('#minigame-now')!.style.transitionDuration = '20s'; });
+      await say(undefined);
+      await page.evaluate(() => new Promise((drawn) => { requestAnimationFrame(() => requestAnimationFrame(drawn)); }));
+      const fading = overlapsOf(await boxesNow(BOXES, true));
+      if (fading.length) faults.push(`${name}, ${size.name}, as its line fades: ${fading.join('; ')}`);
+      await page.evaluate(() => {
+        document.querySelector<HTMLElement>('#minigame-now')!.style.transitionDuration = '';
+        const { playing } = (window as any).castleChecks.minigames;
+        if (playing) for (const [name, own] of Object.entries(playing.itsOwn as Record<string, PropertyDescriptor | undefined>)) { if (own) Object.defineProperty(playing, name, own); else delete playing[name]; }
+      });
       if (pictures) await page.screenshot({ path: join(pictures, `hud-${name}-${size.width}x${size.height}.jpg`), type: 'jpeg', quality: 80 });
     }
     await page.setViewportSize(SIZES[0]);

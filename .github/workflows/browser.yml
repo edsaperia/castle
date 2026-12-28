@@ -1,0 +1,69 @@
+name: browser checks
+
+# The browser checks that a landing needs (tools/browserChecks/list.ts), in parts side by side, one check at a time in
+# each: two at once on one machine take more than twice as long. One that fails is run once more, and the summary names
+# it. Pictures and logs of a failure are kept with the run.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  PLAYWRIGHT: 1.63.0
+  # The whole browser, as players have it, of the version that the builders' machines have: with the smaller ones that are
+  # made for machines, Playwright's and Chrome's own, checks fail that pass everywhere else.
+  CHROME: 159.0.8154.112
+
+jobs:
+  part:
+    name: browser ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The project does not list it: a global one, found through NODE_PATH.
+      - run: |
+          npm install --global playwright@$PLAYWRIGHT
+          echo "NODE_PATH=$(npm root --global)" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        id: chrome
+        with:
+          path: ~/chrome-linux64
+          key: chrome-${{ env.CHROME }}
+      - if: steps.chrome.outputs.cache-hit != 'true'
+        run: |
+          curl --fail --silent --show-error --retry 3 --output "$RUNNER_TEMP/chrome.zip" https://storage.googleapis.com/chrome-for-testing-public/$CHROME/linux64/chrome-linux64.zip
+          unzip -q "$RUNNER_TEMP/chrome.zip" -d ~
+      - run: echo "BROWSER=$HOME/chrome-linux64/chrome" >> "$GITHUB_ENV"
+      - run: npm run browser -- --part=${{ matrix.part }}/16
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-checks-${{ matrix.part }}
+          path: browser-checks
+          retention-days: 7
+
+  summary:
+    name: browser summary
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          path: browser-checks
+      - run: npm run browser -- --summary
