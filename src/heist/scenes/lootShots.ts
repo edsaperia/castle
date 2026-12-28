@@ -23,6 +23,8 @@ const LIFTS = [0, 0.22, 0.45];
 const ENOUGH = 0.85;
 const ROOM = metres(6);
 const LENS = 1.35;
+/** And at the most so many times as much. */
+const LONGEST = 2;
 /** What is looked at is a little over the foot of the thing. */
 const OVER = metres(0.1);
 
@@ -144,7 +146,9 @@ export function shotOfThing(level: Level, seen: Seen, nth = 0, isLast = false): 
       }
     }
   }
-  return (share) => ({ ...from(best.round, best.off, Math.min(1, Math.max(0, share)), best.moves, best.lift), zoom: LENS });
+  // Where it has to stand further off than suits the thing, as over a desk with a row of books on it, a longer lens has it as large.
+  const lens = LENS * Math.min(LONGEST, Math.max(1, best.off / most));
+  return (share) => ({ ...from(best.round, best.off, Math.min(1, Math.max(0, share)), best.moves, best.lift), zoom: lens });
 }
 
 /** Somebody asleep in a bed, from beyond its foot, where their face is: how far off and how much to the side, the best first, how high over the covers, and how far the camera goes round and in. */

@@ -119,6 +119,16 @@ describe('a shot of a thing, by what is in sight of it', () => {
     expect(farOff(shotOfThing(open, { at })(0.5))).toBeGreaterThan(ewer * 0.9);
   });
 
+  it('has a longer lens where it cannot come near enough', () => {
+    // Nothing nearer than a metre is free, as over a desk with books on it.
+    const kept: Level = { ...open, nearest: (x, z) => (Math.hypot(x, z) < metres(0.75) ? { distance: 0 } as ReturnType<Level['nearest']> : undefined) };
+    const size = { wide: 0.05, deep: 0.05, high: 0.047, turn: 0 };
+    const [free, desk] = [open, kept].map((level) => shotOfThing(level, { at, size })(0.5));
+    const large = (view: typeof free) => view.zoom! / farOff(view);
+    expect(farOff(desk)).toBeGreaterThan(farOff(free) * 1.3);
+    expect(large(desk) / large(free)).toBeGreaterThan(0.85);
+  });
+
   it('is of its broad side, however it is turned: a fan from its edge is a stick', () => {
     for (const turn of [0, 0.7, 2, -1.3]) for (const nth of [0, 1, 2, 3]) {
       const shot = shotOfThing(open, { at, size: { wide: 0.14, deep: 0.02, high: 0.095, turn } }, nth);
