@@ -2,6 +2,7 @@
 // with a door on the other end. It stands ajar as far as she has it, and swings to again with every pull of its own; and as it
 // goes over she lets go, and it swings wide.
 import type { OpenCastle } from '../../castle/createCastle';
+import { putLantern } from '../../castle/doorLantern';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
 import { familysDoor, wheelOf } from '../greatDoor';
@@ -30,14 +31,17 @@ export function* findHaulPlace({ dressed, level }: Pick<OpenCastle, 'dressed' | 
   return camera && { ...place, wheel: middle, radius, camera };
 }
 
-function begun({ strongroom }: OpenCastle, { place, round, seed }: LaidHaul): Playing | undefined {
+function begun({ dressed, strongroom }: OpenCastle, { place, round, seed }: LaidHaul): Playing | undefined {
   if (!strongroom) return undefined;
   strongroom.put(false);
+  putLantern(dressed, true);
   return hauling(place, startTug(round, seed), {
     held: (at) => strongroom.haul(AJAR.least + ((AJAR.most - AJAR.least) * (at + 1)) / 2),
     letGo() { strongroom.swing(); },
     leftOff() { strongroom.haul(undefined); },
     takesChain: true,
+    // By Bat's lantern.
+    isLit: 0.5,
     intro: INTRO,
     meterName: 'Door',
     task: taskOf,

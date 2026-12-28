@@ -27,6 +27,8 @@ export interface GuardBody {
   readonly isBareheaded?: boolean;
   /** One without his halberd, for he is off to bed. */
   readonly isUnarmed?: boolean;
+  /** His tail is turned so far to his left from where his movement has it. */
+  readonly tailAside?: number;
   /** One with a ring of keys on his belt, and one who sits by a candle, and has its light on him in place of a lantern's. */
   readonly hasKeys?: boolean;
   readonly isByCandle?: boolean;

@@ -16,7 +16,7 @@ import { onWire, type Flat } from './wire';
 const GOLD = { hangs: 0.55, held: 1.15 } as const;
 
 const UP = new THREE.Vector3(0, 1, 0);
-/** The arm to the crown is drawn as if nearer by so many of the smallest steps of depth, a hand's breadth or two at that range. */
+/** The crown, its hook and the arm to it are drawn as if nearer by so many of the smallest steps of depth, a hand's breadth or two at that range. */
 const OVER = 4e5;
 
 export interface PawView { draw(run: PawRun, seconds: number): void; dispose(): void }
@@ -118,11 +118,12 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
   cased(metres(0.055), metres(0.24), [0.008, 0.016], plate);
   for (const [at, out] of [[0.052, 0.01], [0.236, 0.018]] as const) cased(metres(at), metres(at + 0.008), [out, out], worn);
   for (const at of [0.1, 0.17]) cased(metres(at), metres(at + 0.018), [0.0125, 0.0135], leather);
-  // Over whatever of the sleeping cousin is nearer, such as the end of their tail: it would cut the arm off from the paw.
-  if (isCrown) for (const own of [leather, plate, worn]) Object.assign(own, { polygonOffset: true, polygonOffsetUnits: -OVER });
 
   const halo = add(new THREE.Mesh(keep(new THREE.RingGeometry(0.98, 1.06, 40)), keep(new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }))), flat);
   halo.renderOrder = 6;
+
+  // All of it is over whatever of the sleeping cousin is nearer, such as the end of his brush, which hid the crown itself.
+  if (isCrown) for (const one of made) if (one instanceof THREE.Material) Object.assign(one, { polygonOffset: true, polygonOffsetUnits: -OVER });
 
   let time = 0;
   let turn = 0;
