@@ -20,8 +20,10 @@ export interface Gaoler {
   hears(loud: number): void;
   /** Turns over of himself, with nothing heard, and is no nearer to waking. */
   stirs(): void;
-  /** Sleeps lightly from now on, however soundly until then: what he slept over has been taken from him. */
+  /** Sleeps lightly from now on, however soundly until then: what he slept over has been taken from him. As he stirs there is a moment to stop in, for a stranger who slowed at once was heard all the same (#569). */
   lightens(): void;
+  /** Up, and content that it was nothing: he is soon off again. */
+  settles(): void;
   /** By hand from behind, or by something dropped: he sleeps on, and nothing wakes him. */
   knockDown(): void;
   takeKeys(): void;
@@ -72,6 +74,8 @@ const FORGETS = 0.12;
 export const GAOLER_TAKES = { stirs: 2.4, snorts: 1.5, 'nods off': 2.6, slumps: 0.5, rises: 1 } as const;
 /** Awake, with nothing to hear, he is asleep again after so long. */
 const NODS_AFTER = 9;
+/** Content that it was a dream, after so long; and so long is nothing more counted as he stirs, once he has been robbed. */
+const [SETTLES, GRACE] = [2, 2];
 
 /** What the page tells of a noise, as a `heist-noise` event's detail: where it was, and how far it is heard, in grid units. */
 export interface Noise { readonly at: { readonly x: number; readonly y: number; readonly z: number }; readonly carries: number }
@@ -85,14 +89,15 @@ export function loudnessOf({ at, carries }: Noise, to: { readonly x: number; rea
 export function createGaoler({ at, soundness, hasKeys: carries = false, how = HOW_ASLEEP.seated, isUnarmed = false }: GaolerSetting): Gaoler {
   let state: GaolerState = 'asleep';
   let clip: string = how.asleep;
-  let [roused, since, hasKeys, sleeps] = [0, 0, carries, soundness];
+  let [roused, since, hasKeys, sleeps, grace] = [0, 0, carries, soundness, 0];
   /** How far he has sat up, 0 to 1. */
   let sat = 0;
   const go = (to: GaolerState, does: string) => { [state, clip, since] = [to, does, 0]; };
   return {
     get state() { return state; },
     get canWake() { return sleeps < 1; },
-    lightens() { sleeps = Math.min(sleeps, LIGHTLY); },
+    lightens() { [sleeps, grace] = [Math.min(sleeps, LIGHTLY), GRACE]; },
+    settles() { if (state === 'awake') since = Math.max(since, NODS_AFTER - SETTLES); },
     get roused() { return roused; },
     get hasKeys() { return hasKeys; },
     get body(): GuardBody {
@@ -104,6 +109,7 @@ export function createGaoler({ at, soundness, hasKeys: carries = false, how = HO
     hears(loud) {
       if (state === 'up' || state === 'down') return;
       if (state === 'awake') { if (loud > 0) since = Math.min(since, GAOLER_TAKES.snorts); return; }
+      if (state === 'stirring' && since < grace) return;
       // The sounder he sleeps, the less of it he has; a crash beside him stirs anybody, but one who sleeps like a stone never wakes.
       const most = sleeps >= 1 ? STIRS_AT + 0.25 : 1;
       roused = Math.min(most, roused + Math.max(0, loud) * Math.max(0.6, 1.25 - sleeps));
@@ -125,7 +131,7 @@ export function createGaoler({ at, soundness, hasKeys: carries = false, how = HO
     reset() {
       go('asleep', how.asleep);
       sat = 0;
-      [roused, hasKeys, sleeps] = [0, carries, soundness];
+      [roused, hasKeys, sleeps, grace] = [0, carries, soundness, 0];
     },
   };
 }

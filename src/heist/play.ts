@@ -771,6 +771,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (tells !== 'sees') return;
     heist.clock = { ...heist.clock, elapsed: heist.clock.elapsed + SLEEPER.costs };
     heist.countdown = loseTime(heist.countdown, SLEEPER.costs);
+    // Out with the great prize, it is a dream to him, and he is seen to think so.
+    if (jingling) asleep.settles();
   }
 
   /** Whether a beat's minigame is still to be met: not once it is over, nor once they are in its room by some other way, but for one that begins at a place in it. */
@@ -891,9 +893,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (!heist.plan || heist.clock.state !== 'running' || heist.leaving?.isBlown) return;
     comeUp();
     const before = heist.countdown.scenes.length;
-    heist.countdown = beginScene(heist.countdown, heist.plan, heist.clock.beat, keptNow());
+    heist.countdown = beginScene(heist.countdown, heist.plan, heist.clock.beat, keptNow(), jingling !== undefined);
     // For the music: the moment of each addition, and what is left then.
-    if (heist.countdown.scenes.length > before) globalThis.dispatchEvent?.(new CustomEvent('heist-countdown', { detail: { added: heist.countdown.added!.seconds, left: heist.countdown.left } }));
+    if (heist.countdown.scenes.length > before && heist.countdown.added) globalThis.dispatchEvent?.(new CustomEvent('heist-countdown', { detail: { added: heist.countdown.added.seconds, left: heist.countdown.left } }));
     const was = heist.countdown.left;
     heist.countdown = runDown(heist.countdown, seconds);
     heist.isCounting = true;

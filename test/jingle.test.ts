@@ -61,7 +61,7 @@ describe('a great prize that jingles', () => {
 describe('one who slept through anything', () => {
   it('sleeps lightly once what he slept by is gone, and soundly again when the heist begins again', () => {
     const cousin = createGaoler({ at: { x: 0, y: 0, z: 0, yaw: 0 }, soundness: 1 });
-    const crash = () => { for (let i = 0; i < 6; i++) cousin.hears(1); };
+    const crash = () => { for (let i = 0; i < 6; i++) { cousin.hears(1); cousin.tick(0.5); } };
     crash();
     expect([cousin.canWake, cousin.state]).toEqual([false, 'stirring']);
     cousin.reset();
@@ -71,5 +71,36 @@ describe('one who slept through anything', () => {
     cousin.reset();
     crash();
     expect([cousin.canWake, cousin.state]).toEqual([false, 'stirring']);
+  });
+});
+
+describe('one who has just been robbed', () => {
+  const robbed = () => { const one = createGaoler({ at: { x: 0, y: 0, z: 0, yaw: 0 }, soundness: SLEEPER.soundness }); one.lightens(); return one; };
+  /** Heard at each of these seconds, as loud as a tinkle right by him or as a ring. */
+  const states = (at: readonly number[], loud: number, seconds: number) => {
+    const one = robbed();
+    const all: string[] = [];
+    for (let i = 0; i < seconds * 60; i++) {
+      if (at.some((t) => Math.round(t * 60) === i)) one.hears(loud);
+      one.tick(1 / 60);
+      if (all.at(-1) !== one.state) all.push(one.state);
+    }
+    return all;
+  };
+
+  it('stirs with time to stop in: nothing for two seconds more wakes him, and a run that goes on does', () => {
+    expect(states([0, 0.75, 1.5], 0.8, 6)).toEqual(['stirring', 'asleep']);
+    expect(states([0, 0.75, 1.5, 2.25, 3, 3.75, 4.5], 0.8, 6)).toContain('awake');
+  });
+
+  it('is off again two seconds after it was a dream, and not nine', () => {
+    const one = robbed();
+    for (let i = 0; i < 8 && one.state !== 'awake'; i++) { one.hears(1); one.tick(0.75); }
+    expect(one.state).toBe('awake');
+    one.settles();
+    one.tick(1);
+    expect(one.state).toBe('awake');
+    one.tick(1.1);
+    expect(one.state).toBe('asleep');
   });
 });
