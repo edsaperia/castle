@@ -64,8 +64,8 @@ export interface PlanLink {
   /** One short sentence: "Mouse has the key to the store room, for Dog." */
   words: string;
   for: CrewMember;
-  /** What is drawn: a door unbarred, a key handed on, a room gone dark, a rope let down. A dinner sent up is only said. */
-  kind: 'door' | 'key' | 'dark' | 'rope' | 'dinner';
+  /** What is drawn: a door unbarred, a key handed on, a room gone dark, a rope let down. A dinner sent up, or a lift set going, is only said. */
+  kind: 'door' | 'key' | 'dark' | 'rope' | 'dinner' | 'lift';
   /** The beat that needs it, by its place in `beats`. */
   beat: number;
   /** Where it works, in the drawing's coordinates: the door, the middle of the dark room, the window. */
@@ -93,8 +93,8 @@ export interface Beat {
     fed?: Watch;
     /** The place as it was found, for one that begins just so (`Minigame.beginLaid`). */
     laid?: unknown;
-    /** Where it begins, for one that begins somewhere in its room, as at a window: that place, on the floor there, how near one has to come, and the way one has to be turned, about. */
-    from?: { x: number; y: number; z: number; within: number; yaw: number };
+    /** Where it begins, for one that begins somewhere in its room, as at a window: that place, on the floor there, how near one has to come, and the way one has to be turned, about, unless any will do. */
+    from?: { x: number; y: number; z: number; within: number; yaw: number; isAnyWay?: true };
     /** One that is being tried: it can be left, and costs nothing but time (`games/game.ts`). */
     isRough?: true;
     /** For Dog's push on the castle's own cells, the work as it was laid (dogsPlace.ts). */

@@ -90,19 +90,27 @@ describe('a spiral stair', () => {
     expect(windingOf(castle.level, { ...start, standing: false }, FORWARD, TICK)).toBe(0);
   });
 
-  it('has the camera look down the steps still, once one stands there and turns to the wall', () => {
-    const start = startOn(spiralsOf(castle.dressed)[0], -1)!;
-    const camera = createFollowCamera(castle.level);
-    const walk = createWalk(castle.level, start);
-    let pitch = 0;
-    const follow = (wish: typeof FORWARD) => { walk.look(windingOf(castle.level, walk.player, wish, TICK), 0); walk.advance(TICK, wish); ({ pitch } = camera.follow(walk.view(), TICK)); };
-    for (let k = 0; k < 80; k++) follow(FORWARD);
-    expect(pitch).toBeLessThan(-0.35);
-    for (const [turn, least] of [[0.8, -0.35], [-1.6, -0.35], [0.8 + Math.PI, -0.2]] as const) {
-      walk.look(turn, 0);
-      for (let k = 0; k < 90; k++) follow(STAND_STILL);
-      if (Math.abs(turn) < 2) expect(pitch, `turned ${turn}`).toBeLessThan(least);
-      else expect(pitch).toBeGreaterThan(least);
+  // Every stair of the castle, a third of them at a time.
+  it.each([0, 1, 2])('has the camera look down the steps still, once one stands there and turns to the wall: stairs %i', (third) => {
+    let tried = 0;
+    for (const stair of spiralsOf(castle.dressed).filter((_, i) => i % 3 === third)) {
+      const start = startOn(stair, -1);
+      if (!start) continue;
+      tried++;
+      const camera = createFollowCamera(castle.level);
+      const walk = createWalk(castle.level, start);
+      let pitch = 0;
+      const follow = (wish: typeof FORWARD) => { walk.look(windingOf(castle.level, walk.player, wish, TICK), 0); walk.advance(TICK, wish); ({ pitch } = camera.follow(walk.view(), TICK)); };
+      for (let k = 0; k < 80; k++) follow(FORWARD);
+      expect(pitch, `${stair.at}`).toBeLessThan(-0.35);
+      // Turned right round, up the steps, it looks nearly level again: some stairs settle at 7 degrees down, and some at 13, of the 32 down them.
+      for (const [turn, least] of [[0.8, -0.35], [-1.6, -0.35], [0.8 + Math.PI, -0.25]] as const) {
+        walk.look(turn, 0);
+        for (let k = 0; k < 90; k++) follow(STAND_STILL);
+        if (Math.abs(turn) < 2) expect(pitch, `${stair.at} turned ${turn}`).toBeLessThan(least);
+        else expect(pitch, `${stair.at} turned round`).toBeGreaterThan(least);
+      }
     }
+    expect(tried).toBeGreaterThan(2);
   });
 });

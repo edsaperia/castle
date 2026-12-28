@@ -6,6 +6,7 @@ import { FURNITURE_KINDS, hasCandles, hasFire, isFlat, isFreeStanding, MANGER, P
 import { fitBanquetTable, fitBookshelf, fitCarpet, fitTapestry, TAPESTRY_DESIGNS, type TapestryDesign } from '../fitting';
 import { isWayThrough, type Room, type RoomPurpose } from '../floorplan/floorPlan';
 import { hasClock } from '../recipe/recipe';
+import { isAtLiftHead } from './machines/liftPlace';
 import type { StopPurpose } from '../recipe/criticalRoute';
 import { HOUSES } from '../materials/flags';
 import { houseOf, type HouseName } from '../houses';
@@ -263,7 +264,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       const { sides } = storeys.cells.get(id)!;
       return Array.from({ length: storeys.topFloorOf(room, id) - room.floor + 1 }, (_, i) => room.floor + i).flatMap((floor) => sides.flatMap((side, i): PlainWall[] => {
         const stand = storeys.standing(floor, id, side);
-        if (stand.kind !== 'wall' || stand.opening || side.length < 0.99 || hasWindow(floor, id, i)) return [];
+        if (stand.kind !== 'wall' || stand.opening || side.length < 0.99 || hasWindow(floor, id, i) || isAtLiftHead(plan, floor, id)) return [];
         const [nx, ny] = leftOf(direction(side.from, side.to));
         const facing = Math.atan2(ny, nx);
         // Clear of the piers at its ends, and of the next wall where that leans in over a sharp corner.

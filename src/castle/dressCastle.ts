@@ -14,6 +14,7 @@ import { machinesStandOn } from './machines/wheelPlace';
 import { chapelRooms } from './chapel';
 import { chooseClimbWindow, isUnderIt, roundStops, type ClimbWindow } from './climbWindow';
 import { chanceOf } from './chance';
+import { isAtLiftHead } from './machines/liftPlace';
 import { chooseClockFace, isBehindFace, type ClockFace } from './clockFace';
 import { cloisterArches } from './cloisters';
 import { chooseLedges, type CastleLedge } from './ledges';
@@ -368,7 +369,7 @@ class Dresser {
           const isClimbedTo = this.climbTo?.room === room.id && this.climbTo.cell === id && this.climbTo.side === i;
           const isOpen: CastleWindow['isOpen'] = isClimbedTo ? 'climb' : [...this.ledges, ...(this.ropeway ? [this.ropeway] : [])].some(({ ends }) => ends.some((end) => end.room === room.id && end.cell === id && end.side === i)) ? 'ledge' : undefined;
           if (side.length < 0.99 || [0, 1].some((up) => isBySpit(storeys, room.floor + up, id, i)) || !isOpen && (kept.has(`${id} ${i}`) || this.isBlind(storeys, room.floor, id, i) || (!(wayIn?.cell === id && wayIn.beyond === side.beyond) && this.chance(`window ${room.id} ${id} ${i}`) > share))) return;
-          const covered = (floor: number) => (this.climbTo && isUnderIt(storeys, this.climbTo, floor, side) || this.clockFace && isBehindFace(this.clockFace, floor, id, i) || steps.has(`${floor} ${id}`) || this.hasWay(floor, id, side) || this.along.isBehindStair(floor, side) ? Infinity : this.coveredTo(floor, side, id));
+          const covered = (floor: number) => (this.climbTo && isUnderIt(storeys, this.climbTo, floor, side) || this.clockFace && isBehindFace(this.clockFace, floor, id, i) || isAtLiftHead(storeys.plan, floor, id) || steps.has(`${floor} ${id}`) || this.hasWay(floor, id, side) || this.along.isBehindStair(floor, side) ? Infinity : this.coveredTo(floor, side, id));
           const wide = side.length > 1.5 && !isStair;
           const width = isStair ? 0.26 : wide ? 0.84 : 0.5;
           const add = (floor: number, count: number, foot: number, highest: number) => {

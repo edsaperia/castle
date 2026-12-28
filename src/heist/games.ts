@@ -48,7 +48,7 @@ export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, na
         for (const { beat, i, room } of places) {
           if (game.who && game.who !== beat.who) continue;
           const seed = plan.seed * 31 + i;
-          const found = yield* game.place({ dressed, level }, { room, round: own, seed, beat });
+          const found = yield* game.place({ dressed, level }, { room, round: own, seed, beat, beats });
           if (!found) continue;
           beats[i] = withGame(beat, game, room, own, seed, found, names.get(room), false, plan.beats);
           taken.add(room);
@@ -87,7 +87,7 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
     for (const { beat, i, room, round } of places) for (const own of roundsFor(game, round)) {
       const seed = plan.seed * 31 + i;
       try {
-        const found = yield* game.place({ dressed, level, graph }, { room, round: own, seed, beat });
+        const found = yield* game.place({ dressed, level, graph }, { room, round: own, seed, beat, beats });
         if (!found) continue;
         // What the beat does for another's is kept.
         const { dinner, links } = beats[i];
