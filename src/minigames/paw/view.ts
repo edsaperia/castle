@@ -7,6 +7,7 @@ import { furnitureMaterial } from '../../props/furnitureWork';
 import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
 import { HOOK_UP, OUT, STIRS, TABLE, WIRE } from './measures';
+import { showing } from './showing';
 import { sinceFree, type PawRun } from './paw';
 import { ARM_UP, CHAIR, crookedWire, hangingCrown } from '../../props/crookedHook';
 import { facing, placeAt, type Table } from './place';
@@ -125,6 +126,10 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
   // All of it is over whatever of the sleeping cousin is nearer, such as the end of his brush, which hid the crown itself.
   if (isCrown) for (const one of made) if (one instanceof THREE.Material) Object.assign(one, { polygonOffset: true, polygonOffsetUnits: -OVER });
 
+  // The ghost that shows how it is done, over all else.
+  const ghost = add(new THREE.Mesh(round.geometry, keep(new THREE.MeshBasicMaterial({ color: 0xffe9b0, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }))), flat);
+  ghost.renderOrder = 7;
+
   let time = 0;
   let turn = 0;
   let sway = 0;
@@ -175,6 +180,14 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
       ring.rotation.set(0, 0, turn);
       round.rotation.y = 0.78;
       round.scale.setScalar(now.gap + WIRE * 0.5 + 0.13 * now.gap);
+      const shown = showing(now);
+      ghost.visible = shown !== undefined && shown.there > 0;
+      if (shown) {
+        ghost.position.set(shown.ring.x, shown.ring.y, 0);
+        ghost.rotation.y = 0.78;
+        ghost.scale.copy(round.scale);
+        ghost.material.opacity = 0.85 * shown.there;
+      }
       sway += ((last.x - middle.x) * 14 - sway) * Math.min(1, seconds * 8);
       last = middle;
       keys.position.set(middle.x, middle.y - now.gap - WIRE, nearer);

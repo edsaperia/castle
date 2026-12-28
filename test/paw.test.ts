@@ -40,6 +40,18 @@ describe('the steady paw', () => {
     expect(held.roused).toBeGreaterThan(0);
   });
 
+  it('gives whoever lifts the ring for the first time, in the first castle, a whole stillness for it', () => {
+    const late = (round: 1 | 2) => {
+      const run = startPaw(round, 7);
+      const step = (isHeld: boolean) => run.tick(TICK, isHeld ? HOLD : NOTHING_ASKED);
+      while (run.nears === 0) step(false);
+      step(true);
+      return run.nears;
+    };
+    expect(late(1)).toBe(0);
+    expect(late(2)).toBeGreaterThan(0);
+  });
+
   it('slides back to a dip when it is let go on a slope', () => {
     const run = startPaw(2, 5);
     // Up the first bend, along the middle of the way, and let go half way up it.
@@ -155,7 +167,7 @@ describe('what Fox says of the steady paw, before and after (#161)', () => {
     expect(INTRO).toBe('Fast asleep, with our keys on his hook. Off they come, for the door ahead.');
     expect(resultWords(result('well', 0, 1), true, 0)).toBe('The keys are ours: not a clink, and by a whisker.');
     expect(resultWords(result('slowly', 1, 0), true, 2)).toBe('The keys are ours. He will say he dreamed it.');
-    expect(resultWords(result('well', 0, 0), true, 0, true)).toBe('The crown is ours: not a clink.');
+    expect(resultWords(result('well', 0, 0), true, 0, 'crown')).toBe('The crown is ours: not a clink.');
     expect(resultWords(result('badly', 2, 0), false, 3)).toBe('He has rolled over on them. We’ll find another way.');
   });
 });

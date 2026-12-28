@@ -79,6 +79,7 @@ export function startPaw(round: Round, seed: number, lingers: number = LINGERS):
   let result: MinigameResult | undefined;
   /** The button has to be let go before it lifts again, after a stirring. */
   let isSpent = false;
+  let hasLifted = false;
 
   const tell = (kind: PawKind) => {
     happenings.push({ kind, number: (happenings.at(-1)?.number ?? 0) + 1, at: time });
@@ -166,6 +167,9 @@ export function startPaw(round: Round, seed: number, lingers: number = LINGERS):
         isHeld = true;
         lifting = 0;
         ring = hangs();
+        // The first time that anybody has the ring up, he has only just breathed out: a stranger was told of the next before they had moved.
+        if (round === 1 && !hasLifted && breath < own.still) breath = 0;
+        hasLifted = true;
         tell('lifted');
       }
       // Off the wire of itself, to begin with, and then as the stick has it.

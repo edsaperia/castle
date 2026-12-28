@@ -3,6 +3,7 @@
 // place for it, harder with each round; and besides them, the rough ones that are being tried. The list is in `games/`.
 import type { Level } from '../player/level';
 import type { DressedCastle } from '../castle/dressCastle';
+import { gamesIn } from './friend';
 import { createRng } from '../rng';
 import type { NavGraph } from '../guards/navigation';
 import type { Round } from '../minigames/frame';
@@ -127,7 +128,8 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
   // A beat of the bare plan that has one is one whose way is played: a round with one of those has had its own.
   const own = bare.beats.filter(({ game }) => game?.isRough);
   const had = new Set<number>(own.flatMap(({ round }) => (round === undefined ? [] : [round])));
-  const there = new Set(own.map(({ game }) => game!.name));
+  // And the steady paw at the gaoler's hook is one.
+  const there = new Set([...own.map(({ game }) => game!.name), ...bare.beats.flatMap(({ friend }) => gamesIn({ friend }))]);
   const order = games.filter(({ isRough, name }) => isRough && !there.has(name) && !beats.some(({ game }) => game?.name === name)).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
   const wanted = heistGameNamed(wants, games);
 
