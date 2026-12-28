@@ -16,6 +16,7 @@ import { createMinigameHud } from './hud';
 import type { Playing, Seen, Spot } from './minigame';
 import { minigameNamed } from './minigames';
 import { crossbowIn } from './fit/crossbow/onPage';
+import { createButton } from './button';
 import { askedFor, asksForCrossbow } from './names';
 import { minigameStage } from './stage';
 import { createStickAfresh } from './walkedIn';
@@ -61,8 +62,6 @@ export interface MinigamePlay {
 
 /** How long the camera takes to go back to the page's own. */
 const HAND_BACK = 1.1;
-/** A press just after a flight has landed was meant to end the flight, not to leap: in milliseconds. */
-const SETTLES = 450;
 /** What a heist's minigame begins with is said for so long, in seconds. */
 const INTRO = 2;
 /** It goes back over no more than this, 16 m. */
@@ -95,15 +94,12 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   let playing: Playing | undefined;
   let told: ((result: MinigameResult, ends: Spot) => void) | undefined;
   let [round, turn] = [asked?.round ?? 1 as Round, asked?.turn ?? 0];
-  let isPressed = false;
+  const button = createButton();
   let isHeld = false;
   /** Begun while the player walks, it may go on from where they are. */
   let isJoining = false;
   /** Held, it is seen as it will begin. */
   let isSeen = false;
-  /** Presses are heeded from this moment on. */
-  let heedsFrom = 0;
-  const held = new Set<string>();
   /** Where each finger that pressed on the picture went down, for one whose swipes look round; and whether one has begun to since the last tick. */
   const pressedAt = new Map<number, { x: number; y: number }>();
   let isLook = false;
@@ -157,16 +153,14 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   const actionsOf = (own: Playing): NonNullable<Playing['actions']> => [...(own.actions ?? []), ...(isRough && playedFor > LEAVE_AFTER ? [LEAVE] : [])];
 
   // The button is held for as long as any of them is: a finger on the right half, the mouse, the round button or Space.
-  const press = (by: string) => {
-    if (!playing || playing.result || isHeld || performance.now() < heedsFrom) return;
-    isPressed = true;
-    held.add(by);
-  };
+  const press = (by: string) => button.press(by, playing !== undefined && !playing.result && !isHeld);
+  /** Of a finger on the picture, which looks round where one walks. */
+  const ON_PICTURE = 'finger';
   surface.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'touch' && page.placeOf(event).x < page.width / 2) return;
     // Where one walks, the right thumb looks round: only the button itself is a press.
-    if (playing?.walksToo) return;
-    press(`pointer ${event.pointerId}`);
+    if (!playing || playing.result || playing.walksToo) return;
+    press(`${ON_PICTURE} ${event.pointerId}`);
     pressedAt.set(event.pointerId, { x: event.clientX, y: event.clientY });
   });
   // A finger that swipes, where swipes look round, holds no more.
@@ -174,10 +168,10 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     const from = pressedAt.get(event.pointerId);
     if (!from || !playing?.swipeLooks || Math.hypot(event.clientX - from.x, event.clientY - from.y) < LOOKS_AFTER) return;
     pressedAt.delete(event.pointerId);
-    if (held.delete(`pointer ${event.pointerId}`)) isLook = true;
+    if (button.letGo(`${ON_PICTURE} ${event.pointerId}`)) isLook = true;
   }, { capture: true });
   document.querySelector('#jump')?.addEventListener('pointerdown', (event) => press(`pointer ${(event as PointerEvent).pointerId}`));
-  for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, ({ pointerId }) => { held.delete(`pointer ${pointerId}`); pressedAt.delete(pointerId); });
+  for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, ({ pointerId }) => { for (const what of ['pointer', ON_PICTURE]) button.letGo(`${what} ${pointerId}`); pressedAt.delete(pointerId); });
   window.addEventListener('keydown', ({ code, repeat }) => {
     if (code === 'Space' && !repeat) press(code);
     if (code === 'KeyR' && !repeat) isTurned = true;
@@ -185,9 +179,9 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     const action = !repeat && playing && !playing.result && !isHeld ? actionsOf(playing).find(({ key }) => key === code) : undefined;
     if (action && !action.isOff) act(action.name);
   });
-  window.addEventListener('keyup', ({ code }) => held.delete(code));
+  window.addEventListener('keyup', ({ code }) => button.letGo(code));
   // What is let go while the page is not looking is never heard of.
-  window.addEventListener('blur', () => held.clear());
+  window.addEventListener('blur', () => button.clear());
 
   // One that is played on the picture itself gets every finger there, and the mouse: the page's own stick and view do not
   // hear of them, nor is the mouse caught by a click.
@@ -212,12 +206,12 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, (event) => { if (hasTouch(event)) onPicture(event, end === 'pointerup' ? 'up' : 'lost'); }, { capture: true });
   window.addEventListener('click', (event) => { if (hasTouch(event)) event.stopPropagation(); }, { capture: true });
 
-  /** A minigame has just begun: nothing that was done before it counts. */
+  /** A minigame has just begun: nothing that was done before it counts, but a button that stays down is held. */
   function beginAfresh() {
     shut(true);
-    [isPressed, isTurned, touches] = [false, false, []];
+    [isTurned, touches] = [false, []];
     stick = createStickAfresh();
-    held.clear();
+    button.begins((by) => by.startsWith(ON_PICTURE));
     if (playing?.isByTouch && document.pointerLockElement) document.exitPointerLock();
   }
 
@@ -315,21 +309,25 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     },
     get isHeld() { return isHeld; },
     set isHeld(next) {
-      if (isHeld && !next) [heedsFrom, touches, isTurned] = [performance.now() + SETTLES, [], false];
+      if (isHeld && !next) {
+        button.settles();
+        [touches, isTurned] = [[], false];
+      }
       isHeld = next;
     },
     advance(walk, seconds, wish, press, turned = { left: 0, up: 0 }) {
       const own = playing;
       if (!own) return;
       if (!isHeld) playedFor += seconds;
-      if (press && performance.now() >= heedsFrom) isPressed = true;
+      if (press) button.tap();
       let { left, up } = turned;
       walk.advance(seconds * this.pace, STAND_STILL, (player): Player => guarded(() => {
         if (isJoining) own.joins?.(player);
         isJoining = false;
         const push = { right: wish.right, up: wish.forward };
-        if (!isHeld) own.tick(1 / 60, { ...(own.isPointed || own.isByTouch ? stick(push) : push), press: isPressed, isHeld: held.size > 0 || isPressed, isLook, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
-        [isPressed, isTurned, left, up, touches, isLook] = [false, false, 0, 0, [], false];
+        const pressed = button.take();
+        if (!isHeld) own.tick(1 / 60, { ...(own.isPointed || own.isByTouch ? stick(push) : push), ...pressed, isLook, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
+        [isTurned, left, up, touches, isLook] = [false, 0, 0, [], false];
         const { x, y, z, yaw, standing, vy, walks } = own.body;
         return { ...player, x, y, z, yaw, pitch: 0, vx: 0, vz: 0, vy, standing, crouching: false, ...walks };
       }, player));

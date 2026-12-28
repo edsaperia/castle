@@ -68,6 +68,10 @@ export interface Change {
   readonly stake?: { readonly seen: Seen; readonly kind?: ThingKind; readonly turn?: number; readonly words: string; readonly isPrize: boolean };
   /** Something is taken by one who goes straight on: that is seen, and nothing else. */
   readonly isTake?: boolean;
+  /** And kept in their paws after, to be walked out with. */
+  readonly isKept?: boolean;
+  /** Said as their face is seen, where nothing is taken then. */
+  readonly says?: string;
   /** In the middle of a scene: nobody has got anywhere, but the plan has another line now, and goes on with whoever it is. */
   readonly isBend?: boolean;
   /** The plan is blown: a guard has whoever ran by the collar, and there the picture stops, and stays. */
@@ -128,6 +132,8 @@ export interface Scenes {
   readonly isStopped: boolean;
   /** What part of the change is shown, for the page and the checks. */
   readonly part: Part | undefined;
+  /** The body is posed as this picture has it: a crown goes on that head, and not where the head was in the picture before. */
+  posed(): void;
   begin(change: Change, from: View, player: Player, facing: number): void;
   /** Somebody else in the picture, who moves in it: in place of where the heist has them. */
   readonly cast: Cast | undefined;
@@ -172,13 +178,13 @@ const LOOKS = 0.55;
 /** Taking the thing without that, in seconds from the beginning: the paws out, on it, up with it before the chin, a look at it, and away. */
 const TAKING = { reaches: [0.4, 0.95], lifts: [1, 1.45], away: [2.2, 2.65], crowns: [1.75, 2.3], all: 2.9 } as const;
 /** The crown is smaller on a head than on its stand: as the prototypes have it. */
-const WORN = 0.4;
+export const WORN = 0.4;
 /** How a thing is held to be looked at, and how it is put away, under the cloak. */
 const HELD: readonly [Limb, Limb] = [{ swing: 1.25, spread: 0.0, bend: 1.05 }, { swing: 1.25, spread: 0.0, bend: 1.05 }];
 const AWAY: readonly [Limb, Limb] = [{ swing: 0.15, spread: 0.15, bend: 0.5 }, { swing: -0.7, spread: 0.35, bend: 1.5 }];
 const CROWNING: Limb = { swing: 2.6, spread: 0.1, bend: 0.9 };
 /** How far ahead of the paws a thing is held, clear of the muzzle. */
-const AHEAD: Readonly<Record<CrewName, number>> = { fox: metres(0.06), mouse: metres(0.06), bat: metres(0.06), dachshund: metres(0.16) };
+export const AHEAD: Readonly<Record<CrewName, number>> = { fox: metres(0.06), mouse: metres(0.06), bat: metres(0.06), dachshund: metres(0.16) };
 /** How near one stands to a thing to take it, the nearest first, and the body's own half width with a little over. */
 const [ARMS, BODY] = [[0.4, 0.48, 0.58, 0.7, 0.85].map(metres), 0.14];
 /** Up to it at a walk, in grid units a second, but never for longer than this. */
@@ -289,7 +295,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   /** Asked of the device each time, for it can be changed. */
   const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const stakeSeen = ({ seen, kind, turn }: NonNullable<Change['stake']>): Seen => ({ ...seen, ...(kind && page.aboutThing?.(kind, seen.at, turn)) });
-  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, hasStake: own.stake !== undefined, isAnswered: followsAnswer, isStill: isStill(), told: toldIn(own.progress), rubs: rubsFor(own.progress), isBend: own.isBend ?? false, isStopped: own.isStopped ?? false, isTake: own.isTake ?? false, hasBells: own.tower !== undefined, isFlown: own.isFlown ?? false, isStraightOn: own.isStraightOn ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
+  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, hasStake: own.stake !== undefined, isAnswered: followsAnswer, isStill: isStill(), told: toldIn(own.progress), rubs: rubsFor(own.progress), isBend: own.isBend ?? false, isStopped: own.isStopped ?? false, isTake: own.isTake ?? false, hasBells: own.tower !== undefined, isFlown: own.isFlown ?? false, isStraightOn: own.isStraightOn ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined, isKept: own.says !== undefined });
 
   /** Nothing of an escape is left in the picture. */
   function putAway() {
@@ -401,8 +407,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     const { thing } = change;
     if (!thing || !stand) {
       // Nothing to take: a look round, as whoever has got where they were going.
-      walk.advance(seconds, STAND_STILL, (player) => ({ ...player, vx: 0, vz: 0 }));
-      [doing, facing] = [t < LOOKS || !page.can('wave on') ? { play: 'look', feels: 'sly' } : { play: 'wave on', feels: 'sly' }, start.facing];
+      walk.advance(seconds, STAND_STILL, (player) => ({ ...player, vx: 0, vz: 0, crouching: false }));
+      [doing, facing] = [change.isKept ? { isCarrying: true, feels: 'delighted' } : t < LOOKS || !page.can('wave on') ? { play: 'look', feels: 'sly' } : { play: 'wave on', feels: 'sly' }, start.facing];
       return;
     }
     const steps = own ? OWN.steps : Math.min(LONGEST, Math.max(0.35, Math.hypot(stand.x - start.player.x, stand.z - start.player.z) / STEPS));
@@ -413,14 +419,14 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     facing = start.facing + wrap(stand.yaw - start.facing) * ease(t / steps);
     if (own) {
       const since = t - steps;
-      const [isTaking, isAway] = [since >= 0 && since < OWN.held, since >= OWN.held];
-      doing = isTaking ? { play: 'take', tableAt: own.table, feels: since > 0.9 ? 'delighted' : 'sly' } : isAway ? { play: 'put away', feels: 'sly' } : { feels: 'sly' };
+      const [isTaking, isAway] = [since >= 0 && since < OWN.held, since >= OWN.held && !change.isKept];
+      doing = isTaking ? { play: 'take', tableAt: own.table, feels: since > 0.9 ? 'delighted' : 'sly' } : isAway ? { play: 'put away', feels: 'sly' } : { feels: 'sly', ...(since >= OWN.held && { isCarrying: true }) };
       if (since < OWN.taken) return carry({ ...thing.at, turn: thing.turn ?? 0, size: 1 });
-      if (since >= OWN.held + OWN.gone) return carry(undefined);
+      if (isAway && since >= OWN.held + OWN.gone) return carry(undefined);
       // Between the paws, from where it was beside them as they closed on it.
       const paws = page.paws();
       grip ??= { x: thing.at.x - paws.x, y: thing.at.y - paws.y, z: thing.at.z - paws.z };
-      const [up, away] = [ease((since - OWN.taken) / 0.5), ease((since - OWN.held) / OWN.gone)];
+      const [up, away] = [ease((since - OWN.taken) / 0.5), isAway ? ease((since - OWN.held) / OWN.gone) : 0];
       const far = AHEAD[change.from] * (1 - away);
       return carry({
         x: paws.x + mix(grip.x, -Math.sin(facing) * far, up), y: paws.y + mix(grip.y, -metres(0.03), up), z: paws.z + mix(grip.z, -Math.cos(facing) * far, up),
@@ -428,7 +434,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       });
     }
     arms ??= page.reach({ ...start.player, x: stand.x, z: stand.z }, stand.yaw, { ...thing.at, y: thing.at.y + metres(0.05) }, leaning(thing));
-    holding = { out: ease(within(TAKING.reaches, t)), up: ease(within(TAKING.lifts, t)), away: ease(within(TAKING.away, t)) };
+    holding = { out: ease(within(TAKING.reaches, t)), up: ease(within(TAKING.lifts, t)), away: change.isKept ? 0 : ease(within(TAKING.away, t)) };
     doing = { feels: t > TAKING.lifts[0] ? 'delighted' : 'sly' };
     const { up, away } = holding;
     if (t < TAKING.lifts[0]) return carry({ ...thing.at, turn: thing.turn ?? 0, size: 1 });
@@ -452,6 +458,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     });
   }
 
+  /** Puts the crown on the head of whoever gets away with it. */
+  let wear: (() => void) | undefined;
   /** One of them getting away, at so many seconds of it. */
   function getAway(walk: Walk, t: number, seconds: number) {
     if (!escape || !timeline) return;
@@ -463,7 +471,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     page.prop(escape.prop, prop);
     const own = shots[timeline.pieces[index].which].load;
     if (!own) return;
-    if (isWorn(own.kind)) own.carried = { ...page.head(), size: WORN };
+    if (isWorn(own.kind)) wear = () => { own.carried = { ...page.head(), size: WORN }; };
     else if (load === 'paws') {
       const paws = page.paws();
       const far = AHEAD[escape.who];
@@ -564,6 +572,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     get isPlaying() { return change !== undefined; },
     get isStopped() { return change !== undefined && part === 'stopped'; },
     get part() { return part; },
+    posed() { wear?.(); wear = undefined; },
     get time() { return time; },
     get over() { return left; },
     get doing() { return doing; },
@@ -655,6 +664,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       if (part === 'closing') act(walk(), seconds);
       // Said as it is in the paws.
       if (part === 'closing' && (change.isTake || change.thing)) say(now.share > SAID_AT ? change.words[0] : '');
+      else if (part === 'closing' && change.says) say(change.says);
       else if (part === 'escape') getAway(walk(), (time - timeline.startOf(index)) / (timeline.pieces[index].seconds / escape!.seconds), seconds);
       // Whoever is next finds their feet while nobody sees.
       else walk().advance(seconds, STAND_STILL);

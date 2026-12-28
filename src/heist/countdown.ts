@@ -60,13 +60,16 @@ export const takenOn = (left: number, kept: number): number => Math.min(left, ke
 /**
  * The scene at beat `i` has begun: its time is added, once, to what is left over, of which no more than `kept` is taken on.
  * Three players had come home with 4 to 15 minutes in hand, and nothing they did had been against the clock (#161). Each
- * scene has as much for itself as before: only what piles up is less.
+ * scene has as much for itself as before: only what piles up is less. Where one goes straight on (`isGoingOn`), as out with
+ * the great prize, it is never less than it was: nothing has happened but that they have it.
  */
-export function beginScene(countdown: Countdown, plan: Plan, i: number, kept = Infinity): Countdown {
+export function beginScene(countdown: Countdown, plan: Plan, i: number, kept = Infinity, isGoingOn = false): Countdown {
   const start = sceneStart(plan, i);
   if (countdown.scenes.includes(start)) return countdown;
   const seconds = sceneSeconds(plan, start);
-  return { ...countdown, left: takenOn(countdown.left, countdown.scenes.length ? kept : Infinity) + seconds, added: { seconds, ago: 0 }, scenes: [...countdown.scenes, start] };
+  const left = takenOn(countdown.left, countdown.scenes.length ? kept : Infinity) + seconds;
+  if (isGoingOn && left <= countdown.left) return { ...countdown, added: undefined, scenes: [...countdown.scenes, start] };
+  return { ...countdown, left, added: { seconds: isGoingOn ? Math.round(left - countdown.left) : seconds, ago: 0 }, scenes: [...countdown.scenes, start] };
 }
 
 /** The warning that time passing from `before` to `after` seconds left has crossed, if any: 30, or 10. */
