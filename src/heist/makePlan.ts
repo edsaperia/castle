@@ -7,13 +7,11 @@ import { createRng } from '../rng';
 import { BEAT_KINDS } from './beats';
 import { HEIST } from './measures';
 import type { Beat, Plan } from './plan';
-import { marksOf, nameRooms, type NamedRoom } from './places';
+import { marksOf, nameRooms, ONLY_WAYS, type NamedRoom } from './places';
 import { gatePlace, placesIn, routeTo } from './route';
 import { roomsOf } from './stages';
 import { beatIn, type Walker } from './beatMaker';
 
-/** Rooms that are only ways between others are passed, never gone to. */
-const ONLY_WAYS: ReadonlySet<NamedRoom['kind']> = new Set(['corridor', 'stairTower', 'straightStair', 'stairwell', 'courtyard', 'wallWalk', 'bridge', 'gateHall']);
 /** Each next room is one of this many nearest. */
 const NEAREST = 3;
 /** How much longer than the straight way the way round the crown room may be. */
