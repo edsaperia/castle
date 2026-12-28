@@ -17,6 +17,9 @@ jobs:
   test:
     uses: ./.github/workflows/tests.yml
 
+  browser:
+    uses: ./.github/workflows/browser.yml
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -29,20 +32,21 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
 
-  # The one answer: green only when the tests, the typecheck and the build all
-  # passed. `always()`, because a job skipped for a failed need would not show red.
+  # The one answer: green only when the tests, the browser checks, the
+  # typecheck and the build all passed. `always()`, because a job skipped for a failed need would not show red.
   checks:
-    needs: [test, build]
+    needs: [test, browser, build]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: All passed
         env:
           TEST: ${{ needs.test.result }}
+          BROWSER: ${{ needs.browser.result }}
           BUILD: ${{ needs.build.result }}
         run: |
-          echo "test: $TEST, build: $BUILD"
-          [ "$TEST" = success ] && [ "$BUILD" = success ]
+          echo "test: $TEST, browser: $BROWSER, build: $BUILD"
+          [ "$TEST" = success ] && [ "$BROWSER" = success ] && [ "$BUILD" = success ]
 
   # Lines that Fox has not recorded yet are shown and not said: red here says so, and holds nothing back (docs/NARRATOR.md).
   to-be-recorded:

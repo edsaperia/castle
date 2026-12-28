@@ -1,6 +1,6 @@
 // A whole castle played by a stranger (docs/HEIST.md, *Playtests*): somebody who sees only pictures of a phone's screen, and
 // plays with two thumbs. The page's own clock stands still between turns, whatever is on it: the tavern, a cut, a minigame.
-//   node test/browser/strangers.ts <port> <folder> <castle> <seed> [upright]
+//   node test/browser/strangers.ts <port> <folder> <castle> <seed> [upright|sideways] [more of the address, as &tavern=no&try=cogs, to begin at the scene that has Mouse's clockwork]
 //   curl -sG localhost:<port>/play --data-urlencode "left=100,300>100,240" --data-urlencode "right=tap 700,300" -d for=1.5
 //     `left` is a thumb put down at a place and slid to another, and held for the whole turn, `for` seconds (0.1 to 5)
 //     `right` is what another does meanwhile, one after another: `tap x,y`, `hold x,y 0.8`, `drag x,y>x,y 0.5`, `wait 0.3`; with ; between
@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { build, preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const [portText, folder, castle, seed, held] = process.argv.slice(2);
+const [portText, folder, castle, seed, held, more = ''] = process.argv.slice(2);
 if (!folder || !castle || !seed) throw new Error('usage: node test/browser/strangers.ts <port> <folder> <castle> <seed> [upright]');
 const port = Number(portText);
 mkdirSync(folder, { recursive: true });
@@ -32,7 +32,7 @@ page.on('pageerror', (error: Error) => errors.push(error.message));
 // Twenty pictures a second are enough to be played by, and take a third of the time to draw.
 await page.clock.install();
 await page.addInitScript(() => { window.requestAnimationFrame = (act) => setTimeout(() => act(performance.now()), 50) as unknown as number; window.cancelAnimationFrame = (id) => clearTimeout(id); });
-await page.goto(`http://localhost:${port + 1}/heist/?castle=${castle}&seed=${seed}`);
+await page.goto(`http://localhost:${port + 1}/heist/?castle=${castle}&seed=${seed}${more}`);
 await page.waitForFunction(() => (window as any).castleChecks?.heist.plan, null, { timeout: 400_000 });
 await page.waitForTimeout(3000);
 await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000));
@@ -116,7 +116,7 @@ async function play(own: URLSearchParams): Promise<string> {
   const path = join(folder, `${name}.jpg`);
   await page.screenshot({ path, type: 'jpeg', quality: 80 });
   log.push({ turn, played: +played.toFixed(1), act: own.toString(), think: own.get('think') ?? undefined, words: read, ...(await where()) });
-  writeFileSync(join(folder, 'log.json'), JSON.stringify({ castle, seed, held, errors, log }, null, 1));
+  writeFileSync(join(folder, 'log.json'), JSON.stringify({ castle, seed, held, more, errors, log }, null, 1));
   return `the screen now: ${path}\non the way: ${seen.join(' ') || 'nothing'}\nwords on the screen meanwhile:\n${read.map((one) => `  ${one}`).join('\n')}\nplayed so far: ${Math.floor(played / 60)}:${String(Math.floor(played % 60)).padStart(2, '0')}\n`;
 }
 

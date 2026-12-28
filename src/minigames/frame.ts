@@ -15,6 +15,8 @@ export interface Asked {
   /** How far a swipe or the mouse has turned to the left and up since the last tick, in radians. */
   readonly turnLeft?: number;
   readonly turnUp?: number;
+  /** For one whose swipes look round (`Playing.swipeLooks`): a finger that held has begun to swipe since the last tick, and so holds no more; its letting go is no letting go. */
+  readonly isLook?: boolean;
   /** For one that is played with fingers on the picture itself: what they have done since the last tick, and the key that turns a thing over. */
   readonly touches?: readonly Touch[];
   readonly turn?: boolean;

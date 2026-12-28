@@ -184,6 +184,11 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20,
     // It has begun to come, and the picture is on it.
     expect(lift().moved).toBeLessThan(0.95);
     playing.dispose();
+    // Whoever stands under it as it comes has stopped it, and is told so; it comes on once they are out.
+    expect(lineAtLift(rider(), dressed, room, atFoot())).toBe(LIFT_LINES.comes);
+    const under = { ...atFoot(), ...inShaft() };
+    pass(under, 20);
+    expect([lift().moved > 0.1, lineAtLift(rider(), dressed, room, under)]).toEqual([true, LIFT_LINES.under]);
     pass(undefined, 20);
     expect([lift().moved, isDriven(dressed)]).toEqual([0, true]);
 
