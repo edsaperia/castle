@@ -23,6 +23,7 @@ import type { LaidTray } from '../minigames/tray/onPage';
 import { evading } from '../minigames/evade/onPage';
 import { takeDown } from '../castle/ownLeaves';
 import { DOOR_LINES, withLinks } from './links';
+import { resetFloorLevers } from '../castle/floorLevers';
 import { createLevers } from '../machines/levers';
 import { throwingLever } from './leverScene';
 import { cooksNow, isDinnerUp } from './dinner';
@@ -412,6 +413,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     for (const { door } of doors) castle?.shut.add(door);
     levers.reset();
     castle?.greatDoors.again();
+    resetFloorLevers();
     // Those of the castle's own are drawn as they move, and not twice.
     takeDown('heist', castle?.dressed, doors.flatMap(({ door: { leaves = [] } }) => leaves.map(({ piece }) => piece)));
     showInPlay();
