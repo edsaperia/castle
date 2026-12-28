@@ -91,11 +91,11 @@ export function* seekLockedUp({ graph, dressed, level, names, marks, caught, fro
   return made && { caught, springer, route: led, cell: held.cell, beat: { ...made.beat, target: made.beat.target * times, isBackup: true } };
 }
 
-/** The plan with the backup in it: before beat `i`, which goes on from the jail by the way `on`, and whose minigame is behind them. Whatever tells of later beats by their number still means the same ones. */
-export function withBackup(plan: Plan, i: number, backup: Beat, on: PlanRoute): Plan {
+/** The plan with the backup in it: before beat `i`, which goes on from the jail by the way `on`, and whose minigame is behind them: or, `isOnStairs`, only the guard on the stairs who caught them, with what they came for still to be played, for a machine is set going by nothing else. Whatever tells of later beats by their number still means the same ones. */
+export function withBackup(plan: Plan, i: number, backup: Beat, on: PlanRoute, isOnStairs = false): Plan {
   const moved = (beat: number) => (beat >= i ? beat + 1 : beat);
   const beats = plan.beats.map((beat) => (beat.links ? { ...beat, links: relinked(beat.links, moved) } : beat));
-  const { game: _, ...broken } = beats[i];
+  const { [isOnStairs ? 'onStairs' : 'game']: _, ...broken } = beats[i];
   return {
     ...plan,
     beats: [...beats.slice(0, i), backup, { ...broken, route: on }, ...beats.slice(i + 1)],

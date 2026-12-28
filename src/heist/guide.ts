@@ -6,7 +6,7 @@
 // each picture.
 import type { Storeys } from '../castle/storeys';
 import { isRoom } from '../castle/storeys';
-import type { NavGraph } from '../guards/navigation';
+import { withStoodOn, type NavGraph } from '../guards/navigation';
 import type { PlanRoute } from './plan';
 import { called, floorName, type Mark, type NamedRoom } from './places';
 import { routeTo } from './route';
@@ -29,7 +29,7 @@ export interface Guide {
   /** The rooms with a mousehole that leads nowhere for the heist: Mouse is sent to no door of her own from there. */
   holes?: ReadonlySet<string>;
   /** The way on from a place to where the beat ends, for one that has to go by somewhere: else the shortest (goingOn.ts). */
-  onward?: (from: number) => PlanRoute | undefined;
+  onward?: (from: number, graph?: NavGraph) => PlanRoute | undefined;
   /** The door that whoever is played came into this room by, before a minigame there: the way on is told from it again. */
   cameIn?: { readonly room: string; readonly from: From };
 }
@@ -594,17 +594,23 @@ function justInside(guide: Guide, segments: readonly Segment[], at: number): str
   return ` Then just inside, ${where}${after(intoFrom(guide, { room: next.room, floor: next.out }, beyond.room, next.door))}.`;
 }
 
-/** The way from where the player stands to where the beat's way ends, room by room. */
-function wayFrom(guide: Guide, spot: Spot, end: number): Segment[] | undefined {
-  const { graph } = guide;
-  const own = graph.room.flatMap((id, k) => (id === spot.room && graph.floor[k] === spot.floor && graph.next[k].length ? [k] : []));
-  const anyFloor = own.length ? own : graph.room.flatMap((id, k) => (id === spot.room && graph.next[k].length ? [k] : []));
-  // The nearest that there is a way from: a table or a bed can cut one off, that a player is right beside.
-  for (const from of anyFloor.sort((a, b) => Math.hypot(graph.x[a] - spot.x, graph.y[a] - spot.y) - Math.hypot(graph.x[b] - spot.x, graph.y[b] - spot.y))) {
-    const route = (guide.onward ?? ((at) => routeTo(graph, at, [end])))(from);
-    if (route) return segmentsOf(graph, route);
-  }
-  return undefined;
+/**
+ * The way from where the player stands to where the beat's way ends, room by room. Where nothing leads on from there, as from
+ * a court that somebody fell into, with a table on the line through its one way out: by the joins that things stand on, for
+ * they walk round those.
+ */
+export function wayFrom(guide: Guide, spot: Spot, end: number): Segment[] | undefined {
+  const over = (graph: NavGraph): Segment[] | undefined => {
+    const own = graph.room.flatMap((id, k) => (id === spot.room && graph.floor[k] === spot.floor && graph.next[k].length ? [k] : []));
+    const anyFloor = own.length ? own : graph.room.flatMap((id, k) => (id === spot.room && graph.next[k].length ? [k] : []));
+    // The nearest that there is a way from: a table or a bed can cut one off, that a player is right beside.
+    for (const from of anyFloor.sort((a, b) => Math.hypot(graph.x[a] - spot.x, graph.y[a] - spot.y) - Math.hypot(graph.x[b] - spot.x, graph.y[b] - spot.y))) {
+      const route = (guide.onward ?? ((at, by = graph) => routeTo(by, at, [end])))(from, graph);
+      if (route) return segmentsOf(graph, route);
+    }
+    return undefined;
+  };
+  return over(guide.graph) ?? (guide.graph.stoodOn?.length ? over(withStoodOn(guide.graph)) : undefined);
 }
 
 /**

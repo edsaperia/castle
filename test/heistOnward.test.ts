@@ -2,13 +2,13 @@
 // never by a way that has just been walked. And how the offer is answered.
 import { describe, expect, it } from 'vitest';
 import { beginsWhereNew, onwardFrom, begunFrom, isGathered, shortOf, standsBeside } from '../src/heist/goingOn';
-import { guideOn } from '../src/heist/guide';
+import { guideOn, wayFrom } from '../src/heist/guide';
 import { HEIST } from '../src/heist/measures';
 import { answeringOf } from '../src/heist/offering';
 import type { Beat, Plan } from '../src/heist/plan';
 import { goingOnAt, createTelling, timelineOf } from '../src/heist/scenes/timeline';
 import { ANOTHER_WAY, doneWords } from '../src/heist/scenes/words';
-import { pathLength, type NavGraph } from '../src/guards/navigation';
+import { clearJoins, pathLength, type NavGraph } from '../src/guards/navigation';
 import { metres } from '../src/scale';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
@@ -64,6 +64,33 @@ describe('going on from where they stand', () => {
     expect(standsBeside(graph, { path: [0, 1, 2, 3], length: 3, through: [] }, { x: 0, z: 0 })).toBe(1);
     // Nowhere else in the room: where the way begins.
     expect(standsBeside(graph, { path: [2, 3], length: 1, through: [] }, { x: 2, z: 0 })).toBe(2);
+  });
+});
+
+describe('fallen to where nothing leads on', () => {
+  // A court with one way out, by a store, up to the hall; and a bridge over it, that they fell from.
+  const below = {
+    x: [0, 0, 1, 2, 3], y: [0, 0, 0, 0, 0], height: [2, 0, 0, 0, 0], floor: [2, 1, 1, 1, 1], kind: Array(5).fill('cell'), cell: ['a', 'b', 'c', 'd', 'e'],
+    room: ['bridge', 'court', 'court', 'store', 'hall'], next: [[4], [2], [1, 3], [2, 4], [3, 0]],
+  } as unknown as NavGraph;
+  /** With a table on the line from the store to the hall, which is walked round. */
+  const solid = (from: number, to: number) => ({ nearest: (x: number) => (x > from && x < to ? {} : undefined) });
+
+  it('is led out by a way that something stands on, since one walks round it, and not back to where they fell from', () => {
+    const cleared = { ...below, next: below.next.map((own) => [...own]) } as NavGraph;
+    while (!clearJoins(cleared, solid(2.3, 2.7))(1000));
+    expect(cleared.next[3]).toEqual([2]);
+    const names = new Map(['bridge', 'court', 'store', 'hall'].map((room) => [room, { name: room, kind: 'chamber' }]));
+    const guide = { graph: cleared, storeys: { plan: { passages: [] }, cells: new Map(), rooms: [] }, names } as unknown as Parameters<typeof guideOn>[0];
+    const spot = { room: 'court', floor: 1, x: 0, y: 0, yaw: 0 };
+    const way = { path: [0, 4], length: 3, through: [] };
+    const led = (own: typeof guide) => wayFrom(own, spot, way.path.at(-1)!)?.map(({ room }) => room);
+    expect(led(guide)).toEqual(['court', 'store', 'hall']);
+    // Whatever nobody could walk round is no way still: the graph itself is as it was.
+    expect(cleared.next[3]).toEqual([2]);
+    expect(led({ ...guide, graph: { ...cleared, stoodOn: undefined } })).toBeUndefined();
+    // And where a way leads on without, it is that one.
+    expect(led({ ...guide, graph: below })).toEqual(['court', 'store', 'hall']);
   });
 });
 
