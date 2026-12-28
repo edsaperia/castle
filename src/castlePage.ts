@@ -313,6 +313,7 @@ const scenes = createScenes({
     sounds.quiet();
   },
   goOn: () => heistPlay.goOn(),
+  isPlacing: () => heistPlay.isPlacing,
   answer: (way) => heistPlay.answer(way),
   opens: () => heistPlay.opens(),
   over(isEnd) {
@@ -1010,7 +1011,7 @@ function walkAndDraw(now: number) {
     const isKeyInPaws = heistPlay.keys.some(({ toBelt }) => toBelt !== undefined);
     // Said once they are on the wall: said in the air, where it is not seen, it would have faded by then.
     atRest.look();
-    heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '', settings.view === 'third' && !isInMinigame ? follow?.looksAside : 0);
+    heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '', settings.view === 'third' && !isInMinigame ? follow?.looksAside : 0, opening.stage === 'air');
     const tookThing = heistPlay.taken.length > hadTaken;
     const took = tookThing || (!isKeyInPaws && heistPlay.keys.some(({ toBelt }) => toBelt !== undefined));
     if (tookThing) narrator.own(fox.animal.name as CrewName, 'taken');

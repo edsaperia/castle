@@ -109,6 +109,8 @@ export interface ScenesPage {
   stops(): void;
   /** The player becomes the next of the crew, unseen under the plan. */
   goOn(): void;
+  /** Whether the next scene's minigame is still being placed: then the plan stays for it, but for no more than `PLACING_WAIT`. */
+  isPlacing?(): boolean;
   /** The picture opens on whoever goes on, and the first of their way is to be told. */
   opens(): void;
   /** The offer is answered. Whether this change goes on: else another begins at once. */
@@ -187,6 +189,8 @@ const GREETING = { back: [0.1, 0.9], comes: [0.6, 2], greets: 2.1 } as const;
 const TOO_SOON = 1;
 /** An offer can be answered as soon as both its ways are drawn; or, where a press hurried them, once they have been there for so long, or the next such press would choose. And the paw inks the one chosen in this, in seconds. */
 const READY_AFTER = 0.45;
+/** The longest that the plan stays for a minigame still being placed for the scene after it, in seconds (#267). */
+export const PLACING_WAIT = 3;
 const INKING = 1.15;
 /** From one who is away to the next: each of a film's ways in turn. */
 const AWAYS: readonly CutKind[] = ['iris', 'wipe', 'straight', 'wipe'];
@@ -229,6 +233,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   let isHurried = false;
   /** Since when it could be answered, and since when it has been, in seconds of the change that go on while the plan is held. */
   let [heldFor, inking] = [0, 0];
+  /** How long the plan has stayed for a minigame still being placed, in seconds. */
+  let waited = 0;
   let chose: Answer | undefined;
   let followsAnswer = false;
   let left: FollowView | undefined;
@@ -307,7 +313,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     if (collar) page.guard(undefined);
     [collar, before, tower, stake] = [undefined, undefined, undefined, undefined];
     [shots, isHeldAtEnd, index, cast] = [[], false, 0, undefined];
-    [isToAnswer, isHurried, answered, chose, heldFor, inking] = [false, false, undefined, undefined, 0, 0];
+    [isToAnswer, isHurried, answered, chose, heldFor, inking, waited] = [false, false, undefined, undefined, 0, 0, 0];
     planView.hide();
     if (!says.hidden) hush();
     skipWords.hidden = true;
@@ -611,6 +617,12 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
         time = Math.min(time, asksAt());
         if (part === 'plan' && time >= asksAt() - 1e-6) heldFor += seconds;
         planView.readyFor(isReady());
+      }
+      // The plan stays while what is to be played next is still being placed, as it does for Fox's words, but not for long.
+      const planEnds = part === 'plan' ? timeline.startOf(index) + timeline.pieces[index].seconds : Infinity;
+      if (time >= planEnds && waited < PLACING_WAIT && page.isPlacing?.()) {
+        waited += time - Math.max(planEnds, time - seconds);
+        time = planEnds - 1e-3;
       }
       const now = timeline.at(time);
       if (!now) return finish();
