@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
 import { planFor } from '../src/castle/createCastle';
-import { dressCastle } from '../src/castle/dressCastle';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { placeByHand } from '../src/castle/features/machines';
 import { DECK } from '../src/castle/entranceStone';
 import { machineSolids, withGateWorks } from '../src/castle/machines/gateWorks';
@@ -12,12 +12,20 @@ import { entrancesOf, inFrame, outOfFrame } from '../src/castle/entrances';
 import { wheelSpotOf } from '../src/castle/machines/wheelPlace';
 import { settle } from '../src/castle/wish';
 import { machineRefusals } from '../src/machines/machine';
+import { underMachines } from '../src/machines/cover';
+import { createMachineEars } from '../src/machines/ears';
+import { effectsIn } from '../src/sounds/effects';
 import { startMachine } from '../src/machines/run';
 import { TREADWHEEL, TREADWHEEL_HIGH } from '../src/props/treadwheel';
 import { metres } from '../src/scale';
 
 const houndsmoor = castleNamed('houndsmoor')!.recipe;
-const dressed = (seed: number) => dressCastle(planFor(settle(houndsmoor, seed), seed, true).plan);
+/** Its castles, each made once, in a hook of its own. */
+const made = new Map<number, DressedCastle>();
+const dressed = (seed: number) => made.get(seed)!;
+for (const seed of [3, 5, 9]) beforeAll(() => { made.set(seed, dressCastle(planFor(settle(houndsmoor, seed), seed, true).plan)); }, 60_000);
+let without: DressedCastle;
+beforeAll(() => { without = dressCastle(planFor(settle({ ...houndsmoor, machine: 'none' }, 3), 3, true).plan); }, 60_000);
 
 describe('the treadwheel in the gate hall', () => {
   it.each([3, 5, 9])('stands clear in castle %i, with nothing on it or hanging in its chains', (seed) => {
@@ -52,13 +60,53 @@ describe('the treadwheel in the gate hall', () => {
     expect(run.stateOf('drawbridge')).toBe('going');
   });
 
+  it('is heard: the wheel and its steps all along, the chain and the bridge while they go, and the catch once they are there', () => {
+    const { machines: [machine] } = dressed(3);
+    // As one would find it with the gate shut: everything that has ends is at its first.
+    const shut = { ...machine, parts: machine.parts.map((part) => (part.ends ? { ...part, starts: 0 } : part)) };
+    const run = startMachine(shut);
+    const ears = createMachineEars([run]);
+    const during = (seconds: number) => { const heard: string[] = []; for (let t = 0; t < seconds; t += 1 / 60) { run.tick(1 / 60); heard.push(...ears().map(({ name }) => name)); } return heard; };
+    const count = (all: string[], name: string) => all.filter((one) => one === name).length;
+    const winding = during(7.5);
+    expect(run.movedOf('drawbridge')).toBeLessThan(1);
+    // A brisk walk is two steps a second, and nearly.
+    expect(count(winding, 'step on wood')).toBeGreaterThan(11);
+    expect(count(winding, 'step on wood')).toBeLessThan(17);
+    expect(count(winding, 'board creaks')).toBeGreaterThanOrEqual(2);
+    expect(count(winding, 'armour clinks')).toBeGreaterThan(9);
+    expect(count(winding, 'rope creaks')).toBeGreaterThan(3);
+    expect(count(winding, 'sack lands')).toBe(0);
+    const landing = during(2.5);
+    expect(count(landing, 'sack lands')).toBe(1);
+    const after = during(9);
+    expect(run.speedOf('drum')).toBe(0);
+    expect(new Set(after)).toEqual(new Set(['step on wood', 'board creaks', 'bow is ready']));
+    // Every sound of it is made where there are machines, or always.
+    for (const name of [...winding, ...landing, ...after]) expect([...effectsIn('machines'), ...effectsIn('always')], name).toContain(name);
+  });
+
+  it('hides half of a noise near it, while it turns', () => {
+    const castle = dressed(3);
+    const run = startMachine(castle.machines[0]);
+    setMachinesInPlay(castle, [run]);
+    const { at } = run.part('wheel');
+    const near = { at: { ...at, x: at.x + metres(4) }, carries: 8 };
+    const far = { at: { ...at, x: at.x + metres(20) }, carries: 8 };
+    expect([underMachines(castle, near).carries, underMachines(castle, far).carries]).toEqual([4, 8]);
+    run.fail('wheel', 'jammed');
+    for (let t = 0; t < 2; t += 0.05) run.tick(0.05);
+    expect(underMachines(castle, near).carries).toBe(8);
+    setMachinesInPlay(castle, undefined);
+  });
+
   it('is in none that does not ask for it', () => {
-    expect(dressCastle(planFor(settle({ ...houndsmoor, machine: 'none' }, 3), 3, true).plan).machines).toEqual([]);
+    expect(without.machines).toEqual([]);
   });
 
   it('shuts the gate and lets the bridge be walked, as far as the machine has them', () => {
-    const { plan } = planFor(settle(houndsmoor, 3), 3, true);
-    const castle = dressCastle(plan);
+    const castle = dressed(3);
+    const { plan } = castle;
     const level = withGateWorks(createMeshLevel(machineSolids(castle.machines)), castle, plan);
     const run = startMachine(castle.machines[0]);
     let down = 1;
