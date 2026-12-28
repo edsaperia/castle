@@ -1,4 +1,5 @@
 // Rectangles in plan: what stands on a floor, and what must be kept clear of it.
+import type { Furnishing, FurnishingKind, Model } from './furnish';
 import { direction, distance } from '../architecture/plan';
 import type { Point } from '../grid/grid';
 
@@ -34,3 +35,18 @@ export function away({ at, run, long, wide }: Footprint, [x, y]: Point): number 
 }
 
 export const strip = (from: Point, to: Point, wide: number): Footprint => ({ at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2], run: distance(from, to) > 1e-6 ? direction(from, to) : [1, 0], long: distance(from, to) / 2, wide });
+
+/** What a furnishing takes up out from its wall, and a table with room to walk by along each side and round its ends. */
+const DEEP = { onWall: 0.16, besideTable: 1.24, beyondTable: 0.15 };
+/** What stands out on the floor, and not against a wall or on one. */
+export const isStanding = (kind: FurnishingKind): boolean => kind === 'Trestle table' || kind === 'Lectern' || kind === 'Oak chair' || kind === 'High-backed chair';
+
+/** What of the floor a furnishing takes up or hangs over, as a door's leaf would meet it. */
+export function standsOn({ kind, width, length }: Pick<Model, 'kind' | 'width' | 'length'>, { at: [x, y], facing, block }: { readonly at: readonly number[] } & Pick<Furnishing, 'facing' | 'block'>): Footprint {
+  const [fx, fy] = [Math.cos(facing), Math.sin(facing)];
+  if (kind === 'Trestle table') return { at: [x, y], run: [fx, fy], long: length / 2 + DEEP.beyondTable, wide: DEEP.besideTable / 2 };
+  if (isStanding(kind)) return { at: [x, y], run: [fx, fy], long: Math.max(width, length) / 2 + 0.05, wide: Math.max(width, length) / 2 + 0.05 };
+  // How far what is on a wall stands out from it.
+  const deep = Math.max(DEEP.onWall, block?.to ?? 0);
+  return { at: [x + (fx * deep) / 2, y + (fy * deep) / 2], run: [-fy, fx], long: width / 2, wide: deep / 2 };
+}

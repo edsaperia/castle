@@ -100,11 +100,22 @@ export function choosePhrases(castles: readonly (readonly string[])[], always: r
   return [...kept].sort();
 }
 
-/** Which of the phrases go in the second file: what none of the castles gathered says on its ways or at its table. `soon` are lines that any heist may have at once. */
-export function seldomOf(phrases: readonly string[], castles: readonly (readonly string[])[], soon: readonly string[]): string[] {
-  const has = { has: (key: string) => all.has(key) };
+/** Said in at least this share of the castles, on their ways or at the table, a phrase is in the first file. */
+const OFTEN = 0.3;
+
+/**
+ * Which file each phrase is in, of three that are fetched one after another (`src/castlePage.ts`): the first is what most
+ * castles say, and `soon`, the lines that any heist may have at once; the second what any of the castles gathered says, and
+ * `always`, the lines that no castle has to be looked at for; and the third the rest: things and rooms few castles have together.
+ */
+export function filesOf(phrases: readonly string[], castles: readonly (readonly string[])[], soon: readonly string[], always: readonly string[]): { later: string[]; seldom: string[] } {
   const all = new Set(phrases);
-  const used = (lines: readonly string[]) => new Set(lines.flatMap(phrasesOf).flatMap((phrase) => keysFor(phrase, has) ?? []));
-  const first = used([...soon, ...castles.flat()]);
-  return phrases.filter((key) => !first.has(key));
+  const used = (lines: readonly string[]) => new Set(lines.flatMap(phrasesOf).flatMap((phrase) => keysFor(phrase, all) ?? []));
+  const often = new Map<string, number>();
+  for (const lines of castles) for (const key of used(lines)) often.set(key, (often.get(key) ?? 0) + 1);
+  const first = used(soon);
+  const isFirst = (key: string) => first.has(key) || (often.get(key) ?? 0) >= OFTEN * castles.length;
+  const second = used(always);
+  const isSecond = (key: string) => often.has(key) || second.has(key);
+  return { later: phrases.filter((key) => !isFirst(key) && isSecond(key)), seldom: phrases.filter((key) => !isFirst(key) && !isSecond(key)) };
 }

@@ -301,11 +301,13 @@ describe('the shot', () => {
     expect(run.result?.grade).toBe('badly');
   });
 
-  it('says why a thief shoots at them as it begins: too much light, what is in the sack, and the bell for the others', () => {
+  it('says as it begins what is to be done and what for, in a breath (#161)', () => {
     const of = (kinds: Mark['kind'][]) => whyOf({ marks: kinds.map((kind) => ({ ...ahead(7).marks[0], kind })) });
-    expect(of(['lantern', 'lantern'])).toBe('Too much light in here. Old fox has brought the crossbow.');
-    expect(of(['lantern', 'bell'])).toBe('Too much light in here, and one ring of that bell tells the others the way is clear. Old fox has brought the crossbow.');
-    expect(of(['lantern', 'rope', 'bell'])).toBe('Too much light in here, what we need is in that sack, and one ring of that bell tells the others the way is clear. Old fox has brought the crossbow.');
+    expect(of(['lantern', 'lantern'])).toBe('Put out the lanterns: we want the dark.');
+    expect(of(['lantern', 'bell'])).toBe('Put out the lantern and ring the bell: we want the dark, and the others to hear it.');
+    const all = of(['lantern', 'rope', 'bell']);
+    expect(all).toBe('Put out the lantern, cut the sack’s rope and ring the bell: we want the dark, that sack, and the others to hear it.');
+    expect(all.split(' ').length).toBeLessThanOrEqual(25);
   });
 
   it('is told in a line', () => {
@@ -313,8 +315,12 @@ describe('the shot', () => {
     expect(taskOf(marks(['lantern', 'lantern']))).toBe('Put out the lanterns.');
     expect(taskOf(marks(['lantern', 'rope', 'bell']))).toBe('Put out the lantern, cut the sack’s rope and ring the bell.');
     const result = { quality: 1, grade: 'well' as const, seconds: 5, par: 9, noises: 0, mistakes: 0, clean: 1 };
-    expect(resultWords(result, 0, 2)).toBe('Every one, and not a bolt wasted.');
-    expect(resultWords(result, 1, 2)).toBe('One still there. It will have to do.');
+    // As it is over, what came of it, mark by mark (#161).
+    const kinds = (all: Mark['kind'][]) => all.map((kind) => ({ kind }));
+    expect(resultWords(result, kinds(['lantern', 'bell']), [1, 2])).toBe('Out goes the light, and the bell rings out.');
+    expect(resultWords(result, kinds(['lantern', 'bell']), [1, undefined])).toBe('Out goes the light, but the bell never rang. It will have to do.');
+    expect(resultWords(result, kinds(['lantern', 'lantern', 'rope']), [1, undefined, 3])).toBe('Out goes the light, and down comes the sack, but that light still burns. It will have to do.');
+    expect(resultWords(result, kinds(['lantern', 'bell']), [undefined, undefined])).toBe('Not one. We’ll think of something.');
   });
 });
 

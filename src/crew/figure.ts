@@ -11,7 +11,8 @@ import { SHIN, THIGH, type Limb, type Pose } from './motion';
 import { createModelFigure, dressFor } from './storybook/modelFigure';
 
 /** Places to hang things on: a crossbow in a hand, a pack on the back, a crown on the head. `grip` is in the right paw, turned as what it grips is: +y is up out of the fist, by the thumb. */
-export type Attachment = 'handL' | 'handR' | 'grip' | 'back' | 'head';
+/** `belt` is at the right hip, out beyond what is worn there, where something can hang and be seen from behind. */
+export type Attachment = 'handL' | 'handR' | 'grip' | 'back' | 'head' | 'belt';
 
 /** Where each bone is at rest, from the root. */
 function restPlaces({ bones }: Animal): Record<string, THREE.Vector3> {
@@ -96,6 +97,8 @@ export interface Figure {
   pawsAt(): { x: number; y: number; z: number };
   /** Likewise between the feet, under the soles: where the top is of what it carries there as it flies. */
   feetAt(): { x: number; y: number; z: number };
+  /** And at the belt, at the right hip: where a key hangs from. */
+  beltAt(): { x: number; y: number; z: number };
   dispose(): void;
 }
 
@@ -128,7 +131,7 @@ export function createFigure(animal: Animal, shared?: THREE.MeshLambertMaterial)
   return animal.model ? createComingFigure(animal, animal.model, material, !shared) : createPartsFigure(animal, material, !shared);
 }
 
-const ATTACHMENTS: readonly Attachment[] = ['handL', 'handR', 'grip', 'back', 'head'];
+const ATTACHMENTS: readonly Attachment[] = ['handL', 'handR', 'grip', 'back', 'head', 'belt'];
 
 /** An animal with a model file, drawn from its plain parts until its file has come: then it changes, wherever it is and whatever it has on. */
 function createComingFigure(animal: Animal, source: NonNullable<Animal['model']>, material: THREE.MeshLambertMaterial, isOwn: boolean): Figure {
@@ -164,6 +167,7 @@ function createComingFigure(animal: Animal, source: NonNullable<Animal['model']>
     attach: (at) => figure.attach(at),
     pawsAt: () => figure.pawsAt(),
     feetAt: () => figure.feetAt(),
+    beltAt: () => figure.beltAt(),
     dispose() {
       isGone = true;
       figure.dispose();
@@ -199,7 +203,7 @@ function createPartsFigure(animal: Animal, material: THREE.MeshLambertMaterial, 
     return place;
   };
   const attachments: Record<Attachment, THREE.Object3D> = {
-    handL: core.handL, handR: core.handR, grip: core.handR, back: hung(core.chest, animal.backAt), head: hung(core.head, animal.crownAt),
+    handL: core.handL, handR: core.handR, grip: core.handR, back: hung(core.chest, animal.backAt), head: hung(core.head, animal.crownAt), belt: hung(core.hips, [0.19, 0, -0.03]),
   };
 
   const body = new THREE.Group();
@@ -291,6 +295,10 @@ function createPartsFigure(animal: Animal, material: THREE.MeshLambertMaterial, 
       const [left, right] = [core.footL.getWorldPosition(new THREE.Vector3()), core.footR.getWorldPosition(new THREE.Vector3())];
       return left.lerp(right, 0.5);
     },
+    beltAt() {
+      object.updateMatrixWorld(true);
+      return attachments.belt.getWorldPosition(new THREE.Vector3());
+    },
     dispose() {
       geometry.dispose();
       if (isOwn) material.dispose();
@@ -361,6 +369,7 @@ export function createPlayerFigure(first: Animal): PlayerFigure {
     attach: (at) => figure.attach(at),
     pawsAt: () => figure.pawsAt(),
     feetAt: () => figure.feetAt(),
+    beltAt: () => figure.beltAt(),
     dispose() {
       figure.dispose();
       material.dispose();

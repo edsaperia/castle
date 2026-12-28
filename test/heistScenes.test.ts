@@ -225,6 +225,28 @@ describe('in a real castle', () => {
     expect(Math.min(...near), 'the nearest').toBeGreaterThan(0.27);
   });
 
+  it('goes back out and up, through no stone, as a crown goes on to the head', () => {
+    const { level } = castle;
+    let [count, wentBack] = [0, 0];
+    for (const room of castle.plan.rooms.filter((one, i) => i % 5 === 1 && one.kind !== 'stairTower')) {
+      const [x, y] = castle.dressed.storeys.cells.get(room.cells[0])!.centre;
+      const floor = level.surfaceBelow(x, -y, (room.floor - 1) * 2 + 0.6, (room.floor - 1) * 2 - 0.6);
+      if (floor === undefined || level.nearest(x, -y, floor + 0.2, floor + 0.9, 0.2)) continue;
+      const yaw = [0.3, 1.9, 3.5, 5.1][count % 4];
+      const who = CREW_NAMES[count++ % 4];
+      const player = { ...placePlayer(x, floor, -y, yaw), standing: true };
+      const own = createFollowCamera(level).follow(createWalk(level, player).view(), 0);
+      const [taking, crowning] = [undefined, [0.5, 0.8] as const].map((wornAt) => closingShot(level, own, { who, at: player, facing: player.yaw }, { x: x - Math.sin(yaw) * 0.3, y: floor + 0.38, z: -y - Math.cos(yaw) * 0.3 }, wornAt));
+      for (let share = 0; share <= 1.0001; share += 0.1) expect(isInAir(level, crowning(share)), `crowning, the ${who} in ${room.id} at ${share.toFixed(2)}`).toBe(true);
+      const off = (view: { x: number; z: number }) => Math.hypot(view.x - x, view.z + y);
+      expect(crowning(0.4)).toEqual(taking(0.4));
+      expect(crowning(1).y).toBeGreaterThan(taking(1).y - 1e-6);
+      if (off(crowning(1)) > off(taking(1)) * 1.2) wentBack++;
+    }
+    expect(count).toBeGreaterThan(15);
+    expect(wentBack).toBeGreaterThan(count / 2);
+  });
+
   it('blown, a guard has them by the collar in any room: he comes out of no wall, both are seen, and it is over in a second', () => {
     const { level } = castle;
     let count = 0;

@@ -64,10 +64,27 @@ describe('the glow of what there is to take', () => {
     expect(light.getW(0)).toBe(0);
     glow.dispose();
   });
+
+  it('begins at the outline of a crown as it is worn, which is smaller than on its stand', () => {
+    const glow = createLootGlow();
+    const own = thing('Crown', 0);
+    const { geometry } = glow.object as THREE.Mesh<THREE.InstancedBufferGeometry>;
+    const [place, light, radius] = ['place', 'own', 'radius'].map((name) => geometry.getAttribute(name));
+    const sizes = (size?: number) => { glow.show([{ ...own, held: { x: 0, y: 1, z: 0, ...(size && { size }) } }], () => true, 1); return [radius.getX(0), light.getX(0), place.getW(0)]; };
+    const whole = sizes();
+    expect(sizes(0.4)).toEqual(whole.map((one) => expect.closeTo(one * 0.4)));
+    glow.dispose();
+  });
 });
 
 it('the best bedchamber has a casket in some heists and a bracelet in others, and never both', () => {
   const asked = Array.from({ length: 200 }, (_, seed) => writeAsk(seed).stops.flatMap(({ thing: own }) => (own === 'Jewel casket' || own === 'Bracelet' ? [own] : [])));
   for (const own of asked) expect(own.length).toBeLessThan(2);
   for (const kind of ['Jewel casket', 'Bracelet']) expect(asked.filter(([own]) => own === kind).length, kind).toBeGreaterThan(20);
+});
+
+it('leaves each thing its own colours where no light falls on it', () => {
+  const shader = { fragmentShader: '#include <emissivemap_fragment>' };
+  lootMaterial().onBeforeCompile(shader as never, undefined as never);
+  expect(shader.fragmentShader).toMatch(/totalEmissiveRadiance \+= diffuseColor\.rgb \* \(0\.[4-9]/);
 });

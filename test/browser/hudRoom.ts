@@ -46,6 +46,10 @@ const boxesNow = (selectors: readonly string[], isWorst: boolean) => page.evalua
     const clock = document.querySelector<HTMLElement>('#heist-countdown');
     if (clock && !clock.hidden) {
       clock.classList.add('is-low');
+      // Grown already, and at the top of its beat (heist-beat, heist.css), and not wherever in either the picture falls.
+      clock.style.transition = 'none';
+      clock.style.animation = 'none';
+      clock.style.transform = 'scale(1.12)';
       clock.querySelector<HTMLElement>('.heist-added')!.textContent = '+0:45';
       clock.querySelector<HTMLElement>('.heist-why')!.hidden = false;
     }
@@ -90,6 +94,8 @@ const left = new Set(asked);
 const visits = [...SEEDS.map((seed, i) => ({ seed: String(seed), address: `try=${STARTS[i % STARTS.length]}&seed=${seed}` })), ...Object.entries(OWN).map(([name, address]) => ({ seed: address, address: `${address}&try=${name}` }))];
 for (const { seed, address } of visits) {
   if (!left.size) break;
+  // No other castle is made for those that only their own has.
+  if ([...left].every((name) => OWN[name] && OWN[name] !== seed)) continue;
   await page.setViewportSize(SIZES[0]);
   // Begun at a game that the castle has, which is a heist's way in with no table.
   await page.goto(`http://localhost:4411/castle/?heist&${address}&time=night&weather=clear`);

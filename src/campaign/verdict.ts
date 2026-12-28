@@ -39,7 +39,7 @@ export const NEXT_STAR: Readonly<Record<Stars, string>> = {
  * there was sprung, where the heist can tell: without them it is not won.
  */
 export function verdictOn({ crew, loot }: SetOut, { kind, escapes }: HeistEnd, freed?: boolean): Verdict {
-  if (kind === 'blown') return { isWon: false, stars: 0, why: 'Leave while there is time, and the castle is won.' };
+  if (kind === 'blown') return { isWon: false, stars: 0, why: 'Not this time. Get out before the time runs out, with anything at all, and it’s ours.' };
   if (crew.some((who) => !escapes.some((one) => one.who === who))) return { isWon: false, stars: 0, why: 'Somebody was left behind. Everybody home, and it is won.' };
   if (freed === false) return { isWon: false, stars: 0, why: 'Your friend is still behind bars. Bring them home, and it is won.' };
   const out = escapes.flatMap(({ carrying }) => carrying);
