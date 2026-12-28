@@ -56,8 +56,8 @@ export const CASTLES: readonly CampaignCastle[] = [
   {
     id: 'houndsmoor', name: 'Houndsmoor', setting: 'on an open moor', frees: 'dachshund', hardness: 'usual', isGaolerLight: true,
     jobs: ['Houndsmoor. They keep dogs. One of them leaves with us.', 'This is Houndsmoor. Everything in it has a nose.', 'Houndsmoor. Flat, open, and we stay upwind.'],
-    recipe: { hoard: 'houndsmoor', house: 'drool', watches: 1, ...PLAIN, climbingTower: 'low', shortWalks: 1, roomSizes: 'large', size: 18, rounds: 2, floors: 4, grandFeature: 'great hall', floorsBelow: 1, pathsToTopRoom: 3, otherDestinationRooms: 3, curtainWall: 'irregular', ground: 'green', siteKind: 'valley', entrance: 'moat', machine: 'treadwheel', frees: 'dachshund' },
-    sky: { season: 'autumn', weather: 'overcast', time: 'night' },
+    recipe: { hoard: 'houndsmoor', house: 'drool', household: 'out hunting', watches: 1, ...PLAIN, climbingTower: 'low', shortWalks: 1, roomSizes: 'large', size: 18, rounds: 2, floors: 4, grandFeature: 'great hall', floorsBelow: 1, pathsToTopRoom: 3, otherDestinationRooms: 3, curtainWall: 'irregular', ground: 'green', siteKind: 'valley', entrance: 'moat', machine: 'treadwheel', frees: 'dachshund' },
+    sky: { season: 'autumn', weather: 'clear', time: 'morning' },
   },
   {
     id: 'goosemere', name: 'Goosemere', setting: 'in its own water', hardness: 'usual', isGaolerLight: true,

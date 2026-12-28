@@ -100,6 +100,7 @@ const BY_KIND: Partial<Record<Room['kind'], Reading>> = {
 export const TABLES_IN: Readonly<Record<string, readonly FurnishingKind[]>> = Object.fromEntries([...READINGS.map(({ reading }) => reading), ...Object.values(BY_KIND)].flatMap(({ name, take }) => (take ? [[name, take.from]] : [])));
 /** What to look for in a room with no name of its own, what is seen best from its door first. */
 const SIGHTS: readonly [FurnishingKind, string][] = [
+  ['Boot rack', 'an empty boot rack'],
   ['Single bed', 'a bed'], ['Truckle bed', 'a low bed'], ['Day bed', 'a couch'], ['Tall bookcase', 'a tall bookcase'], ['Bookcase and ladder', 'a bookcase and its ladder'],
   ['Globe', 'a globe'], ['Chess table', 'a chess table'], ['Card table', 'a card table'], ['Tapestry', 'a tapestry'], ['Suit of armour', 'a suit of armour'], ['Weapon rack', 'a weapon rack'],
   ['Trophy', 'a trophy of arms'], ['Shield', 'a shield on the wall'], ['Crossed weapons', 'crossed weapons on the wall'], ['Banner', 'a banner'], ['Wardrobe', 'a wardrobe'], ['Dresser', 'a dresser'],
