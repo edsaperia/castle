@@ -16,8 +16,10 @@ import { APART, MOST, PLACING, SEEN } from './measures';
 export interface Way { readonly path: readonly number[]; readonly round: number }
 export interface PlacingAsked {
   readonly ways: readonly Way[];
-  /** What must stay easy to get to and to see: things to be taken, and signs. */
+  /** What must stay easy to get to and to see: things to be taken. */
   readonly keepOff: readonly Vec[];
+  /** The signs on the walls, which nothing is to stand before. */
+  readonly signs?: readonly Vec[];
   /** Cells where nothing stands, by the height of their floor: those of a place the heist asked for, and Dog's board. */
   readonly keepOffCells?: readonly { readonly cell: string; readonly height: number }[];
   readonly starts: readonly Vec[];
@@ -62,7 +64,7 @@ function offLine(px: number, py: number, ax: number, ay: number, bx: number, by:
 }
 
 /** It stops every few places tried, for a page that has pictures to draw. */
-export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, { ways, keepOff, keepOffCells = [], starts, seed, harder = 0, suits = [] }: PlacingAsked): Generator<void, Placed[]> {
+export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, { ways, keepOff, signs = [], keepOffCells = [], starts, seed, harder = 0, suits = [] }: PlacingAsked): Generator<void, Placed[]> {
   const rng = createRng(seed ^ 0x7c1a);
   const rooms = new Map(storeys.plan.rooms.map((room) => [room.id, room]));
   const placed: Placed[] = [];
@@ -189,7 +191,7 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
           .filter(({ x, y }) => !beside || (x - on.x) * (beside.x - on.x) + (y - on.y) * (-beside.z - on.y) < -0.8 * off * Math.hypot(beside.x - on.x, -beside.z - on.y))
           .map((spot) => ({ ...spot, cut: offLine(spot.x, spot.y, from.x, from.y, to.x, to.y) })).sort((a, b) => a.cut - b.cut);
         const best = spots.find(({ x, y }) => nearestWay(x, y, floor) >= off - 1e-6 && !isOnKeptCell(x, y, floor, radius)
-          && isApart(x, y, others, APART.others) && isApart(x, y, keepOff, things) && isApart(x, y, begins, APART.starts)
+          && isApart(x, y, others, APART.others) && isApart(x, y, keepOff, things) && isApart(x, y, signs, APART.signs) && isApart(x, y, begins, APART.starts)
           && isClearOfDoors(x, y, on.room, radius, wayIn) && isClearOfCrooks(x, y, floor, radius) && stands(x, y, floor, radius, height) && isPlain(x, y, floor, height, radius));
         if (!best) return undefined;
         const spot = { x: best.x, y: floor, z: -best.y };

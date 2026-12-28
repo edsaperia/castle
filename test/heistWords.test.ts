@@ -248,6 +248,16 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
     }
   });
 
+  it('say no less once more has been said, though they walk on: a line that comes and goes was taken for a sign of facing right', () => {
+    const { route } = plan.beats.find(({ route: own }) => segmentsOf(graph, own).length > 3)!;
+    const [{ room, floor }] = segmentsOf(graph, route);
+    let state: Guiding | undefined;
+    const at = (x: number, seconds: number) => { state = guideOn(guide, state, 0, route, 'look', { room, floor, x: graph.x[route.path[0]] + x, y: graph.y[route.path[0]], yaw: x, height: (floor - 1) * 2 }, seconds).state; return state.words; };
+    at(0, 0.1);
+    const stood = at(0, 12);
+    for (const x of [0.1, 0.2, 0.3]) expect(at(x, 0.1)).toBe(stood);
+  });
+
   it('stay as they are however one turns, and wherever in the room one goes', () => {
     let rooms = 0;
     for (const { route } of plan.beats) {

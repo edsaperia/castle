@@ -16,7 +16,7 @@ import { WALKERS, walkWay, type Walker } from './heistWalkers';
 const TO_A_SIDE = 0.75;
 export const waysOf = ({ plan }: Pick<HeistCastle, 'plan'>): Way[] => plan.beats.map(({ route, round }) => ({ path: route.path, round: round ?? 1 }));
 export const placedIn = (castle: HeistCastle, harder = 0): Placed[] => allPlaced(castle.graph, castle.dressed.storeys, castle.level, {
-  ways: waysOf(castle), harder, suits: suitsOf(castle.dressed), seed: castle.plan.seed, keepOff: [...castle.plan.beats.flatMap(({ item }) => (item ? [item.at] : [])), ...(castle.plan.signs ?? []).map(({ at }) => at)], starts: (castle.plan.starts ?? []).map(({ at }) => at),
+  ways: waysOf(castle), harder, suits: suitsOf(castle.dressed), seed: castle.plan.seed, keepOff: [...castle.plan.beats.flatMap(({ item }) => (item ? [item.at] : []))], signs: (castle.plan.signs ?? []).map(({ at }) => at), starts: (castle.plan.starts ?? []).map(({ at }) => at),
 });
 
 /** The least room between a body on any way through the castle and a thing: from places a hand's width apart along every join. */

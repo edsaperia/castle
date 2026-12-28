@@ -37,7 +37,7 @@ function joined(line: string, { beat, at, mood }: Guiding): string {
 }
 
 /** Stood still for so long, in seconds, whoever plays is given the whole line; and one line stays for at least so long, unless they have gone wrong. */
-export const READS = { after: 0.9, stays: 1.1 } as const;
+export const READS = { stays: 1.1 } as const;
 /**
  * A guide's line for the eye of someone on the move: which way, and no more. Two strangers were given a thousand words in
  * their first three minutes, most of them these lines written anew at each step, and read the first two of each. The whole of
@@ -82,9 +82,9 @@ export const offered = (ways: readonly string[], still: number): ToSay => ({ wor
  * astrolabe."; and at home, "We have the crown. 1:05 to spare." is its first sentence.
  */
 export function aloud(line: string): string {
-  const offer = line.match(/^We leave now .*?, or we go deeper(?: for (.*?))?\. (?=\d)/);
+  const offer = line.match(/^We leave now .*?, or we (go deeper|try the vault)(?: for (.*?))?\. (?=\d)/);
   if (!offer) return line.replace(/ \d+:\d\d to spare\.$/, '');
-  const things = offer[1]?.split(/, | and /) ?? [];
-  if (!things.length) return 'We leave now, or we go deeper.';
-  return `We leave now, or we go deeper, for ${things.map((thing, i) => (i && i === things.length - 1 ? `and ${thing}` : i ? `for ${thing}` : thing)).join(', ')}.`;
+  const things = offer[2]?.split(/, | and /) ?? [];
+  if (!things.length) return `We leave now, or we ${offer[1]}.`;
+  return `We leave now, or we ${offer[1]}, for ${things.map((thing, i) => (i && i === things.length - 1 ? `and ${thing}` : i ? `for ${thing}` : thing)).join(', ')}.`;
 }
