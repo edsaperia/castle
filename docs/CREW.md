@@ -8,8 +8,8 @@ Ed, 2026-12-27: "Can you set a builder to make models for a cute mouse, a cute b
 
 | | Fox | Mouse | Bat | Dachshund |
 |---|---|---|---|---|
-| Stands (ears or cap) | 1.88 m | 1.37 m | 1.44 m | 1.58 m, to its candle |
-| Known by | brush with a striped sock, big head, short cape with a keyhole | round ears in a hood too big for it, one of which flops; keys on its tail | tall ears, a cloak that opens into wings, a ruff | long body on very short legs, long hanging ears, long muzzle; a candle on its cap; goes on all fours in a hurry |
+| Stands (ears) | 1.88 m | 1.20 m | 1.34 m | 1.31 m |
+| Known by | an olive hood with his ears through it, a teal scarf and sash, a long split coat, a sword; a brush of a tail | a deep hood and a long cloak, flasks across her chest, a lantern at her belt, keys on her tail | ears like plates through a plum hood, a burgundy scarf, a cloak that opens into wings, eyes half shut | black and tan, a scowl, a torn red scarf, bandaged forearms, a great buckle; long body on very short legs |
 | Clothes | teal cape and scarf, dark blue tunic | gold hood and cape with a dark blue hem, dark blue tunic, a belt of picks | purple cloak and short cape, black mask, dark blue tunic, a harness | long quilted coat in brick red, patched, with pockets that don't match, a rolled plan in one, a spade at its hip, a flat cap |
 | Standing, it | looks about; admires its paw | wrings its paws; shoots up on its toes to listen; counts its keys | holds a pose; turns one ear, then the other; sweeps out a wing and waits to be looked at | rocks on its heels; lets its nose lead it round; takes out the plan, holds it further and further off, nods and puts it back |
 | A stride, walking | 0.92 m | 0.52 m | 0.76 m | 0.72 m |
@@ -31,7 +31,7 @@ The mouse, the bat and the dachshund have big heads and eyes, small bodies and s
 
 ## An animal from a model file
 
-All four are in `src/crew/storybook/`: `fox.glb` (331 KB), `mouse.glb` (324 KB), `bat.glb` (349 KB) and `dachshund.glb` (326 KB), made by the scripts in [art/storybook](../art/storybook/README.md). Each is one skinned mesh of just under 3,000 triangles on 30 to 45 bones of its own, with 45 to 54 clips of its own, 41 of them under the same names, and nine shapes of the face. The fox stands 1.70 m to the top of its head and 1.88 m to its ears, as the plain fox did, so that its paws reach what the game asks: a wall 0.25 m before it, a ceiling 1.85 m up and a rope from 1.65 m up. The mouse, 1.23 m and 1.37 m, reaches them all the same: on a wall it clings 0.45 m higher than its own feet would have it, and under a ceiling and on a rope the whole of it is where they are. The bat, 1.18 m and 1.44 m, hangs from a ceiling by its feet.
+All four are in `src/crew/storybook/`: `fox.glb` (440 KB), `mouse.glb` (416 KB), `bat.glb` (423 KB) and `dachshund.glb` (370 KB), made by the scripts in [art/storybook](../art/storybook/README.md). Each is one skinned mesh of 4,600 to 5,900 triangles on 30 to 45 bones of its own, with 45 to 54 clips of its own, 41 of them under the same names, and nine shapes of the face. The fox stands 1.70 m to the top of its head and 1.88 m to its ears, as the plain fox did, so that its paws reach what the game asks: a wall 0.25 m before it, a ceiling 1.85 m up and a rope from 1.65 m up. The mouse, 1.23 m and 1.37 m, reaches them all the same: on a wall it clings 0.45 m higher than its own feet would have it, and under a ceiling and on a rope the whole of it is where they are. The bat, 1.18 m and 1.44 m, hangs from a ceiling by its feet.
 
 | File in `src/crew/storybook/` | What it is |
 |---|---|
@@ -57,11 +57,12 @@ All four are in `src/crew/storybook/`: `fox.glb` (331 KB), `mouse.glb` (324 KB),
 
 ### Outfits
 
-The crew's clothes get nicer as the campaign's castles are won (Ed, 2026-12-27, #161). There are five outfits, which "start as rags and end as fine leather armour; they're still thieves after all": rags, patched, first leathers, boiled leather and fine leather armour. **Patched**, the second, is what they have always worn, and is in each animal's own file. Each other one is a file in `src/crew/storybook/outfits/`, such as `fox1.glb`: the same bones and faces in other clothes, and no clips, for it takes those from the animal's own file.
+The crew's clothes get better as the campaign's castles are won (Ed, 2026-12-27, #161, #165): "They should all start with rags, go through increasing levels of light armour, ending with banded mail… They should all look like cool thief assassins, not too cartoony." There are five: **rags**, **patched**, **leather**, **hard leather** and **banded mail**. **Leather**, the third, is drawn after the pictures Ed gave for each of them. It is in each animal's own file, and is what they wear wherever no castle says otherwise. Each other one is a file in `src/crew/storybook/outfits/`, such as `fox1.glb`: the same bones and faces in other clothes, and no clips, for it takes those from the animal's own file.
 
+- **Each leans to a kind of rogue:** Fox a swashbuckler, Mouse potions and traps, Bat an assassin, Dog a brawler. The stuffs come first, worn leather, undyed linen and dull iron; each one's colour is a scarf or a sash, then a trim, and in the end cut stones.
 - **`wearOutfit(1)`** in `crew.ts` has all four wear it, wherever they are drawn from then on. Whoever is drawn already stays as they are, so it is called before.
-- **It is fetched only when it is worn**, 135 to 200 kB an animal. If it cannot be had, the animal comes in its own clothes.
-- **Made by** `art/storybook/outfits.py`, over the same shapes: other colours for the cloth, torn hems, patches and holes, and pieces of leather. Those are a **jacket** that stands off the body, **shoulders** of plates, **arm guards** and **leg guards**, a skirt of straps (**tassets**), pouches and studs. The leather is each one's own: brown for Fox, tan for Mouse, plum for Bat and oxblood for Dog, and the finest is dark, tooled and laced in its owner's colour, with nothing on it that shines: a quiver for Fox, pockets all round and picks for Mouse, panelled wings for Bat and a digger's harness for Dog.
+- **It is fetched only when it is worn**, 170 to 320 kB an animal. If it cannot be had, the animal comes in its leathers.
+- **Made by** `art/storybook/`: `rogue.py` is the kit of clothes (bands, wraps, plates, painted chain, buckles, flasks, stones), `fox_rogue.py` and the rest are each one's wardrobe, and `faces.py` their heads and hoods.
 - **To see one:** `crew.html#outfit=1`.
 
 ### Movements for the scenes
