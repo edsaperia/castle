@@ -123,7 +123,13 @@ describe.each(EACH)('a link in a castle %s', (name, recipe, seed, hasMouse) => {
       if (!last || !['key', 'pass'].includes(last.kind)) expect(opener.route.length).toBeLessThanOrEqual(LINK_DOOR.farthest);
       // Their next beat walks on from the door.
       const next = linked.beats.slice(door.by + 1).find((beat) => beat.who === opener.who);
-      if (next) expect(next.route.path[0]).toBe(opener.route.path.at(-1));
+      // In a later round, after somebody else's scene, they may begin further on: where the way becomes new to the player (goingOn.ts).
+      if (next && next.route.path[0] !== opener.route.path.at(-1)) {
+        const at = linked.beats.indexOf(next);
+        expect(next.round).toBeGreaterThan(1);
+        expect(linked.beats[at - 1].who).not.toBe(next.who);
+        expect(linked.beats.slice(0, at).some(({ route }) => route.path.includes(next.route.path[0]))).toBe(true);
+      }
     }
     expect(crossingOf(graph, other.route.path, door)).toEqual({ from: door.other, to: door.room });
     // Nobody goes through it before it is opened.

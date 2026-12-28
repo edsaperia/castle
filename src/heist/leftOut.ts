@@ -63,9 +63,11 @@ function without(plan: Plan, i: number, guide: Guide): Plan {
     const own = beats.slice(0, k).reverse().find((beat) => beat.who === who)?.route.path.at(-1) ?? plan.starts?.find((one) => one.who === who)?.node;
     if (own !== undefined && own !== start) begin(k, own);
   }
+  // Where whoever's it was is without it: that scene may have begun further on (goingOn.ts `beginsWhereNew`).
+  const stands = plan.beats.slice(0, i).reverse().find(({ who }) => who === gone.who)?.route.path.at(-1) ?? plan.starts?.find(({ who }) => who === gone.who)?.node ?? from;
   const waysOut = plan.waysOut?.map((way) => {
     if (way.who !== gone.who || way.route.path[0] !== end) return way;
-    const route = routeTo(graph, from, [way.route.path.at(-1)!]);
+    const route = routeTo(graph, stands, [way.route.path.at(-1)!]);
     return route ? { ...way, route, target: Math.round(route.length / HEIST.pace) } : way;
   });
   return { ...plan, beats, ...renumbered(plan, moved), ...(waysOut && { waysOut }) };
