@@ -162,17 +162,18 @@ export function createCrossbowView(stage: MinigameStage, place: CrossbowPlace, r
 
   // Mouse's two paws, in from the foot of the picture, with whatever is held.
   const { bare, fur } = smallPaw();
-  const pawSize = metres(0.5) / perHand;
+  const pawSize = metres(0.8) / perHand;
   const paws = [-1, 1].map((side) => {
     const group = new THREE.Group();
     picture.add(group);
     const inPaw = new THREE.Group();
     inPaw.scale.set(side * pawSize, pawSize, pawSize);
-    inPaw.rotation.x = -1.1;
+    // Fingers a little down on what is held, and the arm back and a little up to the foot of the picture.
+    inPaw.rotation.x = -0.25;
     group.add(inPaw);
     mesh(bare, lit({ color: 0xe8b8a8 }), inPaw);
     mesh(fur, lit({ color: 0xc9a77a }), inPaw);
-    const arm = mesh(sleeve().scale(1, 3.2, 1), lit({ color: 0xd9a320 }), inPaw);
+    const arm = mesh(sleeve().scale(1, 2, 1), lit({ color: 0xd9a320 }), inPaw);
     arm.castShadow = false;
     return group;
   });
