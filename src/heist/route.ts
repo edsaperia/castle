@@ -73,3 +73,26 @@ export function routeBy(graph: NavGraph, from: number, taken: readonly PassageTa
   const rooms = path.reduce<string[]>((all, id) => (graph.room[id] && all.at(-1) !== graph.room[id] ? [...all, graph.room[id]] : all), []);
   return { path, length: pathLength(graph, path), through: rooms.slice(1, -1), stretches };
 }
+
+/**
+ * A way that is come to from somewhere else: by the places of `first`, whose last is place `at` of its path, and on from
+ * there as it was, by the same passages. Any that begins before `at` is behind them.
+ */
+export function comeTo(graph: NavGraph, first: readonly number[], { path, stretches }: PlanRoute, at = 0): PlanRoute {
+  const whole = [...first, ...path.slice(at + 1)];
+  const by = first.length - 1 - at;
+  const rooms = whole.reduce<string[]>((all, id) => (graph.room[id] && all.at(-1) !== graph.room[id] ? [...all, graph.room[id]] : all), []);
+  const route = { path: whole, length: pathLength(graph, whole), through: rooms.slice(1, -1) };
+  const taken = (stretches ?? []).flatMap((one) => (one.passage && one.from >= at ? [{ ...one, from: one.from + by, to: one.to + by }] : []));
+  if (!taken.length) return route;
+  // What is between them is walked.
+  const all: Stretch[] = [];
+  let walked = 0;
+  for (const one of taken) {
+    if (one.from > walked) all.push({ kind: 'walked', from: walked, to: one.from });
+    all.push(one);
+    walked = one.to;
+  }
+  if (walked < whole.length - 1) all.push({ kind: 'walked', from: walked, to: whole.length - 1 });
+  return { ...route, stretches: all };
+}
