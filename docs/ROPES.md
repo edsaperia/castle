@@ -34,6 +34,14 @@ Bat has one rope, so a heist has one of these, the bridge first:
 
 **How many heists have Bat's scene:** of seeds 1 to 28 five, four of them over a bridge; Goosemere 4 of 12, Bearbridge 4 of 12 (two over a bridge), Owlscar 1 of 12, Foxhall 6 of 8 (three over a bridge). Of 16 heists with a bridge let down, 14 have a way over the roofs to it. In the others he flies in, and the rope is there from the end of his scene. To find it takes 0.2 to 1 s beside the flight's own search, and up to 2.6 s where there is none, a few milliseconds at a time but for the plan, which is made twice more, at some 0.1 to 0.2 s each.
 
-**Who leaves one now:** Bat, in his kit (`?bat`), by going down it or by pulling one across. **Who climbs one now:** Bat, and Fox, Mouse and Dog after him.
+**Who leaves one now:** Bat, in his kit (`?bat`), by going down it or by pulling one across; and Fox, with the long shot. **Who climbs one now:** Bat, and Fox, Mouse and Dog after him.
 
-**Not there yet:** the rope on the plan is drawn as one let down, and not from window to window; a heist whose plan leaves a hanging rope and later has somebody climb it; somebody the player walks as climbing one outside the kit; walking along a level one in a heist; and sliding down a sloping one.
+## Sliding down
+
+Coordinator, 2026-12-28, on #276: the long shot's ride down "is the zip line that Ed asked for as a getaway for some heists, so make it as a rope's own … for any of the four and from any sloping rope".
+
+- **Down one that slopes** (`src/ropes/sliding.ts`), for any of the crew: from where one stands at its top, hanging from it by the paws 0.9 m in from the end, the whole body under it; down it as the slope pulls and the air holds back, some 50 km/h at most down a slope of one in three; slowing with the paws as late as will bring one to the end at 2.5 m a second; and off onto where one stands at its foot. `startSliding` begins (none for a rope that does not slope), and `slide` is one tick of it. It gives under the paws, 0.4 m at its middle (`pawsAt`), and `bend` tells the drawing so. A rope ridden down is checked clear for that much more under it (`ropeAcross`).
+- **One after another:** `rideDown(rope, who)` sets each off once the one before is 6 m down it, and never less than 1.4 s after: each goes the same way as the one before, later, so nobody comes onto anybody.
+- **Who slides one now:** Bat, in his kit, down one he has pulled tight that slopes (*Rope down* at its top); and Fox, Mouse and Dog down the long shot's, after a hit ([LONG_SHOT.md](LONG_SHOT.md)).
+
+**Not there yet:** the rope on the plan is drawn as one let down, and not from window to window; a heist whose plan leaves a hanging rope and later has somebody climb it; somebody the player walks as climbing one outside the kit; and sliding down the long shot's as a heist's way out.

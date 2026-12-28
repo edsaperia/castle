@@ -274,6 +274,32 @@ describe('a rope across, for somebody else', () => {
     expect(kit.canGoAcross).toBe(false);
   });
 
+  it('slopes to a lower tower, and he slides down it as anybody does, to where one stands at its far end', () => {
+    // The far tower 4 m lower: 4 m down over some 12 m across is steeper than a walk, so it slopes.
+    const ropes = createRopes();
+    const kit = startKit(yard(box(-3, 0, -1, 3, 8, 3), box(-3, 8, -1, 3, 8.4, -0.8), box(-3, 0, -9, 3, 6.4, -6)), at(0, 8, -0.3), ropes);
+    go(kit, 1.5, { up: 0 }, ({ canGoAcross }) => canGoAcross);
+    kit.goAcross();
+    go(kit, 0.3, { up: 0 });
+    press(kit, { up: 0 });
+    go(kit, 1, { up: 0 }, ({ doing }) => doing === 'pulls tight');
+    go(kit, 6, { up: 0, isHeld: true }, ({ across }) => across!.tight >= KIT.across.tight);
+    go(kit, 0.05, { up: 0 });
+    expect(kinds(kit).at(-1)).toBe('is tight, sloping');
+    const [rope] = ropes.all;
+    expect(lieOf(rope)).toBe('slopes');
+    // Where he stands, at its top, it takes him down.
+    expect(kit.canGoDown).toBe(true);
+    kit.goDown();
+    expect([kit.doing, kinds(kit).at(-1), kit.next]).toEqual(['slides', 'slides down', 'slide']);
+    let lowest = Infinity;
+    go(kit, 10, { up: 0 }, ({ doing, at: { y } }) => { lowest = Math.min(lowest, y); return doing === 'runs'; });
+    expect([kit.doing, kinds(kit).at(-1), kit.sliding]).toEqual(['runs', 'stands', undefined]);
+    expect(kit.at).toEqual(rope.stands!.foot);
+    // Hanging under it all the way: his feet as far under the paws as he is tall, below the far tower's top as he comes to it.
+    expect(lowest).toBeLessThan(6.4);
+  });
+
   it('goes slack again if it is let go of too soon, and comes off if it is pulled too hard', () => {
     const ropes = createRopes();
     const kit = thrown(ropes);
