@@ -18,7 +18,7 @@ import { metres } from '../src/scale';
 const AT = { x: 1, y: 0, z: 2, yaw: 0.5 };
 const wait = (one: ReturnType<typeof createGaoler>, seconds: number) => { for (let t = 0; t < seconds; t += 1 / 30) one.tick(1 / 30); };
 
-describe.each(['hanging', 'lying'] as const)('one who sleeps %s', (how) => {
+describe.each(['hanging', 'lying', 'inBed'] as const)('one who sleeps %s', (how) => {
   it('sways as they stir, wakes if it goes on, and is asleep again after', () => {
     const [own, clips] = [createGaoler({ at: AT, soundness: SLEEPER.soundness, how: HOW_ASLEEP[how] }), HOW_ASLEEP[how]];
     expect(own.body).toMatchObject({ x: 1, z: 2, yaw: 0.5, isUnarmed: true, isByCandle: false, act: { clip: clips.asleep } });
@@ -36,7 +36,7 @@ describe.each(['hanging', 'lying'] as const)('one who sleeps %s', (how) => {
     expect([own.state, own.body.act]).toEqual(['asleep', { clip: clips.nods }]);
   });
   it('has movements for all of it, in every house that sleeps so', () => {
-    const houses = how === 'hanging' ? ['dangle'] : HOUSE_NAMES.filter((name) => !['nod', 'fleece'].includes(name));
+    const houses = how === 'hanging' ? ['dangle'] : how === 'inBed' ? ['scratch'] : HOUSE_NAMES.filter((name) => !['nod', 'fleece'].includes(name));
     for (const house of houses) {
       const file = readFileSync(`src/guards/storybook/${house}.glb`);
       const { clips } = readModel(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
@@ -92,9 +92,10 @@ describe('a drawn curtain', () => {
   });
 });
 
-it('a recipe asks for a house asleep by day, or not at all', () => {
+it('a recipe asks for a house asleep by day or until spring, or not at all', () => {
+  expect(readRecipe({ asleep: 'until spring' })).toMatchObject({ ok: true, recipe: { asleep: 'until spring' } });
   expect(readRecipe({ asleep: 'by day' })).toMatchObject({ ok: true, recipe: { asleep: 'by day' } });
-  expect(readRecipe({ asleep: 'at noon' as 'by day' })).toMatchObject({ ok: false, refusals: ['A house is asleep "by day", or not at all. This recipe asks for "at noon".'] });
+  expect(readRecipe({ asleep: 'at noon' as 'by day' })).toMatchObject({ ok: false, refusals: ['A house is asleep "by day" or "until spring", or not at all. This recipe asks for "at noon".'] });
 });
 
 describe.each([2, 5, 8])('Belfry Crag %i by day', (seed) => {
