@@ -37,6 +37,8 @@ export interface Puzzle {
   readonly pieces: readonly FitPiece[];
   /** Whether a finger holds a piece where it took it, as the mouse does, for pieces drawn too large for a finger to hide. */
   readonly isHeldWhereTaken?: boolean;
+  /** How far out from the hollow's middle the loose pieces may lie on each side, in squares, where less than the tray: a roof's floor that is clear only so far. */
+  readonly tray?: { readonly left: number; readonly right: number };
 }
 
 const keyOf = ({ x, y, side }: Quarter) => `${x} ${y} ${side}`;

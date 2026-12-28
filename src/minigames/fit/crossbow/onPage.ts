@@ -12,7 +12,7 @@ import { ease, evenly, underFinger } from '../../crane';
 import type { Asked, MinigameResult, Round } from '../../frame';
 import type { Playing, Seen, Spot } from '../../minigame';
 import { crossbowPuzzle } from './puzzle';
-import { findLongShotRoof } from './roof';
+import { clearBeside, findLongShotRoof, type Clear } from './roof';
 import { BOWL, createCrossbowView, GLASS_EYE, luteInPicture, metresPerHand, type CrossbowView } from './view';
 import { startFit, type FitRun } from '../fit';
 import { LOOKS, PICTURE, TELLS_WRONG } from '../measures';
@@ -77,8 +77,9 @@ export function crossbowResultWords({ mistakes, clean }: MinigameResult, pieces:
   return 'Together, and nobody the wiser.';
 }
 
-export function puttingTogether(place: BenchPlace, round: Round, seed: number): Playing & { run: FitRun; place: BenchPlace; readonly after: After; readonly wound: number } {
-  const run = startFit(crossbowPuzzle(seed));
+/** `clear`: how far the floor beside the place is clear, in metres, so that no piece lies where it cannot be seen (`clearBeside`). */
+export function puttingTogether(place: BenchPlace, round: Round, seed: number, clear?: Clear): Playing & { run: FitRun; place: BenchPlace; readonly after: After; readonly wound: number } {
+  const run = startFit(crossbowPuzzle(seed, clear));
   const { at, stand, behind, away, right } = place;
   const ears = createFitEars(run, at);
   let view: CrossbowView | undefined;
@@ -163,6 +164,9 @@ export function puttingTogether(place: BenchPlace, round: Round, seed: number): 
     round,
     who: 'mouse',
     isByTouch: true,
+    // The lute is where the words would be: they are at the foot, over the top of her hood (#382: in a heist, beside its
+    // clock, they ran to three lines over the lute's straps).
+    saysLow: true as const,
     tick(seconds: number, asked: Asked) {
       if (waited < comesIn) {
         waited += seconds;
@@ -243,5 +247,5 @@ export function crossbowIn(castle: Pick<OpenCastle, 'dressed' | 'level'>, round:
   let roof = search.next();
   while (!roof.done) roof = search.next();
   const place = roof.value?.place ?? [BENCH.clear, LESS_CLEAR, LEAST_CLEAR].reduce<BenchPlace | undefined>((found, clear) => found ?? benchPlaceIn(castle, { ...BENCH, clear }, seed, room), undefined);
-  return place && puttingTogether(place, round, seed);
+  return place && puttingTogether(place, round, seed, roof.value?.clear ?? clearBeside(castle.level, place));
 }

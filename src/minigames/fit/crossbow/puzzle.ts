@@ -63,9 +63,9 @@ const turnsOf = (first: Shape): FitPiece['turned'] => {
 /**
  * The puzzle, the same for every castle. It is played as the lock's round 2 whatever the heist's round, so the pieces
  * lie turned as they were carried and a tap turns them, and its par is that round's. Four pieces, each fitting only its
- * own place, give one way to fill it.
+ * own place, give one way to fill it. `clear` is how far the floor is clear to each side of the lute's middle, in metres.
  */
-export function crossbowPuzzle(seed = 0): Puzzle {
+export function crossbowPuzzle(seed = 0, clear?: { readonly left: number; readonly right: number }): Puzzle {
   const round: Round = 2;
   const pieces = PIECES.map(({ rows, home, lies, drawn }): FitPiece => {
     const turned = turnsOf(shapeOf(rows));
@@ -73,5 +73,7 @@ export function crossbowPuzzle(seed = 0): Puzzle {
     return { turned, area: turned[0].quarters.length / 4, home: at, turn: lies, ...(drawn && { drawn: { wide: drawn.wide / CROSSBOW_SQUARE, high: drawn.high / CROSSBOW_SQUARE } }) };
   });
   // The pieces are drawn larger than a finger: one is held where it was taken, and does not jump from under it (#382).
-  return { round, seed, hollow: shapeOf(PLACES), pieces, isHeldWhereTaken: true };
+  // And where the roof is clear only so far to a side, they lie no further out than that (`clear`, in metres).
+  const tray = clear && { left: clear.left / CROSSBOW_SQUARE, right: clear.right / CROSSBOW_SQUARE };
+  return { round, seed, hollow: shapeOf(PLACES), pieces, isHeldWhereTaken: true, ...(tray && { tray }) };
 }

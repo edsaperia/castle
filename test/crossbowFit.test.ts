@@ -181,3 +181,19 @@ describe('a finger on the long shot’s pieces, which are drawn larger than thei
     }
   });
 });
+
+describe('a thumb still on the walk’s stick as the long shot begins (#382)', () => {
+  const push = { ...NOTHING_ASKED, right: 0.8, up: 0.3 };
+  it('is no keys: the paws do not move and the words are for a finger, until the push is let go and comes again', () => {
+    const run = startFit(crossbowPuzzle());
+    const was = { x: run.paws.x, y: run.paws.y };
+    for (let i = 0; i < 30; i++) run.tick(TICK, push);
+    expect(run.paws.isByKeys).toBe(false);
+    expect({ x: run.paws.x, y: run.paws.y }).toEqual(was);
+    expect(crossbowSaysNow(run, 'pieces')).toBe('Hold a piece: its place shows faintly. Tap to turn it, and drag it there.');
+    run.tick(TICK, NOTHING_ASKED);
+    run.tick(TICK, push);
+    expect(run.paws.isByKeys).toBe(true);
+    expect(crossbowSaysNow(run, 'pieces')).toBe('R turns a piece. Space takes it, and lets it go.');
+  });
+});
