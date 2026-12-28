@@ -22,6 +22,7 @@ import { MILL_PARTS, WATER_PARTS, WATER_WORKS } from './drawnWater';
 import { archOf, bridgeOf } from './gateWorks';
 import { LIFT, weightAt } from './lift';
 import { entersAt, liftPlaceOf } from './liftPlace';
+import { smoke } from './smoke';
 
 export interface DrawnPart {
   /** About the part's own middle, its axle along z where its `yaw` is 0. */
@@ -125,6 +126,7 @@ export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
     return { object, show(moved) { hour.rotation.z = (-moved * Math.PI) / 6; if (stars) stars.rotation.z = hour.rotation.z; minute.rotation.z = -moved * 2 * Math.PI; } };
   },
 
+  flue: (part) => smoke(part),
   lever: (part, materials) => SPIT_PARTS.lever!(part, materials),
   /** The bells of a tower are the tower's own (`bells.ts`). */
   bell: (part, materials) => (part.what === 'hung' ? SPIT_PARTS.bell!(part, materials) : undefined),

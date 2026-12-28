@@ -9,6 +9,8 @@ export const SPIT = {
   deep: 1.38,
   /** How far out from the wall the breast stands, with the wheels on it. */
   front: 0.97,
+  /** Its throat, up in the breast. */
+  flue: { up: 2.1, out: 0.5 },
   fan: { along: -0.5, up: 2.78, radius: 0.55 },
   small: { radius: 0.17, turn: -0.12 },
   great: { radius: 0.3, turn: -0.62 },
