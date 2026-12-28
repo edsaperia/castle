@@ -9,6 +9,7 @@ import { cooksNow, isDinnerUp } from './dinner';
 import { LEVER_LINE } from './dinnerWords';
 import { onwardFrom } from './goingOn';
 import { cue, guideOn, type Guiding } from './guide';
+import { isShutStill } from './shutInPlay';
 import type { HeistHud } from './hud';
 import { lineAtClock, lineAtLift } from './liftLink';
 import { KEYS, LINK_KINDS, type LinksNow } from './linksInPlay';
@@ -90,6 +91,8 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
     // The key's own is kept, for the page.
     heist.keyLineNow = atLinks.get(KEYS);
     // Something shut that was just pushed at: what it wants, said for a little while (castle/shutPush.ts).
+    // And no longer once it opens: "Locked. It wants a key." stood there with the door open (#429).
+    if (heist.shutSaid && !isShutStill(heist, heist.shutSaid.way)) heist.shutSaid = undefined;
     if (heist.shutSaid) heist.shutSaid = heist.shutSaid.left > seconds ? { ...heist.shutSaid, left: heist.shutSaid.left - seconds } : undefined;
     const near = atLink ?? heist.shutSaid?.words ?? (isToPull ? LEVER_LINE : isToGoUp() ? WAITER_WORDS.near : undefined) ?? atClock ?? atLift;
     const words = heist.guiding && (near ?? after(read(heist.guiding, seconds)));
