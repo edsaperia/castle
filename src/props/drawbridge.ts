@@ -1,18 +1,23 @@
 // A drawbridge that moves: planks on three beams, hinged at the foot of its arch, and two chains from its far end up into the
-// stone beside the arch. It lies along -z from the origin when it is down, and stands up before the arch when it is not.
+// stone beside the arch. It lies along -z from the origin when it is down, and stands up before the arch when it is not. Half of
+// a high bridge is the same, but hangs down from its hinge when it is not to be crossed.
 import * as THREE from 'three';
 import type { MaterialLibrary } from '../materials/library';
 import { chain, LINK } from './chain';
 import { box, Parts } from './parts';
 
-export interface DrawbridgeShape { readonly halfWidth: number; readonly long: number; /** How high its planks are when it is down. */ readonly deck: number; /** Where each chain goes into the stone: so far aside, and so high. */ readonly chains: { readonly aside: number; readonly high: number } }
+export interface DrawbridgeShape { readonly halfWidth: number; readonly long: number; /** How high its planks are when it is down. */ readonly deck: number; /** Where each chain goes into the stone: so far aside, and so high. */ readonly chains: { readonly aside: number; readonly high: number };
+  /** Half of a bridge that is let down, and hangs from its hinge, between two posts of its own that its chains go to. */
+  readonly hangs?: true }
 /** How far it is turned up, in radians: a little less than upright, for its chains to have hold of it. */
 const UP = 1.5;
 const GAP = 0.012;
+/** A post of one that hangs. */
+const POST = 0.13;
 
 export interface Drawbridge { readonly object: THREE.Group; /** From 0, up, to 1, down. */ show(down: number): void }
 
-export function drawbridge(library: MaterialLibrary, { halfWidth: half, long, deck, chains }: DrawbridgeShape): Drawbridge {
+export function drawbridge(library: MaterialLibrary, { halfWidth: half, long, deck, chains, hangs }: DrawbridgeShape): Drawbridge {
   const parts = new Parts(library);
   const planks = Math.round(long / 0.19);
   for (let i = 0; i < planks; i++) parts.add('Rough timber', box(half * 2, 0.05, long / planks - GAP, 0, -0.025, -((i + 0.5) * long) / planks));
@@ -24,6 +29,14 @@ export function drawbridge(library: MaterialLibrary, { halfWidth: half, long, de
   const object = new THREE.Group();
   object.name = 'Drawbridge';
   object.add(leaf);
+  if (hangs) {
+    const posts = new Parts(library);
+    for (const side of [-1, 1]) {
+      posts.add('Rough timber', box(POST, chains.high + 0.16, POST, side * chains.aside, (chains.high + 0.16) / 2, POST / 2 + 0.01));
+      posts.add('Wrought iron', box(POST + 0.02, 0.05, POST + 0.02, side * chains.aside, chains.high + 0.02, POST / 2 + 0.01));
+    }
+    object.add(posts.build('Posts'));
+  }
   // From the leaf's end, as many links as reach the stone.
   const most = Math.hypot(long, chains.high) * 1.05;
   const hung = [-1, 1].map((side) => {
@@ -34,7 +47,7 @@ export function drawbridge(library: MaterialLibrary, { halfWidth: half, long, de
   const [end, way, X] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(1, 0, 0)];
   const each = hung[0].mesh.geometry.index!.count / Math.round(most / LINK.pitch);
   function show(down: number) {
-    const angle = (1 - down) * UP;
+    const angle = (1 - down) * (hangs ? -UP : UP);
     leaf.rotation.x = angle;
     for (const { side, mesh, into } of hung) {
       end.set(side * (half - 0.05), 0.06, -long + 0.12).applyAxisAngle(X, angle);

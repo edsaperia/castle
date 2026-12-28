@@ -36,6 +36,9 @@ const MILL = { wheel: { near: metres(3), far: metres(30) }, shoe: { near: metres
 /** A lift, whose rope creaks so often on its way, heard in its stairwell and a little beyond. */
 const LIFT = { creaks: 8, near: metres(2.5), far: metres(20) } as const;
 
+/** The gate's drawbridge, and each half of a high bridge. */
+const isBridge = (what: string | undefined): boolean => what === 'drawbridge' || what === 'bridge leaf';
+
 /** Tells how many of something a movement has gone past since it was last asked: none at first, nor after a leap. */
 function counter() {
   let last = NaN;
@@ -65,7 +68,7 @@ function goingEars(run: MachineRun, part: Part): (() => HeardAt[]) | undefined {
   }
   // One for the whole chain, where it goes over the wall.
   if (kind === 'pulley' && part.to && run.part(part.by?.[0] ?? id).kind === 'drum') { const clinks = counter(); return () => (clinks(run.movedOf(id), 1 / CLINKS) ? [{ name: 'armour clinks', loud: 0.8, pitch: 0.7, ...own, ...CHAIN }] : []); }
-  if (kind === 'works' && what === 'drawbridge') { const groans = counter(); return () => (groans(run.movedOf(id), 1 / GROANS) ? [{ name: 'rope creaks', loud: 1.2, pitch: 0.45, ...own, ...GATE }] : []); }
+  if (kind === 'works' && isBridge(what)) { const groans = counter(); return () => (groans(run.movedOf(id), 1 / GROANS) ? [{ name: 'rope creaks', loud: 1.2, pitch: 0.45, ...own, ...GATE }] : []); }
   if (what === 'lift') {
     // It is put where its floor is, and so has no happenings of its own at its ends.
     const creaks = counter();
@@ -100,7 +103,7 @@ function goingEars(run: MachineRun, part: Part): (() => HeardAt[]) | undefined {
 function arrivesAs({ what, at, room }: Part, kind: 'there' | 'back'): HeardAt[] {
   const own = { at, room, ...GATE };
   // A bridge comes down on stone, and up against it.
-  if (what === 'drawbridge') return kind === 'there'
+  if (isBridge(what)) return kind === 'there'
     ? [{ name: 'sack lands', loud: 1.6, pitch: 0.5, ...own }, { name: 'stone lands', loud: 0.9, pitch: 0.6, after: 0.03, ...own }, { name: 'armour clinks', loud: 1, pitch: 0.6, after: 0.12, ...own }]
     : [{ name: 'sack lands', loud: 1, pitch: 0.7, ...own }];
   if (what === 'portcullis') return kind === 'there'

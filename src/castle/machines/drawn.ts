@@ -5,9 +5,10 @@ import type { Vec } from '../../clatter/clatter';
 import type { Part, PartKind } from '../../machines/machine';
 import type { MachineRun } from '../../machines/run';
 import { chain } from '../../props/chain';
-import { clockDial, clockHand, clockShelf, cog, drum, METAL, pendulum, pulley as sheave, pulleyFork, rope, shaft, starPlate, weight } from '../../props/machineParts';
+import { clockDial, clockHand, clockShelf, cog, drum, METAL, pendulum, pulley as sheave, pulleyFork, rope, shaft, starPlate, tinted, weight } from '../../props/machineParts';
 import { CHAIN_DRAWN, chainDrum, pulley, treadwheel } from '../../props/treadwheel';
 import { metres } from '../../scale';
+import { SPIT } from '../../spitMeasures';
 import { liftCage } from '../../props/liftCage';
 import { portcullis } from '../../props/doors';
 import { drawbridge } from '../../props/drawbridge';
@@ -19,6 +20,7 @@ import { TRAIN } from './clockTrain';
 import { SPIT_PARTS, SPIT_WORKS } from './drawnSpit';
 import { train } from './drawnTrain';
 import { MILL_PARTS, WATER_PARTS, WATER_WORKS } from './drawnWater';
+import { DECK as PLANKS, POST } from '../drawnBridges';
 import { archOf, bridgeOf } from './gateWorks';
 import { LIFT, weightAt } from './lift';
 import { entersAt, liftPlaceOf } from './liftPlace';
@@ -125,7 +127,12 @@ export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
     return { object, show(moved) { hour.rotation.z = (-moved * Math.PI) / 6; if (stars) stars.rotation.z = hour.rotation.z; minute.rotation.z = -moved * 2 * Math.PI; } };
   },
 
-  lever: (part, materials) => SPIT_PARTS.lever!(part, materials),
+  lever(part, materials) {
+    const own = SPIT_PARTS.lever!(part, materials);
+    // In the open it has a post of its own, from the floor to a little over it.
+    if (part.what === 'on a post') mesh(tinted(new THREE.BoxGeometry(POST.half * 2, POST.high, POST.half * 2).translate(0, POST.high / 2 - metres(SPIT.lever.up), -POST.half), METAL.oak), own.object);
+    return own;
+  },
   /** The bells of a tower are the tower's own (`bells.ts`). */
   bell: (part, materials) => (part.what === 'hung' ? SPIT_PARTS.bell!(part, materials) : undefined),
 
@@ -140,6 +147,7 @@ export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
       const cage = liftCage(library, { half: part.size, enters, rises: part.reach!, over: part.to!.y - part.at.y, weight: { side: weightAt(enters), far: LIFT.hangs }, wheel: LIFT.wheel });
       return { object: cage.object, show: cage.show };
     }
+    if (part.what === 'bridge leaf') return drawbridge(library, { halfWidth: 0.7, long: part.size, deck: -PLANKS.under, chains: { aside: 0.77, high: 1 }, hangs: true });
     if (part.what === 'drawbridge') {
       const { halfWidth, arch } = bridgeOf(plan);
       return drawbridge(library, { halfWidth, long: part.size, deck: DECK, chains: { aside: arch.half + 0.12, high: arch.top + 0.13 } });

@@ -1,6 +1,7 @@
 // A heist's plan, as plain data (docs/HEIST.md): the beats in the order they are played, each with who does it, where,
 // at what hour, what to do, a target time, the facts it needs and leaves, and a slower way for each fact it needs and
 // does not have. Nothing here draws or moves anything.
+import type { Strung } from '../ropes/stringing';
 import type { OwnLeaf } from '../castle/ownLeaves';
 import type { ThingKind } from '../play/carry';
 import type { PlaceGiven } from '../floorplan/floorPlan';
@@ -70,6 +71,8 @@ export interface PlanLink {
   beat: number;
   /** Where it works, in the drawing's coordinates: the door, the middle of the dark room, the window. */
   at: { x: number; y: number; z: number };
+  /** For a rope pulled tight, `at` is the end that it was thrown from, and this the other. */
+  till?: { x: number; y: number; z: number };
 }
 
 export interface Beat {
@@ -222,6 +225,8 @@ export interface Plan {
   places?: PlanPlaceShared[];
   /** For the same: each one's way out after each round, for the offer to leave or go deeper. */
   waysOut?: WayOut[];
+  /** A rope that one of the crew leaves over the let-down bridge at the end of a beat, and the beat that goes along it. Only where a plan has this is the bridge down. */
+  rope?: { /** The bridge, by its name among the castle's machines, and the lever on the far side, which brings it up. */ bridge: string; lever: string; strung: Strung; by: number; for: number };
   /** The doors that links keep shut until they are opened (links.ts). */
   doors?: LinkDoor[];
   /** The keys that links hand on (links.ts). */

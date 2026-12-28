@@ -127,7 +127,7 @@ for (const how of ['bonked', 'late', 'nobody', 'blown'] as const) {
     assert.equal(await read('heist.clock.beat'), own);
     await page.waitForTimeout(800);
     await picture('sets-out');
-    assert.match(await page.textContent('#heist .heist-clock') as string, /: to the dungeon.*, to let (me|Mouse|Bat|Dog) out/);
+    assert.match(await page.textContent('#heist .heist-clock') as string, /To the dungeon.*, to let (me|Mouse|Bat|Dog) out/);
     const by = await read<string>('heist.plan.beats[heist.clock.beat].friend.by');
     const walk = await read<number>('heist.plan.beats[heist.clock.beat].route.length * 2');
     step(`${how}: "${[...told].join(' ')}" The ${rescuer} is ${Math.round(walk)} m from the cell, with ${Math.round(await read<number>('heist.left')) - 6000} s: "${await read('heist.stage')}"`);
