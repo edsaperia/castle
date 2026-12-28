@@ -80,7 +80,7 @@ export function* haulsAt(level: Level, place: Pick<HaulPlace, 'at' | 'out'>, { s
       const isInSight = sightFrom(level, from);
       // Square on to the chain is best.
       const square = Math.abs(Math.cos(turn) * out.z - Math.sin(turn) * out.x);
-      const worth = (view.zoom / far) * (0.35 + 0.65 * square) + (isAside ? 100 : 0);
+      const worth = (view.zoom / far) * (0.35 + 0.65 * square) * (isAside ? 2 : 1);
       if ((!best || worth > best.worth) && marks.every(isInSight)) best = { worth, view };
     }
     yield;
