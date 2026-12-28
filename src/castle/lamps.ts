@@ -72,7 +72,7 @@ const TORCHES_APART = 2.5;
 /** A doorway with no lamp nearer than this, 5 m, is hard to make out at night, and so is one further than this from the torch that is hung for it. */
 const NEAR_DOOR = 2.5;
 /** In a spiral stair the torch is on a wall next to the doorway, and so much higher, for the steps go up past it. One that is by no doorway is higher still, clear of the steps on whichever wall it is. */
-const ON_SPIRAL = { near: 1.1, up: 0.25, alone: 0.5 } as const;
+const ON_SPIRAL = { near: 1.1, up: 0.25, alone: 0.3 } as const;
 /** By the doorway at the foot of a straight flight, whose first cell rises by 2 m, it is over the middle steps. */
 const UP_FLIGHT = 0.5;
 /** Rooms with sky or water over or under them, and the cells of the dungeon, stay as dark as they are. */
