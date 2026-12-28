@@ -1466,7 +1466,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         const { next: _, ...far } = progressOf(heist.plan, beat + 1, heist.graph, standsAt, extent, undefined, besides());
         return {
           from: heist.playing, to: heist.playing, side: 'right', isLate: false, kind: heist.choice !== 'moment' ? heist.choice : 'wipe', isOffer: true,
-          ...(ahead && { stake: { seen: seenIn(heist.castle!.dressed.storeys, ahead.shown[0].at!, ahead.shown[0].room), words: ahead.words, isPrize: ahead.shown[0].isPrize === true } }),
+          ...(ahead && { stake: { seen: seenIn(heist.castle!.dressed.storeys, ahead.shown[0].at!, ahead.shown[0].room), kind: ahead.shown[0].kind, turn: ahead.shown[0].turn, words: ahead.words, isPrize: ahead.shown[0].isPrize === true } }),
           thing: item && heist.things.find((one) => one.at === item.at), friend: heist.freed,
           progress: { ...far, offer: { who: heist.playing, out: line(heist.offer.out), deeper: line(heist.offer.deeper) } },
           words: [doneWords(heist.plan, beat, heist.names, missed.has(beat), backup()), heist.offer.words],

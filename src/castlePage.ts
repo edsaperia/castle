@@ -41,6 +41,7 @@ import { createEscapeProps } from './heist/scenes/escapeProps';
 import { findEscapes, type Escapes } from './heist/scenes/escapes';
 import { escapesNow } from './heist/zipLine';
 import { OPENING_GOAL } from './heist/scenes/goals';
+import { aboutThing } from './castle/thingAbout';
 import { createKeyLight } from './heist/scenes/keyLight';
 import { outsideOf } from './heist/scenes/outside';
 import { reachTo } from './crew/reach';
@@ -262,6 +263,7 @@ const scenes = createScenes({
   table: planTableOf(table.at),
   level: () => castle?.level,
   blueprint: () => blueprint,
+  aboutThing: (kind, at, turn) => aboutThing(view, kind, at, turn),
   paws: () => fox.pawsAt(),
   reach(player, facing, at, lean) {
     fox.place(player.x, player.y, player.z, facing);
@@ -461,6 +463,7 @@ const opening = createOpening({
     keyLight.shine(face ?? from, face ? KEY.bars : 0);
     view?.draw(from, seconds);
   },
+  aboutThing: (kind, at, turn) => aboutThing(view, kind, at, turn),
   isFurnished: () => castle !== undefined && canvas.dataset.furnished === String(castle.plan.seed) && stage.name === 'done',
   home: () => scenes.stop(),
   addFigure: (object, material) => view?.addFigure(object, material),
