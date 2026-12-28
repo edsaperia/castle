@@ -17,7 +17,7 @@ import type { View } from '../../player/walk';
 import { createRng } from '../../rng';
 import { metres } from '../../scale';
 import { ROUNDS, type Round } from '../frame';
-import { cameraFor, joinedFrom } from '../push/place';
+import { cameraFor, joinedFrom, shallowest } from '../push/place';
 import { factOf } from '../roomFacts';
 import type { Board } from './floor';
 import { STONE, TRAP } from './measures';
@@ -43,6 +43,8 @@ const LEVEL = metres(0.05);
 const REACH = SLAB * 0.6;
 /** Of a board's stones, at least so many have to be there and to be come to. */
 const ENOUGH = 0.7;
+/** The stones are to be so large in the picture beside what they could be. */
+const STILL_LARGE = 0.87;
 /** The room's plan is this much larger than its stones, for its walls. */
 const WALLS = metres(1.4);
 /** Behind Mouse's shoulder: so far back at most, so high, and looking down so much. */
@@ -123,7 +125,7 @@ function boardIn(castle: Castle, room: Room, [wide, high]: readonly [number, num
       for (let v = 0; v < high; v++) for (let u = 0; u < wide; u++) if (isClear(at[0] - from[0] + rc * u + ac * v, at[1] - from[1] + rr * u + ar * v)) { open[v * wide + u] = 1; count++; }
       if (count < ENOUGH * wide * high) continue;
       // The nearer to its wall the better.
-      const worth = count - 2 * (far / SLAB) + rng();
+      const worth = count - 4 * (far / SLAB) + rng();
       if (best && worth <= best.worth) continue;
       const start = rowsOf(open, wide, high)[0];
       if (start === undefined) continue;
@@ -138,7 +140,10 @@ function boardIn(castle: Castle, room: Room, [wide, high]: readonly [number, num
   const [right, away] = [wayOf(...lying.right), wayOf(...lying.away)];
   const [ox, oy] = slabMiddle(...lying.at);
   const origin = { x: ox, y, z: -oy };
-  const camera = cameraFor({ width: wide, height: high, origin, right: { ...right, y: 0 }, away: { ...away, y: 0 }, open, square: STONE }, [knobOf(lever, 0)]);
+  const floor = { width: wide, height: high, origin, right: { ...right, y: 0 }, away: { ...away, y: 0 }, open, square: STONE };
+  const [close, all] = [cameraFor(floor), cameraFor(floor, [knobOf(lever, 0)])];
+  // With the lever in the picture too, unless its stones would be too small for a thumb by that.
+  const camera = shallowest(all, floor) > shallowest(close, floor) * STILL_LARGE ? all : close;
   const along = castle.dressed.storeys.cells;
   const outline = room.cells.flatMap((id) => along.get(id)!.cell.outline.map(([x, z]) => [x - origin.x, -z - origin.z] as const));
   const [us, vs] = [right, away].map((way) => outline.map(([x, z]) => x * way.x + z * way.z));

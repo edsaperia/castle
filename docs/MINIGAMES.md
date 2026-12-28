@@ -447,7 +447,7 @@ A false stone tips: Mouse hangs from its edge for 3.2 s and is heard, and the st
 | 4 | 12 by 7 | 20.5% | two numbers together | 16 to 30 | 75 s |
 | 5 | 13 by 7 | 22% | two numbers together | 20 to 42 | 90 s |
 
-**It never needs a guess:** `floor.ts` lays floors until one can be crossed by thought alone (`crossByThought`), with as much of it as the round asks, or as near to that as it finds. `place.ts` finds the board: a room with those flagstones where at least seven in ten of the board's stones are whole, level, clear and joined to where Mouse begins. Where the round's own size does not fit it takes an easier round's. The board lies by the lever: with its wall at the right end, or along the far side with the lever over the right end of that. The stones from which it can be reached are gold. Mouse begins, where one can, on a row from which the lever is seen. 11 of castles 1 to 24 have one on Mouse's way.
+**It never needs a guess:** `floor.ts` lays floors until one can be crossed by thought alone (`crossByThought`), with as much of it as the round asks, or as near to that as it finds. `place.ts` finds the board: a room with those flagstones where at least seven in ten of the board's stones are whole, level, clear and joined to where Mouse begins. Where the round's own size does not fit it takes an easier round's. The board lies by the lever: with its wall at the right end, or along the far side with the lever over the right end of that. The stones from which it can be reached are gold, and the lever is in the picture from above too where the stones are not made too small by it. Mouse begins, where one can, on a row from which the lever is seen. 11 of castles 1 to 24 have one on Mouse's way.
 
 ## Inside the walls (`src/minigames/walls/`)
 
