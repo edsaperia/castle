@@ -72,28 +72,6 @@ describe('the guard in the wheel', () => {
     }
     expect(nearest).toBeGreaterThan(0.3);
   });
-
-  it('can be sent off, and then it stands until he is back, or somebody else has it', () => {
-    const { run, guard, go } = begin();
-    const far = { x: 9, y: 0, z: 1 };
-    go(1);
-    guard.sendOff([far]);
-    go(18);
-    expect(guard.state).toBe('away');
-    expect([guard.body.x, guard.body.z]).toEqual([far.x, far.z]);
-    expect([run.stateOf('wheel'), run.faultOf('wheel')]).toEqual(['broken', 'missing']);
-    // Dog has it.
-    guard.leaveItTo(true);
-    run.mend('wheel');
-    go(3);
-    expect([run.speedOf('wheel'), guard.state]).toEqual([1, 'away']);
-    guard.leaveItTo(false);
-    go(1);
-    expect(run.faultOf('wheel')).toBe('missing');
-    guard.comeBack();
-    go(20);
-    expect([guard.state, run.speedOf('wheel')]).toEqual(['treading', 1]);
-  });
 });
 
 it('no way that a guard’s round goes by leads out by the front gate, so a shut one stops nobody on his round', () => {

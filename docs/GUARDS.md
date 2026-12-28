@@ -60,7 +60,7 @@ They walk, run, turn, wonder, search, fall and get up by themselves, as their bo
 
 A castle with a treadwheel ([MACHINES.md](MACHINES.md)) has one of its house's guards walking in it (`src/guards/wheelGuard.ts`, plain data; drawn by the `wheel guard` feature). When it stops he gets out, looks at it from its open side and then from the drum's, and waits by it. Once it can go he gets in again: it does not go without him, and what is then `missing` of it is he.
 
-**A scene has him** as `wheelGuardInPlay(castle.dressed)` (`src/guards/live.ts`): `sendOff(places)` has him go off by those places and stay at the last, `comeBack()` ends that, and `leaveItTo(true)` leaves the wheel to somebody else, who then says by `mend` and `fail` whether it goes.
+**Gone for the night** (`setWheelLeft`, `src/guards/live.ts`), he is not there at all, and the wheel stands: so a heist has it where its gate is shut ([MACHINES.md](MACHINES.md), *The gate found shut*).
 
 He sees nobody yet. **A shut gate** stops no guard on his round, for none goes by the front gate; one who gives chase is stopped by it as the player is.
 

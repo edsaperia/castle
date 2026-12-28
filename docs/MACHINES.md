@@ -83,7 +83,18 @@ A wheel 3 m across with one of the house's guards walking in it, in the open in 
 - **The guard** (`wheel guard`, `src/castle/features/wheelGuard.ts`) walks as fast as it turns, by the movement `treads`, with his halberd and his lantern on the floor behind. When it stops he gets out to look ([GUARDS.md](GUARDS.md), *The guard in the wheel*).
 - **What it works** is the front gate's own: the drawbridge (`src/props/drawbridge.ts`) and both portcullises, which the entrance's stone and the doors leave out in such a castle. 1 is the bridge down and the grilles up, which is how one finds them; at 0 the bridge stands up before the arch.
 - **What is solid** (`gateWorks.ts`): the wheel on its trestles, and the bridge's deck. Each grille shuts its way while it is not up, and nobody is let on to the bridge's place while it is not down. The moat can be waded, so what keeps the castle shut is the grilles.
-- **Not yet:** nothing in the game shuts the gate.
+
+### The gate found shut
+
+In a heist whose Dog is locked up in a castle with this wheel, which is Houndsmoor, the bridge is down in the first round, and whoever leaves then can leave by it. As they go deeper it has been wound up for the night: the grilles are down, and nobody is in the wheel (`comes`, in `src/minigames/standing.ts`). Her first work once she is out is to walk the bridge down, for their way out.
+
+- **The ask** (`src/heist/writeAsk.ts`): the beat that she has as she is sprung is a stop in the gate hall.
+- **The minigame** (`src/minigames/wheel/`, `wheel` in the heist's list): she gets in and walks, by the button or the stick. The castle's own machine does the rest, in 11 s or so. When she stands it stands, and stays where it is. Nothing is drawn for it, and nothing can go wrong but the time.
+- **How it is shut** (`setGate`): the run stands as if nobody had been in the wheel all along (`standWith`), so everything that has ends is at its near one. `gateWorks.ts` keeps it solid, as it always does.
+- **What it leaves:** the way out, and a link on the plan for whoever has the last beat (`opens`, in what a game gives the heist).
+- **Whoever leaves before she has walked it** has it opened for them: its guard is back in it.
+- **By itself:** `?minigame=wheel`, in any castle with the wheel.
+- **Its ways go round it:** where two of the castle's ways would take both cells it can stand in, those through one of them go round (`walkRound`, `src/castle/askedRooms.ts`). So Houndsmoor's seeds 1 to 20 all have it.
 
 ## A floor that carries
 
@@ -132,6 +143,8 @@ Mousehold has it (`machine: 'spit'`), in the great kitchen that its heist goes t
 `test/carriers.test.ts`: a floor that carries: ridden up and down, called, its rails, doors and gate, and that it stops over a head.
 
 `test/lift.test.ts`, in four Owlscars: the lift ridden up, off by the deck and down again by whoever walks as the player does; that it meets no stone; what is heard of it; and that the star clock goes, hangs on a clear wall, and hides a noise made near it.
+
+`test/gateShut.test.ts`: the gate found shut, in two of Houndsmoor's heists. `test/browser/gateShut.ts` plays one of them up to it on the built page.
 
 `test/greatSpit.test.ts`: that its teeth meet and its wheels are between the piers; what stops when the flue is shut or a cog is gone; the waiter's way up and down, with one stroke of the bell for each; and in six castles, that nothing else is where it stands.
 

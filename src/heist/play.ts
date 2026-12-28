@@ -689,6 +689,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
    */
   function count(seconds: number) {
     if (!plan || clock.state !== 'running' || leaving?.isBlown) return;
+    comeUp();
     const before = countdown.scenes.length;
     countdown = beginScene(countdown, plan, clock.beat, keptNow());
     // For the music: the moment of each addition, and what is left then.
@@ -877,11 +878,18 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const here = seen && isCounting ? roomOf(seen) : undefined;
     plan?.beats.forEach(({ game: asked }, i) => {
       if (!asked?.laid || (clock.state !== 'waiting' && i < clock.beat) || asked.room === here) return;
-      const own = minigameNamed(asked.name)?.stand?.(asked.laid);
+      const own = minigameNamed(asked.name)?.stand?.(asked.laid, castle!);
       if (own) standing.set(i, own);
     });
     if (castle) setStanding(castle.dressed, [...standing.values()]);
     shutThings();
+  }
+
+  /** What is only there from its own round on comes as that begins: once they have gone deeper, and not while it is still offered. */
+  function comeUp() {
+    const beat = plan?.beats[clock.beat];
+    if (!plan || !beat || leaving || offer || changing) return;
+    for (const [i, own] of standing) if (roundOf(plan.beats[i]) <= roundOf(beat)) own.comes?.();
   }
 
   /** Nobody walks through what stands to be played with, unless it is being played. */

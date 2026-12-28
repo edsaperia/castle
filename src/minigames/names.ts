@@ -27,6 +27,7 @@ export const NAMED = [
   { name: 'cogs', label: 'The clockwork', words: 'Mouse, a clock with its cogs out, and a wheel that has to turn the right way.' },
   { name: 'brew', label: 'The recipe', words: 'Mouse, a shelf of bottles and a pot: which go in, in what order? The smoke says how near.' },
   { name: 'sweep', label: 'The sweep', words: 'Fox, a long floor and swinging lanterns: from dark to dark, and the nearer the light the better.' },
+  { name: 'wheel', label: 'The great wheel', words: 'Dog walks in the wheel by the gate, and the drawbridge comes down as she goes.' },
   { name: 'balance', label: 'The beam and the ledge', words: 'Fox’s own way: along a ledge between two windows, and over a hall by a beam, between the gusts.' },
   { name: 'walls', label: 'Inside the walls', words: 'Mouse, in at a mousehole and out at another, along inside the castle’s own walls: remember the turns.' },
   { name: 'longshot', label: 'The long shot', words: 'Fox on a roof with skis, a lute, a bottle, a washing line and an umbrella: one bolt, a long way.' },
