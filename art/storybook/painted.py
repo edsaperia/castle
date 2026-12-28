@@ -205,7 +205,7 @@ def eyes(h, f, at, size, *, aside=.35, bulge=.15, iris=('#b8691c', '#5a2b10'), l
         e.piece(B, y, y + w, .0150, brow, 2, CLOTH)
 
 
-def hollow(M, s, h, ring=8.2, col=HOLLOW, near=.93):
+def hollow(M, s, h, ring=8.2, col=HOLLOW, near=.93, bone='head'):
     """The dark within a hood, from its edge in to the head: s is what `cowl` gave."""
     line = np.array([M.V[i] for i in s.idx[0]])
     mid = np.array([h.o[0], line[:, 1].mean(), h.o[2]])
@@ -221,7 +221,7 @@ def hollow(M, s, h, ring=8.2, col=HOLLOW, near=.93):
             ringed.append(h.o + (p - h.o) * A(k, 1, k) + A(0, y * .3 * h.k, 0))
         rows.append(np.array(ringed))
     w = [M.W[i] for i in s.idx[0]]
-    M.grid(np.array(rows), lambda r, c: w[c] if r == 0 else 'head', col, False, CLOTH, soft=.8)
+    M.grid(np.array(rows), lambda r, c: w[c] if r == 0 else bone, col, False, CLOTH, soft=.8)
 
 
 def fox(M, o, k, f, C, long=.66):
@@ -377,5 +377,8 @@ def bat(M, o, k, f, C):
     p = h.at(1.7, 2.1, -.004)
     M.tube([p + A(0, 0, .010) * k, p - A(0, .002, .010) * k], [.0085 * k, .0062 * k], 'head', '#f6efe0', n=5, tip=.018 * k, mat=METAL)
     eyes(h, f, (.086, .010), (.063, .064), aside=.38, white='#e09a2e', iris=('#45230f', '#160a08'), iris_r=.62, pupil_r=.42, peep=.55, lid=C['lid'], roll=5, brow='#2a1a30', brow_t=.24, brow_gap=.0, brow_long=(-1.02, .92), lash=.15)
+    # The rest of his hair, for when his hood is down: it lies back between his ears.
+    for r, c, l, t in ((5.4, 10, .100, 0), (6.0, 11.2, .105, 1), (6.0, 8.8, .105, 1), (6.9, 10, .115, 0), (7.4, 11.6, .110, 0), (7.4, 8.4, .110, 1), (8.2, 10, .10, 1)):
+        h.tuft(r, c, (.10 * (c - 10), .95, .16 - .11 * (r - 5)), l, .040, ('#33263f', '#271c32')[t], sink=.012)
     locks(h, FRINGE, (('#33263f', '#1f1629'), ('#3d2e4a', '#271c32')))
     return h
