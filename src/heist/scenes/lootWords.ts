@@ -54,7 +54,7 @@ export const WANTED: Readonly<Record<string, readonly string[]>> = {
 };
 /** And for what a heist is about, which comes last: the crown, or a castle's own great prize. */
 export const PRIZES: Readonly<Record<string, string>> = {
-  Crown: 'And the crown', 'Golden cheese': 'And the big one, a golden cheese', 'Jewelled bell': 'And the big one, a jewelled bell that never rang', 'Hunting cup': 'And the big one, the golden hunting cup',
+  Crown: 'And the crown', 'Golden cheese': 'And the big one, a golden cheese', 'Jewelled bell': 'And the big one, a jewelled bell', 'Hunting cup': 'And the big one, the golden hunting cup',
   'Golden egg': 'And the big one, a golden egg. Still warm', 'Honey pot': 'And the big one, a golden honey pot the size of a barrel', Orrery: 'And the big one, an orrery, still turning',
 };
 export const COUNTED = ['First up,', 'Second,', 'Third,', 'Then', 'And then'] as const;

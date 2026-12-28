@@ -140,21 +140,29 @@ const { hard, easy } = await page.evaluate(() => {
 // 1.35 of the plan's own times, where Hard was 0.8.
 assert.ok(Math.abs(easy / hard - 1.35 / 0.8) < 0.001, `${hard} s in all, then ${easy} s`);
 step('how hard, chosen when the plan is ready, changes the times that are played');
+// Every line as it comes: some go on by themselves, between the check's own looks.
+await page.evaluate(() => {
+  const w = window as any;
+  w.said = [];
+  new MutationObserver(() => {
+    const words = document.querySelector('.tavern-line')?.textContent;
+    if (words && w.said.at(-1)?.words !== words) w.said.push({ who: document.querySelector('.tavern-who')?.textContent ?? '', words });
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+});
 await page.tap('.tavern-go');
 assert.equal(await stage(), 'briefing');
 await page.waitForTimeout(500); // The words at the table fade from under the narrator's.
 const plan = await page.evaluate(() => { const { plan } = (window as any).castleChecks.heist; return { crew: plan.crew, first: plan.beats[0].who }; }) as { crew: string[]; first: string };
-const told: { who: string; words: string }[] = [];
 for (let i = 0; await stage() === 'briefing'; i++) {
   assert.ok(i < 16, 'the briefing never ends');
-  const said = { who: (await page.locator('.tavern-who').allTextContents())[0] ?? '', words: (await page.textContent('.tavern-line'))! };
+  await page.waitForSelector('.tavern-line', limit);
   const [line, skip] = await Promise.all(['.tavern-said', '.tavern-skip'].map((selector) => page.locator(selector).boundingBox()));
   assert.ok(line!.x >= 0 && line!.y + line!.height <= 390 && line!.x + line!.width <= skip!.x && skip!.height >= 44, `${JSON.stringify(line)} and ${JSON.stringify(skip)}`);
-  told.push(said);
   await page.waitForTimeout(pictures ? 2500 : 300);
   await picture(`briefing-${i + 1}`);
   await page.touchscreen.tap(300, 140);
 }
+const told = await page.evaluate(() => (window as any).said) as { who: string; words: string }[];
 assert.deepEqual(told.filter(({ who }) => who).map(({ who }) => who).sort(), plan.crew.map((who) => NAMES[who as keyof typeof NAMES]).sort());
 assert.equal(told.find(({ who }) => who)!.who, NAMES[plan.first as keyof typeof NAMES]);
 step(`the briefing: ${told.length} lines, one for each of the crew, whoever is first first; a press goes on`);

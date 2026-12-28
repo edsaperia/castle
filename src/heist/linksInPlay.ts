@@ -208,6 +208,8 @@ export interface LinkKind {
   endOf?(heist: HeistNow, beat: Beat, i: number, y: number): { x: number; y: number; z: number } | undefined;
   /** What is said near one, given in place of the way's own line. */
   near?(heist: HeistNow, links: LinksNow, player: Player, room: string | undefined): string | undefined;
+  /** What is said near one before the way's own line, which goes on after it. */
+  first?(heist: HeistNow, links: LinksNow, player: Player, room: string | undefined): string | undefined;
 }
 
 /** A link's key, taken from its nail and handed on. */
@@ -336,8 +338,8 @@ export const WINDOWS: LinkKind = {
 
 /** The way that Dog breaks open for another of the crew (dogBreaks.ts): only what is said at it is a link's. */
 export const RAMMED: LinkKind = {
-  // Whoever comes after her sees whose work the way is.
-  near(heist, links, player, room) { return heist.clock.state === 'running' && !heist.leaving?.isBlown ? beenHere(links, player, room) : undefined; },
+  // Whoever comes after her sees whose work the way is, and still which way to go.
+  first(heist, links, player, room) { return heist.clock.state === 'running' && !heist.leaving?.isBlown ? beenHere(links, player, room) : undefined; },
 };
 
 /** A room's lamps shot out for another to cross dark. */
