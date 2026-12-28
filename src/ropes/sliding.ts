@@ -1,6 +1,7 @@
 // Down a rope that slopes, for any of the crew: from where one stands at its top, hanging from it by the paws, down it as
 // fast as the slope and the air allow, slowing with the paws at the end, and off onto where one stands at its foot. The
 // long shot's rope is ridden so, one after another (#276, docs/ROPES.md, *Sliding down*). Plain data.
+import type { Level } from '../player/level';
 import { BODY_HEIGHT, GRAVITY } from '../player/measures';
 import { add, length, sub, unit, vec, type Vec } from '../play/vec';
 import { metres } from '../scale';
@@ -23,6 +24,8 @@ export const SLIDE = {
   gap: 1.4, apart: metres(6),
   /** Down, each but the last steps aside from the foot, by turns to its left and right, a little further on for each, in so long. */
   aside: metres(1.1), onwards: metres(0.5), steps: 0.8,
+  /** No higher or lower than this from the foot, where one stands aside: no step off a bank. */
+  level: metres(0.3),
 } as const;
 
 export type SlidePhase = 'gets on' | 'slides' | 'gets off' | 'down';
@@ -105,13 +108,27 @@ export interface RideDown {
 }
 
 /** Where the `i`th of `many` stands once down, out of the way of the next: the last at the foot itself. */
-export function standsAside({ stands, ends: [{ at: top }, { at: foot }] }: CastleRope, i: number, many: number): Vec {
+export function standsAside({ stands, ends: [{ at: top }, { at: foot }] }: CastleRope, i: number, many: number, level?: Pick<Level, 'surfaceBelow'>): Vec {
   const at = stands!.foot;
   if (i >= many - 1) return at;
   const down = unit(vec(foot.x - top.x, 0, foot.z - top.z));
   const side = i % 2 === 0 ? 1 : -1;
   const on = SLIDE.onwards * (1 + Math.floor(i / 2));
-  return vec(at.x - down.z * SLIDE.aside * side + down.x * on, at.y, at.z + down.x * SLIDE.aside * side + down.z * on);
+  const [aside, ahead] = [SLIDE.aside * side, on];
+  const far = Math.hypot(aside, ahead);
+  const first = Math.atan2(aside, ahead);
+  // Where the ground is as level as the foot: the place it would be, else turned round the foot a little at a time, on
+  // its own side first, but never back towards the rope; and else the foot itself.
+  for (const turn of [0, 0.5, 1, -0.5, 1.5, 2]) {
+    const angle = first + turn * side;
+    if (Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) > 2.2) continue;
+    const [k, s] = [Math.cos(angle) * far, Math.sin(angle) * far];
+    const [x, z] = [at.x + down.x * k - down.z * s, at.z + down.z * k + down.x * s];
+    if (!level) return vec(x, at.y, z);
+    const y = level.surfaceBelow(x, z, at.y + SLIDE.level, at.y - SLIDE.level);
+    if (y !== undefined) return vec(x, y, z);
+  }
+  return at;
 }
 
 /** One after another down the same rope: each sets off a little after the one before, once that one is well down it, and steps aside once down. */

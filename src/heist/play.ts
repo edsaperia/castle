@@ -30,7 +30,7 @@ import { roomsWithHoles } from '../castle/mouseholes';
 import { resetFloorLevers } from '../castle/floorLevers';
 import { setTakenWords, withSet } from './sets';
 import { withDarkLink, withLinks } from './links';
-import { LINK_KINDS, metIn, type LinksNow, type LinkScene } from './linksInPlay';
+import { LINK_KINDS, type LinksNow, type LinkScene } from './linksInPlay';
 import { createCaught } from './caughtInPlay';
 import { createLeaving } from './leavingInPlay';
 import { createSaid } from './saidInPlay';
@@ -741,18 +741,6 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const place = standsBeside(heist.graph, next.route, at);
     heist.cameFrom = { who, at: own };
     heist.spots.set(who, { x: heist.graph.x[place], y: Number.isNaN(heist.graph.height[place]) ? at.y : heist.graph.height[place], z: -heist.graph.y[place], yaw: own.yaw });
-  }
-
-  /** Whoever is to be brought a key in the beat that begins has come to where they are met, though a scene further back left them elsewhere. */
-  function comeToBeMet() {
-    if (!heist.plan || !heist.graph || heist.metFor === heist.clock.beat) return;
-    heist.metFor = heist.clock.beat;
-    const met = metIn(heist.plan, heist.keys, heist.clock.beat);
-    const own = met && heist.spots.get(met.who);
-    if (!own || heist.prisoners.has(met.who)) return;
-    const [x, y, z] = [heist.graph.x[met.place], heist.graph.height[met.place], -heist.graph.y[met.place]];
-    if (Math.hypot(x - own.x, z - own.z) < HEIST.reach && (Number.isNaN(y) || Math.abs(y - own.y) < 1)) return;
-    heist.spots.set(met.who, { x, y: Number.isNaN(y) ? (heist.graph.floor[met.place] - 1) * 2 : y, z, yaw: own.yaw });
   }
 
   /**
@@ -1745,7 +1733,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           beginGame(beat.game);
           if (!heist.game!.isOver) return;
         }
-        comeToBeMet();
+        for (const kind of LINK_KINDS) kind.toBegin?.(heist);
         // At the links: a scene begun at one is all of the picture; else what is done to them by coming up to them.
         for (const scene of LINK_KINDS.flatMap((kind) => kind.scenes?.(heist, player) ?? [])) if (playAt(scene)) return;
         for (const kind of LINK_KINDS) kind.play?.(linksNow(), player, seconds);
