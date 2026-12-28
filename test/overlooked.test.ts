@@ -4,20 +4,26 @@ import { castleNamed } from '../src/campaign/castles';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
 import { checkPlan } from '../src/heist/checkPlan';
+import type { HeistStop } from '../src/heist/ask';
 import { heistRecipe } from '../src/heist/writeAsk';
 import { criticalRefusals } from '../src/recipe/criticalRoute';
 import { firstCastleInHooks } from './helpers/firstCastle';
 import { toldIn, type ToldCastle } from './helpers/heistCastles';
 
-/** Without a machine, for Bearbridge's mill has a stop of Dog's of its own, and then Dog is seldom at the crossing too. */
-const recipeOf = (id: string, seed: number, overlooks: number) => settle({ ...castleNamed(id)!.recipe, machine: 'none', crossings: 1, overlooks }, seed);
+const recipeOf = (id: string, seed: number, overlooks: number) => settle({ ...castleNamed(id)!.recipe, crossings: 1, overlooks }, seed);
 const askOf = (seed: number, overlooks: number) => heistRecipe(recipeOf('bearbridge', seed, overlooks), seed).criticalRoute!;
 const SEEDS = Array.from({ length: 100 }, (_, i) => i + 1);
 
 describe('a heist that asks for Fox to look down into Dog’s room', () => {
-  it('asks for it in most, and only where Fox is not one of the two who cross there', () => {
-    const seen = SEEDS.flatMap((seed) => askOf(seed, 1).places!.filter(({ overlookedBy }) => overlookedBy));
-    expect(seen.length).toBeGreaterThan(80);
+  // Bearbridge's mill is a stop of Dog's, and in about a third of its heists her only one; and a crossing is only on a way that
+  // the plan walks as it is given (#350). So it is asked for in most of the heists where Dog has a stop besides her mill, and in no other.
+  it('asks for it in most heists where Dog has a stop besides her mill, and only where Fox is not one of the two who cross there', () => {
+    const asks = SEEDS.map((seed) => askOf(seed, 1));
+    const hasOther = ({ stops }: (typeof asks)[number]) => (stops as readonly HeistStop[]).some(({ who, wayIn, playedBy, purpose }) => who === 'dachshund' && !wayIn && !playedBy && !['mill', 'crown room', 'dungeon'].includes(purpose));
+    const isSeen = (ask: (typeof asks)[number]) => ask.places?.some(({ overlookedBy }) => overlookedBy) === true;
+    for (const ask of asks) if (isSeen(ask)) expect(hasOther(ask)).toBe(true);
+    expect(asks.filter(isSeen).length).toBeGreaterThan(asks.filter(hasOther).length * 0.8);
+    const seen = asks.flatMap(({ places }) => (places ?? []).filter(({ overlookedBy }) => overlookedBy));
     for (const { by, overlookedBy } of seen) {
       expect([by[0].who, overlookedBy]).toEqual(['dachshund', 'fox']);
       expect(by.some(({ who }) => who === 'fox')).toBe(false);

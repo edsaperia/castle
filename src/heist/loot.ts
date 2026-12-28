@@ -14,7 +14,7 @@ export interface Loot {
 
 export const LOOT: Partial<Record<ThingKind, Loot>> = {
   // The first round's, near the outside.
-  'Silver ewer': { name: 'silver ewer', worth: 10, weight: 1.5 },
+  'Silver ewer': { name: 'silver jug', worth: 10, weight: 1.5 },
   'Salt cellar': { name: 'golden salt cellar', worth: 15, weight: 1 },
   // The second's.
   Reliquary: { name: 'reliquary', worth: 35, weight: 3 },

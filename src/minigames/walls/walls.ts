@@ -3,9 +3,11 @@
 import type { Point } from '../../grid/grid';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import { isBehind, nameOf, onward, parFor, pathTo, turnAt, turnsFrom, type Maze, type Turn } from './maze';
+import { forksFrom, lostAt, type Boots, type Fork, type Lost, type Nose } from './inside';
+import { createPasser, type Passer, type PasserTold } from './passer';
 import { HELP, PACE, STICK, STOPS, TAKES } from './measures';
 
-export type WallsKind = 'in' | 'pads' | 'corner' | 'chooses' | 'chosen' | 'blocked' | 'turns' | 'asked' | 'shows' | 'out';
+export type WallsKind = 'in' | 'pads' | 'corner' | 'chooses' | 'chosen' | 'blocked' | 'turns' | 'asked' | 'shows' | PasserTold | 'out';
 export interface WallsHappening extends Happening<WallsKind> { /** The node it was at. */ readonly node?: number }
 
 export interface WallsRun {
@@ -27,10 +29,20 @@ export interface WallsRun {
   readonly options: readonly { readonly node: number; readonly turn: number; readonly name: Turn }[];
   /** The turns still to be made from here. */
   readonly turns: readonly Turn[];
+  /** The same, each with what lies there; and what lies at every fork. */
+  readonly forks: readonly Fork[];
+  readonly lost: ReadonlyMap<number, Lost>;
   /** The other hole is behind her: she has to turn about before any of those. */
   readonly isBehind: boolean;
   /** Whether the way is to be read just now. */
   readonly isTold: boolean;
+  /** Whoever goes by outside, and the one that she has to keep still for now. */
+  readonly passers: readonly Passer[];
+  readonly beside: Passer | undefined;
+  /** At a fork with the stick still held from the way there: it has to be let go. */
+  readonly isHeldOn: boolean;
+  /** How near a stick held on is to meaning straight on, from 0 to 1. */
+  readonly heldOn: number;
   /** The right way on, once it is shown to somebody who is long about it. */
   readonly shown: number | undefined;
   readonly happenings: readonly WallsHappening[];
@@ -47,9 +59,10 @@ const CUTS = 0.17;
 /** How long the way stays written up once it is asked for again. */
 const TOLD_FOR = 4;
 
-export function startWalls(maze: Maze, isKept: boolean): WallsRun {
+export function startWalls(maze: Maze, isKept: boolean, boots: readonly Boots[] = [], nose?: Nose): WallsRun {
   const { nodes, way } = maze;
   const par = parFor(maze);
+  const lost = lostAt(maze, nose);
   const last = way[way.length - 1];
   const happenings: WallsHappening[] = [];
   let doing: WallsRun['doing'] = 'goes in';
@@ -63,6 +76,7 @@ export function startWalls(maze: Maze, isKept: boolean): WallsRun {
   let shown: number | undefined;
   let result: MinigameResult | undefined;
   const wrong = new Set<number>();
+  const passers = boots.map(createPasser);
   const say = (kind: WallsKind, node?: number) => happenings.push({ kind, number: happenings.length + 1, at: time, ...(node !== undefined && { node }) });
   const begin = (what: WallsRun['doing']) => { doing = what; since = 0; };
   const long = () => far(nodes[from].at, nodes[to].at);
@@ -99,6 +113,7 @@ export function startWalls(maze: Maze, isKept: boolean): WallsRun {
     const [best] = optionsHere().map((one) => ({ ...one, off: Math.abs(Math.atan2(Math.sin(one.turn - angle), Math.cos(one.turn - angle))) })).sort((a, b) => a.off - b.off);
     if (!best || best.off > 0.95) return false;
     next = best.node;
+    mayTurn = false;
     hasChosen = true;
     toldAt = -Infinity;
     shown = undefined;
@@ -106,6 +121,14 @@ export function startWalls(maze: Maze, isKept: boolean): WallsRun {
     say('chosen', to);
     begin('goes');
     return true;
+  }
+
+  /** Whoever goes by outside, with her where she is now. */
+  function passes(seconds: number) {
+    for (const passer of passers) {
+      const { between: [a, b] } = passer.boots;
+      for (const kind of passer.tick(seconds, place(), pace, doing === 'goes' && from === a && to === b)) say(kind);
+    }
   }
 
   function goes(seconds: number, up: number) {
@@ -139,7 +162,7 @@ export function startWalls(maze: Maze, isKept: boolean): WallsRun {
   }
 
   return {
-    maze, par, happenings,
+    maze, par, happenings, lost,
     get doing() { return doing; }, get since() { return since; }, get time() { return time; }, get from() { return from; }, get to() { return to; },
     get s() { return s; }, get pace() { return pace; }, get shown() { return shown; }, get result() { return result; },
     get at() { return place(); },
@@ -150,7 +173,12 @@ export function startWalls(maze: Maze, isKept: boolean): WallsRun {
     },
     get options() { return doing === 'chooses' ? optionsHere() : []; },
     get turns() { return turnsFrom(maze, from, to); },
+    get forks() { return forksFrom(maze, lost, from, to); },
     get isBehind() { return isBehind(maze, from, to); },
+    passers,
+    get beside() { return passers.find(({ isNear }) => isNear); },
+    get heldOn() { return doing === 'chooses' && !isRested && optionsHere().some(({ name }) => name === 'straight on') ? Math.min(1, since / STICK.held) : 0; },
+    get isHeldOn() { return doing === 'chooses' && !isRested && !optionsHere().some(({ name }) => name === 'straight on'); },
     // Back from rubble she faces another way, and it is told anew.
     get isTold() { return isKept || !hasChosen || time - toldAt < TOLD_FOR; },
     ask() {
@@ -165,9 +193,12 @@ export function startWalls(maze: Maze, isKept: boolean): WallsRun {
       time += seconds;
       since += seconds;
       const pushed = Math.hypot(right, up);
+      passes(seconds);
+      // He has banged on the wall: she cowers till he goes on.
+      if (passers.some(({ isBanging }) => isBanging)) { pace = 0; return; }
       if (doing === 'goes in') { if (since >= TAKES.in) { say('in'); begin('goes'); } return; }
       if (doing === 'comes out') {
-        if (since >= TAKES.out) result = judge({ seconds: time, par, noises: 0, mistakes: wrong.size + asked, clean: Math.max(0, turnsFrom(maze, way[0], way[1]).length - wrong.size) });
+        if (since >= TAKES.out) result = judge({ seconds: time, par, noises: happenings.filter(({ kind }) => kind === 'heard').length, mistakes: wrong.size + asked, clean: Math.max(0, turnsFrom(maze, way[0], way[1]).length - wrong.size) });
         return;
       }
       if (up > -STICK.rests) mayTurn = true;
@@ -187,7 +218,8 @@ export function startWalls(maze: Maze, isKept: boolean): WallsRun {
         return;
       }
       // Pushed any way but back, she goes on: the stick may still be to the side that she chose.
-      goes(seconds, up > -STICK.counts ? pushed : 0);
+      // So it may too where she chose a sharp turn, till it is let go.
+      goes(seconds, up > -STICK.counts || !mayTurn ? pushed : 0);
     },
   };
 }

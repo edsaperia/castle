@@ -14,6 +14,7 @@
 //   curl -s "localhost:4390/new?heist&castle=belfry-crag&seed=2&watch&out=/tmp/a"    the same, up to its first scene past the guards
 //   curl -s "localhost:4390/new?heist&try=ram&seed=9&out=/tmp/a"    a rough minigame where a heist has it, walked up to
 //   curl -s "localhost:4390/new?heist&seed=113&ledge&out=/tmp/a"    a heist whose castle has a ledge for Fox, begun at its window
+//   curl -s "localhost:4390/on?out=/tmp/a"    once a minigame in a heist is won: on to the scene past the guards that its plan has next
 // For one that is walked, `turn=-45` looks 45° round to the left first, as a swipe does, and `run=1` and `crouch=1` go so.
 // What is pressed goes in where the thumbs' presses do. It asserts nothing.
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -147,6 +148,18 @@ async function begin(own: URLSearchParams): Promise<string> {
   return shoot(out, [await picture(page)]);
 }
 
+/** From a minigame won in a heist to the scene past the guards that comes next in its plan. */
+async function goOn(own: URLSearchParams): Promise<string> {
+  const out = own.get('out')!;
+  const { page } = sessions.get(out)!;
+  await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1; });
+  await page.waitForFunction(() => { const { heist, minigames } = (window as any).castleChecks; return !minigames.isPlaying && !heist.isCutting && heist.plan.beats[heist.clock.beat].game?.watch; }, null, { timeout: 60_000 });
+  await beginWatch(page);
+  await page.waitForFunction(() => (window as any).castleChecks.minigames.playing?.seconds > 0);
+  await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 0; });
+  return shoot(out, [await picture(page)]);
+}
+
 const picture = async (page: any): Promise<{ image: string; words: string }> => {
   // Two pictures on, so that what is shown is as it is now.
   await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
@@ -247,6 +260,6 @@ async function play(own: URLSearchParams): Promise<string> {
 
 createServer((request, response) => {
   const { pathname, searchParams } = new URL(request.url!, 'http://localhost');
-  (pathname === '/new' ? begin(searchParams) : play(searchParams))
+  (pathname === '/new' ? begin(searchParams) : pathname === '/on' ? goOn(searchParams) : play(searchParams))
     .then((text) => response.end(`${text}\n`), (error: Error) => { response.statusCode = 500; response.end(`${error.message}\n`); });
 }).listen(port, () => console.log(`playtests at http://localhost:${port}`));

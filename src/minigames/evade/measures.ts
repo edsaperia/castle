@@ -58,6 +58,11 @@ export const EVADE = {
   looksLeast: 0.7,
   /** Whoever walks straight on is seen, if they set off within so long of that look's end. */
   mustWait: 1.5,
+  /**
+   * At his dinner he half turns once, his mouth full, as they go by: when they are within so much of as near as their way comes to him.
+   * He leaves off eating for so long first, turns after them but no further than so many radians, and looks for so long. He sees only what moves, but that sooner than another would.
+   */
+  halfTurn: { within: metres(1.2), notices: 1.8, listens: 0.7, most: 2.4, looks: 1.7 },
   /** Out of the scene, by another way, once so far from anywhere in it. */
   leash: metres(6),
 } as const;

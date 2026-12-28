@@ -142,7 +142,7 @@ export function createGuardActing(model: Model, nth = 0): GuardActing {
       const isWalking = top.clip.name === 'walk';
       const search = (body.state === 'searching' || body.state === 'suspicious') && isWalking || (hums > 0 && body.state === 'patrolling' && (isWalking || top.clip.name === 'stand')) ? 1 : 0;
       peers += Math.max(-seconds / 0.3, Math.min(seconds / 0.3, search - peers));
-      const looks = ['stand', 'walk', 'turn', 'wonder'].includes(top.clip.name) ? Math.max(-1.1, Math.min(1.1, body.head ?? 0)) : 0;
+      const looks = ['stand', 'walk', 'turn', 'wonder'].includes(top.clip.name) || body.hasCheese ? Math.max(-1.1, Math.min(1.1, body.head ?? 0)) : 0;
       head += (looks - head) * Math.min(1, seconds * 14);
 
       const feels = top.clip.face ?? (search ? 'awake' : undefined);

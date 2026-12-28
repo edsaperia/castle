@@ -12,7 +12,7 @@ import type { ClubKind } from './bonk/view';
 import type { Standing } from './standing';
 import type { MinigameStage } from './stage';
 
-export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'roofs' | 'over' | 'brew' | 'tug' | 'sluice' | 'sweep' | 'balance' | 'walls' | 'longshot' | 'wheel' | 'ram';
+export type Name = 'pipes' | 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'roofs' | 'over' | 'brew' | 'tug' | 'sluice' | 'sweep' | 'balance' | 'walls' | 'longshot' | 'wheel' | 'ram';
 
 /** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is; `body` is how much of it is, from 0 to 1, for a camera that comes close to it. */
 export type Seen = View & { readonly distance?: number; readonly body?: number };
@@ -56,6 +56,8 @@ export interface Playing {
   readonly told?: string;
   /** What the button does now. Empty for one that has no use for it. */
   readonly button: string;
+  /** The stick points something in it, so the push of one who was walking as it began is not heard until it is let go. */
+  readonly isPointed?: true;
   /** It is walked, crouched too, and has a button besides. */
   readonly walksToo?: true;
   /** Small buttons of its own besides, under the task, each with a key on a computer: "Begin again". */
@@ -80,12 +82,18 @@ export interface Playing {
   readonly another: string;
   /** What its clean moves and its mistakes are called, one and many. */
   readonly counts: { readonly clean: readonly [string, string]; readonly mistakes: readonly [string, string]; readonly noises?: readonly [string, string] };
+  /** It has gone as it will, and what is left of it is only looked at: a heist's countdown waits. */
+  readonly isSettled?: boolean;
   /** How well it went, once it is over. `verdict` says it in words, and `ends` is then where the player goes on from. */
   readonly result: MinigameResult | undefined;
   readonly verdict: string | undefined;
   readonly ends: Spot;
   /** Pressed now, its button would do what it is for: it lights up. */
   readonly isReady?: boolean;
+  /** Pressed now, its button would do nothing: it is faint. */
+  readonly isIdle?: boolean;
+  /** What is said just now is at the foot of the picture, for one whose marks are where it would be. */
+  readonly saysLow?: true;
   /** What the one who plays has in their right paw for it. */
   readonly club?: ClubKind;
   /** A way that is shut until it is over, or stopped: nobody walks through it, even while it waits to begin. */
@@ -131,7 +139,7 @@ export interface MinigameLeaves {
   /** And each sack, on the castle's own cells. */
   readonly sacks?: readonly { readonly x: number; readonly y: number; readonly z: number }[];
   readonly plates: readonly { readonly at: { readonly x: number; readonly y: number; readonly z: number }; readonly held: boolean }[];
-  readonly fact?: 'grille up' | 'way clear' | 'step built' | 'floor safe' | 'box open' | 'clock runs' | 'potion made' | 'has keys' | 'mill stopped';
+  readonly fact?: 'grille up' | 'way clear' | 'step built' | 'floor safe' | 'box open' | 'clock runs' | 'potion made' | 'has keys' | 'mill stopped' | 'fountain dry';
 }
 
 /**

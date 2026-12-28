@@ -19,8 +19,8 @@ export const walkways = feature({
   name: 'walkways',
 
   make(castle) {
-    const { plan, storeys, chance, inRoom, outsideAt, made: { stairs } } = castle;
-    const rails: Rails = { bays: [...stairs.bays, ...bridgeRails(storeys, chance)], posts: [...stairs.posts] };
+    const { plan, storeys, chance, inRoom, outsideAt, drawnBridges, made: { stairs } } = castle;
+    const rails: Rails = { bays: [...stairs.bays, ...bridgeRails(storeys, chance, drawnBridges)], posts: [...stairs.posts] };
     for (const walkway of plan.walkways) {
       const { kind, over, floor, sides } = walkway;
       const isGallery = kind === 'gallery';

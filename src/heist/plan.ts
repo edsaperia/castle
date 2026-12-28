@@ -1,6 +1,7 @@
 // A heist's plan, as plain data (docs/HEIST.md): the beats in the order they are played, each with who does it, where,
 // at what hour, what to do, a target time, the facts it needs and leaves, and a slower way for each fact it needs and
 // does not have. Nothing here draws or moves anything.
+import type { Strung } from '../ropes/stringing';
 import type { OwnLeaf } from '../castle/ownLeaves';
 import type { ThingKind } from '../play/carry';
 import type { PlaceGiven } from '../floorplan/floorPlan';
@@ -64,12 +65,14 @@ export interface PlanLink {
   /** One short sentence: "Mouse has the key to the store room, for Dog." */
   words: string;
   for: CrewMember;
-  /** What is drawn: a door unbarred, a key handed on, a room gone dark, a rope let down. A dinner sent up, or a lift set going, is only said. */
-  kind: 'door' | 'key' | 'dark' | 'rope' | 'dinner' | 'lift' | 'window';
+  /** What is drawn: a door unbarred, a key handed on, a room gone dark, a rope let down. A dinner sent up, a lift set going, or a fountain stopped, is only said. */
+  kind: 'door' | 'key' | 'dark' | 'rope' | 'dinner' | 'lift' | 'window' | 'water';
   /** The beat that needs it, by its place in `beats`. */
   beat: number;
   /** Where it works, in the drawing's coordinates: the door, the middle of the dark room, the window. */
   at: { x: number; y: number; z: number };
+  /** For a rope pulled tight, `at` is the end that it was thrown from, and this the other. */
+  till?: { x: number; y: number; z: number };
 }
 
 export interface Beat {
@@ -91,7 +94,7 @@ export interface Beat {
   game?: { name: Name; round: GameRound; seed: number; room: string;
     /** For a scene past the guards, the whole of it, as it was found: it begins a little before its room. */
     watch?: Watch;
-    /** The same with the guard at his dinner, his back to them, for when that has been sent up to him (dinner.ts). */
+    /** The same with the guard at his dinner, his back to them, for when that has been sent up to him (dinner.ts); or at his fountain, once it has stopped (fountain.ts). */
     fed?: Watch;
     /** The place as it was found, for one that begins just so (`Minigame.beginLaid`). */
     laid?: unknown;
@@ -112,6 +115,8 @@ export interface Beat {
   links?: PlanLink[];
   /** In the kitchen, there is a dinner to get going, for whoever slips by the one who waits for it (dinner.ts). */
   dinner?: { for: CrewMember; /** And Mouse goes up with it, once it goes (waiterScene.ts). */ rides?: true };
+  /** At the pipes, whom the water is turned off for (fountain.ts). */
+  water?: { for: CrewMember };
   /** For each fact it needs: how much longer it takes without it. */
   slower: Record<Fact, number>;
   /** For a beat in which a link's key comes to somebody (links.ts): how many of its hands it must have reached for the beat to be done. */
@@ -145,8 +150,11 @@ export interface LinkDoor {
   /** The beat that opens it, and the one that needs it open. */
   by: number;
   for: number;
-  /** How it is kept shut: barred on one side (the default), or locked, to be opened from either side by whoever has its key. */
-  lock?: 'bar' | 'key';
+  /**
+   * How it is kept shut: barred on one side (the default), locked, to be opened from either side by whoever has its key, or
+   * walled up or jammed, for Dog's ram, which draws it and has it solid by itself (`dogBreaks.ts`).
+   */
+  lock?: 'bar' | 'key' | 'ram';
 }
 
 /**
@@ -222,6 +230,8 @@ export interface Plan {
   places?: PlanPlaceShared[];
   /** For the same: each one's way out after each round, for the offer to leave or go deeper. */
   waysOut?: WayOut[];
+  /** A rope that one of the crew leaves over the let-down bridge at the end of a beat, and the beat that goes along it. Only where a plan has this is the bridge down. */
+  rope?: { /** The bridge, by its name among the castle's machines, and the lever on the far side, which brings it up. */ bridge: string; lever: string; strung: Strung; by: number; for: number };
   /** The doors that links keep shut until they are opened (links.ts). */
   doors?: LinkDoor[];
   /** The keys that links hand on (links.ts). */

@@ -20,14 +20,19 @@ Ed, 2026-12-27: "I think fox uses the tightrope by the way, and bat sets it up."
 
 ## In a heist
 
-*He goes over the roofs, and leaves the way behind him.* Bat's first scene leaves a rope, and Fox's later way goes by it. To try them: `?heist&try=over&seed=3`, and Fox's half `?heist&try=balance&seed=3`.
+*He goes over the roofs, and leaves the way behind him.* Bat's first scene leaves a rope, and Fox's later way goes by it. To try them: `?heist&castle=bearbridge&seed=8&try=over` over a bridge and `?heist&try=over&seed=3` from window to window, and Fox's halves with `try=balance`.
+
+Bat has one rope, so a heist has one of these, the bridge first:
+
+- **Over a high bridge that is let down for the night** ([WAYS.md](WAYS.md), *Bat's rope over a let-down bridge*). Fox walks the rope, throws the lever on the far side, and the bridge comes up for everybody. Bat comes to the gap itself, by his wings or by dropping from right over it, and lands at the end where he throws.
+- **From window to window,** as follows.
 
 1. **The castle has a place for it** (`chooseRopeway`, `src/castle/ropeway.ts`), chosen as it is dressed, as Fox's ledges are: from a window of one room to a window of another on the same floor, 5 to 15 m apart, with air under it all the way. It is the one that saves Fox most of a walk, and at least 12 m and an eighth of it. The castle opens both windows and keeps banners, buttresses, furniture and door leaves away from them, and has it as a passage of the kind `balanced`, called *our rope* ([WAYS.md](WAYS.md)).
-2. **Bat's way in** (`src/heist/batRope.ts`) is then *Over and across* (`src/minigames/roofs/over.ts`, `overPage.ts`) in place of his flight. He begins on a roof 14 to 46 m from one of the windows, and goes there by his kit, any way he likes; a ring shows where. It is laid only where leap and wings alone have been flown there beforehand (`pilot.ts`). On the sill he throws to the other window and pulls the rope tight, seen from a place where both windows are in the picture. If he is too low there is *Back up*, and after 45 s *Go in*.
+2. **Bat's way in** (`src/heist/batRope.ts`) is then *Over and across* (`src/minigames/roofs/over.ts`, `overPage.ts`) in place of his flight. He begins on a roof, for either of them, 14 to 46 m from one of the windows, and goes there by his kit, any way he likes; a ring shows where. It is laid only where leap and wings alone have been flown there beforehand, with every press at each of five times (`pilot.ts`), so that it hangs on no lucky one. He throws no hook on the way: his one rope is for the far end. On the sill he throws to the other window and pulls the rope tight, seen from a place where both windows are in the picture. If he is too low there is *Back up*, and after 45 s *Go in*.
 3. **The plan** (`byRope`, `src/heist/fromAnswer.ts`) sends Fox by it if that is much the shorter way, after a beat of Bat's. Bat's beat has a link of the kind `rope` for Fox's. If nobody's way would go by it, Bat flies in as ever.
-4. **Fox's walk** (`withRopeWalks`, `src/heist/games/balance.ts`) is the balance on that rope, from the moment that he comes up to the window.
+4. **Fox's walk** (`withWindowRope`, `src/heist/games/balance.ts`) is the balance on that rope, from the moment that he comes up to the window.
 
-**How many castles:** of heists 1 to 28, 4 have both halves (3, 5, 20 and 22); and of the campaign’s, some of Bearbridge’s and Foxhall’s. In three more of the 28 the castle’s stone is in the rope's way, which only the finished castle knows.
+**How many heists have Bat's scene** (2026-12-28, with the crossings as they are in each castle): of seeds 1 to 28 five, four of them over a bridge; and of seeds 1 to 12, Goosemere 4 (all over a bridge), Bearbridge 3 (two), Owlscar 2 (none) and Foxhall 1 (one). Of 14 heists with a bridge let down, 11 have a way over the roofs to it. In the others he flies in, and the rope is there from the end of his scene. To find it takes 0.2 to 0.8 s beside the flight's own search, and up to 3.2 s where there is none, a few milliseconds at a time but for the plan, which is made twice more, at some 0.1 to 0.2 s each.
 
 **Who leaves one now:** Bat, in his kit (`?bat`), by going down it or by pulling one across; and Fox, with the long shot. **Who climbs one now:** Bat, and Fox, Mouse and Dog after him.
 
@@ -39,4 +44,8 @@ Coordinator, 2026-12-28, on #276: the long shot's ride down "is the zip line tha
 - **One after another:** `rideDown(rope, who)` sets each off once the one before is 6 m down it, and never less than 1.4 s after: each goes the same way as the one before, later, so nobody comes onto anybody. Down, each but the last steps aside from the foot (`standsAside`), by turns to its left and right, a little further on for each, and the last stays at the foot.
 - **Who slides one now:** Bat, in his kit, down one he has pulled tight that slopes (*Rope down* at its top); and Fox, Mouse and Dog down the long shot's after a hit, in its scene and as a heist's way out ([LONG_SHOT.md](LONG_SHOT.md), *In a heist*).
 
-**Not there yet:** the rope on the plan is drawn as one let down, and not from window to window; a heist whose plan leaves a hanging rope and later has somebody climb it; and somebody the player walks as climbing one outside the kit.
+**The lever beside him** is why there is a rope at all, and it is said, for a stranger's first thought was to pull it: *Bat's too light for the lever. So he brought a rope.* Fox's own is jammed, and the one that works is on the far side.
+
+**On the plan at the table** it is drawn as he strung it, from the end that he threw from to the other, and is there still when it is Fox's turn (`till`, `ropeTight`).
+
+**Not there yet:** a heist whose plan leaves a hanging rope and later has somebody climb it; and somebody the player walks as climbing one outside the kit.

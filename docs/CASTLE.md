@@ -45,6 +45,7 @@ A quarter turn could keep its stairwells, four of them, but then half the seeds 
 | `halfWall.ts`, `ceilings.ts`, `stairs.ts`, `roofs.ts` | The shapes |
 | `greatVaults.ts`, `vaultBays.ts`, `undersides.ts` | The wide vaults under great arches and over high halls, and the stone under a tower on a tower; how their bays are laid out; and each cell's share of them |
 | `chapel.ts` | Which room is the chapel (the one that the floor plan laid out as a long chapel, if it did, or else the longest tall destination room, falling back to smaller ones), which way is east in it, and where its altar, pews, pulpit, lectern, font and tomb stand, clear of routes, doors, fireplaces, window sills and the ways between its cells. A pulpit needs a room two storeys high, for its sounding board |
+| `heads.ts` | Where a column's head meets the foot of the vault over it, for both (#303): the abacus under the lowest rib that starts on the column, a springer as wide as it up to the ribs' tops where they start, and a stilt as thick as the column under a rib that only passes over. The vault over it (`ceilings.vault`, told the reach by `dressCastle.reachAt`) lies level out to the abacus's rim and only rises from there, each rib, arch and web in its own direction, so the bundle is as wide as the abacus where it starts. It still starts at the middle beside an octagon (#82's shapes), on a light well (whose shaft is cut where the vault always was) against a wall under a vault a storey high (where furniture stands close by under it) and in a stairwell (where the star clock's shafts go up by the vault); along a wall the web lies level to the rim too |
 | `compoundPier.ts`, `vaultRibs.ts` | Compound pillars in grand rooms (great halls, gate halls, the top room, any room over a storey high), each cell drawing its corner's share, with a shaft under each rib and arch; and the wide vaults' ribs along their creases and arches, springing from those shafts |
 | `overChannel.ts` | The vaults and piers under all that stands over a river or a gorge |
 | `pits.ts`, `cutOut.ts`, `lightWells.ts` | Where the castle goes down through the ground, the holes cut there, and the light wells ([UNDERGROUND.md](UNDERGROUND.md)) |
@@ -182,6 +183,12 @@ Each room has a use, by its kind and by chance: a feast, a library, a solar, a g
 - **What is small on a table** is drawn only within 5 units, on at most two tables of a size.
 - Table candles have flames, but the room's own lamps give the light.
 
+## The kitchen's chimney
+
+A castle whose chimney smokes is a castle with somebody in it. Over the hearth of a castle's kitchen a tall stack of its white stone, with two pots, comes out of the roof (`src/castle/chimneys.ts`): its flue is taken to go up in the hearth's own wall. Where a bridge or a court is in the way it leans aside in its first storey, and goes up through the bay beside. It keeps clear of the spires and of the ropeway's windows. Each of the campaign's castles has one.
+
+Its smoke is one draw (`chimneySmoke.ts`), worked out on the graphics chip from the time: it rises, spreads and goes with the wind that the flags have, darker than a bright sky and paler than a dark one. Where a machine is on the hearth, it smokes as that flue draws ([MACHINES.md](MACHINES.md)).
+
 ## Age
 
 Ed asked for a castle that is "not (entirely) ruined". So age is an accent, and only outside: about one tower in eight has lost its spire and stands open and jagged, with its stones on the ground below; one free wall-top in fourteen is broken; grass, shrubs and flowers grow on some ledges and along the foot of the walls, and ivy hangs or climbs here and there ([WEATHERING.md](WEATHERING.md)). The tower over the crown is always whole. Plants can be walked through.
@@ -244,7 +251,7 @@ A phone has no console, so the page says it itself.
 ## Known limits
 
 - On the build machine, which has four processor cores and draws without a graphics chip, the first castle of a visit takes about 3.5 s to make, and the next ones about 2 s. The blueprint is drawn meanwhile, and the page stands still only for about a second at the very end, when the graphics chip is given the new castle.
-- Fireplaces have no chimneys.
+- Fireplaces have no chimneys, but for the kitchen's.
 - The furnishings and the doors throw no shadows.
 - Lamps throw no shadows. Nor does the player's own light, so a little of it can fall on a floor beyond a wall.
 - Blades of grass throw no shadows, and the player walks through them. When it snows, none lies on the grass below the snow line.

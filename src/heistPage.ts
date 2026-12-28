@@ -53,11 +53,11 @@ function show(seed: number) {
     const flying = findBatsWayIn({ dressed, level }, graph, over, dressed.plan.seed);
     let flight = flying.next();
     while (!flight.done) flight = flying.next();
-    const { plan: walked, dropped, unkept } = planFromAnswer(dressed, graph, level, startsIn(over, flight.value, graph), flight.value ? 'bat' : undefined, isByRope(flight.value))!;
+    const { plan: walked, dropped, unkept } = planFromAnswer(dressed, graph, level, startsIn(over, flight.value, graph), flight.value ? 'bat' : undefined, isByRope(flight.value) && flight.value.passage !== undefined)!;
     const told = withWayIn(walked, flight.value);
     const names = nameRooms(dressed);
     // Linked as the game links it (links.ts), before its scenes and minigames are placed.
-    const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs), holes: roomsWithHoles(dressed) }, dressed.doors, clearOf(dressed), flight.value && !isByRope(flight.value) ? flight.value.glide.course.window : undefined);
+    const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs), holes: roomsWithHoles(dressed) }, dressed.doors, clearOf(dressed), flight.value && !isByRope(flight.value) ? flight.value.glide.course.window : undefined, { dressed, level });
     const lifted = withLift(linked, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, linked.signs) }, dressed, level);
     const plan = withDarkLink(withScenes(lifted, dressed, level, names, graph), graph, dressed.lamps);
     const marks = marksOf(dressed, plan.signs);

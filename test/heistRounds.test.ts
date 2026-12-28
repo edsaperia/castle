@@ -7,7 +7,7 @@ import type { ThingKind } from '../src/play/carry';
 /** A beat with only what the rounds read: its kind, round and thing. */
 const beat = (kind: string, round: number | undefined, thing?: ThingKind): Beat => ({ kind, round, item: thing && { kind: thing } } as unknown as Beat);
 
-// Round 1: a walk, then the silver ewer. Round 2: the reliquary, then the jewelled book. Round 3: the crown.
+// Round 1: a walk, then the silver jug. Round 2: the reliquary, then the jewelled book. Round 3: the crown.
 const PLAN = { beats: [beat('walk', 1), beat('pick up', 1, 'Silver ewer'), beat('pick up', 2, 'Reliquary'), beat('pick up', 2, 'Jewelled book'), beat('pick up', 3, 'Crown')] } as Plan;
 
 describe('the heist in rounds', () => {
@@ -50,7 +50,7 @@ describe('the heist in rounds', () => {
     expect(outAct('by the gate', 'straight ahead', true)).toBe('and here we’re away');
   });
 
-  it('counts the loot: silver ewer 10 + reliquary 35 + jewelled book 30 = 75; what has no worth, 0', () => {
+  it('counts the loot: silver jug 10 + reliquary 35 + jewelled book 30 = 75; what has no worth, 0', () => {
     expect(worth(['Silver ewer', 'Reliquary', 'Jewelled book'])).toBe(75);
     expect(worth(['Goblet'])).toBe(0);
     expect(worth([])).toBe(0);
@@ -59,7 +59,7 @@ describe('the heist in rounds', () => {
   it('lists things as they are said', () => {
     expect(listed([])).toBe('');
     expect(listed(['Reliquary'])).toBe('the reliquary');
-    expect(listed(['Silver ewer', 'Salt cellar', 'Golden king'])).toBe('the silver ewer, the golden salt cellar and the golden chess king');
+    expect(listed(['Silver ewer', 'Salt cellar', 'Golden king'])).toBe('the silver jug, the golden salt cellar and the golden chess king');
   });
 
   it('knows what the next round asks for, and what is further in altogether', () => {
@@ -75,14 +75,14 @@ describe('the heist in rounds', () => {
     ]);
   });
   it('says what is held, what is next and how much time is in hand', () => {
-    expect(offerWords(['Silver ewer'], ['Reliquary', 'Jewelled book'], 40.4)).toBe('We leave now with the silver ewer, worth 10, or we go deeper for the reliquary and the jewelled book, worth 65 more. 40 s in hand.');
-    expect(offerWords([], ['Crown'], -12.6)).toBe('We leave now with nothing, or we go deeper for the crown, worth 200 more. 13 s behind.');
+    expect(offerWords(['Silver ewer'], ['Reliquary', 'Jewelled book'], 40.4)).toBe('We leave now with the silver jug, worth 10 coins, or we go deeper for the reliquary and the jewelled book, worth 65 more coins. 40 s in hand.');
+    expect(offerWords([], ['Crown'], -12.6)).toBe('We leave now with nothing, or we go deeper for the crown, worth 200 more coins. 13 s behind.');
   });
 
   it('ends by saying what was got away with, and what was left', () => {
-    expect(endingWords(['Silver ewer'], ['Reliquary', 'Jewelled book', 'Crown'], false, 1, 3)).toBe('Out after round 1 of 3, away with the silver ewer, worth 10. Left further in: the reliquary, the jewelled book and the crown.');
+    expect(endingWords(['Silver ewer'], ['Reliquary', 'Jewelled book', 'Crown'], false, 1, 3)).toBe('Out after round 1 of 3, away with the silver jug, worth 10 coins. Left further in: the reliquary, the jewelled book and the crown.');
     expect(endingWords(['Silver ewer', 'Reliquary'], ['Jewelled book', 'Crown'], true, 2, 3)).toBe('…and that’s why we didn’t try that.');
-    expect(endingWords(['Silver ewer', 'Reliquary', 'Jewelled book', 'Crown'], [], false, 3, 3)).toBe('We have the crown. Away with the silver ewer, the reliquary, the jewelled book and the crown, worth 275.');
+    expect(endingWords(['Silver ewer', 'Reliquary', 'Jewelled book', 'Crown'], [], false, 3, 3)).toBe('We have the crown. Away with the silver jug, the reliquary, the jewelled book and the crown, worth 275 coins.');
   });
 
   it('says what each of the crew did, for home', () => {
@@ -94,9 +94,9 @@ describe('the heist in rounds', () => {
     } as unknown as Plan;
     // Done: all but the bat's reliquary, which was passed by (it is not among what was taken).
     expect(crewDeeds(plan, 5, ['Silver ewer'])).toEqual([
-      'Fox took the silver ewer, went ahead to one place, and got out by the gate.',
+      'Fox took the silver jug, and got out by the gate.',
       'Mouse never had to stir.',
-      'Bat went ahead to one place, and got out by the way they came.',
+      'Bat went on ahead, and got out by the way they came.',
     ]);
     // Only the first two beats done.
     expect(crewDeeds(plan, 2, ['Silver ewer'])[2]).toBe('Bat never had to stir.');
@@ -105,9 +105,9 @@ describe('the heist in rounds', () => {
   });
 
   it('shows the offer plain at a glance: what leaving keeps, and what going deeper is for', () => {
-    expect(offerHeld(['Silver ewer', 'Salt cellar'])).toBe('The silver ewer and the golden salt cellar, worth 25');
+    expect(offerHeld(['Silver ewer', 'Salt cellar'])).toBe('The silver jug and the golden salt cellar, worth 25 coins');
     expect(offerHeld([])).toBe('Nothing yet');
-    expect(offerNext(['Reliquary'])).toBe('The reliquary, worth 35 more');
+    expect(offerNext(['Reliquary'])).toBe('The reliquary, worth 35 more coins');
   });
 
   it('says a door both ways begin through once, and each way by itself where they part', () => {
