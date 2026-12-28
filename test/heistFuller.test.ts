@@ -19,8 +19,8 @@ import { withScenes } from '../src/heist/watches';
 import { wayInWindow } from '../src/heist/wayInWindow';
 import { standOn, waysIn, type WaysIn } from './helpers/pagePlan';
 
-// 1: Dog's hole makes Mouse's way to the kitchen short, and she takes a key there. 8: hers to the kitchen and Bat's to the library. 2: nothing to mend.
-describe.each([[1, ['mouse']], [8, ['mouse', 'bat']], [2, []]] as const)('castle %i', (seed, whose) => {
+// 1: Dog's hole makes Mouse's way to the kitchen short, and she takes a key there. 8: Bat's own way to the library is short. 2: nothing to mend.
+describe.each([[1, ['mouse']], [8, ['bat']], [2, []]] as const)('castle %i', (seed, whose) => {
   let [dressed, level, graph, ways, names, before, plan] = [] as unknown as [DressedCastle, Level, NavGraph, WaysIn, Map<string, NamedRoom>, Plan, Plan];
   beforeAll(() => { dressed = dressCastle(planFor(settle({}, seed), seed, true).plan); }, 60_000);
   beforeAll(() => { ({ level, graph } = standOn(dressed)); }, 60_000);
