@@ -17,6 +17,7 @@ import { minigameNamed } from './minigames';
 import { crossbowIn } from './fit/crossbow/onPage';
 import { askedFor, asksForCrossbow } from './names';
 import { minigameStage } from './stage';
+import { createStickAfresh } from './walkedIn';
 
 /** How a heist's plan begins one: just as it was found; and, for one that is being tried, with a way out of it. */
 export interface BeginsAs {
@@ -101,6 +102,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   /** What fingers have done on the picture since the last tick, for a minigame that is played with them. */
   let touches: Touch[] = [];
   let isTurned = false;
+  let stick = createStickAfresh();
   /** The camera as it was when the minigame ended, and how much of the way back is left. */
   let last: Seen | undefined;
   let back = 0;
@@ -198,6 +200,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   function beginAfresh() {
     shut(true);
     [isPressed, isTurned, touches] = [false, false, []];
+    stick = createStickAfresh();
     held.clear();
     if (playing?.isByTouch && document.pointerLockElement) document.exitPointerLock();
   }
@@ -301,7 +304,8 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       walk.advance(seconds * this.pace, STAND_STILL, (player): Player => guarded(() => {
         if (isJoining) own.joins?.(player);
         isJoining = false;
-        if (!isHeld) own.tick(1 / 60, { right: wish.right, up: wish.forward, press: isPressed, isHeld: held.size > 0 || isPressed, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
+        const push = { right: wish.right, up: wish.forward };
+        if (!isHeld) own.tick(1 / 60, { ...(own.isPointed ? stick(push) : push), press: isPressed, isHeld: held.size > 0 || isPressed, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
         [isPressed, isTurned, left, up, touches] = [false, false, 0, 0, []];
         const { x, y, z, yaw, standing, vy, walks } = own.body;
         return { ...player, x, y, z, yaw, pitch: 0, vx: 0, vz: 0, vy, standing, crouching: false, ...walks };
