@@ -56,6 +56,8 @@ export interface Change {
   readonly tellsTheWay?: boolean;
   /** Whoever is next begins in the sky, by a flight of their own. */
   readonly isFlown?: boolean;
+  /** Whoever is next goes on at once where this one left off: a cut to them, and no plan. */
+  readonly isStraightOn?: boolean;
   /** What the scene was for, if that is a thing: it is taken now, and seen to be. */
   readonly thing?: ThingToTake;
   /** Or if it is a friend, who comes out now. */
@@ -280,7 +282,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   /** Asked of the device each time, for it can be changed. */
   const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const stakeSeen = ({ seen, kind, turn }: NonNullable<Change['stake']>): Seen => ({ ...seen, ...(kind && page.aboutThing?.(kind, seen.at, turn)) });
-  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, hasStake: own.stake !== undefined, isAnswered: followsAnswer, isStill: isStill(), told: toldIn(own.progress), rubs: rubsFor(own.progress), isBend: own.isBend ?? false, isStopped: own.isStopped ?? false, isTake: own.isTake ?? false, hasBells: own.tower !== undefined, isFlown: own.isFlown ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
+  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, hasStake: own.stake !== undefined, isAnswered: followsAnswer, isStill: isStill(), told: toldIn(own.progress), rubs: rubsFor(own.progress), isBend: own.isBend ?? false, isStopped: own.isStopped ?? false, isTake: own.isTake ?? false, hasBells: own.tower !== undefined, isFlown: own.isFlown ?? false, isStraightOn: own.isStraightOn ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
 
   /** Nothing of an escape is left in the picture. */
   function putAway() {
@@ -580,8 +582,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       closing = next.friend ? shotOfTwo(level, { who: next.from, at: next.friend.stands, facing: next.friend.stands.yaw }, { who: next.friend.who, at: next.friend.to, facing: next.friend.to.yaw }, next.friend.side, next.friend.from) : closingShot(level, from, { who: next.from, at, facing: stand?.yaw ?? faced }, next.thing?.at);
       body.classList.add('in-change');
       if (next.isStopped) collar = byTheCollar(level, next.from, player);
-      // Straight on to the plan from the middle of a scene: the picture as it is has still to be copied.
-      if (next.isBend) [before, index] = [from, -1];
+      // Straight on to the plan from the middle of a scene, or to whoever is next: the picture as it is has still to be copied.
+      if (next.isBend || next.isStraightOn) [before, index] = [from, -1];
       else reach(timeline.pieces[0].part);
     },
     advance(seconds, walk) {
@@ -642,7 +644,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       if (part === 'plan' || part === 'down' || part === 'above') drawPlan(part, share);
       if (part === 'bells') say(change.words[1]);
       if (part === 'stake') say(change.stake!.words);
-      if (part === 'opening' && !change.tellsTheWay) say(now.share < 0.5 && !change.isOffer ? change.words[1] : '');
+      if (part === 'opening' && !change.tellsTheWay) say((now.share < 0.5 || change.isStraightOn) && !change.isOffer ? change.words[1] : '');
     },
     takeCut() {
       const asked = cut;

@@ -50,7 +50,7 @@ Give it to what `make` returns in `src/castle/features/sleepers.ts`, in `asleep`
 { room, at: [x, y, z], facing, how: 'lying' }
 ```
 
-`at` is in plan coordinates, its `z` the height of what they lie on, and `facing` the way they face, anticlockwise from the plan's x. Drawing, snoring and waking come with it, for any house that has a guard's model. The curtains and the dark are of a room in `drawn` there, and nobody else needs them.
+`isGuest: true` is one of the family and no guard: without a halberd, and nothing wakes them (Foxhall's cousin, [STRONGROOM.md](STRONGROOM.md)). `at` is in plan coordinates, its `z` the height of what they lie on, and `facing` the way they face, anticlockwise from the plan's x. Drawing, snoring and waking come with it, for any house that has a guard's model. The curtains and the dark are of a room in `drawn` there, and nobody else needs them.
 
 ## Checks
 - `test/asleep.test.ts`: how each stirs, wakes and drops off, and that each house has the movements; three castles by day, and the same castles otherwise.

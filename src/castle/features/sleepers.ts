@@ -8,10 +8,13 @@ import { houseOf, type HouseName } from '../../houses';
 import { BEAR_SAYS, CURTAIN, GOOSE_SAYS, SLEEPER } from '../../heist/lightSleeper';
 import { underMachines } from '../../machines/cover';
 import { hangingBar } from '../../props/hangingBar';
+import { prizeVaultOf } from '../../floorplan/strongroom';
+import { byHook, COUSINS_TABLE, crownHookIn, type CrownHook } from '../crownHook';
 import { leavesOf } from '../doors';
 import { feature } from '../feature';
 import { frameOf } from '../halfWall';
 import { FLOOR, HALF_WALL } from '../measures';
+import { OUT } from '../../minigames/paw/measures';
 import { metres, METRES_PER_UNIT } from '../../scale';
 import { createSittingGoose } from '../sittingGoose';
 import { airSeenFrom, lineOfSun, sunBetween } from '../sleepersInTheSun';
@@ -25,6 +28,9 @@ declare module '../feature' {
 
 /** How lit they are, by what comes in between the curtains. */
 const DIM = 0.3;
+/** By the candle on a table, as the gaoler is. */
+const BY_CANDLE = 0.75;
+const SUPPER_CANDLE = { strength: 0.8, reach: 3 } as const;
 
 /** The day between two curtains that swing, one across and one high: as bright as it is in the middle, and fading over the cloths and to its ends. */
 function dayBetween(colour: number): THREE.BufferGeometry {
@@ -39,10 +45,27 @@ function dayBetween(colour: number): THREE.BufferGeometry {
   return plane;
 }
 
+/** The cousin at his supper table, with his face to the wall and his back to the crown. */
+function cousinAt(hook: CrownHook): Sleepers {
+  const { room, at: [x, y], out: [ox, oy], base } = hook;
+  const { wide, deep, high } = COUSINS_TABLE;
+  const [sx, sy] = byHook(hook, OUT.guard);
+  return {
+    models: [{ kind: 'Gaoler table', width: wide, length: high, version: 0, furniture: { design: 'With supper', timber: 'oak', depth: deep } }],
+    // He is in the way too, and his chair.
+    pieces: [{ model: 0, room, at: [x, y, base], facing: Math.atan2(oy, ox), block: { width: wide, from: 0, to: OUT.hook, height: high } }],
+    // His face is to the wall: a guard's model looks the other way from its `facing`.
+    asleep: [{ room, at: [sx, sy, base], facing: Math.atan2(oy, ox), how: 'seated', isGuest: true }],
+  };
+}
+
 export const sleepers = feature({
   name: 'sleepers',
 
   make({ storeys, plan, windows, chance, made: { furnishings, lamps, doors } }) {
+    // One of the family in their own vault, with the crown behind him (crownHook.ts).
+    const hook = crownHookIn(storeys);
+    if (hook && prizeVaultOf(plan)) return cousinAt(hook);
     // The one who didn't go out on the lake with the rest.
     if (plan.recipe.household === 'on the lake') return stayedBehind({ storeys, furnishings, lamps, leavesIn: leavesOf(doors) });
     const how = plan.recipe.household === 'asleep until spring' ? 'inBed' : plan.recipe.household === 'asleep by day' ? SLEEPS[plan.recipe.house as HouseName] : undefined;
@@ -64,6 +87,8 @@ export const sleepers = feature({
     };
   },
   props: (own) => own,
+  // The candle on a guest's supper table, which is all the light by the crown.
+  lights: ({ asleep }) => asleep.flatMap(({ room, at: [x, y, z], isGuest }) => (isGuest ? [{ room, light: [x, y, z + metres(1.15)] as const, ...SUPPER_CANDLE }] : [])),
 
   view: () => ({ castle: { dressed }, sky }) => {
     const house = houseOf(dressed.plan.seed);
@@ -73,9 +98,9 @@ export const sleepers = feature({
     const object = new THREE.Group();
     object.name = 'Asleep';
     const [blaze, dayMaterial] = [dayBetween(sky.direct.source === 'sun' ? 0xffedc4 : 0x5f7394), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })];
-    const all = asleep.map(({ room, at: [x, y, z], facing, how }) => {
+    const all = asleep.map(({ room, at: [x, y, z], facing, how, isGuest = false }) => {
       const at = { x, y: z, z: -y, yaw: facing + Math.PI / 2 };
-      const own = createGaoler({ at, soundness: SLEEPER.soundness, how: HOW_ASLEEP[how] });
+      const own = createGaoler({ at, soundness: isGuest ? 1 : SLEEPER.soundness, how: HOW_ASLEEP[how], isUnarmed: isGuest });
       let bar: THREE.Mesh | undefined;
       if (how === 'hanging') {
         bar = hangingBar(FLOOR * METRES_PER_UNIT);
@@ -164,7 +189,7 @@ export const sleepers = feature({
             }
             day = Math.max(day, swings > 0 ? share : 0);
           }
-          one.guard?.show(one.own.body, seconds, DIM + 0.6 * day, seen.has(one.room));
+          one.guard?.show(one.own.body, seconds, one.how === 'seated' ? BY_CANDLE : DIM + 0.6 * day, seen.has(one.room));
         });
       },
       dispose() {
