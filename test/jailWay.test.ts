@@ -53,7 +53,7 @@ describe('a table on the middle of the only room on the way', () => {
   });
 });
 
-describe.each([['bearbridge', 4], ['bearbridge', 16], ['owlscar', 14]] as const)('%s, seed %i, whose jail was cut off', (id, seed) => {
+describe.each([['bearbridge', 13], ['bearbridge', 16], ['owlscar', 13]] as const)('%s, seed %i, whose jail was cut off', (id, seed) => {
   const recipe = settle(CASTLES.find((one) => one.id === id)!.recipe, seed);
   let [planned, stone, land, level, graph] = [] as unknown as [Planned, Stone, Outdoors, Level, NavGraph];
   beforeAll(() => { planned = planFor(recipe, seed, true); });

@@ -104,6 +104,9 @@ describe.each([1, 2, 6])('the clockwork in the heist of castle %i', (seed) => {
     for (let i = 0; i < 60 * (LIFTS.over + 0.2); i++) playing.tick(1 / 60, NOTHING_ASKED);
     expect(playing.result?.grade).toBe('well');
     expect(playing.leaves).toMatchObject({ room: place.room, fact: 'grille up' });
+    // Mouse is left turned to it (#366: strangers were turned away from what they had just opened).
+    const [dx, dz] = [gate.at.x - playing.ends.x, gate.at.z - playing.ends.z];
+    expect((-Math.sin(playing.ends.yaw) * dx - Math.cos(playing.ends.yaw) * dz) / Math.hypot(dx, dz)).toBeCloseTo(1, 9);
     // The last that is seen of it is the way it has opened.
     expect(playing.camera(0)).toMatchObject({ x: gate.seen.x, z: gate.seen.z });
   });

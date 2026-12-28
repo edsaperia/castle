@@ -23,6 +23,8 @@ import type { LaidTray } from '../minigames/tray/onPage';
 import { evading } from '../minigames/evade/onPage';
 import { takeDown } from '../castle/ownLeaves';
 import { lineAtClock, lineAtLift, standForHeist, withLift } from './liftLink';
+import { roomsWithHoles } from '../castle/mouseholes';
+import { resetFloorLevers } from '../castle/floorLevers';
 import { DOOR_LINES, KEY_LINES, LINK_KEY, LINK_WINDOW, WINDOW_LINES, withDarkLink, withLinks } from './links';
 import { createLevers } from '../machines/levers';
 import { throwingLever } from './leverScene';
@@ -457,6 +459,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     levers.reset();
     ridden.clear();
     castle?.greatDoors.again();
+    resetFloorLevers();
     // Those of the castle's own are drawn as they move, and not twice.
     takeDown('heist', castle?.dressed, doors.flatMap(({ door: { leaves = [] } }) => leaves.map(({ piece }) => piece)));
     showInPlay();
@@ -822,7 +825,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const own = { beat: clock.beat, isOver: false };
     game = own;
     const { level } = castle;
-    const isBegun = minigames.begin(() => throughMouseDoor(one, level, player), 1, plan!.seed, ({ seconds }) => {
+    const isBegun = minigames.begin(() => throughMouseDoor(one, level, player, plan!.beats[one.door.for].who as CrewName), 1, plan!.seed, ({ seconds }) => {
       own.isOver = true;
       clock = { ...clock, elapsed: clock.elapsed + seconds };
       guiding = undefined;
@@ -1822,7 +1825,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           names = nameRooms(castle.dressed);
           marks = marksOf(castle.dressed, made?.signs);
           // The plan's parts linked: a door one of the crew opens for another (links.ts).
-          if (made) made = withLinks(made, { graph, storeys: castle.dressed.storeys, names, marks }, castle.dressed.doors, clearOf(castle.dressed), flight && !isByRope(flight) ? flight.glide.course.window : undefined);
+          if (made) made = withLinks(made, { graph, storeys: castle.dressed.storeys, names, marks, holes: roomsWithHoles(castle.dressed) }, castle.dressed.doors, clearOf(castle.dressed), flight && !isByRope(flight) ? flight.glide.course.window : undefined);
           // And a lift that Mouse sets going for another (liftLink.ts).
           if (made) made = withLift(made, { graph, storeys: castle.dressed.storeys, names, marks }, castle.dressed, castle.level);
           placing = made && placeScenes(made, castle.dressed, castle.level, names, graph, { seen: tried.seen(), wants: tried.wants });
