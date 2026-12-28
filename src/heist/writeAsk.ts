@@ -297,10 +297,12 @@ function askIn(order: readonly CrewName[] | null, seed: number, passedOver: numb
         break;
       }
       // Whoever came in high up stays there: for them deeper is only nearer the crown.
-      const height = LEVELS.indexOf(WAY_IN[who].height) > LEVELS.indexOf(own) ? WAY_IN[who].height : own;
+      // But whoever goes to the bedside in a castle asleep by day goes on from the jail, and has the round's own floors.
+      const isBedside = isAsleep && i === rounds.length - 1 && k === 0 && (ONLY_ON['best bedchamber']?.includes(own) ?? true);
+      const height = !isBedside && LEVELS.indexOf(WAY_IN[who].height) > LEVELS.indexOf(own) ? WAY_IN[who].height : own;
       const fits = (purpose: StopPurpose) => ONLY_ON[purpose]?.includes(height) ?? true;
       // A great kitchen's hall is right over it: first what the one has, and in the next round the kitchen, and through the hall again to somebody who waits there for his dinner (dinner.ts).
-      const told = isShort && feature === 'great kitchen' && k === 0 ? KITCHEN_STORY[i] : isAsleep && i === rounds.length - 1 && k === 0 && fits('best bedchamber') ? 'best bedchamber' : undefined;
+      const told = isShort && feature === 'great kitchen' && k === 0 ? KITCHEN_STORY[i] : isBedside ? 'best bedchamber' : undefined;
       const purpose = told ?? [...left].find((one) => rooms.includes(one) && fits(one)) ?? [...left].find(fits) ?? 'way';
       left.delete(purpose);
       const thing = THINGS[purpose] && (rng() < PICKED || told) ? THINGS[purpose] : undefined;

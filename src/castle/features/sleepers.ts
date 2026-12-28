@@ -5,13 +5,14 @@ import { setAsleep } from '../../guards/live';
 import { GUARD_MODELS } from '../../guards/storybook/houses';
 import { createHouseGuard, type HouseGuard } from '../../guards/storybook/view';
 import { houseOf } from '../../houses';
-import { SLEEPER } from '../../heist/lightSleeper';
+import { CURTAIN, SLEEPER } from '../../heist/lightSleeper';
 import { underMachines } from '../../machines/cover';
 import { hangingBar } from '../../props/hangingBar';
 import { leavesOf } from '../doors';
 import { feature } from '../feature';
-import { FLOOR } from '../measures';
-import { METRES_PER_UNIT } from '../../scale';
+import { frameOf } from '../halfWall';
+import { FLOOR, HALF_WALL } from '../measures';
+import { metres, METRES_PER_UNIT } from '../../scale';
 import { curtainsOver, sleepersIn, type Sleepers } from '../sleepers';
 
 declare module '../feature' {
@@ -28,7 +29,8 @@ export const sleepers = feature({
     // The bats, so far: the others have no pose for a bed's curtains yet.
     if (plan.recipe.asleep !== 'by day' || plan.recipe.house !== 'dangle') return { models: [], pieces: [], asleep: [] };
     const visited = new Set(plan.critical?.stops.flatMap((one) => (one.given ? [one.room] : [])) ?? []);
-    const asleep = sleepersIn({ storeys, windows, furnishings, lamps, leavesIn: leavesOf(doors), chance, visited });
+    const bedside = plan.critical?.stops.flatMap((one) => (one.given && 'purpose' in one.asked && one.asked.purpose === 'best bedchamber' ? [one.room] : []))[0];
+    const asleep = sleepersIn({ storeys, windows, furnishings, lamps, leavesIn: leavesOf(doors), chance, visited, bedside });
     const rooms = new Set(asleep.map(({ room }) => room));
     const drawn = windows.filter(({ room }) => rooms.has(room));
     for (const window of drawn) window.isCurtained = true;
@@ -36,13 +38,14 @@ export const sleepers = feature({
   },
   props: (own) => own,
 
-  view: () => ({ castle: { dressed } }) => {
+  view: () => ({ castle: { dressed }, sky }) => {
     const house = houseOf(dressed.plan.seed);
     const source = house && GUARD_MODELS[house];
     const { asleep } = dressed.sleepers;
     if (!source || !asleep.length) return {};
     const object = new THREE.Group();
     object.name = 'Asleep';
+    const [blaze, dayMaterial] = [new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: sky.direct.source === 'sun' ? 0xfff3d6 : 0x9fb4d8, fog: false, side: THREE.DoubleSide })];
     const all = asleep.map(({ room, at: [x, y, z], facing, how }) => {
       const at = { x, y: z, z: -y, yaw: facing + Math.PI / 2 };
       const own = createGaoler({ at, soundness: SLEEPER.soundness, how: HOW_ASLEEP[how] });
@@ -54,7 +57,21 @@ export const sleepers = feature({
         (bar.material as THREE.MeshLambertMaterial).color.setScalar(DIM);
         object.add(bar);
       }
-      return { room, at, bar, own, guard: undefined as HouseGuard | undefined };
+      // Each of the room's curtains, and the day behind it, which is seen as it swings.
+      const curtains = dressed.windows.filter((window) => window.isCurtained && window.room === room).map(({ cell, side: i, width, foot, top }) => {
+        const side = dressed.storeys.cells.get(cell)!.sides[i];
+        const { at: on, length } = frameOf(side.from, side.to, 0);
+        const spot = (along: number, out: number) => { const [px, py] = on(length / 2 + along, HALF_WALL + out, 0); return { x: px, z: -py }; };
+        const [from, to, middle, inside] = [spot(-width / 2, 0), spot(width / 2, 0), spot(0, metres(0.14)), spot(0, 1)];
+        const glare = new THREE.Mesh(blaze, dayMaterial);
+        glare.position.set(middle.x, (foot + top) / 2, middle.z);
+        glare.rotation.y = Math.atan2(inside.x - middle.x, inside.z - middle.z);
+        glare.scale.set(0, top - foot, 1);
+        glare.visible = false;
+        object.add(glare);
+        return { from, to, floor: z, swings: 0, glare, width };
+      });
+      return { room, at, bar, own, curtains, guard: undefined as HouseGuard | undefined };
     });
     setAsleep(dressed, all);
     // A crash near by disturbs them, as it does the gaoler.
@@ -76,13 +93,23 @@ export const sleepers = feature({
           // Not before the castle is shown, for whatever is in it by then is kept where it is.
           if (!one.guard && source.model) object.add((one.guard = createHouseGuard(source.model, i)).object);
           one.own.tick(seconds);
-          one.guard?.show(one.own.body, seconds, DIM, seen.has(one.room));
+          let day = 0;
+          for (const { glare, swings, width } of one.curtains) {
+            // Open in a moment, and slowly to again, with a swing in it.
+            const share = Math.min(1, (CURTAIN.swings - swings) * 6 + 0.3) * Math.min(1, swings / 0.9) * (0.8 + 0.2 * Math.cos(swings * 9));
+            glare.visible = swings > 0 && seen.has(one.room);
+            glare.scale.x = Math.max(1e-3, share * width * 0.6);
+            if (glare.visible) { glare.updateMatrix(); glare.updateMatrixWorld(true); }
+            day = Math.max(day, swings > 0 ? share : 0);
+          }
+          one.guard?.show(one.own.body, seconds, DIM + 0.6 * day, seen.has(one.room));
         });
       },
       dispose() {
         globalThis.window?.removeEventListener('heist-noise', hears);
         setAsleep(dressed, undefined);
         for (const { guard } of all) guard?.dispose();
+        for (const one of [blaze, dayMaterial]) one.dispose();
       },
     };
   },

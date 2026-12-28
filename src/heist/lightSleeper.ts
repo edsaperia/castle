@@ -3,6 +3,7 @@
 // wakes and looks about, and if he sees anybody he has them up, which costs time. Then he takes it for a dream. How a
 // gaoler sleeps and wakes is src/guards/gaoler.ts. Plain data.
 import type { Gaoler } from '../guards/gaoler';
+import type { DrawnCurtain } from '../guards/live';
 import type { Player } from '../player/movement';
 import { WALK_SPEED } from '../player/measures';
 import { metres } from '../scale';
@@ -19,6 +20,38 @@ export const SLEEPER = {
   /** What being had up costs, in seconds. */
   costs: 12,
 } as const;
+
+/** A curtain that is brushed past swings, and the day comes in: that wakes who sleeps by day as a noise does (docs/ASLEEP.md). */
+export const CURTAIN = {
+  /** Brushed by whoever goes by it this near, faster than this, creeping or not. */
+  near: metres(0.75),
+  speed: 0.15,
+  /** It swings for so long after, in seconds, and for each of those wakes them by so much. */
+  swings: 1.6,
+  light: 0.7,
+} as const;
+
+/** Whether a player brushes past a curtain. */
+export function brushes({ from, to, floor }: Pick<DrawnCurtain, 'from' | 'to' | 'floor'>, { x, y, z, vx, vz }: Pick<Player, 'x' | 'y' | 'z' | 'vx' | 'vz'>): boolean {
+  if (Math.hypot(vx, vz) < CURTAIN.speed || Math.abs(y - floor) > metres(1.5)) return false;
+  const [dx, dz] = [to.x - from.x, to.z - from.z];
+  const t = Math.max(0, Math.min(1, ((x - from.x) * dx + (z - from.z) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(from.x + dx * t - x, from.z + dz * t - z) < CURTAIN.near;
+}
+
+/** A moment of a room's curtains: those brushed past begin to swing, and how much the day that they let in wakes who sleeps there. */
+export function stirCurtains(curtains: readonly DrawnCurtain[], player: Pick<Player, 'x' | 'y' | 'z' | 'vx' | 'vz'>, seconds: number): { light: number; isBrushed: boolean } {
+  let [light, isBrushed] = [0, false];
+  for (const one of curtains) {
+    one.swings = Math.max(0, one.swings - seconds);
+    if (brushes(one, player)) {
+      isBrushed ||= one.swings === 0;
+      one.swings = CURTAIN.swings;
+    }
+    if (one.swings > 0) light = CURTAIN.light * seconds;
+  }
+  return { light, isBrushed };
+}
 
 export type SleeperTells = 'stirs' | 'wakes' | 'sees';
 
@@ -67,6 +100,7 @@ export function createLightSleeper(): LightSleeper {
 /** What is said of him: once as they come to him, and as he stirs, wakes and sees. */
 export const SLEEPER_SAYS = {
   near: 'This one sleeps lightly. So nobody runs.',
+  curtain: 'Mind the curtains. It is the day that wakes this one.',
   stirs: 'He stirs. We go softly.',
   wakes: 'He’s awake! That wasn’t in the plan.',
   sees: 'He has seen us. A dream, he decides. It took a while.',
