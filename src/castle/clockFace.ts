@@ -2,7 +2,7 @@
 // roofs, on the side that whoever comes to the gate sees best. It is chosen before the windows, for there is none behind it.
 import { direction } from '../architecture/plan';
 import type { Point } from '../grid/grid';
-import type { CastleRecipe } from '../recipe/recipe';
+import { hasClock } from '../recipe/recipe';
 import type { ClimbWindow } from './climbWindow';
 import { FLOOR, HALF_WALL } from './measures';
 import { isBuilt, type Storeys } from './storeys';
@@ -23,8 +23,6 @@ export interface ClockFace {
 /** The least width of wall for it, and what is left of that at each end. */
 const LEAST_SIDE = 1.6;
 const ENDS = 0.07;
-
-export const hasClock = ({ machine }: Pick<CastleRecipe, 'machine'>): boolean => machine === 'clock' || machine === 'all';
 
 export function chooseClockFace(storeys: Storeys, climbed?: ClimbWindow): ClockFace | undefined {
   const { plan, cells } = storeys;
