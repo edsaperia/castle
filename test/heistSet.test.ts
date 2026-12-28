@@ -15,7 +15,7 @@ import { withLinks } from '../src/heist/links';
 import { floorName, clearOf, marksOf, nameRooms, standingPlaces } from '../src/heist/places';
 import type { Plan, Start } from '../src/heist/plan';
 import { furtherIn, listed, nextRoundThings } from '../src/heist/rounds';
-import { SET, setTakenWords, setWords, withSet } from '../src/heist/sets';
+import { isEmptyScene, SET, setTakenWords, setWords, withSet } from '../src/heist/sets';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { flatGround } from './helpers/castleChecks';
@@ -56,10 +56,17 @@ describe.each([['goosemere', 9], ['foxhall', 9], ['bearbridge', 5]] as const)('t
     expect(new Set(set!.pieces.map(({ room }) => room)).size).toBe(set!.pieces.length);
   });
 
-  it('has each piece on somebody’s way in that round, over one floor or two beside it, and nowhere else is changed', () => {
+  it('has a piece in the room of each scene with nothing in it on its floors, first, and the rest on the last round’s ways, over one floor or two beside it, and nowhere else is changed', () => {
     const { set, beats } = made.plan;
+    const empty = new Set(beats.filter(isEmptyScene).map(({ where }) => where.room));
     const passed = new Set(beats.filter(({ round }) => round === set!.round).flatMap(({ route }) => route.path.map((id) => made.graph.room[id])));
-    for (const { room } of set!.pieces) expect(passed.has(room), room).toBe(true);
+    for (const { room } of set!.pieces) expect(empty.has(room) || passed.has(room), room).toBe(true);
+    // Every empty scene on its floors with somewhere for a piece has one, while there are pieces to spare.
+    const rooms = set!.pieces.map(({ room }) => room);
+    const on = new Set(set!.pieces.map(({ floor }) => floor));
+    const places = standingPlaces(made.dressed);
+    const unfilled = [...empty].filter((room) => on.has(made.dressed.storeys.plan.rooms.find(({ id }) => id === room)!.floor) && places.get(room)?.length && !rooms.includes(room));
+    if (rooms.length < SET.most) expect(unfilled).toEqual([]);
     const floors = [...new Set(set!.pieces.map(({ floor }) => floor))];
     expect(floors.length).toBeLessThanOrEqual(2);
     if (floors.length === 2) expect(Math.abs(floors[0] - floors[1])).toBe(1);
@@ -79,6 +86,7 @@ describe.each([['goosemere', 9], ['foxhall', 9], ['bearbridge', 5]] as const)('t
   it('is counted among what is still to be had before its round, and in that round', () => {
     const { set, beats } = made.plan;
     const before = beats.findIndex(({ round }) => round === set!.round) - 1;
+    expect(before).toBeGreaterThanOrEqual(0);
     const pieces = set!.pieces.map(() => 'Gold candlestick');
     expect(furtherIn(made.plan, before).filter((kind) => kind === 'Gold candlestick')).toEqual(pieces);
     expect(nextRoundThings(made.plan, before).filter((kind) => kind === 'Gold candlestick')).toEqual(pieces);

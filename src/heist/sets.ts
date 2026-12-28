@@ -21,7 +21,14 @@ export function withSet(plan: Plan, dressed: DressedCastle, graph: NavGraph): Pl
   return set ? { ...plan, set } : plan;
 }
 
-/** The set, if any: in the rooms the last round's ways go through, a piece in each, on the floor (and the one beside it) that has most such rooms. */
+/** A scene with nothing in it: a walk, with no thing, no friend, no link and no way in of its own. A set's pieces go there first (the coordinator, on #411). */
+export const isEmptyScene = (beat: Plan['beats'][number]): boolean => beat.kind === 'walk' && !beat.item && !beat.friend && !beat.links?.length && !beat.comesIn && !beat.dinner && beat.hand === undefined;
+
+/**
+ * The set, if any: a piece in the room of each scene that has nothing in it, first, and then in the rooms the last round's
+ * ways go through, a piece in each; all on the floor (and the one beside it) that has most such rooms, empty scenes' rooms
+ * counting most.
+ */
 export function setFor(plan: Plan, dressed: DressedCastle, graph: NavGraph): PlanSet | undefined {
   const { recipe, rooms } = dressed.storeys.plan;
   const rounds = plan.beats.flatMap(({ round }) => (round ? [round] : []));
@@ -44,20 +51,22 @@ export function setFor(plan: Plan, dressed: DressedCastle, graph: NavGraph): Pla
     const free = (places.get(room) ?? []).filter(({ at }) => taken.every((one) => Math.hypot(one.x - at.x, one.z - at.z) > SET.apart));
     return free.length ? free[Math.floor(rng() * free.length)] : undefined;
   };
-  const candidates = order.flatMap((room) => {
+  // The rooms of the empty scenes, of any round, before all the others.
+  const empty = [...new Set(plan.beats.filter(isEmptyScene).map(({ where }) => where.room))];
+  const candidates = [...empty, ...order.filter((room) => !empty.includes(room))].flatMap((room) => {
     const own = floorOf.get(room);
     if (!own || own.kind === 'topRoom') return [];
     const spot = spotIn(room);
-    return spot ? [{ room, floor: own.floor, ...spot }] : [];
+    return spot ? [{ room, floor: own.floor, isEmpty: empty.includes(room), ...spot }] : [];
   });
-  const count = (floor: number) => candidates.filter((one) => one.floor === floor).length;
+  const count = (floor: number) => candidates.filter((one) => one.floor === floor).reduce((sum, { isEmpty }) => sum + (isEmpty ? 10 : 1), 0);
   const floors = [...new Set(candidates.map(({ floor }) => floor))].sort((a, b) => count(b) - count(a) || a - b);
   if (!floors.length) return undefined;
   const [first] = floors;
   // The floor beside it with most, if the one has too few.
   const beside = [first - 1, first + 1].filter((floor) => count(floor) > 0).sort((a, b) => count(b) - count(a))[0];
-  const on = count(first) >= SET.least || beside === undefined ? [first] : [first, beside];
-  const pieces = candidates.filter(({ floor }) => on.includes(floor)).slice(0, SET.most);
+  const on = candidates.filter(({ floor }) => floor === first).length >= SET.least || beside === undefined ? [first] : [first, beside];
+  const pieces = candidates.filter(({ floor }) => on.includes(floor)).slice(0, SET.most).map(({ isEmpty: _, ...piece }) => piece);
   if (pieces.length < SET.least) return undefined;
   return { kind: SET_KINDS[0], round, pieces };
 }
