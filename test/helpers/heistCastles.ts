@@ -13,7 +13,7 @@ import type { Plan } from '../../src/heist/plan';
 import type { Level } from '../../src/player/level';
 import { createMeshLevel } from '../../src/player/meshLevel';
 import { piecesOf, withLeaves, withPieces } from '../../src/castle/pieceLevel';
-import { firstCastleInHooks, type Asked, type Sought } from './firstCastle';
+import { firstCastleInStepHooks, type Asked, type Sought } from './firstCastle';
 
 export interface HeistCastle { dressed: DressedCastle; level: Level; graph: NavGraph; names: Map<string, NamedRoom>; plan: Plan }
 
@@ -28,18 +28,33 @@ export function toldIn({ plan: made, dressed: own }: Planned, isIn: (plan: Plan)
   return isIn(plan) ? { made, dressed, graph, plan } : undefined;
 }
 
-/** A heist's castle on flat ground, with what the movement knows of its pieces, as the page has it: what one hops onto, and the doors that stand open. */
-function heistOf({ plan: made, dressed: own }: Planned): HeistCastle {
+/** A castle planned for its heist, built a step at a time, yielding between its steps: dressed, made solid, its ways found, and its heist told. */
+function* heistSteps({ plan: made, dressed: own }: Planned): Generator<unknown, HeistCastle> {
+  yield;
   const dressed = own ?? dressCastle(made);
+  yield;
   const level = withPieces(withLeaves(createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed, false)]), dressed), piecesOf(dressed));
+  yield;
   const graph = buildNavGraph(dressed.storeys);
   while (!clearJoins(graph, level)(1000));
+  yield;
   return { dressed, level, graph, names: nameRooms(dressed), plan: planFromAnswer(dressed, graph, level)!.plan };
 }
+/** How many steps `heistSteps` takes, and the look after it. */
+const HEIST_STEPS = 5;
 
-/** The first castle whose heist has something. `mayHave` looks at the floor plan alone, which is much quicker, and spares building those that can't. */
+/**
+ * The first castle whose heist has something, a step in each hook: on GitHub's slow machines a castle planned, dressed and
+ * told its heist in one hook took over a third of its time. `mayHave` looks at the floor plan alone, which is much quicker,
+ * and spares building those that can't.
+ */
 export const firstHeistInHooks = <T>({ has, mayHave = () => true, ...sought }: Omit<Sought<T>, 'has'> & Asked & { has: (castle: HeistCastle, seed: number) => T | undefined; mayHave?: (plan: FloorPlan) => boolean }, done: (found: T, seed: number, all: readonly T[]) => void) =>
-  firstCastleInHooks({ ...sought, has: (planned, seed) => (mayHave(planned.plan) ? has(heistOf(planned), seed) : undefined) }, done);
+  firstCastleInStepHooks({ ...sought, steps: HEIST_STEPS, has: function* (planned, seed) {
+    if (!mayHave(planned.plan)) return undefined;
+    const castle = yield* heistSteps(planned);
+    yield;
+    return has(castle, seed);
+  } }, done);
 
 /** The first few of the page's own castles, built round their heists, for what is asked of each: `these()[0]` is the first, once the hooks have run. */
 export function heistsInHooks(count: number): () => readonly HeistCastle[] {

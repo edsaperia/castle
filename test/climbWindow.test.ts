@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
 import { isBeforeClimb, type ClimbWindow } from '../src/castle/climbWindow';
-import { castleSolids, planFor, type Planned } from '../src/castle/createCastle';
+import { castleSolids, type Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { piersUnder } from '../src/castle/piersUnder';
 import { standingUp } from '../src/castle/buttresses';
@@ -22,8 +22,8 @@ import { createFollowCamera } from '../src/player/followCamera';
 import { EYE_HEIGHT } from '../src/player/measures';
 import { metres } from '../src/scale';
 import { play, playerNamed } from './helpers/climbers';
-import { planInHooks } from './helpers/castleInHooks';
-import { firstCastleInHooks, firstInHooks } from './helpers/firstCastle';
+import { dressedInHooks, planInHooks } from './helpers/castleInHooks';
+import { firstCastleInHooks } from './helpers/firstCastle';
 
 const ground = () => new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
 /** A castle that has such a window, with the climb to it. */
@@ -199,7 +199,8 @@ describe('the open windows of three castles that have bridges high up', () => {
 
 describe('a castle with no heist', () => {
   let dressed: DressedCastle;
-  firstInHooks({ what: 'no heist', has: (seed) => dressCastle(planFor(settle({}, seed), seed).plan) }, (found) => { dressed = found; });
+  // Any castle planned for no heist: the page's own.
+  dressedInHooks(settle({}, 1), 1, false, (own) => { dressed = own; });
   it('has no open window', () => {
     const { climbTo, windows } = dressed;
     expect(climbTo).toBeUndefined();
