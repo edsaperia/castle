@@ -110,12 +110,13 @@ Ed, 2026-12-27: "The plan feels a bit disjoint and unclear how each of their par
 - **It is the castle's own,** where a leaf or a pair of them stands at that doorway (`src/castle/ownLeaves.ts`): not drawn where it stands for as long as the heist is on (`takeDown`), it hangs shut on its own hinge, and opens to where it stood and is solid. Of a pair, the right one has the mouse door. Doorways with none, or with theirs in the barred room, come first. One in the other room besides stays open there.
 - **Never for the first beat of a round,** which goes on from where the last one ended.
 - **Only a door nobody has gone through before** is used, so nobody is stopped by it before it is opened.
+- **Lifted by hand:** come up to it on its barred side, whoever it is takes hold of the bar, and it comes up for as long as the button is held (*Lift*, "Hold to lift the bar."), as for Mouse at hers; let go, it sinks. Then it swings open (`liftingBar` in `mouseDoor.ts`). It never opens by itself (#366: it then unbarred itself, and with what?). `node test/browser/heistBar.ts` plays one.
 - **Getting out early,** blown or at an offer, the crew unbar any door still shut, so nobody is kept in.
 - **As data:** on the opener's beat, `links: [{ words, for, kind: 'door', beat, at }]` (`PlanLink`, for the plan on the table), and `leaves` a fact that the needing beat `needs`, with 30 s slower without it. On the plan, `doors` gives where each door is and which beats open and need it. `HeistPlay.doors` gives each door and how far open it is.
 - **Words:**
   - On the plan, and said after the opener's scene, as one of the crew says it (Fox is "I"): "I unbar a door, so that Dog can come through." or "Mouse unbars a door, so that I can come through."
   - The goal of an `unbar` scene says the same in the change's form.
-  - Near the door, on the screen: "Unbar the door.", or for Mouse "In at the tiny door in the big one."
+  - In the door's room, until it is open, which door it is, by the room it opens into, shown and said: "We unbar the door to the great hall." (`doorLine`; "We unbar the door." where that room has no name). For Mouse on the other side, "In at the tiny door in the big one." (#366: "Unbar the door": which?)
   - `everyLinkLine()` gives every line `links.ts` can say, for the narrator (#171).
 
 In the four castles of the tests, there is a door to link in all four, with Mouse to send and without her.
@@ -165,6 +166,7 @@ With the recipe's `shortWalks` (`&shortwalks=1`; Mousehold has it), a heist is t
   - Whoever these beats leave somewhere new walks on from there, as after an unbar beat.
 - **In play:** the key is taken within 1 grid unit of its nail, and handed on within 1 of the other's figure, in the scene it comes to them. Each beat it comes to somebody in is done only once it has (`Beat.hand`). The door opens for the last of them, from either side, within 0.6 of it, in their own scene: the lock turned, then the door swings open.
 - **As data:** on the plan, `keys` with each key's nail, room, hands and door (in `doors`, with `lock: 'key'`); the beat that brings it to the last `leaves` a fact that the beat needing the door `needs`, 30 s slower without it, for forcing the lock. `HeistPlay.keys` gives how many hands each key has reached.
+- **A scene that takes the key on its way**, one that goes into the key's room anyway, has the key for its goal too: "Next, Dog takes a key, so that I can open a door.", and not only "Dog plods to a guard room" (#366: it came to nothing). One that takes a thing there has the thing.
 - **Words:** "Mouse takes a key, so that Dog can open a door." on the beat that takes it, and "Bat brings Dog the key." on Bat's ("I bring Dog the key.", "Bat brings me the key."). The goals of the new beats say the same in the change's form. In the key's room, "We take the key."; within 4 of whoever it goes to, with it, "So the key goes to Dog." ("So the key comes to me." to Fox); within 4 of the door, with it, "We unlock the door." Each is shown and said in place of the way's line, told as the door's "We unbar the door." is: Fox tells the plan, and orders nobody (#94, #335).
 - **The door** is the castle's own leaf in that doorway (`ownLeaves.ts`, #347), as a barred one is, with an iron lock plate and keyhole on each face and no bar; the key hangs on a nail on a small board, in brass, until it is taken.
 - **One list of what is shut:** the plan's `doors` are every door kept shut in a heist, whoever opens it and however: a bar (`unbar`), Mouse's own door (`isMouses`), Fox's ledge round it (`past`), a key (`lock: 'key'`), or Dog's ram (`lock: 'ram'`), which stands there by itself; `by` is the beat that opens it. Each link leaves out a doorway already in it, so none is shut twice; the key's walks keep strictly off every one of them.
@@ -246,6 +248,7 @@ Ed, 2026-12-27: "if a bit of a plan is flubbed, then luckily fox made a backup p
 - **A slip** (`slips.ts`) is a scene with its guard or its puzzle never met or not managed, one in which a guard had them by the scarf, one with three noises or more, or somebody led off. It costs what it did before.
   - **After the scene**, on the plan between two scenes: where the way that was walked went 6 m or more from the plan's, the plan's line is rubbed out from its end, by whoever drew it, in 1.4 s, and the way that was walked, which has been there in faint pencil, is inked instead.
   - **In the middle of a scene**, when somebody is led off: the picture goes to the plan for 4 s, nearer than usual. The line of the one who is caught is rubbed out, Fox's paw draws the way of the one who comes for them, and the bonk begins.
+  - **What went wrong, first** (#366: *Luckily, Fox has a backup plan* when the player did not know what had gone wrong): "The shot went wrong.", "We never did the steady paw." (a minigame walked past), "A guard saw us.", "Somebody heard us.", or "They have Dog." for one caught; a minigame that is not called *The …* is not named ("That went wrong.", "We went on without it."). `slipWords` in `scenes/wentWrong.ts`; the slips keep why (`slips.ts`).
   - **What Fox says**: *"Luckily, Fox has a backup plan."* or another of three by the seed; another set for the second slip of a heist; a sigh for the third; and after that nothing, for it is drawn and that is enough. A friend let out, or a thing made ready for another, is said before it.
 - **Blown**, after the chase: a guard runs in, from behind them if there is room, and has them up by the collar (`scenes/collar.ts`; he takes hold as in the scenes past the guards). A second in, **the picture stops**: nothing more of it is drawn or heard, the band stops in the middle of a bar, it goes the colour of something remembered, and Fox says *"…and that's why we didn't try that."* Then the table ([TAVERN.md](TAVERN.md)), and another castle.
 - **A win** ends with *"And that is exactly how it went."* over the finished plan. **Leaving early** is a plan that worked, and a modest one: it is as it was.
@@ -291,9 +294,9 @@ Whoever a guard catches in a scene past the guards is led off, and another of th
 
 **Where whoever comes is too late, or nobody can come, there is a second way** (`lockedUp.ts`): the guard takes them down to a cell, and one of the others springs them, as a friend is sprung (*Springing a friend*).
 
-1. The plan on the table: a guard's pawn fetches theirs to a cell, and bars come down. *They have Mouse.* *Luckily, Fox has a backup plan.* Or whatever is said of that slip of the heist (*When it goes wrong*): somebody too late to be freed is the second, so *Luckily, there is a backup to the backup.*
+1. The plan on the table: a guard's pawn fetches theirs to a cell, and bars come down. *They have Mouse.* *Luckily, Fox has a backup plan.* Or whatever is said of that slip of the heist (*When it goes wrong*): somebody too late to be freed is the second, so *Luckily, there is a backup to the backup.* After it, in the same breath, what the backup is: *Next, Bat springs Mouse from the dungeon*, and *springs me* of Fox. The beat's own line says it all the way there: *to the dungeon, to let Mouse out*.
 2. One beat more is put in the plan (`withBackup`; `isBackup`), before the one that was broken off: whoever would have come up behind him, or else the nearest to the jail, begins about 18 m from the cell. If they were there already, they come down behind the guard. The keys are on their hook again, and Fox and Dog use those, Mouse the lock, and Bat the snatch.
-3. Then the beat that was broken off goes on from the jail, without the scene they were caught in.
+3. Then the beat that was broken off goes on from the jail, without the scene they were caught in. Whoever was let out is up to 3 m on their way already (`goesOnFrom` in `friend.ts`): by the door, the camera would be behind its bars, as if they were locked up still.
 
 It costs time, and not the heist: the countdown is given half of what a scene of its own would have, and half of the further walk once they are out, but never less than the plan's own time for the springing. Blown meanwhile, whoever is locked up gets loose in the uproar. **Where there is no second way** (no jail that can be walked to, or none of its cells is empty), it is as it was: put back in hiding, 6 s the worse, or loose by themselves, 10 s the worse. The jail can be walked to in every castle that has one ([GUARDS.md](GUARDS.md), `wayRound.ts`).
 
@@ -375,6 +378,18 @@ The results, round by round, are on PR #110.
 - *"A room with a couch"* whose couch could not be seen from the door.
 
 What is left: *"a dark corridor"* and *"a corridor with a window"* fit too many places to tell one by, and the camera shows mostly wall on a spiral stair.
+
+**Being caught** was tried by two fresh players, with the clock running and nobody there to knock the guard out: each let a guard catch them once, just before the crown room, in Houndsmoor 1 (Fox caught, and Bat comes, who swoops) and Belfry Crag 5 (Mouse caught, and Bat comes, who has the keys by walking up to them). Each command cost 1.5 s on the clock.
+
+- **That somebody sits in a cell** both had from the bars that come down on the plan, within 5 to 8 s and without a word.
+- **That somebody comes for them** both had to guess: until Bat was at the jail, about 20 to 30 s later, the words said only *"to the dungeon"*. Both asked for that before anything else, neither knowing of the other. It is said now, on the plan and on the way.
+- **In the plan all along?** "Mostly, with a wink", said one; the other, "mostly a mishap turned into part of the plan". Both named the beat's number and the hand that calmly draws the new way.
+- **Time lost, or another scene?** Another scene: both 4 of 5. Clear 4, fun 4, hard 2, both. What kept it from 5 was the way back up for one, and a gaoler who never stirs for the other.
+- **What it cost:** by the clock, nothing. Caught with 1:34 and 1:36 left, they had 1:42 and 2:03 as they went on. The cost is the longer way that is left.
+
+What they found wrong, and is put right: the last word of *"Swoop when the light turns green"* was under the countdown; whoever was let out went on from before the door, seen through the bars; and Mouse, let out, said *"In I go. Hush, now."*
+
+What is left: the picture of being caught shows the back of whoever is caught, or a wall; the task and the stick stay on over it; the dungeon's pillars hide the keys and the door; and *"the door"* is said of an open arch with shut doors beside it.
 
 ## Springing a friend
 

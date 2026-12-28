@@ -833,6 +833,8 @@ function sayTheirOwn() {
   } else if (heistPlay.clock.state === 'waiting') greeted.clear();
   else if (stage === 'over' && heistPlay.clock.state === 'running' && !heistPlay.isChanging && !minigames.isPlaying) {
     const who = fox.animal.name as CrewName;
+    // Not as they come out of a cell: "In I go" is of a way in.
+    if (heistPlay.capture?.who === who) greeted.add(who);
     if (!greeted.has(who) && narrator.own(who, 'first')) greeted.add(who);
   }
 }

@@ -4,21 +4,24 @@ import { describe, expect, it } from 'vitest';
 import type { Beat, Plan } from '../src/heist/plan';
 import { isAnother, onSheet, progressOf } from '../src/heist/scenes/progress';
 import { bendAt, createTelling, planAt, RUBS_FOR, timelineOf } from '../src/heist/scenes/timeline';
-import { backupWords, everyLineWrong, insteadWords, justSoWords } from '../src/heist/scenes/wentWrong';
+import { backupWords, everyLineWrong, insteadWords, justSoWords, slippedWords, slipWords } from '../src/heist/scenes/wentWrong';
 import { doneWords, everyLastLine } from '../src/heist/scenes/words';
 import { createSlips } from '../src/heist/slips';
 
 describe('the slips of a heist', () => {
   it('are counted in the order that they come, a beat once, and those told at once among them', () => {
     const slips = createSlips();
-    slips.note(1);
-    slips.note(1);
+    slips.note(1, 'missed');
+    slips.note(1, 'loud');
     expect(slips.now()).toBe(2);
-    slips.note(4);
+    slips.note(4, 'passed');
     expect([0, 1, 4].map(slips.nthOf)).toEqual([undefined, 1, 3]);
+    // The first why of a beat is kept.
+    expect([0, 1, 4].map(slips.whyOf)).toEqual([undefined, 'missed', 'passed']);
     slips.clear();
-    slips.note(2);
+    slips.note(2, 'seen');
     expect([1, 2].map(slips.nthOf)).toEqual([undefined, 1]);
+    expect(slips.whyOf(2)).toBe('seen');
   });
   it('have the way that was walked, a step to each metre, and each beat its own', () => {
     const slips = createSlips();
@@ -48,6 +51,14 @@ describe('what is said of a slip', () => {
       expect(everyLineWrong()).toEqual(expect.arrayContaining(all));
     }
     expect(everyLastLine()).toEqual(expect.arrayContaining(everyLineWrong()));
+  });
+  it('says first what went wrong, so that the backup is for something (#366)', () => {
+    expect(slippedWords('missed', 'The shot', 'Luckily, Fox has a backup plan.')).toBe('The shot went wrong. Luckily, Fox has a backup plan.');
+    expect(slipWords('passed', 'The steady paw')).toBe('We never did the steady paw.');
+    expect([slipWords('seen', 'Past the guards'), slipWords('loud', 'The shot')]).toEqual(['A guard saw us.', 'Somebody heard us.']);
+    // A minigame not called "The …" is not named.
+    expect([slipWords('missed', 'One swoop'), slipWords('passed', 'Over the roofs'), slipWords('missed')]).toEqual(['That went wrong.', 'We went on without it.', 'That went wrong.']);
+    expect(everyLineWrong()).toEqual(expect.arrayContaining(['A guard saw us.', 'Somebody heard us.', 'That went wrong.', 'We went on without it.']));
   });
   it('is in place of what was got, but never of a friend let out or of a thing made ready for another', () => {
     const beat = (more: object) => ({ kind: 'walk', who: 'fox', round: 1, where: { room: 'hall', floor: 1 }, route: { path: [0], length: 1 }, ...more }) as unknown as Beat;
