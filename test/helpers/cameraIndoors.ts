@@ -25,21 +25,13 @@ export type Where = 'spiral stair' | 'stair' | 'doorway' | 'corner' | 'narrow ro
 export interface Indoors {
   /** The share of the picture that is stone within 1.2 m of the camera. */
   readonly close: number;
-  /** How much of the animal is seen, 0 to 1: drawn, in the picture, and with no stone before it. And the same but for its being drawn thin. */
+  /** How much of the animal is seen, 0 to 1: drawn, in the picture, and with no stone before it. */
   readonly animal: number;
-  readonly unhidden: number;
-  /** How much of it is within the picture's edges, whatever is before it. */
-  readonly framed: number;
-  readonly body: number;
   readonly where: Where;
-  readonly isLooking: boolean;
-  readonly distance: number;
-  /** How far the player's own eyes see straight ahead, and how much room there is straight behind them, up to 4 m. */
+  /** How far the player's own eyes see straight ahead, up to 4 m. */
   readonly ahead: number;
-  readonly behind: number;
-  /** Which way they look from the way they go, 0 as they walk. */
-  readonly look: number;
-  readonly place: number;
+  /** For one who stands to look about, the seconds since they began to turn this way; none for one who walks. */
+  readonly since?: number;
   /** Where the player stood, and the way they faced. */
   readonly at: readonly [number, number, number, number];
 }
@@ -68,7 +60,7 @@ function whereOf(level: Level, x: number, y: number, z: number, isOnStair: boole
 }
 
 /** One picture of a player whose eye is there. */
-export function indoors(level: Level, eye: { x: number; y: number; z: number; yaw: number }, seen: FollowView): Pick<Indoors, 'close' | 'animal' | 'unhidden' | 'framed' | 'body'> {
+export function indoors(level: Level, eye: { x: number; y: number; z: number; yaw: number }, seen: FollowView): Pick<Indoors, 'close' | 'animal'> {
   const [sin, cos, down, along] = [Math.sin(seen.yaw), Math.cos(seen.yaw), Math.sin(seen.pitch), Math.cos(seen.pitch)];
   const drawn = level.pastLeaves ?? level;
   let close = 0;
@@ -80,29 +72,27 @@ export function indoors(level: Level, eye: { x: number; y: number; z: number; ya
   const feet = eye.y - EYE_HEIGHT;
   const inside = seen.isFirstPerson ? [] : BODY.map(([over, side]) => [eye.x + Math.cos(seen.yaw) * side, feet + over, eye.z - Math.sin(seen.yaw) * side] as const).filter((point) => isInPicture(seen, point));
   const unhidden = inside.filter((point) => isSeenPast(level, [seen.x, seen.y, seen.z], point, [eye.x, eye.y, eye.z])).length / BODY.length;
-  const body = seen.isFirstPerson ? 0 : seen.body ?? 1;
-  return { close: close / (ACROSS * UP), framed: inside.length / BODY.length, unhidden, body, animal: unhidden * body };
+  return { close: close / (ACROSS * UP), animal: unhidden * (seen.body ?? 1) };
 }
 
 /** The parts of a way that are walked: a passage, such as Mouse's inside the walls, is a minigame's, with a camera of its own. */
 export const walkedOf = (graph: NavGraph, route: PlanRoute, level: Level) =>
   stretchesOf(route).filter(({ kind }) => kind === 'walked').map(({ from, to }) => pointsOf(graph, route.path.slice(from, to + 1), level));
 
-/** Along a way at a walk, stopping every 4 m to look left, right, behind and on again. */
+/** Along a way at a walk, stopping every 6 m to look left, right, behind and on again. */
 export function walkAndLook(level: Level, points: readonly (readonly [number, number, number])[], camera: FollowCamera): Indoors[] {
   const all: Indoors[] = [];
   if (points.length < 2) return all;
   let [x, y, z] = points[0];
   let [yaw, tick, gone] = [Math.atan2(-(points[1][0] - x), -(points[1][2] - z)), 0, 0];
   const heights: number[] = [];
-  const picture = (isLooking: boolean, look = 0) => {
+  const picture = (since?: number) => {
     const eye = { x, y: y + EYE_HEIGHT, z, yaw, pitch: 0 };
     const seen = camera.follow(eye, TICK);
     if (tick++ % EVERY) return;
     if (level.cast!(x, eye.y, z, 0, 1, 0, 7) === undefined) return;
-    const free = (way: number) => level.cast!(x, eye.y, z, -Math.sin(yaw) * way, 0, -Math.cos(yaw) * way, 2)?.distance ?? 2;
     const isOnStair = heights.slice(-Math.round(1.2 / PACE / TICK)).some((one) => Math.abs(one - y) > 0.15);
-    all.push({ ...indoors(level, eye, seen), where: whereOf(level, x, y, z, isOnStair), isLooking, distance: seen.distance, look, ahead: free(1), behind: free(-1), place: seen.place ?? 0, at: [x, y, z, yaw] });
+    all.push({ ...indoors(level, eye, seen), where: whereOf(level, x, y, z, isOnStair), ahead: level.cast!(x, eye.y, z, -Math.sin(yaw), 0, -Math.cos(yaw), 2)?.distance ?? 2, since, at: [x, y, z, yaw] });
   };
   const turnTo = (want: number) => {
     const by = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw));
@@ -119,16 +109,18 @@ export function walkAndLook(level: Level, points: readonly (readonly [number, nu
       y = level.surfaceBelow(x, z, y + 0.25, y - 0.6) ?? y + ((ty - y) * PACE * TICK) / left;
       heights.push(y);
       gone += PACE * TICK;
-      picture(false);
+      picture();
       if (gone < BETWEEN) continue;
       gone = 0;
       const on = yaw;
-      for (const look of LOOKS) for (let t = 0; t < FOR + Math.PI / 2 / TURN; t += TICK) { turnTo(on + look); picture(true, look); }
+      for (const look of LOOKS) for (let t = 0; t < FOR + Math.PI / 2 / TURN; t += TICK) { turnTo(on + look); picture(t); }
     }
   }
   return all;
 }
 
-/** Less than a third of the animal is seen; or a wall close to the camera is more than half of the picture. */
+/** Less than a third of the animal is seen; or as good as nobody; or nobody and a wall within 1.5 m ahead; or close stone is more than half of the picture. */
 export const isLost = ({ animal }: Indoors) => animal < 1 / 3;
+export const isGone = ({ animal }: Indoors) => animal < 0.1;
+export const isAlone = (one: Indoors) => isGone(one) && one.ahead < 0.75;
 export const isWalled = ({ close }: Indoors) => close > 0.5;
