@@ -215,12 +215,13 @@ const choose = async (way: 'out' | 'deeper') => {
 // Into the next room of the way: the step is ticked.
 const segments = await heist<{ room: string; floor: number; out: number }[]>('heist.guiding.segments');
 if (segments.length >= 3) {
-  await intoRoom(segments[1].room, segments[1].floor);
-  // Read as it shows: it is gone again after a few seconds.
-  const ticked = await (await page.waitForFunction(() => {
+  // Looked for from before they step in: it is gone again after 2.5 s, which a slow page can take to begin looking.
+  const isTicked = page.waitForFunction(() => {
     const [done, next] = ['#heist .heist-done', '#heist .heist-line'].map((selector) => document.querySelector(selector)?.textContent ?? '');
     return done.startsWith('✓ ') && `"${done}", then "${next}"`;
-  }, null, { timeout: 10_000 })).jsonValue();
+  }, null, { timeout: 20_000 });
+  await intoRoom(segments[1].room, segments[1].floor);
+  const ticked = await (await isTicked).jsonValue();
   await picture('heist-1-a-step-ticked');
   step(`in the next room of the way, the step is ticked: ${ticked}`);
   // Into a room off the way, next to one on it: said at once, and how to put it right. The first room on the way, after
