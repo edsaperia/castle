@@ -24,9 +24,9 @@ describe('Foxhall, whose rooms are grand', () => {
   });
 
   it('has stops of 8 cells on average or more, where large rooms had under 7, and a great hall of 18 cells or more in most castles', () => {
-    const sizes = [...plans.values()].flatMap((plan) => plan.critical!.stops.flatMap(({ given, room, asked }) => {
-      const own = given ? plan.rooms.find(({ id }) => id === room)! : undefined;
-      return own?.kind === 'destinationRoom' ? [{ cells: own.cells.length, purpose: asked.purpose }] : [];
+    const sizes = [...plans.values()].flatMap((plan) => plan.critical!.stops.flatMap((stop) => {
+      const own = stop.given ? plan.rooms.find(({ id }) => id === stop.room)! : undefined;
+      return own?.kind === 'destinationRoom' ? [{ cells: own.cells.length, purpose: stop.asked.purpose }] : [];
     }));
     expect(sizes.reduce((sum, { cells }) => sum + cells, 0) / sizes.length).toBeGreaterThanOrEqual(8);
     const halls = sizes.filter(({ purpose }) => purpose === 'great hall');
