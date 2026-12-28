@@ -122,7 +122,9 @@ try {
     const { x, y, z } = await checks<{ x: number; y: number; z: number }>(`checks.heist.endOf(${beat})`);
     await page.evaluate(([x, y, z]: number[]) => (window as any).castleChecks.placePlayer(x, y + 0.02, z, 0), [x, y, z]);
     await until(`checks.heist.clock.beat > ${beat}`, 90_000);
-    // The plan is told, and then the way of whoever is next.
+    // The plan is told; an offer is held there until it is answered; and then the way of whoever is next.
+    await until('checks.scenes.isAsking || (!checks.heist.isChanging && checks.heist.toSay)', 180_000);
+    if (await checks('checks.scenes.isAsking')) await page.tap('.offer-answer[data-answer=deeper]');
     await until(`!checks.heist.isChanging && !checks.minigames.isPlaying && checks.heist.toSay`, 180_000);
     // Slow pictures are slow time: the way is said as soon as a third of a second of play has gone.
     await page.waitForFunction(() => { const { said, plans } = window as any; return !plans.includes(said.at(-1)) && !/^(Leave now|“)/.test(said.at(-1)); }, null, { timeout: 60_000 });
@@ -136,6 +138,7 @@ try {
   assert.deepEqual(await checks('checks.narrator.voice.unsaid'), []);
   step(`two scenes, with the plan between them: ${said.map((line) => `“${line}”`).join(' ')}`);
   // One of the crew cries out in their own voice, when a guard has them.
+  await until('!(checks.narrator.isTelling && checks.narrator.voice.isSpeaking)');
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('heist-capture', { detail: { who: 'mouse', phase: 'led off' } })));
   await until('checks.narrator.voice.last === "“Mind the bottles! Mind the bottles!” says Mouse."', 20_000);
   step('Mouse cries out in her own voice as a guard takes her');

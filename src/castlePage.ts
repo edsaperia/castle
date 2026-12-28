@@ -790,8 +790,8 @@ function sayTheirOwn() {
   }
 }
 addEventListener('castle opening', ({ detail }: CustomEventInit<string>) => { if (detail === 'table' || detail === 'home') greeted.clear(); });
-/** Whether a minigame had the player in the picture before. */
-let wasInGame = false;
+/** The minigame that had the player in the picture before: a guard's captive is led off in the same picture that the scene past him ends in. */
+let lastGame: typeof minigames.playing;
 function walkAndDraw(now: number) {
   // Held, the fox still turns to where it faces and the camera comes round behind it: only the walk and the clocks stop.
   // A phone that was locked, or a page out of sight, comes back with one picture long after the last: only a second of that is played.
@@ -847,8 +847,8 @@ function walkAndDraw(now: number) {
     heistMusic.follow(heistPlay, fox.animal.name);
     narrator.follow(seconds, isInMinigame || opening.hasPlayer ? undefined : heistPlay.toSay);
     // One line as each minigame begins, but for the opening's climb.
-    if (isInMinigame && !wasInGame && heistPlay.isOn && !opening.hasPlayer) narrator.warn(beginning(minigames.playing?.intro));
-    wasInGame = isInMinigame;
+    if (isInMinigame && minigames.playing !== lastGame && heistPlay.isOn && !opening.hasPlayer) narrator.begin(beginning(minigames.playing?.intro ?? minigames.playing?.told));
+    lastGame = isInMinigame ? minigames.playing : undefined;
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
     const isThird = settings.view === 'third' || isInMinigame || isClimbing || scenes.isPlaying;
