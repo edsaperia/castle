@@ -31,6 +31,7 @@ export const NAMED = [
   { name: 'brew', label: 'The recipe', words: 'The mouse, a shelf of bottles and a pot: which go in, in what order? The smoke says how near.' },
   { name: 'sweep', label: 'The sweep', words: 'Old fox, a long floor and swinging lanterns: from dark to dark, and the nearer the light the better.' },
   { name: 'wheel', label: 'The great wheel', words: 'The dog walks in the wheel by the gate, and the drawbridge comes down as she goes.' },
+  { name: 'stopped', label: 'The wheel that stopped', words: 'A guard winds the bridge up, the dog has hold of his wheel, and he goes to see why.' },
   { name: 'balance', label: 'The beam and the ledge', words: 'Old fox’s own way: along a ledge between two windows, and over a hall by a beam, between the gusts.' },
   { name: 'walls', label: 'Inside the walls', words: 'The mouse, in at a mousehole and out at another, along inside the castle’s own walls: remember the turns.' },
   { name: 'longshot', label: 'The long shot', words: 'Old fox on a roof with skis, a lute, a bottle, a washing line and an umbrella: one bolt, a long way.' },

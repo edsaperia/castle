@@ -29,6 +29,7 @@ import { ram } from './ram/onPage';
 import { tug } from './tug/onPage';
 import { sluice } from './sluice/onPage';
 import { sweep } from './sweep/onPage';
+import { stopped } from './stopped/onPage';
 import { wheel } from './wheel/onPage';
 import { walls } from './walls/onPage';
 import type { Minigame } from './minigame';
@@ -63,6 +64,7 @@ export const MINIGAMES: readonly Minigame[] = [
   brew,
   sweep,
   wheel,
+  stopped,
   balance,
   walls,
   longshot,
