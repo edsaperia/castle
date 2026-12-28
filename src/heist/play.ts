@@ -22,6 +22,7 @@ import type { LaidTray } from '../minigames/tray/onPage';
 import { evading } from '../minigames/evade/onPage';
 import { DOOR_LINES, withLinks } from './links';
 import { createLevers } from '../machines/levers';
+import { throwingLever } from './leverScene';
 import { isDinnerUp } from './dinner';
 import { LEVER_LINE } from './dinnerWords';
 import { machinesInPlay } from '../machines/live';
@@ -758,6 +759,29 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     });
     if (isBegun) hud.hide();
     else own.isOver = true;
+    return isBegun;
+  }
+
+  /** Whoever is played, come up to a machine's lever that is still to be thrown: up they jump, and hang on it till it goes over. */
+  function throwLever(player: Player): boolean {
+    const found = castle && levers.come(machinesInPlay(castle.dressed), player);
+    if (!castle || !found) return false;
+    cue('right');
+    const { level } = castle;
+    // It is on their way, and no game of the beat's: that is still to come, or is over, as it was before.
+    const before = game;
+    const own = { beat: -1, isOver: false };
+    game = own;
+    const isBegun = minigames.begin(() => throwingLever(found, level, player), 1, plan!.seed, ({ seconds }) => {
+      game = before;
+      clock = { ...clock, elapsed: clock.elapsed + seconds };
+      guiding = undefined;
+    });
+    if (isBegun) hud.hide();
+    else {
+      game = before;
+      found.throws();
+    }
     return isBegun;
   }
 
@@ -1597,7 +1621,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         }
         if (playing === 'mouse' && goIn(player)) return;
         openDoors(player, seconds);
-        if (castle && levers.come(machinesInPlay(castle.dressed), player)) cue('right');
+        if (throwLever(player)) return;
         // Whoever is locked up is let out by going up to their keys, and then to their door.
         let isFree = false;
         const { dungeon } = castle;

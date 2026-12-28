@@ -52,7 +52,8 @@ They walk, run, turn, wonder, search, fall and get up by themselves, as their bo
 - **What he puts down** stays where it was put while the clip lasts, and is back in his hand when it is over. `at('lantern')` of a `HouseGuard` says where it is.
 - **Where his fist is**, and how high his helmet: `src/guards/storybook/holds.ts`, for whoever he has by the scruff and whoever bonks him ([CREW.md](CREW.md), *Movements for the scenes*).
 - **What Scratch scratches on** is upright, 0.34 m behind his place, and he has his back to it: a wall, a pillar or a door-post (`RUBS` in `art/guards/acts.py`). `habit begins` takes him back to it, and `habit ends` home again.
-- **Nothing makes them do their habits yet**, nor hold or lead anybody: that is for the scene past the guards and the capture (#158).
+- **`hasNapkin`** ties a napkin round his neck, for one who is at his dinner or waits for it. Its size is a mouse guard's.
+- **Who does his habit:** the guard who has his dinner, in Mousehold ([HEIST.md](HEIST.md), *A dinner sent up*). Nothing else makes them do theirs yet.
 - **Dangle's bar** (`src/props/hangingBar.ts`) comes with him: give his body a `bar`, the place on the floor under its middle, facing away from the wall, which is 0.45 m behind it. It is 2.6 m up, and drawn whether he hangs from it or not. For the habit he has to stand at that very place, facing that way.
 
 ### The guard in the wheel
