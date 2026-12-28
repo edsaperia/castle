@@ -82,7 +82,7 @@ import { setStanding, type Standing } from '../minigames/standing';
 import { HARDNESS, paced, type HardnessChoice } from './hardness';
 import { HEIST, planningShare } from './measures';
 import { called, clearOf, marksOf, nameRooms, type Mark, type NamedRoom } from './places';
-import { bearing, cue, guideOn, sideFrom, type Guide, type Guiding } from './guide';
+import { bearing, cue, firstLook, guideOn, sideFrom, type Guide, type Guiding } from './guide';
 import { chooseCut, CUT_CHOICES, CUT_KINDS, CUT_NAMES, cutFromAddress, HURRIED, wipeFrom, type CutChoice, type CutKind } from './cuts';
 import type { CutPhase } from './cutView';
 import type { Doing } from '../crew/acts';
@@ -337,7 +337,7 @@ export interface HeistNow {
   guiding: Guiding | undefined;
   arrived: { words: string; left: number; /** Of a set, a piece of which was just taken. */ pieces?: Told['pieces'] } | undefined;
   /** What was said of the shut thing last pushed at, for as long again as it stays said. */
-  shutSaid: { words: string; left: number } | undefined;
+  shutSaid: { words: string; left: number; /** What it is said of, if that is something that can open. */ way?: ShutWay } | undefined;
   metFor: number | undefined;
   starts: Start[];
   spots: Map<CrewName, Spot>;
@@ -638,6 +638,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** Everybody at their way in, and the player as the first of them; or where they have got to, if they are already. */
   function toTheStart(isAgain = true) {
     heist.spots = new Map(heist.starts.map(({ who, at, yaw }) => [who, { ...at, yaw }]));
+    // Whoever is first looks to their first way out, for the picture it begins with.
+    const begins = heist.plan?.beats[0]?.who;
+    const at = begins && heist.spots.get(begins);
+    if (at) heist.spots.set(begins, { ...at, yaw: wayFrom(begins, 0) });
     for (const [who, cell] of heist.prisoners) heist.spots.set(who, atTheBars(heist.castle!.dungeon!, cell, heist.castle!.level));
     const first = heist.plan?.beats[0]?.who ?? heist.starts[0]?.who;
     if (!isAgain && first === heist.playing) return;
@@ -755,7 +759,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const dungeon = heist.castle?.dungeon;
     if (!friend || !dungeon || !(isPlayed(friend) && friend.by === 'lock' ? heist.here === dungeon.room : dungeon.keys.isTaken)) return undefined;
     const { door } = dungeon.cells[friend.cell];
-    return sideFrom(heist.guiding && heist.guiding.room === heist.here ? heist.guiding.from : { x, y: -z, facing: yaw, as: 'start' }, { x: door.x, y: -door.z });
+    return sideFrom(heist.guiding && heist.guiding.room === heist.here ? heist.guiding.from : { x, y: -z, facing: yaw }, { x: door.x, y: -door.z });
   }
 
   /** Whether a cell is opened by a minigame; if that cannot be played where it is, the keys do. */
@@ -1073,7 +1077,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     playAs(who, heist.spots.get(who));
   }
 
-  /** The way one of the crew is to go from where they are, as a yaw: along the first few steps of a beat's way. */
+  /** The way one of the crew is to look from where they are, as a yaw: to their first way out (`firstLook`), or else along the first few steps of a beat's way. */
   function wayFrom(who: CrewName, beat: number): number {
     const at = heist.spots.get(who);
     const path = heist.plan?.beats[beat]?.route.path;
@@ -1081,6 +1085,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     // From whichever of its places they stand nearest: one who has stepped aside does not turn back to where it begins.
     const far = (id: number) => Math.hypot(heist.graph!.x[id] - at.x, heist.graph!.y[id] + at.z);
     const near = path.slice(0, 4).reduce((best, id, k) => (far(id) < far(path[best]) - 0.05 ? k : best), 0);
+    const look = heist.castle && heist.names && firstLook({ graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks }, heist.plan!.beats[beat].route, { x: at.x, y: -at.z });
+    if (look) return Math.atan2(at.x - look.x, at.z + look.y);
     const step = path.slice(near + 1).find((id) => far(id) > 0.6) ?? path.at(-1)!;
     return Math.atan2(at.x - heist.graph.x[step], at.z + heist.graph.y[step]);
   }
@@ -1758,7 +1764,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const cell = beat?.friend && heist.castle?.dungeon?.cells[beat.friend.cell].door;
       const isTheirs = cell !== undefined && Math.hypot(way.at[0] - cell.x, way.at[1] + cell.z) < metres(0.8);
       if (isTheirs && heist.castle!.dungeon!.keys.isTaken) return;
-      heist.shutSaid = { words: SHUT_WORDS[toldOf(wantsOf(way, from), !beat || isTheirs || isOnRoute(heist.graph, beat.route.path, way), heist.playing)], left: SHUT_SAID };
+      heist.shutSaid = { words: SHUT_WORDS[toldOf(wantsOf(way, from), !beat || isTheirs || isOnRoute(heist.graph, beat.route.path, way), heist.playing)], left: SHUT_SAID, way };
     },
     takeLine() {
       if (heist.lineLeft > 0) return undefined;
@@ -1774,8 +1780,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get openingClimb() { return heist.openingClimb; },
     arrive(who, { x, y, z, yaw }, late = 0) {
       [heist.owed, heist.isOver] = [late, heist.playing === who];
-      if (!heist.plan?.beats.length || !heist.playing || heist.playing === who) return true;
+      if (!heist.plan?.beats.length || !heist.playing) return true;
+      const isPlayed = heist.playing === who;
       heist.spots.set(who, { x, y, z, yaw });
+      // In at the window, and turned to the first way out, which may be beside it.
+      if (isPlayed && heist.plan.beats[0].who === who && heist.clock.state === 'waiting') playAs(who, { x, y, z, yaw: wayFrom(who, 0) });
+      if (isPlayed) return true;
       [heist.playing, heist.met] = [who, new Set([who])];
       return false;
     },
@@ -1901,7 +1911,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         const guide = { graph: heist.graph!, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks };
         const isAtEnd = ({ path }: PlanRoute) => Math.hypot(heist.graph!.x[path.at(-1)!] - player.x, heist.graph!.y[path.at(-1)!] + player.z) <= OUT_REACH;
         const end = heist.offer.out.path.at(-1)!;
-        const wayAt = sideFrom(heist.offer.byOut?.from ?? { x: spot.x, y: spot.y, facing: spot.yaw, as: 'start' }, { x: heist.graph!.x[end], y: heist.graph!.y[end] });
+        const wayAt = sideFrom(heist.offer.byOut?.from ?? { x: spot.x, y: spot.y, facing: spot.yaw }, { x: heist.graph!.x[end], y: heist.graph!.y[end] });
         heist.offer.byOut = guideOn(guide, heist.offer.byOut, -1, heist.offer.out, outAct(heist.offer.outBy, wayAt, isAtEnd(heist.offer.out)), spot, seconds).state;
         heist.offer.byDeeper = guideOn(guide, heist.offer.byDeeper, -2, heist.offer.deeper, 'on', spot, seconds).state;
         const isOutside = room === undefined && !heist.castle.dressed.storeys.isInside(heist.castle.dressed.storeys.cellAt(player.x, -player.z));
