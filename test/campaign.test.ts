@@ -235,7 +235,7 @@ describe('the map', () => {
   it('has whoever is locked up behind bars until their castle is won', () => {
     const locked = (map: string) => [...map.matchAll(/data-locked="(\w+)"/g)].map((match) => match[1]);
     expect(locked(draw({}))).toEqual(['mouse', 'bat', 'dachshund']);
-    expect(draw({})).toContain('Mouse is locked up here.');
+    expect(draw({})).toContain('Our mouse is locked up here.');
     expect(locked(draw({ mousehold: 1 }))).toEqual(['bat', 'dachshund']);
   });
 

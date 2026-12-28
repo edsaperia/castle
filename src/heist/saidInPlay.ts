@@ -91,11 +91,13 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
     const atClock = (saidAtClock = clockNow && (saidAtClock ?? clockNow));
     // The key's own is kept, for the page.
     heist.keyLineNow = atLinks.get(KEYS);
-    const near = atLink ?? (isToPull ? LEVER_LINE : isToGoUp() ? WAITER_WORDS.near : undefined) ?? atClock ?? atLift;
+    // Something shut that was just pushed at: what it wants, said for a little while (castle/shutPush.ts).
+    if (heist.shutSaid) heist.shutSaid = heist.shutSaid.left > seconds ? { ...heist.shutSaid, left: heist.shutSaid.left - seconds } : undefined;
+    const near = atLink ?? heist.shutSaid?.words ?? (isToPull ? LEVER_LINE : isToGoUp() ? WAITER_WORDS.near : undefined) ?? atClock ?? atLift;
     const words = heist.guiding && (near ?? after(read(heist.guiding, seconds)));
     const shown = setting ?? (heist.clock.state === 'running' ? heist.guiding : undefined);
     if (shown) heist.toSay = guided(shown, near ?? after(shown.words), player.y);
-    hud.show(heist.plan, heist.clock, (setting && { words: setting.words, mood: setting.mood }) ?? (heist.guiding && { words: words!, mood: heist.guiding.mood, ticked: heist.guiding.ticked?.words, arrived: heist.arrived?.words }), before, ending());
+    hud.show(heist.plan, heist.clock, (setting && { words: setting.words, mood: setting.mood }) ?? (heist.guiding && { words: words!, mood: heist.guiding.mood, ticked: heist.guiding.ticked?.words, arrived: heist.arrived?.words, isThere: heist.clock.state === 'running' && heist.here === heist.plan.beats[heist.clock.beat].where.room }), before, ending());
   }
 
   return { tell };

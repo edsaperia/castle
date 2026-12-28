@@ -63,7 +63,7 @@ function shutsOf({ at: [x, y, z], out, half }: Pick<ShutDoorway, 'at' | 'out' | 
     const place = (u: number, v: number): Point => [x + along[0] * u + out[0] * v, y + along[1] * u + out[1] * v];
     const [mx, my] = place((near + far) / 2, (v0 + v1) / 2);
     const [ax, ay, bx, by] = [...place(near, v0), ...place(far, v1)];
-    return [{ at: [mx, my, z], out: [-(by - ay) / whole, (bx - ax) / whole], half: whole / 2, high: HIGH, thick: THIN, isSeenPast: true }];
+    return [{ at: [mx, my, z], out: [-(by - ay) / whole, (bx - ax) / whole], half: whole / 2, high: HIGH, thick: THIN, isSeenPast: true, wants: 'works', stuff: 'wood' }];
   }));
 }
 

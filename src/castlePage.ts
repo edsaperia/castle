@@ -1,6 +1,6 @@
 import { createBlownWord } from './heist/blown';
 import { HEIST_LIGHT, USUAL_LIGHT } from './castle/carriedLight';
-import { NAMES } from './heist/crewNames';
+import { labelOf } from './heist/crewNames';
 import { ducksAt, setGreatDoorsInPlay } from './castle/greatDoors';
 import { setStrongroomInPlay } from './castle/strongroom';
 import { createHoleEyes, holeEyesInPlay, holeSpots, peepFrom, setHoleEyesInPlay } from './castle/holeEyes';
@@ -20,7 +20,7 @@ import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './cast
 import { settle } from './castle/wish';
 import { createWorkshop } from './castle/workshop';
 import type { Gaoler } from './guards/gaoler';
-import { asleepIn, gaolerOf, setGaolerInPlay, setGuardsInPlay } from './guards/live';
+import { asleepIn, gaolerOf, setGaolerInPlay, setGuardsInPlay, stirAll, wakeAll } from './guards/live';
 import { houseOf, nameHouse } from './houses';
 import { plantOf } from './materials/housePlants';
 import { stoneOf } from './materials/houseStone';
@@ -78,6 +78,9 @@ import { setUpSoundControls } from './sounds/soundSwitch';
 import { createTavernAir } from './sounds/tavernAir';
 import { createSmallSounds } from './sounds/smallSounds';
 import { createWorldSounds } from './sounds/world';
+import { GIVES, hasGiven, pushedAgainst, pushTick, type Pushing } from './castle/shutPush';
+import { shutWaysIn } from './castle/shutWays';
+import { setShutGive } from './castle/shutGive';
 import type { CrewName } from './heist/ask';
 import { aloud, beginning, WARNINGS } from './heist/spoken';
 import { createNarrator, setUpNarratorControls } from './narrator/narrator';
@@ -206,6 +209,9 @@ addEventListener('heist-countdown', (event) => {
     narrator.warn(WARNINGS[warning]);
     // What ends it is on its way.
     if (atHome) theyComeHome(FAR_OFF[warning]);
+    if (castle) stirAll(castle.dressed);
+    // Shown and not said: he is saying how long there is. In a minigame there is no room for it.
+    if (warning === 30 && atHome?.soon && !scenes.isPlaying && !minigames.isPlaying) scenes.tell(atHome.soon, fox.animal.name as CrewName, 4, false);
   }
 });
 /** What ends the time here is heard, over the player: the horns, the geese, or else the bell. */
@@ -243,11 +249,15 @@ function ourDoor(): { x: number; y: number; z: number } | undefined {
 }
 /** Seconds until the walk turns with a spiral stair's steps again, after a turn by hand. */
 let windsFrom = 0;
+/** Whoever is played pushing at something shut, and for how long (castle/shutPush.ts). */
+let pushing: Pushing = { since: 0 };
 let rideShot: RideShot | undefined;
 /** The cuts between the crew in a heist, over the picture; and whether the last copy of the picture had anything in it. */
 const cutView = createCutView(canvas);
 let cutCopied: boolean | undefined;
 /** The change from one scene of the heist to the next (src/heist/scenes/). */
+/** A guard of a house that was asleep a moment ago: with no helmet, and nothing in his hands but the lantern. */
+const JUST_UP = { isBareheaded: true, isUnarmed: true } as const;
 const scenes = createScenes({
   table: planTableOf(table.at),
   level: () => castle?.level,
@@ -278,7 +288,7 @@ const scenes = createScenes({
   },
   prop: (kind, at) => escapeProps.show(kind, at),
   strikes: () => { if (castle) clockAmong(machinesInPlay(castle.dressed))?.ring(CLOCK_BELLS.hour); },
-  guard: (body) => { if (castle) setGuardsInPlay(body && { dressed: castle.dressed, bodies: () => [body], lightOf: () => 1 }); },
+  guard: (body) => { if (castle) setGuardsInPlay(body && { dressed: castle.dressed, bodies: () => [{ ...body, ...(castle!.plan.recipe.household.startsWith('asleep') && JUST_UP) }], lightOf: () => 1 }); },
   stops() {
     heistMusic.stopDead();
     sounds.quiet();
@@ -899,8 +909,8 @@ function walkAndDraw(now: number) {
   setMachinesPace(isHeld || isPause ? 0 : minigames.isPlaying ? minigames.pace : 1);
   sayTheirOwn();
   if (opening.advance(shown, seconds)) {
-    // The heist's plan is made while the crew talk.
-    if (walk) heistPlay.advance(0, walk.player, '');
+    // The heist's plan is made while the crew talk, with more of each picture, for nothing can be played (#267).
+    if (walk) heistPlay.advance(0, walk.player, '', 0, true);
     return;
   }
   // The picture has stopped, with a paw on somebody's collar: it stays as it is, and nothing goes on but Fox's voice.
@@ -932,6 +942,18 @@ function walkAndDraw(now: number) {
       if (settings.view === 'third' && Math.hypot(wish.right, wish.forward) > 0.2) walk.look(follow?.takeAside() ?? 0, 0);
       abilities.advance(walk, seconds, wish);
     }
+    // Pushing at something shut: it gives a little, with dust and a rattle, and it is said what it wants. One rule for all.
+    const isTrying = !isInMinigame && !isClimbing && !scenes.isPlaying && Math.hypot(wish.right, wish.forward) > 0.2;
+    const goes = { ...walk.player, yaw: walk.player.yaw - Math.atan2(wish.right, wish.forward) };
+    pushing = pushTick(pushing, castle && isTrying ? pushedAgainst(shutWaysIn(castle.level), goes) : undefined, isTrying, seconds);
+    if (castle && pushing.gives) {
+      const { way, at } = pushing.gives;
+      const side = Math.sign((walk.player.x - way.at[0]) * way.out[0] + (-walk.player.z - way.at[1]) * way.out[1]) || 1;
+      setShutGive({ dressed: castle.dressed, at, toward: { x: way.out[0] * side, z: -way.out[1] * side }, top: way.at[2] + way.high });
+      sounds.hear([{ ...GIVES[way.stuff ?? 'wood'], at }]);
+    }
+    // Said from its first give, and for as long as they go on pushing, and a little after.
+    if (pushing.way && hasGiven(pushing)) heistPlay.pushedAt(pushing.way, walk.player);
     // Caught by a guard: back to the start.
     if (!isInMinigame && !isClimbing && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
     const hadTaken = heistPlay.taken.length;
@@ -948,6 +970,8 @@ function walkAndDraw(now: number) {
     const clock = heistPlay.tolls && castle && (atHome?.heard.name ?? 'bell rings') === 'bell rings' ? clockAmong(machinesInPlay(castle.dressed)) : undefined;
     if (clock) clock.ring(CLOCK_BELLS.hour);
     else if (heistPlay.tolls && (heistPlay.tolls - 1) % (atHome?.heard.every ?? 1) === 0) theyComeHome(1);
+    // Whoever is asleep in the castle is up as the plan is blown.
+    if (castle && heistPlay.scramble !== undefined) wakeAll(castle.dressed);
     // Those who are out on the lake come home when the plan is blown, and are home until the next begins.
     const flock = castle && geeseInPlay(castle.dressed);
     if (flock) sounds.hear(flock.advance(seconds, heistPlay.scramble !== undefined || (flock.isComing && heistPlay.clock.state !== 'waiting')));
@@ -1035,7 +1059,7 @@ function walkAndDraw(now: number) {
       cutCopied = cutView.capture(canvas);
       endSceneCut();
       heistPlay.beginCut();
-      cutView.play(cut.kind, NAMES[cut.to], cut.side);
+      cutView.play(cut.kind, labelOf(cut.to), cut.side);
     } else if (sceneCut) {
       cutCopied = cutView.capture(canvas);
       cutView.play(sceneCut.kind, sceneCut.name, sceneCut.side);

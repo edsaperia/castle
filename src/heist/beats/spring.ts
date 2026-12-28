@@ -1,7 +1,7 @@
 // Spring a friend who is locked up: find the keys in the jail, and open the cell with them, or as Mouse, pick its lock (Ed, 2026-12-27: "the way you
 // unlock each character is spring them from the jail in their castle"). Done once the door stands open.
 import type { BeatKind } from './kind';
-import { NAMES } from '../crewNames';
+import { the } from '../crewNames';
 
 export const spring: BeatKind = {
   kind: 'spring',
@@ -10,10 +10,10 @@ export const spring: BeatKind = {
   act(_, __, friend, door) {
     if (!friend) return 'the one with the barred cells';
     // Fox tells it, and says "my" of Fox.
-    const their = friend.who === 'fox' ? 'my' : `${NAMES[friend.who]}’s`;
-    if (friend.by === 'lock') return `Mouse picks the lock on ${their} door${door ? `, ${door}` : ''}`;
+    const their = friend.who === 'fox' ? 'my' : `${the(friend.who)}’s`;
+    if (friend.by === 'lock') return `our mouse picks the lock on ${their} door${door ? `, ${door}` : ''}`;
     if (door) return `we have the keys. Now ${their} door, ${door}`;
-    return friend.by === 'snatch' ? `Bat flies for the keys, and then ${their} door` : `the keys first, and then ${their} door`;
+    return friend.by === 'snatch' ? `the bat flies for the keys, and then ${their} door` : `the keys first, and then ${their} door`;
   },
   isDone: (_, { isFree }) => isFree ?? false,
 };

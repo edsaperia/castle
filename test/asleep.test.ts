@@ -13,13 +13,14 @@ import { createGaoler, GAOLER_TAKES, HOW_ASLEEP } from '../src/guards/gaoler';
 import type { HeistStop } from '../src/heist/ask';
 import { heistRecipe } from '../src/heist/writeAsk';
 import { HOUSE_NAMES } from '../src/houses';
+import { readRecipe } from '../src/recipe/recipe';
 import { brushes, CURTAIN, SLEEPER, stirCurtains } from '../src/heist/lightSleeper';
 import { metres } from '../src/scale';
 
 const AT = { x: 1, y: 0, z: 2, yaw: 0.5 };
 const wait = (one: ReturnType<typeof createGaoler>, seconds: number) => { for (let t = 0; t < seconds; t += 1 / 30) one.tick(1 / 30); };
 
-describe.each(['hanging', 'lying'] as const)('one who sleeps %s', (how) => {
+describe.each(['hanging', 'lying', 'inBed'] as const)('one who sleeps %s', (how) => {
   it('sways as they stir, wakes if it goes on, and is asleep again after', () => {
     const [own, clips] = [createGaoler({ at: AT, soundness: SLEEPER.soundness, how: HOW_ASLEEP[how] }), HOW_ASLEEP[how]];
     expect(own.body).toMatchObject({ x: 1, z: 2, yaw: 0.5, isUnarmed: true, isByCandle: false, act: { clip: clips.asleep } });
@@ -37,7 +38,7 @@ describe.each(['hanging', 'lying'] as const)('one who sleeps %s', (how) => {
     expect([own.state, own.body.act]).toEqual(['asleep', { clip: clips.nods }]);
   });
   it('has movements for all of it, in every house that sleeps so', () => {
-    const houses = how === 'hanging' ? ['dangle'] : HOUSE_NAMES.filter((name) => !['nod', 'fleece'].includes(name));
+    const houses = how === 'hanging' ? ['dangle'] : how === 'inBed' ? ['scratch'] : HOUSE_NAMES.filter((name) => !['nod', 'fleece'].includes(name));
     for (const house of houses) {
       const file = readFileSync(`src/guards/storybook/${house}.glb`);
       const { clips } = readModel(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
@@ -91,6 +92,11 @@ describe('a drawn curtain', () => {
       expect(last, `${touches} touches`).toBe(state);
     }
   });
+});
+
+it('a recipe asks for a house asleep by day or until spring, and for no other time', () => {
+  for (const household of ['asleep until spring', 'asleep by day'] as const) expect(readRecipe({ household })).toMatchObject({ ok: true, recipe: { household } });
+  expect(readRecipe({ household: 'asleep at noon' as 'asleep by day' })).toMatchObject({ ok: false });
 });
 
 describe.each([2, 5, 8])('Belfry Crag %i by day', (seed) => {

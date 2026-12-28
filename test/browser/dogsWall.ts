@@ -1,8 +1,8 @@
 // The wall that Dog breaks in Goosemere (docs/WAYS.md, *The weak wall*), on `vite preview` of the build, at the size of a phone:
 //   node test/browser/dogsWall.ts [seed, or 3] [folder for pictures, or -]
 // The heist begins at her scene with it. The wall stands and nobody walks through it; it is broken by the button; then she
-// walks on through it, as the plan has her, and is told the way beyond; and whoever she broke it for is told whose work it
-// is, near it on their side. GitHub runs it (docs/CHECKS.md).
+// walks on through it, as the plan has her, and is told the way beyond; and whoever she broke it for, if anybody comes
+// through after her in that castle, is told whose work it is, near it on their side. GitHub runs it (docs/CHECKS.md).
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -91,39 +91,43 @@ await shoot('beyond');
 step(`she walks on through it, into ${await checks<string>('checks.heist.room')}; told as she stood there: "${line}", and beyond: "${await checks<string>('checks.heist.stage')}"`);
 
 /** What is said at a way that Dog broke open (`BEEN_HERE` in src/heist/dogBreaks.ts, which node cannot import). */
-const BEEN_HERE = 'Dog has been here.';
+const BEEN_HERE = 'The dog has been here.';
 // Whoever she broke it for, in their own scene, is told whose work the way is, on their side of it and near it (the rammed way's link).
 const own = await checks<{ for: number; other: string; at: [number, number, number] } | undefined>(`checks.heist.plan.doors.find(({ lock, by }) => lock === 'ram' && by === ${hers})`);
-assert.ok(own && own.for > hers, 'the wall is broken for somebody whose scene comes later');
-while (await checks<number>('checks.heist.clock.beat') < own.for) {
-  if (await playBeat(page, await checks<number>('checks.heist.clock.beat')) === 'minigame') {
+// In some castles the wall is on her own way alone, and nobody comes through it after her: then there is nobody to tell.
+if (!own) console.log(`--  nobody comes through it after her in Goosemere ${seed}`);
+else {
+  assert.ok(own.for > hers, 'the wall is broken for somebody whose scene comes later');
+  while (await checks<number>('checks.heist.clock.beat') < own.for) {
+    if (await playBeat(page, await checks<number>('checks.heist.clock.beat')) === 'minigame') {
+      await playOut(page);
+      await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
+    }
+  }
+  await skipChange(page);
+  const after = await checks<string>(`checks.heist.plan.beats[${own.for}].who`);
+  await page.waitForFunction((who: string) => (window as any).castleChecks.heist.playing === who && !(window as any).castleChecks.heist.isCutting, after, limit);
+  // Her own minigame first, if her scene begins with it, as it would on the way.
+  await page.waitForTimeout(1000);
+  if (await checks<boolean>('checks.minigames.isPlaying')) {
     await playOut(page);
     await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
   }
+  await page.evaluate(({ other, at: [x, y, z] }: { other: string; at: [number, number, number] }) => {
+    const { heist, placePlayer } = (window as any).castleChecks;
+    const { graph } = heist;
+    const far = (id: number) => Math.hypot(graph.x[id] - x, graph.y[id] - y);
+    const near = [...graph.x.keys()].filter((id: number) => graph.room[id] === other && graph.floor[id] === Math.round(z / 2) + 1).sort((a: number, b: number) => far(a) - far(b))[0];
+    placePlayer(graph.x[near], (Number.isNaN(graph.height[near]) ? (graph.floor[near] - 1) * 2 : graph.height[near]) + 0.02, -graph.y[near], 0);
+  }, own);
+  // The line on the screen, which begins with it, before the way's own (`heist.stage` is only the way's).
+  await page.waitForFunction((words: string) => document.querySelector('#heist .heist-line')?.textContent?.startsWith(words), BEEN_HERE, { timeout: 10_000 }).catch(async (error: unknown) => {
+    console.log('near it:', JSON.stringify(await page.evaluate(() => ({ line: document.querySelector('#heist .heist-line')?.textContent, room: (window as any).castleChecks.heist.room }))));
+    throw error;
+  });
+  await shoot('been-here');
+  step(`and ${after}, whose way it is, is told near it from ${own.other}: "${await page.evaluate(() => document.querySelector('#heist .heist-line')?.textContent)}"`);
 }
-await skipChange(page);
-const after = await checks<string>(`checks.heist.plan.beats[${own.for}].who`);
-await page.waitForFunction((who: string) => (window as any).castleChecks.heist.playing === who && !(window as any).castleChecks.heist.isCutting, after, limit);
-// Her own minigame first, if her scene begins with it, as it would on the way.
-await page.waitForTimeout(1000);
-if (await checks<boolean>('checks.minigames.isPlaying')) {
-  await playOut(page);
-  await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
-}
-await page.evaluate(({ other, at: [x, y, z] }: { other: string; at: [number, number, number] }) => {
-  const { heist, placePlayer } = (window as any).castleChecks;
-  const { graph } = heist;
-  const far = (id: number) => Math.hypot(graph.x[id] - x, graph.y[id] - y);
-  const near = [...graph.x.keys()].filter((id: number) => graph.room[id] === other && graph.floor[id] === Math.round(z / 2) + 1).sort((a: number, b: number) => far(a) - far(b))[0];
-  placePlayer(graph.x[near], (Number.isNaN(graph.height[near]) ? (graph.floor[near] - 1) * 2 : graph.height[near]) + 0.02, -graph.y[near], 0);
-}, own);
-// The line on the screen, which begins with it, before the way's own (`heist.stage` is only the way's).
-await page.waitForFunction((words: string) => document.querySelector('#heist .heist-line')?.textContent?.startsWith(words), BEEN_HERE, { timeout: 10_000 }).catch(async (error: unknown) => {
-  console.log('near it:', JSON.stringify(await page.evaluate(() => ({ line: document.querySelector('#heist .heist-line')?.textContent, room: (window as any).castleChecks.heist.room }))));
-  throw error;
-});
-await shoot('been-here');
-step(`and ${after}, whose way it is, is told near it from ${own.other}: "${await page.evaluate(() => document.querySelector('#heist .heist-line')?.textContent)}"`);
 assert.deepEqual(errors, []);
 step('no errors on the page');
 await browser.close();
