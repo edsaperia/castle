@@ -1,5 +1,5 @@
 // The things a heist's plan asks the player to pick up (src/heist/), drawn where the plan says they are while a heist is
-// on, and gone once taken; and the shields that are its signs, by the ways out where the words need them (signs.ts). The crown is the castle's own, on its stand, and is hidden there once taken.
+// on, with their glow (lootGlow.ts), and gone once taken; and the shields that are its signs, by the ways out where the words need them (signs.ts). The crown is the castle's own, on its stand, and is hidden there once taken.
 import * as THREE from 'three';
 import { heistInPlay } from '../../heist/live';
 import { LOOT } from '../../heist/loot';
@@ -11,6 +11,8 @@ import { crown as crownShape } from '../../props/crown';
 import { thingShape } from '../../props/playThings';
 import { signShield } from '../../props/signShield';
 import { lightInRoom } from '../castleLight';
+import { AFTER_GLOW, createLootGlow } from '../lootGlow';
+import { isRoom } from '../storeys';
 import { CROWN } from '../crown';
 import { feature } from '../feature';
 
@@ -25,11 +27,13 @@ export const heist = feature({
   view: ({ materials: { library, light } }) => ({ castle: { plan, dressed } }) => {
     const object = new THREE.Group();
     object.name = 'Heist things';
-    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    // Drawn after their glow, so that each stands out before it, and gleams a little of itself.
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3d3222, transparent: true });
     const meshes = new Map(KINDS.map((kind) => {
       const mesh = new THREE.InstancedMesh(thingShape(kind), material, MOST);
       mesh.frustumCulled = false;
       mesh.count = 0;
+      mesh.renderOrder = AFTER_GLOW;
       object.add(mesh);
       return [kind, mesh] as const;
     }));
@@ -66,13 +70,26 @@ export const heist = feature({
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
     };
+    const glow = createLootGlow();
+    object.add(glow.object);
+    let rooms: ReadonlySet<string> | undefined;
+    /** Not through a wall, nor for a room that is not drawn. */
+    const roomAt = new WeakMap<object, string>();
+    const isSeen = (at: { x: number; y: number; z: number }) => {
+      if (!rooms) return true;
+      if (!roomAt.has(at)) { const here = dressed.storeys.under(at.x, at.y, at.z); roomAt.set(at, isRoom(here) ? here.id : ''); }
+      return roomAt.get(at) === '' || rooms.has(roomAt.get(at)!);
+    };
     const place = new THREE.Matrix4();
     const grown = new THREE.Vector3();
     return {
       object,
-      move() {
+      showFor(seen) { rooms = seen.rooms; },
+      move(seconds) {
         for (const mesh of meshes.values()) mesh.count = 0;
         const play = heistInPlay(dressed);
+        // It goes as paws lift the thing, and not before.
+        glow.show((play?.things ?? []).map(({ kind, at, isTaken, carried }) => ({ kind, at, isTaken: isTaken && !(carried && Math.hypot(carried.x - at.x, carried.y - at.y, carried.z - at.z) < 0.02) })), isSeen, seconds);
         const signs = play?.signs ?? NONE;
         if (signs !== hung) hang(signs);
         crown.visible = false;
@@ -109,6 +126,7 @@ export const heist = feature({
           mesh.geometry.dispose();
           mesh.dispose();
         }
+        glow.dispose();
         painted.dispose();
         rim.dispose();
       },

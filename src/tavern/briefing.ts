@@ -5,6 +5,7 @@ import { CREW_NAMES, type CrewName } from '../heist/ask';
 import { CROWNED, NAMES } from '../heist/crewNames';
 import { thingName } from '../heist/beats/pickUp';
 import { everyBreakLine } from '../heist/dogBreaks';
+import { everyShiftLine } from '../heist/dogsPlace';
 import { clockFace } from '../heist/countdown';
 import { darkDoes, doorDoes, keyDoes, passDoes } from '../heist/links';
 import { LOOT } from '../heist/loot';
@@ -14,7 +15,7 @@ import { behind, lateness, type Clock } from '../heist/clock';
 import { time } from '../heist/hud';
 import { insteadWords } from '../heist/scenes/wentWrong';
 import { called, type NamedRoom } from '../heist/places';
-import { totalTarget, type Beat, type Plan } from '../heist/plan';
+import { stopsOf, totalTarget, type Beat, type Plan } from '../heist/plan';
 import type { Machine } from '../machines/machine';
 import type { WayIn } from '../recipe/criticalRoute';
 import type { Outcome } from './narration';
@@ -23,6 +24,9 @@ export interface Line {
   /** Whom it is said to, with the camera on them; or it is about the plan. */
   readonly who?: CrewName;
   readonly words: string;
+  /** Which shot of the film it is told over (src/heist/scenes/lootWords.ts), and the least seconds it stays, for one that goes on by itself. */
+  readonly film?: number;
+  readonly goesOn?: number;
 }
 
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
@@ -32,12 +36,9 @@ const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 const STANDS: Readonly<Record<FloorPlan['recipe']['siteKind'], string>> = {
   valley: 'down in its valley', crag: 'up on its crag', coast: 'on the edge of the sea', river: 'with a river running through it', gorge: 'astride its gorge',
 };
-
-/** What can be said as soon as there is a floor plan: the castle, and what is wanted from it. */
-export function theCastle({ recipe }: Pick<FloorPlan, 'recipe'>): Line[] {
-  return [
-    { words: `Tonight, this castle, ${STANDS[recipe.siteKind]}. Its crown is in the room at the top. By morning it is to be on this table.` },
-  ];
+/** What sort of job it is: one of the castle's own ways of saying it, by the seed; or of a castle with no name, where it stands. */
+export function theJob(seed: number, { recipe }: Pick<FloorPlan, 'recipe'>, jobs: readonly string[] = []): string {
+  return jobs.length ? jobs[Math.abs(seed) % jobs.length] : `Tonight, this castle, ${STANDS[recipe.siteKind]}.`;
 }
 
 /** What is worth knowing of its machines (docs/MACHINES.md), once the castle is made. */
@@ -61,39 +62,32 @@ export const everyWayIn = (): string[] => CREW_NAMES.flatMap((who) => ([...THEIR
 /** Where Mouse is to go in by a door of her own size, and open the big one from inside (Ed, 2026-12-27). */
 export const HER_OWN_DOOR = 'And Mouse has a door of her own. The rest of us wait for the big one.';
 
-/** Why the dungeon. Two strangers had walked for three minutes and more before they learnt it from a whisper through the bars. */
-export const lockedUp = (who: CrewName): Line => (who === 'fox' ? { words: 'And they have me in the dungeon. I come home too.' } : { words: `And they have ${NAMES[who]} in the dungeon. ${NAMES[who]} comes home too.` });
-
 /** The first thing that one of them does for another: "Bat takes a key, so that Mouse can open a door." Fox by name, as in how he gets in. */
 function forAnother(beats: readonly Beat[]): string | undefined {
   const beat = beats.find(({ links }) => links?.length);
   if (!beat) return undefined;
   const [{ kind, for: forWho, words }] = beat.links!;
   // A way broken open is said as what it is, and not as a door unbarred.
-  const does = kind === 'door' && !everyBreakLine().includes(words) ? doorDoes : kind === 'dark' ? darkDoes : kind === 'key' ? (beat.kind === 'pass' ? passDoes : keyDoes) : undefined;
+  const does = kind === 'door' && ![...everyBreakLine(), ...everyShiftLine()].includes(words) ? doorDoes : kind === 'dark' ? darkDoes : kind === 'key' ? (beat.kind === 'pass' ? passDoes : keyDoes) : undefined;
   return does ? `${NAMES[beat.who]} ${does(forWho)}.` : words;
 }
 
 /** Who does what: one line for each of the crew, in the order they first have something to do, and the time there is. */
-export function whoDoesWhat(plan: Plan, names: ReadonlyMap<string, NamedRoom>): Line[] {
+export function whoDoesWhat(plan: Plan): Line[] {
   const friend = plan.beats.find((beat) => beat.friend)?.friend?.who;
-  // Whoever is locked up does not come in, and is told of before the rest.
+  // Whoever is locked up does not come in, and has been told of with what there is to take (src/heist/scenes/lootWords.ts).
   const order = [...new Set([...plan.beats.map(({ who }) => who), ...plan.crew])].filter((who) => who !== friend);
   const crew = order.map((who): Line => {
     const by = plan.starts?.find((start) => start.who === who)?.by ?? 'by the gate';
     const all = plan.beats.filter((beat) => beat.who === who);
     if (!all.length) return { who, words: `${wayIn(who, by, true)}.` };
-    // What they are there for: what is to be had, or else what they do for another. A room without a reason is not named.
-    const stops = all.flatMap(({ where, item, friend }) => {
-      if (!item && !friend) return [];
-      const place = names.get(where.room);
-      return [`${place ? called(place) : 'a room'}, for ${friend ? (friend.who === 'fox' ? 'me' : NAMES[friend.who]) : `the ${thingName(item!.kind)}`}`];
-    });
-    const why = stops.length ? `${capital(stops.join('; then '))}.` : forAnother(all);
+    // What they are there for: what is to be had, whose rooms have just been told, or else what they do for another.
+    const stops = all.flatMap(({ item, friend }) => (friend ? [friend.who === 'fox' ? 'me' : NAMES[friend.who]] : item ? [`the ${thingName(item.kind)}`] : []));
+    const why = stops.length ? `For ${stops.join(', then ')}.` : forAnother(all);
     return { who, words: `${wayIn(who, by)}.${why ? ` ${why}` : ''}` };
   });
   const minutes = Math.max(1, Math.round(totalTarget(plan) / 60));
-  return [...(friend ? [lockedUp(friend)] : []), ...crew, ...(plan.doors?.some(({ isMouses }) => isMouses) ? [{ words: HER_OWN_DOOR }] : []), { words: `About ${count(minutes, 'minute')} for all of it. If the time runs out, the plan is blown.` }];
+  return [...crew, ...(plan.doors?.some(({ isMouses }) => isMouses) ? [{ words: HER_OWN_DOOR }] : []), { words: `About ${count(minutes, 'minute')} for all of it. If the time runs out, the plan is blown.` }];
 }
 
 /**
@@ -112,8 +106,8 @@ export function outcomeOf(plan: Plan, clock: Clock, names: ReadonlyMap<string, N
   return {
     ...told,
     words: told?.words ?? (clock.state === 'done' ? `${CROWNED} ${capital(late)}.` : `The plan is blown: ${late}.`),
-    beats: plan.beats.map(({ where, target }, i) => {
-      const [place, took] = [names.get(where.room), clock.took[i] as number | undefined];
+    beats: stopsOf(plan, clock.took).map(({ beat: { where }, target, took }) => {
+      const place = names.get(where.room);
       return { where: capital(place ? called(place) : 'a room'), took: took === undefined ? undefined : time(took), target: time(target), isLate: took !== undefined && took > target };
     }),
   };

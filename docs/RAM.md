@@ -35,7 +35,7 @@ Before a doorway or an arch of 0.95 to 2.8 m, with 3 m of clear floor in from it
 - **How far:** up to 90 m from where she is. In a round after the first, up to 180 m, with her scene beginning on the way, somewhere that has been walked before, no further than 40 m from its end.
 - **They come to it soon,** within 40 m of where their own scene begins.
 - **Nobody stands in anybody.** Whoever stood where she is to run waits a step aside meanwhile, and watches (so for every game in a heist). And whoever stops in the next one's way steps beside it.
-- **Who opens a door** is chosen in one place (`openerOf` in `src/heist/links.ts`), of all who could: Dog so, Mouse by her own door in it, or somebody who goes through one from its barred side anyway. Whoever has had least to do in that heist does it. Of heists 1 to 20 Dog does in 7 and Mouse in 8.
+- **Who opens a door** is chosen in one place (`openerOf` in `src/heist/links.ts`), of all who could: Dog so, Mouse by her own door in it, or somebody who goes through one from its barred side anyway. Whoever has had least to do in that heist does it. Where the heist has a crossing that Dog comes to first, she has sacks to shift there for another ([PUSH.md](PUSH.md)), and breaks a way open only where nobody else can open one. Of heists 1 to 20 Dog does in 7 and Mouse in 8.
 - It is in the plan's `doors`, as anything else that is kept shut, with the lock `ram`; but it stands there, and is solid, by itself.
 
 ## Two fresh players of the two scenes
@@ -55,5 +55,6 @@ One on a phone held upright, two castles each, given only pictures (`test/browse
 
 ## Not yet
 
+- **Nobody before her** may have gone through that doorway, or they would find it shut (`isUsedBefore` in `src/heist/games.ts`): the room that each sets out from counts as well. It did not until a stranger’s Mouse was stopped by a wall in Owlscar 8 that Dog was to break a round later.
 - Guards walk their rounds as if it were open, as they do for all that stands for a game; only a wall that was none of the castle’s doorways they never go through.
 - In *Only walk* no doorway is shut for it: it would shut a way.
