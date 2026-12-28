@@ -61,7 +61,7 @@ function find(storeys: Storeys): MillWall | undefined {
   const [p, q] = plan.gate.edge;
   const gate: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
   const far = ({ middle }: PlainWall) => Math.hypot(middle[0] - gate[0], middle[1] - gate[1]);
-  return plan.rooms.filter((room) => room.floor === 1 && room.kind === 'chamber' && !room.openToSky && !room.purpose && !room.cells.some((cell) => walked.has(`1 ${cell}`)))
+  return plan.rooms.filter((room) => room.floor === 1 && (room.purpose === 'mill' || room.kind === 'chamber' && !room.openToSky && !room.purpose && !room.cells.some((cell) => walked.has(`1 ${cell}`))))
     .flatMap((room) => room.cells.flatMap((cell) => storeys.cells.get(cell)!.sides.flatMap((side): PlainWall[] => {
       const stand = storeys.standing(1, cell, side);
       if (stand.kind !== 'wall' || stand.opening || side.length < 1.5 || !storeys.isOverChannel(side.beyond)) return [];
@@ -69,7 +69,7 @@ function find(storeys: Storeys): MillWall | undefined {
       return [{ room, cell, beyond: side.beyond, inwards, length: side.length, middle: [(side.from[0] + side.to[0]) / 2 + inwards[0] * HALF_WALL, (side.from[1] + side.to[1]) / 2 + inwards[1] * HALF_WALL] }];
     })))
     .filter((wall) => isOpen(wall, 1, 2.4) && isOpen(wall, 2, 1.5) && hasFloor(wall, WORKS.aside, 0.3, 1, WORKS.deep))
-    .map((wall): MillWall => ({ ...wall, hasHoist: hasFloor(wall, 0.3, WORKS.hoist), handSides: ([1, -1] as const).filter((side) => hasHandFloor(wall, side)) })).sort((a, b) => Number(b.hasHoist) - Number(a.hasHoist) || far(a) - far(b))[0];
+    .map((wall): MillWall => ({ ...wall, hasHoist: hasFloor(wall, 0.3, WORKS.hoist), handSides: ([1, -1] as const).filter((side) => hasHandFloor(wall, side)) })).sort((a, b) => Number(b.room.purpose === 'mill') - Number(a.room.purpose === 'mill') || Number(b.hasHoist) - Number(a.hasHoist) || far(a) - far(b))[0];
 }
 
 /** Which side of the wheel's middle the sluice is on, upstream or down, whichever has no pier in it: 1 or -1 along the wall. */
