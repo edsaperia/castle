@@ -173,7 +173,21 @@ export function createModelFigure(animal: Animal, model: Model, material: THREE.
     place.scale.setScalar(METRES_PER_UNIT);
     return place;
   };
-  const attachments: Record<Attachment, THREE.Object3D> = { handL: palm('L'), handR: palm('R'), grip: gripped(), back: hung('chest', ...model.backAt), head: hung('head', ...model.crownAt) };
+  /** At the right hip, on whatever it wears there: a hair out from the furthest of it that way, as high as the hips are. */
+  const hipAt = (): [number, number, number] => {
+    const hips = rest[number.hips];
+    const way = new THREE.Vector3(1, 0, -0.15).normalize();
+    const places = geometry.getAttribute('position');
+    const at = new THREE.Vector3();
+    let out = 0.08;
+    for (let i = 0; i < places.count; i++) {
+      at.fromBufferAttribute(places, i).sub(hips);
+      const aside = Math.abs(at.x * way.z - at.z * way.x);
+      if (Math.abs(at.y) < 0.05 && aside < 0.04) out = Math.max(out, Math.min(0.24, at.dot(way)));
+    }
+    return [hips.x + way.x * (out + 0.03), hips.y + 0.02, hips.z + way.z * (out + 0.03)];
+  };
+  const attachments: Record<Attachment, THREE.Object3D> = { handL: palm('L'), handR: palm('R'), grip: gripped(), back: hung('chest', ...model.backAt), head: hung('head', ...model.crownAt), belt: hung('hips', ...hipAt()) };
 
   /** Under the ball of each foot. */
   const soles = (['L', 'R'] as const).map((s) => { const [x, , z] = rest[number[`foot${s}`]].toArray(); return hung(`foot${s}`, x, 0, z - 0.03); });
@@ -349,6 +363,10 @@ export function createModelFigure(animal: Animal, model: Model, material: THREE.
       object.updateMatrixWorld(true);
       const [left, right] = soles.map((sole) => sole.getWorldPosition(new THREE.Vector3()));
       return left.lerp(right, 0.5);
+    },
+    beltAt() {
+      object.updateMatrixWorld(true);
+      return attachments.belt.getWorldPosition(new THREE.Vector3());
     },
     dispose() {
       geometry.dispose();

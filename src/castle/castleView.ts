@@ -40,7 +40,7 @@ import { toPitsMap } from './pits';
 import { passageCover } from './secretPassage';
 import { createStoneView, type StoneView } from './stoneView';
 import { coverWithLid } from './lid';
-import { facingOf, looksOut, Sightlines, sightlinesOf, type OuterDoor, type Sight } from './sight';
+import { facingOf, looksOut, Sightlines, sightlinesOf, type OuterDoor, type Sight, standsAt } from './sight';
 
 /** Nearer than the player's side ever is to a wall. */
 const NEAREST = 0.04;
@@ -481,7 +481,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
         const { sightFrom: from } = view;
         lookedFromInside = from;
         lookedFromToo = view.alsoFrom;
-        sight = from ? shown.sightlines.from(from.x, -from.z, from.y - EYE_HEIGHT, from.y) : shown.sightlines.from(view.x, -view.z, view.y - EYE_HEIGHT, view.y, facingOf(view, half + TURN_AGAIN));
+        sight = from ? shown.sightlines.from(from.x, -from.z, from.y - EYE_HEIGHT, from.y) : shown.sightlines.from(view.x, -view.z, standsAt(view), view.y, facingOf(view, half + TURN_AGAIN));
         // From several rooms at once, what any of them sees.
         const { sightlines } = shown;
         if (from && view.alsoFrom?.length) sight = sightOfAll([sight, ...view.alsoFrom.map((one) => sightlines.from(one.x, -one.z, one.y - EYE_HEIGHT, one.y))]);

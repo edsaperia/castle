@@ -46,6 +46,7 @@ import { planting } from './features/planting';
 import { prototypes } from './features/prototypes';
 import { railings } from './features/railings';
 import { ropes } from './features/ropes';
+import { doorLantern } from './features/doorLantern';
 import { sleepers } from './features/sleepers';
 import { secretPassage } from './features/secretPassage';
 import { stairs } from './features/stairs';
@@ -84,6 +85,7 @@ export const FEATURES: readonly AnyFeature[] = [
   crypts,
   furnishings,
   sleepers,
+  doorLantern,
   candlelit,
   dungeon,
   linkDoors,

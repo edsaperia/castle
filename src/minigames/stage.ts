@@ -17,6 +17,8 @@ export interface MinigameStage {
   litAt?<Own extends THREE.Material>(material: Own, room: string, at: { readonly x: number; readonly y: number; readonly z: number }): Own;
   /** The castle's own materials, for what is to look like its stone. */
   readonly library?: MaterialLibrary;
+  /** The seed that its houses' arms come of, for what hangs with those on it. */
+  readonly armsOf?: number;
 }
 
 let latest: MinigameStage | undefined;

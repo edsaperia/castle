@@ -89,8 +89,10 @@ export const STOPS_THE_MILL = 'stops the mill, for the river stands before the v
 
 const isPrize = ({ item }: Beat) => item !== undefined && isGreatPrize(item.kind);
 
+/** At one door, one after another, within the hour. */
+const IN_TURN: ReadonlySet<string> = new Set(['lock', 'haul']);
 /** Whether a beat begins no later than the one before it, by the plan's own hours. Its targets would not do: a minigame on the way makes one longer, and nothing begins sooner for that. */
-export const isMeanwhile = (plan: Pick<Plan, 'beats'>, i: number): boolean => i > 0 && plan.beats[i].hour <= plan.beats[i - 1].hour;
+export const isMeanwhile = (plan: Pick<Plan, 'beats'>, i: number): boolean => i > 0 && plan.beats[i].hour <= plan.beats[i - 1].hour && !IN_TURN.has(plan.beats[i].kind);
 
 function joining(plan: Pick<Plan, 'beats' | 'seed'>, i: number): string {
   const { beats, seed } = plan;

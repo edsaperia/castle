@@ -81,6 +81,8 @@ assert.equal(await stage(), 'table');
 for (const hidden of ['#cog', '#help', '#making', '#jump']) assert.equal(await page.isVisible(hidden), false, hidden);
 await page.waitForFunction((seed: string) => document.querySelector('.by-plan .tavern-now')?.textContent === `Seed ${seed}`, seed, limit);
 await held('at the table, the castle on its way');
+// The plan's lines are hidden at the table, and so not drawn over it, nor in the way of a press (#534).
+assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll<HTMLCanvasElement>('#tavern canvas[hidden]')].map((one) => getComputedStyle(one).display)), ['none']);
 step('with ?heist the four are at their table, and the castle’s page is out of sight');
 
 // Every setting is on the picture, large enough for a thumb, and off the others.
