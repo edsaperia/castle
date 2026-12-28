@@ -182,7 +182,7 @@ function wallBelow(storeys: Storeys, roofs: ReadonlyMap<string, RoofCell>, floor
   };
   const [near, end] = [reach(-1) + ENDS, reach(1) - ENDS];
   if (end - near < WIDE.least || Math.min(middle - near, end - middle) < BESIDE) return undefined;
-  const isStanding = (there: ReturnType<Storeys['at']>) => there === 'solid' || isRoom(there) && !there.openToSky;
+  const isStanding = (there: ReturnType<Storeys['at']>) => there === 'solid' || isRoom(there) && there.kind !== 'courtyard';
   // Down to whatever stands against a part of it lower down, such as a bridge at one end.
   let bare: number = CLEAR.least;
   const isBare = (one: number) => { for (let s = near; s <= end; s += WIDE.step) if ([0.35, 0.8].some((out) => isStanding(storeys.at(one, storeys.cellAt(...place(s, out)))))) return false; return true; };
