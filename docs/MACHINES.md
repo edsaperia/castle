@@ -17,6 +17,7 @@ Ed's rule holds for every part: "A game is elegant when features or mechanics ar
 | `rate` | how far it moves in a second: radians, one way or the other |
 | `to` | for a rope, a chain or a pipe: where it comes from. `at` is its end |
 | `ends`, `back` | it moves from 0 to 1 and stays: a bridge, a basin. With `back` it goes back when nothing drives it |
+| `rests` | with `ends`: it goes to and fro between them for as long as it is driven, waiting so many seconds at each: a dumb waiter, a lift |
 | `fault` | why it does not go: *missing*, *broken*, *jammed* or *shut* |
 
 `machineRefusals` says what is wrong with a machine as written; a castle is not made with one that it refuses.
@@ -36,29 +37,30 @@ The recipe's `machine` asks for one by name, or for `all` (`&machine=clock` in t
 
 Its view puts what moves in its place by hand (`placeByHand`), for the castle's objects are otherwise kept where they were built.
 
-**A new kind of part's shape:** its geometry in `src/props/`, and one line in `src/castle/machines/drawn.ts`: an object about the part's middle, and `show(moved)`, which is called only while it moves and can be seen. The shapes there are: cog, shaft, drum, pulley, weight, pendulum and a clock's face with its hands (`src/props/machineParts.ts`), all with teeth of one size, so that any two cogs meet: `meshedTurn` gives a wheel's `starts` for its teeth to stand in another's gaps.
+**A new kind of part's shape:** its geometry in `src/props/`, and one line in `src/castle/machines/drawn.ts`: an object about the part's middle, and `show(moved, run)`, which is called only while it moves and can be seen; one that looks otherwise for another reason says for what in `follows(run)`. The shapes there are: cog, shaft, drum, pulley, weight, pendulum and a clock's face with its hands (`src/props/machineParts.ts`), all with teeth of one size, so that any two cogs meet: `meshedTurn` gives a wheel's `starts` for its teeth to stand in another's gaps.
 
 It is made after the doors, the entrances, the furniture and the garden, so it can read where all those are (`castle.made`).
 
 **What stands on the floor** is best a piece of furniture, as the clock's frame is (`src/furnitureFitting.ts`, and `wantsOf` in `src/castle/chambers.ts`): then the room keeps clear of it, people walk round it, and it is lit like the rest. The machine reads where it was put.
 
-**What is heard:** `src/machines/ears.ts`: a pendulum in its room, a bell all over the castle, a treadwheel and its chain, a mill's axle, shoe and hoist, and a bridge or a grille as it comes to its end. They are sounds that the castle has already, played lower: a bridge lands as a sack and a stone do, and a grille falls as armour does. What goes on without a break, as millstones and the water at a wheel's foot do, is a loop of the world's sounds, as loud as its part goes (`src/castle/toHear.ts`). **What hides a noise** (`cover.ts`, one rule for all): for 2 s after a bell's stroke a noise carries a quarter as far, anywhere; within 6 m of a treadwheel that turns, half as far, within 12 m of a water wheel, a third, and within 14 m of millstones, a quarter. The gaoler and the guards of a scene hear by that. In a scene past the guards nobody hears whoever walks or runs while a bell does so.
+**What is heard:** `src/machines/ears.ts`: a pendulum in its room, a bell all over the castle, a treadwheel and its chain, a mill's axle, shoe and hoist, a lift's rope and its floor, and a bridge or a grille as it comes to its end. They are sounds that the castle has already, played lower: a bridge lands as a sack and a stone do, and a grille falls as armour does. What goes on without a break, as millstones and the water at a wheel's foot do, is a loop of the world's sounds, as loud as its part goes (`src/castle/toHear.ts`). **What hides a noise** (`cover.ts`, one rule for all): for 2 s after a bell's stroke a noise carries a quarter as far, anywhere; within 6 m of a treadwheel that turns, half as far, within 12 m of a water wheel, a third, and within 14 m of millstones, a quarter. The gaoler and the guards of a scene hear by that. In a scene past the guards nobody hears whoever walks or runs while a bell does so.
 
 ## The clock
 
 Belfry Crag has it (`machine: 'clock'`), and any castle with a great tower as its grand feature could. `src/castle/machines/clock.ts` lays it, `src/machines/clock.ts` strikes it.
 
-*Weight → pulley → drum → great wheel → second wheel → crown wheel → pendulum*, in an iron frame at the foot of the bell tower; and from the second wheel three wheels that lie flat on the frame's plate, a shaft up past the bells, and one across to the *hands* outside. The tower's three bells are its own (`bells.ts`).
+*Weight → pulley → drum → great wheel → second wheel → crown wheel → pendulum*, in an iron frame at the foot of the bell tower; and from the second wheel a shaft down behind the plate and under it, Mouse's train that lies flat on the plate, a shaft from under that up past the bells, and one across to the *hands* outside. The tower's three bells are its own (`bells.ts`).
 
 - **The face** is chosen before the windows (`src/castle/clockFace.ts`): on the tower's highest two storeys, on the side that whoever comes to the gate sees best. There is no window behind it.
 - **The hour** is that of the castle's sky as one comes, and goes four times as fast as a watch: an hour of the clock is 15 minutes. So in a heist one sees the minute hand move and hears a quarter every 3¾ minutes: two small bells for each quarter gone, and the great bell for the hours.
 - **`untilItStrikes`** says how many seconds until then, and `hastenTo` puts the clock on to strike a quarter in so many. The first scene past the guards does so, to give the chance ([MINIGAMES.md](MINIGAMES.md)).
 - **Blown,** it is the great bell that tolls, where the castle has a clock.
-- **For Mouse:** the three wheels on the plate, at the height of the clockwork's bench: *first wheel*, *going wheel*, *last wheel*. With one of them `missing` the hands and the bells stand still, and the pendulum goes on. `FRAME` (`src/props/clockFrame.ts`) has the plate's place.
+- **For Mouse:** her clockwork ([MINIGAMES.md](MINIGAMES.md)) lies on the frame's plate, as one part of the clock, the *going train* (`src/castle/machines/clockTrain.ts`, drawn by `drawnTrain.ts`): the works that `layWorks` makes for the castle's seed, whole and turning for anybody who walks by. In a heist with a scene past the guards (`src/heist/clockwork.ts`) its cogs lie beside it from the start: the pendulum goes on, and the hands and the bells stand still. She mends it, it goes on with the cogs where she put them, the picture goes up along the shaft, and it strikes the next quarter. If she leaves it, it stays still, and hides nobody.
+- **It is mended first.** The castle is built with a stop of hers in the bell tower in the first round, before the jail (`writeAsk.ts`), so that round always has three beats. Of seeds 1 to 40, 37 have it to mend; the other three have no great tower.
 - **For Bat:** `dressed.bells` has the bells, their beams and their ropes; `ring` swings a bell, sounds it and hides a noise.
 - **For Fox:** `dressed.clockFace` has the middle, the way it faces and the radius; `movedOf('hands')` is the hour, so the minute hand is at that share of a turn.
 - **The bells** are cast in `src/props/bell.ts`, the shot's small one too.
-- Of seeds 1 to 40, 36 have it. Three have no great tower, and one has no wall free for the frame.
+- Of seeds 1 to 40, 37 have it. Three have no great tower.
 
 ## The water
 
@@ -66,7 +68,10 @@ Shapes in `src/props/waterWorks.ts`: a **water wheel**, a **sluice** with its wi
 
 - **Waterworks** (`waterworks.ts`, Goosemere): tank upstairs → pipe → panel in the cloister's walk → the fountain in the cloister's garden. Of 20 heists' castles 14 have all of it, one a fountain that goes by itself, and in 5 the cloister's garden is under 4 cells and has no space for one. It has no drain: with doors, barrels and wine racks, no cellar has a free wall and floor for a sluice.
 - **The mill** (`mill.ts`, Bearbridge): a sluice lets the river on to a wheel 7 m across against the wall of a room on the bank. Its axle comes in and turns a **pit wheel**, whose 24 pegs turn a lantern pinion of 9 staves on an **upright shaft**; that turns the **millstones** on their frame, and works a **sack hoist** (`src/props/millWorks.ts`). `millPlace.ts` chooses the room from the plan alone, so that nothing is stood where the works are, and it has torches. Of 20 heists' castles 8 have a place for it, and 5 of those have floor for the hoist too; elsewhere the river's walls are under vaults, or the rooms are too shallow.
-- **The mill is heard:** the stones rumble, through walls too, the shoe clacks against the shaft three times a turn, the wheel splashes and its axle groans, and the hoist creaks and sets its sack down. **Shut the sluice** (`run.fail('sluice', 'shut')`) and within two seconds it all stops, part by part, and so does what it hid; `mend('sluice')` starts it again. No puzzle does that yet.
+- **The mill is heard:** the stones rumble, through walls too, the shoe clacks against the shaft three times a turn, the wheel splashes and its axle groans, and the hoist creaks and sets its sack down. **Shut the hand wheel** (`run.fail('hand wheel', 'shut')`) and within two seconds it all stops, part by part, and so does what it hid; `mend` winds it up again. Dog does that in *the sluice* ([MINIGAMES.md](MINIGAMES.md)).
+- **The hand wheel** stands on the floor beside the stones, on the sluice's side where there is floor for it and else on the other. Its chain goes up over a pulley and out through the wall, down to the sluice. In all of the 8 castles that have a mill there is floor for it, and for whoever hauls on it; the mill keeps that clear.
+- **A mill's room has a timber ceiling,** for a vault's pillars would stand in the frame.
+- **The still wheel is a way up:** `wheelHolds(run)` (`src/castle/machines/wheelHolds.ts`) gives its paddles as holds for a climb, the lowest first, from the water to 4.1 m over the floor inside; none while it turns.
 
 **The rooms they want,** to be asked for in the plan: a cloister with a garden of 3 cells by 3; beside its walk, under it, a sluice room of 4 cells by the moat with nothing stored in it; and by a river, a mill of 4 cells on the bank with one wall on the water, and two cells of river before it with nothing built over them.
 
@@ -79,12 +84,76 @@ A wheel 3 m across with one of the house's guards walking in it, in the open in 
 - **The guard** (`wheel guard`, `src/castle/features/wheelGuard.ts`) walks as fast as it turns, by the movement `treads`, with his halberd and his lantern on the floor behind. When it stops he gets out to look ([GUARDS.md](GUARDS.md), *The guard in the wheel*).
 - **What it works** is the front gate's own: the drawbridge (`src/props/drawbridge.ts`) and both portcullises, which the entrance's stone and the doors leave out in such a castle. 1 is the bridge down and the grilles up, which is how one finds them; at 0 the bridge stands up before the arch.
 - **What is solid** (`gateWorks.ts`): the wheel on its trestles, and the bridge's deck. Each grille shuts its way while it is not up, and nobody is let on to the bridge's place while it is not down. The moat can be waded, so what keeps the castle shut is the grilles.
-- **Not yet:** nothing in the game shuts the gate.
+
+### The gate found shut
+
+In a heist whose Dog is locked up in a castle with this wheel, which is Houndsmoor, the bridge is down in the first round, and whoever leaves then can leave by it. As they go deeper it has been wound up for the night: the grilles are down, and nobody is in the wheel (`comes`, in `src/minigames/standing.ts`). Her first work once she is out is to walk the bridge down, for their way out.
+
+- **The ask** (`src/heist/writeAsk.ts`): the beat that she has as she is sprung is a stop in the gate hall.
+- **The minigame** (`src/minigames/wheel/`, `wheel` in the heist's list): she gets in and walks, by the button or the stick. The castle's own machine does the rest, in 11 s or so. When she stands it stands, and stays where it is. Nothing is drawn for it, and nothing can go wrong but the time.
+- **How it is shut** (`setGate`): the run stands as if nobody had been in the wheel all along (`standWith`), so everything that has ends is at its near one. `gateWorks.ts` keeps it solid, as it always does.
+- **What it leaves:** the way out, and a link on the plan for whoever has the last beat (`opens`, in what a game gives the heist).
+- **Whoever leaves before she has walked it** has it opened for them: its guard is back in it.
+- **By itself:** `?minigame=wheel`, in any castle with the wheel.
+- **Its ways go round it:** where two of the castle's ways would take both cells it can stand in, those through one of them go round (`walkRound`, `src/castle/askedRooms.ts`). So Houndsmoor's seeds 1 to 20 all have it.
+
+## A floor that carries
+
+A lift, a sack hoist and a waiter have one floor between them, which takes whoever stands on it.
+
+- **`createRide(seconds)`** (`src/machines/ride.ts`) says when it goes, as plain data. Step on, and after 1.1 s it goes to its other end. Wait 0.8 s at a door of it, and it comes. There is nothing to press. It stops over somebody's head, and wherever its drive is out of order.
+- **`withCarriers(level, carriers)`** (`src/castle/carriers.ts`) puts such floors in a level: the boards, their underside, rails on the closed sides, a door at each end that is open only while the floor is there, and a gate at the head while it is not. The player's movement knows nothing of them: a paw is lifted by what rises under it, as on a step.
+- **A machine that has one** gives a `Carrier` (where, how far up, half its side, its doors) in `carriersIn`, and moves its parts with it in `moveCarriers` (both in `src/castle/machines/lift.ts`), which the page calls before the player's own step.
+- **The camera** (`src/castle/rideShot.ts`) stands beside the way while such a floor takes the player along it: in one place, about half way up, that sees them for most of it, turning after them. It goes out there and back in 1.3 s. Where no place sees enough, it stays behind them, as it does in first person and while aiming.
+
+## The lift (`lift`)
+
+Owlscar has it, up the open middle of its stairwell: *weight → far wheel → wheel → lift*. A floor of boards with rails, hung by four ropes from a ring (nothing stands over the rails, where the camera looks through), on a rope over two small wheels on a beam under the vault, and a lead weight on the rope's other end that goes down as it goes up, at 1.1 m a second.
+
+- **Where** (`liftPlace.ts`, from the plan alone): one gets in on the bottom floor, on the side away from the first steps, and out by a deck laid beside the topmost landing. The stairs, the lamps and the machine all read it there. No chandelier hangs in such a stairwell: it has torches in its place.
+- **At most 0.2 m a picture,** so that on a page that stutters nobody is left standing under a floor that went too far at once.
+- **Out of order,** it stands where it is: `run.fail('wheel', 'jammed')`, and `mend`. No puzzle does that yet.
+- **The heist's ways do not go by it.** Whoever finds it can ride it, and it saves the stairs.
+- In 20 of 20 heists' Owlscars.
+
+## The star clock (`star clock`)
+
+At the head of the lift, on the wall that is best seen from it, and it comes with the lift. Any castle with a stairwell can ask for it by itself.
+
+- **It is the tower clock again, small:** *weight → drum → great wheel → second wheel → crown wheel → pendulum*, and from the second wheel the *hands*, with the shapes that the tower's has. New is only the plate of stars in its dial, which goes round once in twelve hours.
+- **It strikes as the tower's does,** by the same rule (`strikes`), on three small bells like the kitchen's dinner bell: they swing as that does, and hide only a noise made within 10 m.
+- The scenes past the guards and the toll of a blown heist go by a clock that all the castle hears, which is the tower's (`clockAmong`).
+- In 20 of 20 heists' Owlscars.
+
+## The great spit (`spit`)
+
+Mousehold has it (`machine: 'spit'`), in the great kitchen that its heist goes to. It fills a wall, and all it roasts is one small piece of cheese.
+
+*Kitchen fire → flue → fan → small cog → great cog*, and from that two ways: *spit chain → spit wheel → great spit*; and *waiter rope → winder → dumb waiter*, which goes up into the hall over the kitchen, waits there, and comes down again for as long as the fan turns. Each time it is up it rings the *dinner bell* in the hall (`ringsForDinner`), which is a small bell: it is heard a room or two away, and hides only a noise made within 10 m of it. The *lever* on the breast leans out, and over towards whoever pulls it; it stays as it was left.
+
+- **Where** (`src/castle/machines/spitPlace.ts`): on two walls chosen from the plan alone, before windows, lamps and furniture. Both are clear of every doorway and of the ways between them. The hearth is on the one that whoever comes in sees best, near the waiter; the waiter's is one that the kitchen and the hall both have, one over the other. The wheels are laid the other way round where the waiter is to the left.
+- **Of seeds 1 to 40** all have the spit, and 24 have the waiter. In the others the hall is not over the kitchen, or a doorway is beside each wall that they share.
+- **The hearth** is the kitchen's own piece of furniture in a larger design, *Great spit* (`src/props/kitchen.ts`), so that it is lit, solid and known to the heist as *the big hearth*. It goes up to the ceiling, which is of timber there and not a vault.
+- **Its sizes** are in `src/spitMeasures.ts`: one side of a cell is 3.4 m, and its piers leave 2.6 m.
+- **In a heist it is found shut** (`src/machines/levers.ts`, as any machine with a `lever`): what drives the lever, here the flue, is shut, and the waiter is below. Whoever is played comes within 1.4 m of the lever, and throws it (`src/heist/leverScene.ts`): up they jump to its knob and dangle there, it is stiff, a few kicks, and over it goes with their weight. Then they look on as it all goes, wheel by wheel. It takes some 5 seconds, seen from the side, with nothing to press; broken off, it is thrown all the same. Dinner is up in the hall some 10 seconds later. The scene knows nothing of the spit: it is for any lever that leans out from a wall, by `knobOf`. Another go shuts it again; without a heist it goes. In some heists somebody in the hall waits for it ([HEIST.md](HEIST.md), *A dinner sent up*).
+- **What is heard** (`ears.ts`): a tooth's click for each quarter turn of the spit, the waiter's rope as it goes, its tray set down at each end, and the bell.
+- **In the hall** a ledge before the hatch is laid for one: a plate, a knife and fork, and a mug. It is there from the first round, before anybody waits at it. No long table lies in that cell (`furnish.ts`).
+- **Not yet:** no smoke comes out of a chimney, the fire burns on while the flue is shut, and nobody can ride the waiter.
 
 ## Tests
+
+`test/carriers.test.ts`: a floor that carries: ridden up and down, called, its rails, doors and gate, and that it stops over a head.
+
+`test/lift.test.ts`, in four Owlscars: the lift ridden up, off by the deck and down again by whoever walks as the player does; that it meets no stone; what is heard of it; and that the star clock goes, hangs on a clear wall, and hides a noise made near it.
+
+`test/gateShut.test.ts`: the gate found shut, in two of Houndsmoor's heists. `test/browser/gateShut.ts` plays one of them up to it on the built page.
+
+`test/greatSpit.test.ts`: that its teeth meet and its wheels are between the piers; what stops when the flue is shut or a cog is gone; the waiter's way up and down, with one stroke of the bell for each; and in six castles, that nothing else is where it stands.
 
 `test/castleWater.test.ts`: the water's way from part to part, the wheel's place in the river, the mill's gearing, what is heard of it, what it hides, and that shutting the sluice ends all of that.
 
 `test/machines.test.ts`: what is refused; a change that runs along a machine part by part, and back; the same on a slow phone; and that a castle which asks for none has none.
 
 `test/clock.test.ts`: what is struck and when, heard and hidden; and in eight castles, that the clock is whole and goes, its teeth meet, its shafts stay inside the tower and clear of the beams, and its face is on a clear wall with no window behind.
+
+`test/clockTrain.test.ts`: that Mouse is in the tower in the first round at 200 seeds; and in five castles, that its train is hers to mend once, before anybody goes past the guards, that the clock stands still from the heist's start until she has, and that it strikes then.

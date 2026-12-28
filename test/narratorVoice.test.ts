@@ -24,17 +24,17 @@ describe('the narrator’s recordings', () => {
     expect(keysFor(phrase('The door,'), packOf('the door.'))).toEqual(['the door.']);
   });
   it('make a rare phrase of the fewest others, and none of more than three', () => {
-    const pack = packOf('the door,', 'by the green shield,', 'the door by the green shield,', 'on your left,', 'on your left.');
-    expect(keysFor(phrase('The door by the green shield on your left.'), pack)).toEqual(['the door by the green shield,', 'on your left.']);
-    expect(keysFor(phrase('The door by the red shield on your left.'), pack)).toBeUndefined();
+    const pack = packOf('the door,', 'by the green shield,', 'the door by the green shield,', 'on the left,', 'on the left.');
+    expect(keysFor(phrase('The door by the green shield on the left.'), pack)).toEqual(['the door by the green shield,', 'on the left.']);
+    expect(keysFor(phrase('The door by the red shield on the left.'), pack)).toBeUndefined();
     expect(keysFor(phrase('a b c d,'), packOf('a,', 'b,', 'c,', 'd,'))).toBeUndefined();
     expect(keysFor(phrase('a b c,'), packOf('a,', 'b,', 'c,'))).toEqual(['a,', 'b,', 'c,']);
     expect(keysFor(phrase('a b c d,'), packOf('a b c,', 'a,', 'b,', 'c d,', 'b c d,'))).toEqual(['a,', 'b c d,']);
   });
   it('make a whole line or none of it, for a line with a hole in it misleads', () => {
     expect(recordingsFor('The door, into the crypt.', packOf('the door,'))).toBeUndefined();
-    const said = recordingsFor('The door on your left, into the crypt.', packOf('the door,', 'on your left,', 'into the crypt.'))!;
-    expect(said.map(({ key }) => key)).toEqual(['the door,', 'on your left,', 'into the crypt.']);
+    const said = recordingsFor('The door on the left, into the crypt.', packOf('the door,', 'on the left,', 'into the crypt.'))!;
+    expect(said.map(({ key }) => key)).toEqual(['the door,', 'on the left,', 'into the crypt.']);
     expect(said[0].breath).toBeLessThan(said[1].breath);
   });
 });
@@ -72,7 +72,7 @@ const FILE = () => writePack(new Map([['one,', bytes(10)], ['two.', bytes(5)], [
 
 describe('the narrator’s voice', () => {
   it('says a line’s recordings one after another, with a breath between, and tells as it begins and ends', async () => {
-    const voice = createVoice({ speaker: speakerOf(), fetchPack: async () => FILE() });
+    const voice = createVoice({ speaker: speakerOf(), fetchPacks: [async () => FILE()] });
     voice.prepare();
     await pass(0);
     const told: boolean[] = [];
@@ -86,7 +86,7 @@ describe('the narrator’s voice', () => {
     expect(told).toEqual([true, false]);
   });
   it('ends the phrase it is in before the next line, and drops the rest', async () => {
-    const voice = createVoice({ speaker: speakerOf(), fetchPack: async () => FILE() });
+    const voice = createVoice({ speaker: speakerOf(), fetchPacks: [async () => FILE()] });
     voice.prepare();
     await pass(0);
     voice.say('One, two.', 'after');
@@ -101,7 +101,7 @@ describe('the narrator’s voice', () => {
     expect(three.at).toBeLessThan(one.at + one.seconds + 0.1);
   });
   it('cuts a phrase off for the next line, if its end is not soon', async () => {
-    const voice = createVoice({ speaker: speakerOf(), fetchPack: async () => FILE() });
+    const voice = createVoice({ speaker: speakerOf(), fetchPacks: [async () => FILE()] });
     voice.prepare();
     await pass(0);
     voice.say('Three.', 'after');
@@ -113,7 +113,7 @@ describe('the narrator’s voice', () => {
     expect(mixer.started[1].at).toBeLessThan(0.7);
   });
   it('cuts in at once with a wrong turn', async () => {
-    const voice = createVoice({ speaker: speakerOf(), fetchPack: async () => FILE() });
+    const voice = createVoice({ speaker: speakerOf(), fetchPacks: [async () => FILE()] });
     voice.prepare();
     await pass(0);
     voice.say('One, two.', 'after');
@@ -125,7 +125,7 @@ describe('the narrator’s voice', () => {
     expect(mixer.started[2].at).toBeLessThan(0.7);
   });
   it('says nothing for a line it has no recording of, and stops the one before, which is of a moment that is over', async () => {
-    const voice = createVoice({ speaker: speakerOf(), fetchPack: async () => FILE() });
+    const voice = createVoice({ speaker: speakerOf(), fetchPacks: [async () => FILE()] });
     voice.prepare();
     await pass(0);
     voice.say('One, two.', 'after');
@@ -136,7 +136,7 @@ describe('the narrator’s voice', () => {
     expect(mixer.started[1].stopped).toBeDefined();
   });
   it('drops a line whose recordings are opened too late, and tells how long one takes that is said', async () => {
-    const voice = createVoice({ speaker: speakerOf(), fetchPack: async () => FILE() });
+    const voice = createVoice({ speaker: speakerOf(), fetchPacks: [async () => FILE()] });
     voice.prepare();
     await pass(0);
     const took: number[] = [];
@@ -159,7 +159,7 @@ describe('the narrator’s voice', () => {
   });
   it('asks again for recordings that did not come', async () => {
     let asked = 0;
-    const voice = createVoice({ speaker: speakerOf(), fetchPack: async () => { if (++asked === 1) throw new Error('no connection'); return FILE(); } });
+    const voice = createVoice({ speaker: speakerOf(), fetchPacks: [async () => { if (++asked === 1) throw new Error('no connection'); return FILE(); }] });
     voice.prepare();
     await pass(0);
     expect(voice.canBeHeard).toBe(false);
@@ -167,6 +167,26 @@ describe('the narrator’s voice', () => {
     voice.prepare();
     await pass(0);
     expect([voice.canBeHeard, asked]).toEqual([true, 2]);
+  });
+  it('says what has come while the rest is on its way, and asks again only for what did not come', async () => {
+    const asked: string[] = [];
+    let come = () => {};
+    const voice = createVoice({ speaker: speakerOf(), fetchPacks: [
+      async () => { asked.push('first'); return FILE(); },
+      async () => { asked.push('rest'); if (asked.length === 2) throw new Error('no connection'); await new Promise<void>((done) => { come = done; }); return writePack(new Map([['four.', bytes(7)]])).buffer as ArrayBuffer; },
+    ] });
+    voice.prepare();
+    await pass(0);
+    expect([voice.has('Three.'), voice.has('Four.')]).toEqual([true, false]);
+    voice.prepare();
+    await pass(0);
+    expect([voice.has('Three.'), voice.has('Four.'), asked]).toEqual([true, false, ['first', 'rest', 'rest']]);
+    come();
+    await pass(0);
+    expect([voice.has('Three. Four.'), asked.length]).toEqual([true, 3]);
+    voice.say('Three. Four.', 'now');
+    await pass(0);
+    expect(mixer.started.map(({ seconds }) => seconds)).toEqual([2, 0.7]);
   });
 });
 
@@ -263,14 +283,14 @@ describe('the narrator', () => {
     let time = 0;
     const { said, narrator, voice } = make(undefined, () => time);
     const speaks = (is: boolean) => { (voice as { isSpeaking: boolean }).isSpeaking = is; };
-    narrator.begin('Quietly, now.');
-    expect(said).toEqual(['now: Quietly, now.']);
+    narrator.begin('And past them, without a sound.');
+    expect(said).toEqual(['now: And past them, without a sound.']);
     narrator.own('mouse', 'caught');
     speaks(true);
     narrator.begin('Up behind him.');
     time = 2;
     narrator.follow(1, undefined);
-    expect(said).toEqual(['now: Quietly, now.', `now: ${ownLine('mouse', 'caught')}`]);
+    expect(said).toEqual(['now: And past them, without a sound.', `now: ${ownLine('mouse', 'caught')}`]);
     speaks(false);
     narrator.follow(0.1, undefined);
     narrator.follow(0.1, undefined);
@@ -278,7 +298,7 @@ describe('the narrator', () => {
     // A warning is said at once, and nothing of what waited comes after it.
     time = 20;
     narrator.own('mouse', 'rescued');
-    narrator.begin('Quietly, now.');
+    narrator.begin('And past them, without a sound.');
     narrator.warn('Ten seconds.');
     time = 30;
     narrator.follow(0.1, undefined);

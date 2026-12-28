@@ -6,12 +6,12 @@ import { SLEEPER_SAYS } from '../lightSleeper';
 import { LOOT } from '../loot';
 import type { Plan } from '../plan';
 import { justDone } from './progress';
-import { everyLineWrong, JUST_SO } from './wentWrong';
+import { everyLineWrong, justSoWords } from './wentWrong';
 
 const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 
 /** Of a friend sprung from a cell, and of one whom a guard has led off to it. Fox tells it, and says "me" of Fox. */
-export const sprungWords = (who: CrewName): string => (who === 'fox' ? 'I am with you again.' : `${NAMES[who]} is with us.`);
+export const sprungWords = (who: CrewName): string => (who === 'fox' ? 'Fox is with us again.' : `${NAMES[who]} is with us.`);
 export const caughtWords = (who: CrewName): string => `They have ${who === 'fox' ? 'me' : NAMES[who]}.`;
 
 /** Of a place got to with the scene on the way there gone round. It is what is said as a scene past the guards is left, too. */
@@ -46,8 +46,8 @@ export const LATER = 'The crown. That one is for last.';
 export const OVER_THE_WALL = 'That is the wall.';
 
 /** Over the plan as far as they got, last of all. */
-export const homeWords = (end: 'crown' | 'left', carried: number): string => (
-  end === 'crown' ? JUST_SO : carried ? 'Enough for one night. Home.' : 'Not a night for it. Home.');
+export const homeWords = (end: 'crown' | 'left', carried: number, seed = 0, hasSlipped = false): string => (
+  end === 'crown' ? justSoWords(seed, hasSlipped) : carried ? 'Enough for one night. Home.' : 'Not a night for it. Home.');
 
 /** The crew's own colours on the plan. */
 export const INKS: Readonly<Record<CrewName, string>> = { fox: '#ff9d52', mouse: '#ffd75e', bat: '#c9a2ff', dachshund: '#ff8272' };

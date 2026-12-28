@@ -1,6 +1,7 @@
 // A heist's plan, as plain data (docs/HEIST.md): the beats in the order they are played, each with who does it, where,
 // at what hour, what to do, a target time, the facts it needs and leaves, and a slower way for each fact it needs and
 // does not have. Nothing here draws or moves anything.
+import type { OwnLeaf } from '../castle/ownLeaves';
 import type { ThingKind } from '../play/carry';
 import type { PlaceGiven } from '../floorplan/floorPlan';
 import type { PlaceKind, WayIn, WayKind } from '../recipe/criticalRoute';
@@ -63,8 +64,8 @@ export interface PlanLink {
   /** One short sentence: "Mouse has the key to the store room, for Dog." */
   words: string;
   for: CrewMember;
-  /** What is drawn: a door unbarred, a key handed on, a room gone dark, a rope let down. */
-  kind: 'door' | 'key' | 'dark' | 'rope';
+  /** What is drawn: a door unbarred, a key handed on, a room gone dark, a rope let down. A dinner sent up is only said. */
+  kind: 'door' | 'key' | 'dark' | 'rope' | 'dinner';
   /** The beat that needs it, by its place in `beats`. */
   beat: number;
   /** Where it works, in the drawing's coordinates: the door, the middle of the dark room, the window. */
@@ -88,8 +89,12 @@ export interface Beat {
   game?: { name: Name; round: GameRound; seed: number; room: string;
     /** For a scene past the guards, the whole of it, as it was found: it begins a little before its room. */
     watch?: Watch;
+    /** The same with the guard at his dinner, his back to them, for when that has been sent up to him (dinner.ts). */
+    fed?: Watch;
     /** The place as it was found, for one that begins just so (`Minigame.beginLaid`). */
     laid?: unknown;
+    /** Where it begins, for one that begins somewhere in its room, as at a window: that place, on the floor there, how near one has to come, and the way one has to be turned, about. */
+    from?: { x: number; y: number; z: number; within: number; yaw: number };
     /** One that is being tried: it can be left, and costs nothing but time (`games/game.ts`). */
     isRough?: true;
     /** For Dog's push on the castle's own cells, the work as it was laid (dogsPlace.ts). */
@@ -103,6 +108,8 @@ export interface Beat {
   leaves: Fact[];
   /** What it makes so for later ones. */
   links?: PlanLink[];
+  /** In the kitchen, there is a dinner to get going, for whoever slips by the one who waits for it (dinner.ts). */
+  dinner?: { for: CrewMember };
   /** For each fact it needs: how much longer it takes without it. */
   slower: Record<Fact, number>;
   /** The whole way in one sentence, for the timeline page. */
@@ -127,6 +134,10 @@ export interface LinkDoor {
   /** The room on the barred side, from which it is opened, and the other. */
   room: string;
   other: string;
+  /** It has a mouse door at its foot (Ed, 2026-12-27): Mouse goes in by that, from the side that whoever needs it comes to, and lifts the bar. */
+  isMouses?: true;
+  /** The castle's own leaves at that doorway, one or a pair, if they stand there: they are this door, shut, and open to where they stood. */
+  leaves?: OwnLeaf[];
   /** The beat that opens it, and the one that needs it open. */
   by: number;
   for: number;

@@ -17,6 +17,7 @@ In grid units, 2 m each. An `ArchedWay` is a way's width, where its arch springs
 |---|---|
 | Leaf | fills its way, or half of it, but for 0.005 at each side; 0.035 thick, 0.085 with its ironwork and timbers; planks near 0.1 wide. It hangs 0.015 over the floor, to clear carpets |
 | How many leaves | two where the way is over 0.95 wide, unless it is asked for otherwise; none under 0.3 |
+| Mouse door | 0.23 × 0.31, over a step of 0.025, in the middle of an ordinary leaf with 0.06 of it at least to each side |
 | Wicket | 0.36 × 0.85, over a step of 0.06, with 0.07 of the big leaf round it: near the free side of one of two leaves, or in the middle of one alone |
 | Iron gate | bars near 0.065 apart in a frame, and a row of rings between two rails |
 | Portcullis | bars near 0.17 apart both ways, in squares, with spikes of 0.075 |
@@ -53,6 +54,8 @@ What furnishes a room gives way to doors: a piece that a leaf would touch is lef
 
 Each stands in a **blind arch**: a recess 0.12 deep, cut only in the near half of the wall, with the same moulding as a real way, and the dark between its planks. They are chosen before the windows, lamps and furnishings, which leave their walls alone.
 
+- **At night the great doors are shut** (Ed, 2026-12-28: "is the small door ever open while the big door is closed?"), at every gate but one that a machine winds, and the small door in the right one stands open, with the hall's light coming out by it. One goes in and out by that: the solid of the shut doors leans in towards it on both sides, so whoever walks at them slides along to it. Fox, who is taller than it with his ears, ducks as he goes through. A guard sees through it and no more. They are the gate's own leaves, hung shut (`src/castle/greatDoors.ts`, `ownLeaves.ts`), with a second face to the outside. The page shuts them when its sky is at night. In a heist the crew throw them open as they leave.
+- **Mouse doors:** in the house of Crumb, which are mice, every wooden door that stands open has one, wherever there is space. In other castles a quarter of the plain single ones that hang on the left. Those in a heist's shut door open ([HEIST.md](HEIST.md), *The plan's parts, linked*).
 - **Great doors** with a wicket at the end of each great hall, on the wall furthest from its ways in.
 - **Ends of corridors** with no room behind: double doors at half of them.
 - **A few plain walls** of other rooms with no room behind, at most one to a room.

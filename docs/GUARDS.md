@@ -52,14 +52,15 @@ They walk, run, turn, wonder, search, fall and get up by themselves, as their bo
 - **What he puts down** stays where it was put while the clip lasts, and is back in his hand when it is over. `at('lantern')` of a `HouseGuard` says where it is.
 - **Where his fist is**, and how high his helmet: `src/guards/storybook/holds.ts`, for whoever he has by the scruff and whoever bonks him ([CREW.md](CREW.md), *Movements for the scenes*).
 - **What Scratch scratches on** is upright, 0.34 m behind his place, and he has his back to it: a wall, a pillar or a door-post (`RUBS` in `art/guards/acts.py`). `habit begins` takes him back to it, and `habit ends` home again.
-- **Nothing makes them do their habits yet**, nor hold or lead anybody: that is for the scene past the guards and the capture (#158).
+- **`hasNapkin`** ties a napkin round his neck, for one who is at his dinner or waits for it. Its size is a mouse guard's.
+- **Who does his habit:** the guard who has his dinner, in Mousehold ([HEIST.md](HEIST.md), *A dinner sent up*). Nothing else makes them do theirs yet.
 - **Dangle's bar** (`src/props/hangingBar.ts`) comes with him: give his body a `bar`, the place on the floor under its middle, facing away from the wall, which is 0.45 m behind it. It is 2.6 m up, and drawn whether he hangs from it or not. For the habit he has to stand at that very place, facing that way.
 
 ### The guard in the wheel
 
 A castle with a treadwheel ([MACHINES.md](MACHINES.md)) has one of its house's guards walking in it (`src/guards/wheelGuard.ts`, plain data; drawn by the `wheel guard` feature). When it stops he gets out, looks at it from its open side and then from the drum's, and waits by it. Once it can go he gets in again: it does not go without him, and what is then `missing` of it is he.
 
-**A scene has him** as `wheelGuardInPlay(castle.dressed)` (`src/guards/live.ts`): `sendOff(places)` has him go off by those places and stay at the last, `comeBack()` ends that, and `leaveItTo(true)` leaves the wheel to somebody else, who then says by `mend` and `fail` whether it goes.
+**Gone for the night** (`setWheelLeft`, `src/guards/live.ts`), he is not there at all, and the wheel stands: so a heist has it where its gate is shut ([MACHINES.md](MACHINES.md), *The gate found shut*).
 
 He sees nobody yet. **A shut gate** stops no guard on his round, for none goes by the front gate; one who gives chase is stopped by it as the player is.
 
@@ -95,7 +96,7 @@ The castle's own house's guard, without his helmet, sits on the stool at the dun
 **Awareness** grows while a guard sees the player, faster the nearer they are, and fades when it sees and hears nothing. **Sight** is a cone 50° each side of the way it faces, 18 m long; stone in the way blocks it, railings and grilles do not. Right beside a guard it knows the player is there whichever way it faces.
 
 **In the dark that cone is much smaller** (Ed, 2026-12-27: "In the dark, guards vision cone is much smaller"): in full dark two fifths as long and 65% as wide, and smoothly between the two (`inDark` in `tuning.ts`).
-- **What counts** is the light where the guard is looking, on the whole (`lightBefore`): the lamps, candles and fires of each room, and the sky through its windows (`howLit.ts`). A wall torch makes it light for about 4 m round. Whatever has been put out counts no more, at once. The player's own light does not count, nor does the guard's lantern.
+- **What counts** is the light where the guard is looking, on the whole (`lightBefore`): the lamps, candles and fires of each room, and the sky through its windows (`howLit.ts`). A wall torch makes it light for about 4 m round. Whatever has been put out counts no more, at once: one flame by `castle.snuffed.put`, or a whole room, its tables' candles too, by `putRoom`. A fire on a hearth burns on, so a room with one is never quite dark. The player's own light does not count, nor does the guard's lantern.
 - **What is drawn is what he sees.** `coneOf` alone says how large the cone is, and both `sightOf` and the lantern's light on the floor (past the guards, the bonk) ask it.
 - **Close by he still notices,** as fast as in the light, and he hears as well as ever. One who gives chase sees no better in the dark than any other.
 

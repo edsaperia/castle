@@ -3,7 +3,7 @@ import { tug } from '../src/heist/games/tug';
 import type { Round } from '../src/minigames/frame';
 import { LANE, STANDS } from '../src/minigames/tug/measures';
 import type { LaidTug } from '../src/minigames/tug/onPage';
-import { inFrom } from '../src/minigames/tug/place';
+import { inFrom } from '../src/minigames/doorway';
 import { metres } from '../src/scale';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 

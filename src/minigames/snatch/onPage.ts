@@ -10,7 +10,7 @@ import { COMES_OUT, MIDDLE } from './measures';
 import { createSnatchEars } from './sounds';
 import { startSnatch, type SnatchRun } from './snatch';
 import { createSnatchView, type SnatchView } from './view';
-import { INTRO, resultWords, saysNow, taskOf } from './words';
+import { INTRO, TOLD, resultWords, saysNow, taskOf } from './words';
 
 /** `friend` is whoever is locked up, as the words call them. Played by itself, nobody else draws them or has them come out: then `captive` is their name in `src/crew/`. */
 export function snatching(snatch: Snatch, { keys, cells }: Pick<Dungeon, 'keys' | 'cells'>, friend: string, captive?: string): Playing & { readonly run: SnatchRun } {
@@ -64,6 +64,7 @@ export function snatching(snatch: Snatch, { keys, cells }: Pick<Dungeon, 'keys' 
       return { task: taskOf(run, friend), ...(now && { now }) };
     },
     intro: INTRO,
+    told: TOLD,
     get button() { return run.part === 'round' ? 'Swoop' : 'Wait'; },
     meter: undefined,
     meterName: '',

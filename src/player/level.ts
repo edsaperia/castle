@@ -24,16 +24,29 @@ export interface HopBox { readonly at: readonly [x: number, z: number]; readonly
 /** A door's leaf standing open: its hinge, the way it runs from there, how long it is, the side the wall is on, and its foot. */
 export interface OpenLeaf { readonly hinge: readonly [x: number, z: number]; readonly run: readonly [x: number, z: number]; readonly length: number; readonly wall: readonly [x: number, z: number]; readonly base: number }
 
+/** A spiral stair: its middle, the height of its foot and of its head, and how far apart its landings are. Its steps wind up to the left of one who goes up them. */
+export interface Spiral { readonly at: readonly [x: number, z: number]; readonly foot: number; readonly head: number; readonly floor: number }
+
 /** What the movement knows of the things that stand in rooms, besides their being solid: near a place, by a grid. */
 export interface Pieces {
   hopsNear(x: number, z: number): readonly HopBox[];
   leavesNear(x: number, z: number): readonly OpenLeaf[];
+  /** The spiral stairs of the castle. */
+  readonly spirals?: readonly Spiral[];
 }
 
 /** Places are in the drawing's coordinates, in grid units: x and z are level and y is up. */
 export interface Level {
   /** The pieces that stand in it, where it knows them: what one may hop onto, and the doors that stand open. */
   readonly pieces?: Pieces;
+  /** The same with no door leaves that stand open, where it can tell them apart: for the camera, which goes through them. */
+  readonly pastLeaves?: Level;
+  /**
+   * What in it may change from one moment to the next, such as the ways that are shut now: what is measured in it holds
+   * only while these are the same, thing for thing. `undefined` from it: it changes all the time, and nothing measured in
+   * it holds. Without it, it always answers the same.
+   */
+  readonly changing?: () => readonly object[] | undefined;
   /** The height of the highest surface at (x, z) that is no higher than `top` and no lower than `bottom`. */
   surfaceBelow(x: number, z: number, top: number, bottom: number): number | undefined;
   /** The nearest thing within `radius` of the upright line at (x, z), looking only between heights `bottom` and `top`. */

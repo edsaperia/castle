@@ -8,13 +8,14 @@ import type { Doing } from '../../../crew/acts';
 import type { View } from '../../../player/walk';
 import { metres } from '../../../scale';
 import { benchPlaceIn, type Bench, type BenchPlace } from '../../bench';
-import { ease, evenly } from '../../crane';
+import { ease, evenly, underFinger } from '../../crane';
 import type { Asked, MinigameResult, Round } from '../../frame';
 import type { Playing, Seen, Spot } from '../../minigame';
 import { crossbowPuzzle } from './puzzle';
+import { findLongShotRoof } from './roof';
 import { BOWL, createCrossbowView, GLASS_EYE, luteInPicture, metresPerHand, type CrossbowView } from './view';
 import { startFit, type FitRun } from '../fit';
-import { EYE, LOOKS, TELLS_WRONG } from '../measures';
+import { LOOKS, PICTURE, TELLS_WRONG } from '../measures';
 import { createFitEars } from '../sounds';
 import type { MinigameStage } from '../../stage';
 
@@ -29,14 +30,21 @@ export const LEAST_CLEAR = metres(0.8);
 
 /**
  * After the last piece: so long for it to settle; then the eye goes to the bottle, looks through it, and comes back; Dog
- * winds it at so much a second while it is held, and by himself if nobody has after so long; Fox slides the umbrella in;
+ * winds it at so much a second while it is held, and by herself if nobody has after so long; Fox slides the umbrella in;
  * and the eye goes back behind Mouse. In seconds.
  */
 export const AFTER = { settles: 0.5, toGlass: 0.5, looks: 1, fromGlass: 0.5, winds: 0.7, windsAlone: 6, bolt: 1.2, back: 1.6 } as const;
-/** Where Dog and Fox stand, in metres from the lute's belly: to the right, and behind it. At work only their heads come into the foot of the picture, 1.3 m behind the belly; aside, they are out of it. */
-const FRIENDS = { dogAt: { x: -0.2, behind: 1.3 }, dogAside: { x: -1.1, behind: 1.6 }, foxAt: { x: 0.15, behind: 1.4 }, foxAside: { x: 1.0, behind: 1.6 } } as const;
+/** Where Dog and Fox stand, in metres from the lute's belly: to the right, and behind it. At work they come into the picture beside Mouse; aside, they wait behind the eye. */
+const FRIENDS = { dogAt: { x: -0.75, behind: 0.55 }, dogAside: { x: -0.3, behind: 3.6 }, foxAt: { x: 0.75, behind: 0.35 }, foxAside: { x: 0.3, behind: 3.6 } } as const;
 /** What has just happened is said for so long, in seconds. */
 const SAID_FOR = 1.8;
+/**
+ * The eye over Mouse's right shoulder as she crouches at the foot of the cloth: so far behind her, to her right and over
+ * the roof, looking at a place so far beyond the picture's middle. The crew are as tall as people in the castle, so it
+ * looks down past her hood at some 54 degrees, and her hood and ears are at the foot of the picture.
+ */
+export const TIPPED = { behind: metres(0.3), aside: metres(0.3), high: metres(2.6), beyond: metres(0.15) } as const;
+export const MOUSE = { back: metres(1.6), left: 0, pace: metres(1.4), most: metres(0.9) } as const;
 
 export const INTRO = 'And Mouse puts it together.';
 export const TASK = 'The skis, the line and the bottle, each to its place on the lute.';
@@ -46,15 +54,17 @@ export type After = 'pieces' | 'settles' | 'glass' | 'winds' | 'bolt' | 'back' |
 export function crossbowSaysNow(run: FitRun, after: After): string | undefined {
   const { happenings, time, homes, puzzle: { pieces } } = run;
   if (after === 'settles' || after === 'glass') return 'Bow, string, and a spyglass.';
-  if (after === 'winds') return 'And Dog winds it. Hold.';
+  if (after === 'winds') return 'And Dog winds it. Hold a finger down anywhere.';
   if (after === 'bolt' || after === 'back' || after === 'done') return 'And Fox puts in the bolt.';
   const has = (kind: string) => happenings.some((one) => one.kind === kind);
   const outcome = happenings.filter(({ kind }) => kind !== 'over its place' && kind !== 'taken').at(-1);
-  const latest = (kind: string) => outcome?.kind === kind && time - outcome.at < SAID_FOR;
-  if (latest('helped')) return 'That one found its own place.';
+  // What became of the last piece let go is said until another is taken, and no longer.
+  const isTaking = happenings.at(-1)?.kind === 'taken';
+  const latest = (kind: string) => !isTaking && outcome?.kind === kind && time - outcome.at < SAID_FOR;
+  if (latest('helped')) return 'Mouse sees where that one goes.';
   if (latest('nearly')) return `Nearly. A little ${run.nearly}.`;
   if (latest('slips')) return 'It doesn’t go there.';
-  if (!has('turned')) return run.paws.isByKeys ? 'R turns a piece. Space takes it, and lets it go.' : 'Tap a piece to turn it. Drag it to the lute.';
+  if (!has('turned')) return run.paws.isByKeys ? 'R turns a piece. Space takes it, and lets it go.' : 'Hold a piece: its place shows faintly. Tap to turn it, and drag it there.';
   if (time - (happenings.at(-1)?.at ?? 0) > TELLS_WRONG && run.isSpoilt) return 'Something’s in the wrong place. Take it out again.';
   if (homes === pieces.length - 1) return 'One more.';
   return undefined;
@@ -77,6 +87,8 @@ export function puttingTogether(place: BenchPlace, round: Round, seed: number): 
   let since = 0;
   let wound = 0;
   let windsSince = 0;
+  /** How far Mouse has gone to her right along the foot of the cloth. */
+  let aside = 0;
   let woundAt: number | undefined;
   const fingers = new Set<number>();
 
@@ -100,19 +112,42 @@ export function puttingTogether(place: BenchPlace, round: Round, seed: number): 
     return 'done';
   }
 
-  /** Straight over the lute, as far up as the picture asks: the lock's own eye, laid on its back. */
-  const over = (): View => ({ x: at.x, y: at.y + metres(perHand() * EYE * run.back), z: at.z, yaw: stand.yaw, pitch: 0.001 - Math.PI / 2 });
+  /** From over Mouse's shoulder, tipped down at the cloth, so that her hood and ears are at the foot of the picture. */
+  const tipped = (): View => {
+    const [back, side] = [MOUSE.back + TIPPED.behind, TIPPED.aside - MOUSE.left];
+    const eye = { x: at.x - away.x * back + right.x * side, y: at.y + TIPPED.high, z: at.z - away.z * back + right.z * side };
+    const target = { x: at.x + away.x * TIPPED.beyond, z: at.z + away.z * TIPPED.beyond };
+    return { ...eye, yaw: Math.atan2(eye.x - target.x, eye.z - target.z), pitch: -Math.atan2(TIPPED.high, Math.hypot(eye.x - target.x, eye.z - target.z)) };
+  };
   const glass = (): View => ({ ...fromLute(GLASS_EYE.x, GLASS_EYE.behind, BOWL + GLASS_EYE.high), yaw: stand.yaw, pitch: 0 });
   function camera(): Seen {
     const now = phase();
     if (now === 'glass') {
       const into = since - AFTER.settles;
       const k = Math.min(ease(into / AFTER.toGlass), 1 - ease((into - AFTER.toGlass - AFTER.looks) / AFTER.fromGlass));
-      return { ...evenly(over(), glass(), k), distance: 0 };
+      return { ...evenly(tipped(), glass(), k), ...(k > 0.5 && { distance: 0 }) };
     }
     const back = woundAt === undefined ? 0 : ease((since - woundAt - AFTER.bolt) / AFTER.back);
     const k = Math.min(ease((waited - LOOKS.waits) / LOOKS.comesIn), 1 - back);
-    return { ...evenly(behind, over(), k, at), ...(k > 0.4 && { distance: 0 }) };
+    return evenly(behind, tipped(), k, at);
+  }
+
+  /**
+   * The lock's rules are played in hands on a picture of their own; here a finger on the tipped picture is taken down to
+   * the cloth, and given to them as where on that picture it would be.
+   */
+  function onCloth(asked: Asked): Asked {
+    if (!asked.touches?.length) return asked;
+    const back = asked.wide ? Math.max(1, PICTURE.wide / asked.wide) : run.back;
+    const eye = tipped();
+    const touches = asked.touches.flatMap((touch) => {
+      const under = underFinger(eye, touch, at.y);
+      if (!under) return touch.kind === 'up' || touch.kind === 'lost' ? [touch] : [];
+      const [dx, dz] = [under.x - at.x, under.z - at.z];
+      const hand = metres(perHand());
+      return [{ ...touch, x: (dx * right.x + dz * right.z) / hand / back, y: (dx * away.x + dz * away.z) / hand / back }];
+    });
+    return { ...asked, touches };
   }
 
   const isWinding = (asked: Asked) => {
@@ -132,18 +167,23 @@ export function puttingTogether(place: BenchPlace, round: Round, seed: number): 
         waited += seconds;
         return;
       }
-      run.tick(seconds, asked);
+      run.tick(seconds, onCloth(asked));
+      // Mouse goes along the foot of the cloth to whatever she holds.
+      const held = run.pieces.find(({ isHeld }) => isHeld);
+      const wants = held ? Math.max(-MOUSE.most, Math.min(MOUSE.most, metres(held.at.x * perHand()))) : 0;
+      aside += Math.max(-MOUSE.pace * seconds, Math.min(MOUSE.pace * seconds, wants - aside));
       if (run.homes < run.puzzle.pieces.length) return;
       since += seconds;
       if (phase() !== 'winds') return;
-      // Wind up: while it is held, or by Dog himself once nobody has for long enough.
+      // Wind up: while it is held, or by Dog herself once nobody has for long enough.
       windsSince += seconds;
       if (isWinding(asked) || windsSince > AFTER.windsAlone) wound = Math.min(1, wound + AFTER.winds * seconds);
       if (wound >= 1) woundAt = since;
     },
     get body() {
       const isFull = run.homes === run.puzzle.pieces.length;
-      return { ...stand, standing: true, vy: 0, doing: isFull ? { play: 'it gives', feels: 'delighted' as const } : { play: 'at a lock', feels: 'sly' as const } };
+      const foot = { x: at.x - away.x * MOUSE.back + right.x * (aside - MOUSE.left), y: at.y, z: at.z - away.z * MOUSE.back + right.z * (aside - MOUSE.left), yaw: stand.yaw };
+      return { ...foot, standing: true, vy: 0, doing: { play: 'crouch', feels: isFull ? 'delighted' as const : 'sly' as const } };
     },
     camera,
     get says() {
@@ -159,7 +199,7 @@ export function puttingTogether(place: BenchPlace, round: Round, seed: number): 
     get seconds() { return run.took; },
     par: run.par,
     another: 'Another place',
-    counts: { clean: ['one piece right first time', 'pieces right first time'], mistakes: ['one found its own place', 'found their own places'] } as Playing['counts'],
+    counts: { clean: ['one piece right first time', 'pieces right first time'], mistakes: ['one Mouse saw at last', 'Mouse saw at last'] } as Playing['counts'],
     get result() { return phase() === 'done' ? run.result : undefined; },
     get verdict() { return phase() === 'done' && run.result ? crossbowResultWords(run.result, run.puzzle.pieces.length) : undefined; },
     ends: stand,
@@ -193,8 +233,14 @@ export function puttingTogether(place: BenchPlace, round: Round, seed: number): 
   return self;
 }
 
-/** Begins it on clear floor somewhere in the castle, for `?minigame=fit&crossbow`; it is the same for every round. */
+/**
+ * Begins it for `?minigame=fit&crossbow`, the same for every round: on the roof over the river where the castle has one
+ * (Bearbridge), and else on clear floor somewhere in it.
+ */
 export function crossbowIn(castle: Pick<OpenCastle, 'dressed' | 'level'>, round: Round, seed: number, room?: string): ReturnType<typeof puttingTogether> | undefined {
-  const place = [BENCH.clear, LESS_CLEAR, LEAST_CLEAR].reduce<BenchPlace | undefined>((found, clear) => found ?? benchPlaceIn(castle, { ...BENCH, clear }, seed, room), undefined);
+  const search = findLongShotRoof(castle, seed);
+  let roof = search.next();
+  while (!roof.done) roof = search.next();
+  const place = roof.value?.place ?? [BENCH.clear, LESS_CLEAR, LEAST_CLEAR].reduce<BenchPlace | undefined>((found, clear) => found ?? benchPlaceIn(castle, { ...BENCH, clear }, seed, room), undefined);
   return place && puttingTogether(place, round, seed);
 }
