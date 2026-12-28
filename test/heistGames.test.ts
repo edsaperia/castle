@@ -5,7 +5,7 @@ import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
-import { placeGames, withGames } from '../src/heist/games';
+import { placeGames, placeInstead, withGames } from '../src/heist/games';
 import { HEIST_GAMES } from '../src/heist/games/list';
 import { findBatFlight, startsFlown, withFlight, type BatFlight } from '../src/heist/batFlight';
 import { parOf as parOfGlide } from '../src/minigames/glide/glide';
@@ -22,6 +22,8 @@ const take = <T>(placing: Generator<void, T>): T => { for (;;) { const { done, v
 
 describe('the minigames in a heist', () => {
   let [dressed, level, graph, names, told, plan] = [] as unknown as [DressedCastle, Level, NavGraph, Map<string, NamedRoom>, Plan, Plan];
+  /** With the settled ones, and those in place of the shot in the later rounds. */
+  const whole = (of: Plan) => take(placeInstead(withGames(of, dressed, level, names), dressed, level, names, { graph }));
   beforeAll(() => {
     // A castle with a room for a minigame in each of its rounds. Seed 21 was one until the vaults started on the rims of
     // their columns' capitals (#303): with the vault fuller round the columns of the room its round 2 had for the shot,
@@ -32,7 +34,7 @@ describe('the minigames in a heist', () => {
     while (!clearJoins(graph, level)(1000));
     names = nameRooms(dressed);
     told = planFromAnswer(dressed, graph, level)!.plan;
-    plan = withGames(told, dressed, level, names);
+    plan = whole(told);
   }, 60_000);
 
   it('are one in each round of this castle, each in a room that its beat goes through or ends in', () => {
@@ -49,7 +51,7 @@ describe('the minigames in a heist', () => {
     for (const { isRough } of had.slice(1)) expect(isRough).toBe(true);
     // Those that this device has seen least.
     const seen = Object.fromEntries(HEIST_GAMES.map(({ name }) => [name, name === had[1].name ? 5 : 0]));
-    const others = [...take(placeGames(told, dressed, level, names, undefined, seen)).beats].flatMap(({ game }) => (game ? [game.name] : []));
+    const others = [...take(placeInstead(take(placeGames(told, dressed, level, names)), dressed, level, names, { seen, graph })).beats].flatMap(({ game }) => (game ? [game.name] : []));
     expect(others[0]).toBe('shot');
     expect(others[1]).not.toBe(had[1].name);
   });
@@ -71,12 +73,12 @@ describe('the minigames in a heist', () => {
   it('are never two in a round, nor two in a room, though every beat goes through every room that has a place for one', () => {
     const rooms = plan.beats.flatMap(({ game }) => (game ? [game.room] : []));
     const crowded = { ...told, beats: told.beats.map((beat) => ({ ...beat, route: { ...beat.route, through: rooms } })) };
-    const games = withGames(crowded, dressed, level, names).beats.filter(({ game }) => game);
+    const games = whole(crowded).beats.filter(({ game }) => game);
     expect(games.map(({ round }) => round)).toEqual([1, 2, 3]);
     expect(new Set(games.map(({ game }) => game!.room)).size).toBe(3);
   });
 
-  it('are the same again for the same plan', () => expect(withGames(told, dressed, level, names)).toEqual(plan));
+  it('are the same again for the same plan', () => expect(whole(told)).toEqual(plan));
 
   it('are left out of a plan that has no rounds', () => {
     const bare = { ...told, beats: told.beats.map(({ round: _, ...beat }) => beat) };

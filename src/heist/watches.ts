@@ -16,7 +16,7 @@ import { metres } from '../scale';
 import type { Round } from '../minigames/frame';
 import { placeBetween } from './between';
 import { withLedges, withRopeWalk, withWindowRope } from './games/balance';
-import { placeGames, placeRough, type RoughAsked } from './games';
+import { placeGames, placeInstead, placeRough, type RoughAsked } from './games';
 import { HEIST_GAMES } from './games/list';
 import { withClockwork } from './clockwork';
 import { withDogsWork } from './dogsPlace';
@@ -66,13 +66,15 @@ export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, n
   const isShort = dressed.storeys.plan.recipe.shortWalks > 0;
   const watched = isShort
     ? yield* placeBetween(yield* placeWatches(yield* placeGames(waiting, dressed, level, names, HEIST_GAMES.filter(({ isItsOwn }) => isItsOwn)), dressed, level, names, graph), dressed, level, names, graph, rough)
-    : yield* placeWatches(yield* placeGames(waiting, dressed, level, names, undefined, rough?.seen), dressed, level, names, graph);
+    : yield* placeWatches(yield* placeGames(waiting, dressed, level, names), dressed, level, names, graph);
   yield;
   const settled = yield* placeShields(watched, dressed, level, names, graph);
   yield;
   // The pipes are one of the rough ones, and stay where the story has them.
   const own: Plan = { ...bare, beats: bare.beats.map((beat, i) => (settled.beats[i].game?.name === 'pipes' ? { ...beat, game: settled.beats[i].game } : beat)) };
-  const played = isShort && !rough?.wants ? settled : yield* placeRough(settled, own, dressed, level, names, { ...rough, graph });
+  const tried = isShort && !rough?.wants ? settled : yield* placeRough(settled, own, dressed, level, names, { ...rough, graph });
+  yield;
+  const played = isShort ? tried : yield* placeInstead(tried, dressed, level, names, { ...rough, graph });
   yield;
   // The guard on a stairwell's landing is besides all those.
   return yield* placeStairGuards(played, dressed, level, graph);
