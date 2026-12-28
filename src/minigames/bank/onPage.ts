@@ -26,6 +26,7 @@ function play({ level }: OpenCastle, bank: Bank): Playing & { run: BankRun } {
       return { task: taskOf(run), ...(now && { now }) };
     },
     intro: bank.ropes.length > 1 ? 'Ropes, round the corner. I have a bolt for that.' : 'A rope, round the corner. I have a bolt for that.',
+    isPointed: true,
     get button() { return run.showing !== undefined ? 'On' : run.isHeld ? 'Let go' : 'Hold'; },
     meter: undefined,
     meterName: '',

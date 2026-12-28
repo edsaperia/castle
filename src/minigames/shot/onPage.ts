@@ -32,6 +32,7 @@ function play({ level }: OpenCastle, range: Range): Playing & { run: ShotRun } {
       return { task: taskOf(range, run.hitAt), left: run.bolts === 1 ? 'one bolt' : run.bolts ? `${run.bolts} bolts` : 'no bolts', ...(now && { now }) };
     },
     intro: range.marks.some(({ kind }) => kind === 'lantern') ? 'Too much light in here. So Fox puts it out.' : 'Fox has brought the crossbow.',
+    isPointed: true,
     get button() { return run.winding > 0 ? 'Winding' : run.steady <= 0.2 ? 'Hold' : SHOT[range.round].shows && !run.isOn ? 'Aim' : 'Let go'; },
     get meter() { return run.breath; },
     meterName: 'Breath',
