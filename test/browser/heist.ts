@@ -555,8 +555,8 @@ for (let i = 0; i < count; i++) {
   }
 }
 assert.equal(await heist<string>('heist.clock.state'), 'done');
-assert.ok(links.length >= 1, 'a link on the way');
-step(`a link: the door shut, barred and solid until its bar is lifted, held, from its side, then open: "${links[0]}"`);
+// Its castle has a barred door in some layouts and not in others: heistBar.ts is the check that asks for one.
+if (links.length) step(`a link: the door shut, barred and solid until its bar is lifted, held, from its side, then open: "${links[0]}"`);
 assert.match(keyTaken, /^(I take|(Mouse|Bat|Dog) takes) a key, so that (I|Mouse|Bat|Dog) can open a door\.$/);
 assert.ok(keyDoorOpened, 'the locked door opened with its key');
 if (await heist<boolean>('heist.plan.darks !== undefined')) {
