@@ -18,7 +18,8 @@ import { cameraFor, squareAt } from '../push/place';
 import { AHEAD } from '../push/puzzle';
 import { standFor, standingFor, type StandingView } from '../standing';
 import { layTopple, type LaidTopple } from './lay';
-import { HELP_AFTER, TOPPLE } from './measures';
+import { HELP_AFTER, againAndUndo, againOrUndo } from '../again';
+import { TOPPLE } from './measures';
 import { beyond } from './rules';
 import { startTopple, type ToppleRun } from './run';
 import { createToppleEars } from './sounds';
@@ -105,16 +106,8 @@ export function toppling(floor: BargeFloor, run: ToppleRun, standing?: Hall<Stan
     },
     intro: 'Dog can’t break that by herself. But look at all this furniture.',
     get button() { return run.isRamming ? 'Let go' : run.beside !== undefined ? 'Turn' : 'Wind up'; },
-    get actions() {
-      return [
-        { name: 'again', label: 'Again', key: 'KeyR' },
-        { name: 'undo', label: 'Undo', key: 'KeyU', isOff: !run.canUndo },
-      ];
-    },
-    act(name) {
-      if (name === 'again') run.beginAgain();
-      if (name === 'undo') run.undo();
-    },
+    get actions() { return againAndUndo(run); },
+    act: (name) => againOrUndo(name, run),
     meter: undefined,
     meterName: '',
     get seconds() { return run.took; },

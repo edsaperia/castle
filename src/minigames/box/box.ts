@@ -1,5 +1,6 @@
 // The rules of the puzzle box, tick by tick: a finger takes a bolt and slides it along its groove as far as the others let
 // it. With the gold one all the way to the right, the box opens by itself. Plain data, with no drawing and no browser.
+import { createUndos, isHelpDue } from '../again';
 import { judge, type Asked, type Happening, type MinigameResult, type Round, type Touch } from '../frame';
 import { isFree, placesOf, roomFor, waysOut, WIDE, type Lid, type Slide } from './lid';
 import { FINGER, HELP, KEYS, OPENS, PAR } from './measures';
@@ -33,7 +34,8 @@ export interface BoxRun {
   /** The slide before is taken back, or all of them. */
   readonly canUndo: boolean;
   undo(): void;
-  startAgain(): void;
+  /** Every slide put back, to the start. */
+  beginAgain(): void;
   tick(seconds: number, asked: Asked): void;
 }
 
@@ -47,7 +49,7 @@ export function startBox(lid: Lid, round: Round, seed: number, onLid: (place: { 
   let [time, slides, quietSince, helps, moves] = [0, 0, 0, 0, 0];
   let held: { bolt: number; from: number; room: readonly [number, number]; /** Whether it is pushed against what stops it, and which way. */ pushes?: 1 | -1 | 0; /** The finger, and how far along the bolt it has it. */ finger?: { id: number; grip: number } } | undefined;
   /** Each slide so far: which bolt, and where it was. */
-  const done: { bolt: number; from: number }[] = [];
+  const done = createUndos<{ bolt: number; from: number }>();
   let cursor: number | undefined;
   let shown: Slide | undefined;
   let looking: ReturnType<typeof waysOut> | undefined;
@@ -77,13 +79,13 @@ export function startBox(lid: Lid, round: Round, seed: number, onLid: (place: { 
     rests[bolt] = bolt === 0 && high === WIDE - bolts[0].long && at[0] > from + 0.15 ? high : Math.round(at[bolt]);
     quietSince = time;
     if (rests[bolt] === from) return;
-    const last = done.at(-1);
+    const last = done.last;
     if (last?.bolt !== bolt) {
       slides++;
-      done.push({ bolt, from });
+      done.keep({ bolt, from });
     } else if (rests[bolt] === last.from) {
       slides--;
-      done.pop();
+      done.back();
     }
     if (shown && (shown.bolt === bolt)) shown = undefined;
     looking = undefined;
@@ -132,8 +134,8 @@ export function startBox(lid: Lid, round: Round, seed: number, onLid: (place: { 
   function undo(many = 1) {
     if (freeAt !== undefined) return;
     letGo();
-    for (let left = many; left > 0 && done.length; left--) {
-      const { bolt, from } = done.pop()!;
+    for (let left = many; left > 0 && done.count; left--) {
+      const { bolt, from } = done.back()!;
       rests[bolt] = from;
       slides--;
       tell('put back', bolt);
@@ -172,7 +174,7 @@ export function startBox(lid: Lid, round: Round, seed: number, onLid: (place: { 
   }
 
   function help() {
-    if (shown || held || time < PAR[round] * HELP.after || time - quietSince < HELP.quiet) return;
+    if (shown || held || !isHelpDue(time, PAR[round], quietSince, HELP)) return;
     looking ??= waysOut(lid, [...rests]);
     const { done, value } = looking.next();
     if (!done || !value?.length) return;
@@ -193,9 +195,9 @@ export function startBox(lid: Lid, round: Round, seed: number, onLid: (place: { 
     get took() { return freeAt ?? time; },
     get since() { return freeAt === undefined ? undefined : time - freeAt; },
     get result() { return result; },
-    get canUndo() { return done.length > 0 && freeAt === undefined; },
+    get canUndo() { return done.count > 0 && freeAt === undefined; },
     undo: () => undo(),
-    startAgain: () => undo(done.length),
+    beginAgain: () => undo(done.count),
     tick(seconds, asked) {
       if (result) return;
       time += seconds;

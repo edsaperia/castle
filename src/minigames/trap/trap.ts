@@ -1,6 +1,7 @@
 // The rules of the trap floor, tick by tick: a tap sends Mouse to a stone, where it listens; a finger that stays on one
 // sticks a peg in it, or takes it out; and a peg can be carried there from the pouch. A false stone costs time and noise and
 // is known from then on. Plain data, with no drawing and no browser.
+import { isHelpDue } from '../again';
 import { judge, type Asked, type Happening, type MinigameResult, type Touch } from '../frame';
 import { beside, heardAt, isAcross, opensFrom, workOut, type TrapFloor } from './floor';
 import { FALLS, FINGER, HELP, LOCKS, PACE, TRAP } from './measures';
@@ -256,7 +257,7 @@ export function startTrap(floor: TrapFloor, stoneAt: (place: Place) => number | 
   const nowDoing = () => doing;
 
   function help() {
-    if (shown !== undefined || time < TRAP[floor.round].par * HELP.after || time - quietSince < HELP.quiet) return;
+    if (shown !== undefined || !isHelpDue(time, TRAP[floor.round].par, quietSince, HELP)) return;
     // By thinking alone, from what is chalked: whatever must be false on the way is taken as known.
     const known = new Set(tipped.keys());
     for (;;) {
