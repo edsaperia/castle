@@ -2,6 +2,7 @@
 // what it is good for follows from how it lies. Whoever leaves one says where; it is drawn by the castle's `ropes` feature,
 // climbed by `climbing.ts`, and stays as it was left until the castle begins anew. Plain data, in the drawing's
 // coordinates: up is y.
+import { metres } from '../scale';
 import type { Vec } from '../play/vec';
 
 /** What holds an end. */
@@ -26,11 +27,15 @@ export interface Ropes {
   /** Takes one up again. */
   take(id: number): void;
   clear(): void;
+  /** Somebody is on one of them, here, and it gives under them; or nobody is. */
+  bend(id: number, at: Vec | undefined): void;
+  readonly bent: { readonly id: number; readonly at: Vec } | undefined;
 }
 
 export function createRopes(): Ropes {
   let all: readonly CastleRope[] = [];
   let [version, last] = [0, 0];
+  let bent: Ropes['bent'];
   return {
     get version() { return version; },
     get all() { return all; },
@@ -47,7 +52,14 @@ export function createRopes(): Ropes {
       all = kept;
       version++;
     },
+    get bent() { return bent; },
+    bend(id, at) {
+      if (!at && !bent) return;
+      bent = at && { id, at };
+      version++;
+    },
     clear() {
+      bent = undefined;
       if (all.length === 0) return;
       all = [];
       version++;
@@ -57,9 +69,12 @@ export function createRopes(): Ropes {
 
 /** No steeper than this, up over along, it is walked: about 10°. */
 const WALKED = 0.18;
+/** Nobody walks or balances along one longer than this, across the level, which is Bat's longest: it is for riding down (#276). */
+export const LONGEST_WALKED = metres(16);
 export function lieOf({ ends: [{ at: a, by }, { at: b, by: lower }] }: Pick<CastleRope, 'ends'>): Lie {
   if (by === 'nothing' || lower === 'nothing') return 'hangs';
-  return a.y - b.y <= WALKED * Math.hypot(a.x - b.x, a.z - b.z) ? 'level' : 'slopes';
+  const across = Math.hypot(a.x - b.x, a.z - b.z);
+  return across <= LONGEST_WALKED && a.y - b.y <= WALKED * across ? 'level' : 'slopes';
 }
 
 /** The nearest rope that somebody can get on where they stand, at its foot or its top. */

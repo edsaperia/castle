@@ -30,9 +30,9 @@ describe('the briefing', () => {
   it('then tells each of the crew their way in and their rooms, whoever is first first, and the time there is', () => {
     expect(whoDoesWhat(PLAN, NAMES)).toEqual([
       { who: 'mouse', words: 'Mouse rides in at the gate, shut up in a chest. A guard room.' },
-      { who: 'fox', words: 'I go over the wall. The library, for the book; then the crown room, for the crown.' },
-      { who: 'bat', words: 'Bat flies in, high up, and waits. There may yet be need of Bat.' },
-      { words: 'About three minutes, if all goes well. If the time runs out, the plan is blown.' },
+      { who: 'fox', words: 'Fox goes over the wall. The library, for the book; then the crown room, for the crown.' },
+      { who: 'bat', words: 'Bat flies in, high up, and waits. We may need him yet.' },
+      { words: 'About three minutes for all of it. If the time runs out, the plan is blown.' },
     ]);
   });
 
@@ -41,11 +41,17 @@ describe('the briefing', () => {
     const lines = whoDoesWhat({ ...PLAN, crew: ['fox'], beats }, new Map([...NAMES, ['d', room('d', 'dungeon')]]));
     expect(lines[0]).toEqual({ words: 'And they have Mouse in the dungeon. Mouse comes home too.' });
     // Not the guard room, where there is nothing to be had.
-    expect(lines[1]).toEqual({ who: 'fox', words: 'I go over the wall. The library, for the book; then the dungeon, for Mouse.' });
+    expect(lines[1]).toEqual({ who: 'fox', words: 'Fox goes over the wall. The library, for the book; then the dungeon, for Mouse.' });
   });
 
   it('tells of a clock where there is one', () => {
     expect([itsMachines([{ name: 'clock' }]), itsMachines([{ name: 'treadwheel' }])]).toEqual([[{ words: CLOCK_LINE }], []]);
+  });
+
+  it('has a word on Mouse’s own door, where the plan has one', () => {
+    const told = (doors: unknown) => whoDoesWhat({ ...PLAN, doors } as Plan, NAMES).map(({ words }) => words);
+    expect(told([{ isMouses: true }]).at(-2)).toBe('And Mouse has a door of her own. The rest of us wait for the big one.');
+    expect(told([{}])).toEqual(told(undefined));
   });
 
   describe('for a real castle’s heist', () => {
@@ -94,7 +100,7 @@ describe('how it went', () => {
 
   it('adds nothing up for a plan that was blown, for it was thought of and not tried', () => {
     const story = { ending: '', headline: '', left: 0, carried: ['Reliquary'] as const, deeds: ['That one ran out of time round about the chapel.'], isBlown: true };
-    expect(outcomeOf(PLAN, { state: 'done', beat: 2, elapsed: 0, took: [45, 70] }, NAMES, story)).toEqual({ words: 'So. Instead…', beats: [], deeds: story.deeds });
+    expect(outcomeOf(PLAN, { state: 'done', beat: 2, elapsed: 0, took: [45, 70] }, NAMES, story)).toEqual({ words: 'Right. A clean sheet.', beats: [], deeds: story.deeds });
   });
 
   it('says a plan was blown, by how much, and leaves the beats that were not done without a time', () => {

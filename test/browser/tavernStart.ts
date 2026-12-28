@@ -300,7 +300,7 @@ await skipChange(page);
 await until('home');
 await page.waitForSelector('.tavern-outcome', limit);
 // Blown, it was never tried: nothing is added up, but where the time ran out is said.
-assert.equal(await page.textContent('.tavern-outcome h2'), 'So. Instead…');
+assert.match((await page.textContent('.tavern-outcome h2'))!, /^(So\. Instead…|Right\. A clean sheet\.|So here’s what we do instead\.)$/);
 assert.match((await page.textContent('.tavern-deeds p'))!, /^That one ran out of time /);
 assert.equal(await page.locator('.tavern-outcome li').count(), 0);
 assert.equal(await page.textContent('.tavern-choices small'), 'Play another castle');

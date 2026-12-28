@@ -12,7 +12,7 @@ import type { ClubKind } from './bonk/view';
 import type { Standing } from './standing';
 import type { MinigameStage } from './stage';
 
-export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'roofs' | 'brew' | 'tug' | 'sluice' | 'sweep' | 'balance' | 'walls' | 'longshot' | 'wheel';
+export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'roofs' | 'brew' | 'tug' | 'sluice' | 'sweep' | 'balance' | 'walls' | 'longshot' | 'wheel' | 'ram';
 
 /** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is; `body` is how much of it is, from 0 to 1, for a camera that comes close to it. */
 export type Seen = View & { readonly distance?: number; readonly body?: number };
@@ -52,7 +52,7 @@ export interface Playing {
   readonly says: Says;
   /** What is said first when a heist begins it, for the player was walking a moment ago. */
   readonly intro?: string;
-  /** What Fox says aloud as it begins, in a heist, where the page has it already as the task. */
+  /** What Fox says aloud as it begins, in a heist, if not that: where the page tells the hands what to do, or has it already as the task. */
   readonly told?: string;
   /** What the button does now. Empty for one that has no use for it. */
   readonly button: string;
@@ -115,8 +115,8 @@ export interface Minigame {
   begin(castle: OpenCastle, round: Round, seed: number, room?: string, ask?: MinigameAsk): Playing | undefined;
   /** Begins it just where a heist found a place for it (`src/heist/games/`), so that nothing is looked for as it begins. */
   beginLaid?(castle: OpenCastle, laid: unknown): Playing | undefined;
-  /** Stands what it is played with in the castle, where a heist found a place for it, until it is played there and after. */
-  stand?(laid: unknown, castle: Pick<OpenCastle, 'dressed'>): Standing;
+  /** Stands what it is played with in the castle, where a heist found a place for it, until it is played there and after; nothing where that is the castle's own. */
+  stand?(laid: unknown, castle: Pick<OpenCastle, 'dressed'>): Standing | undefined;
 }
 
 /** What a minigame leaves where it was played: things moved, plates held, and what is now so for a later beat. */

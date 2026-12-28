@@ -7,19 +7,22 @@
 export const RUN = 'Blown! Run!';
 /** Over the picture that has stopped, with a paw on somebody's collar. */
 export const WHY_NOT = '…and that’s why we didn’t try that.';
-/** And then at the table, with a new sheet. */
-export const INSTEAD = 'So. Instead…';
+/** And then at the table, with a new sheet: one of these, by the castle's seed. */
+const INSTEAD: readonly string[] = ['So. Instead…', 'Right. A clean sheet.', 'So here’s what we do instead.'];
+export const insteadWords = (seed: number): string => INSTEAD[seed % INSTEAD.length];
 /** Beside them, for whoever wonders what became of what they had. */
 export const NOTHING_LOST = 'Nothing is lost. Nobody has gone anywhere yet.';
 /** The button that has another castle for it. */
 export const INSTEAD_OF_THAT = { label: 'What did we do instead?', note: 'Play another castle' } as const;
-/** Over the plan that they went with, and got to the end of. */
-export const JUST_SO = 'And that is exactly how it went.';
+/** Over the plan that they went with, and got to the end of; and where something in it had slipped. */
+const JUST_SO: readonly string[] = ['And that is exactly how it went.', 'Just as I said it would.'];
+const NEARLY_SO = 'And that is exactly how it went. Nearly.';
+export const justSoWords = (seed = 0, hasSlipped = false): string => (hasSlipped ? NEARLY_SO : JUST_SO[seed % JUST_SO.length]);
 
 /** Of the first slip in a heist, and of the second: by the castle's seed, so that a castle tells it the same way twice. */
 const BACKUPS: readonly (readonly string[])[] = [
-  ['Luckily, Fox has a backup plan.', 'Luckily, there was another line under that one.', 'Which is why Fox always draws two plans.'],
-  ['Luckily, there is a backup to the backup.', 'No matter. Fox had thought of that.', 'And that is what the pencil is for.'],
+  ['Luckily, Fox has a backup plan.', 'Luckily, there was another line under that one.', 'Which is why Fox always draws two plans.', 'I did wonder about that.'],
+  ['Luckily, there is a backup to the backup.', 'No matter. Fox had thought of that.', 'And that is what the pencil is for.', 'That wasn’t in the plan. This is.'],
 ];
 /** The third is said with a sigh; after that there is nothing left to say, and it is only drawn. */
 const SIGHS: readonly string[] = ['Yes, well. Luckily, Fox has a backup plan.', 'Luckily… oh, never mind. Like this.'];
@@ -30,5 +33,5 @@ export function backupWords(seed: number, nth: number): string | undefined {
   return all?.[seed % all.length];
 }
 
-/** Every line there is here but `JUST_SO`, which is one of the way home, for whoever records them. */
-export const everyLineWrong = (): string[] => [RUN, WHY_NOT, INSTEAD, ...BACKUPS.flat(), ...SIGHS];
+/** Every line there is here, for whoever records them. */
+export const everyLineWrong = (): string[] => [RUN, WHY_NOT, ...INSTEAD, ...JUST_SO, NEARLY_SO, ...BACKUPS.flat(), ...SIGHS];

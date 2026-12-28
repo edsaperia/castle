@@ -4,7 +4,7 @@
 // finished plan, from its cells alone.
 import { cellAt, planCellsOf, type PlanCell, type Side } from '../architecture/planCells';
 import { distance } from '../architecture/plan';
-import type { FloorPlan, Passage, Room } from './floorPlan';
+import type { FloorPlan, Opening, Passage, Room } from './floorPlan';
 import type { PassageMaker } from './passages';
 
 /** Rooms that no beam goes over, and those that none leads to. */
@@ -78,7 +78,7 @@ export function beamsOver(plan: FloorPlan): Passage[] {
 }
 
 /** A ledge is this long: 4.5 to 14 m; its wall is looked at so often; and it is no lower than this floor. */
-const ALONG = { least: 2.25, most: 7, step: 0.2 } as const;
+const ALONG = { least: 2.25, most: 7, step: 0.2, best: 4 } as const;
 const LOWEST = 2;
 
 export function ledgesAlong(plan: FloorPlan): Passage[] {
@@ -120,4 +120,26 @@ export function ledgesAlong(plan: FloorPlan): Passage[] {
   return ledges;
 }
 
-export const balanced: PassageMaker = { kind: 'balanced', find: (plan) => [...beamsOver(plan), ...ledgesAlong(plan)] };
+/**
+ * The ledges that go round a door: from one room to the next, which a doorway joins. The best length first, for whoever
+ * takes one of several. Ledges that only lead elsewhere made Fox's way a shorter one in 4 castles of 20, and there is a door to go
+ * round on it in nearly every one (docs/WAYS.md).
+ */
+export function ledgesRoundDoors(plan: FloorPlan): Passage[] {
+  const roomAt = new Map(plan.rooms.flatMap(({ id, floor, cells }) => cells.map((cell) => [`${floor} ${cell}`, id] as const)));
+  const doors = new Map<string, Opening[]>();
+  for (const opening of plan.openings) {
+    const [one, other] = opening.between.map((cell) => roomAt.get(`${opening.floor} ${cell}`));
+    if (one === undefined || other === undefined || one === other) continue;
+    for (const key of [`${one} ${other}`, `${other} ${one}`]) doors.set(key, [...(doors.get(key) ?? []), opening]);
+  }
+  const long = ({ line: [a, b] }: Passage) => Math.abs(Math.hypot(b[0] - a[0], b[1] - a[1]) - ALONG.best);
+  return ledgesAlong(plan).flatMap((ledge) => {
+    // With two ways between them, barring one would keep nobody out.
+    const between = doors.get(`${ledge.from.room} ${ledge.to.room}`) ?? [];
+    return between.length === 1 && between[0].kind === 'doorway' ? [{ ...ledge, past: between[0].edge }] : [];
+  }).sort((a, b) => long(a) - long(b) || (a.id < b.id ? -1 : 1));
+}
+
+/** Only the ledges: no beam is built yet, and of the first castles that a heist has none stands where Fox is going (docs/WAYS.md). */
+export const balanced: PassageMaker = { kind: 'balanced', find: ledgesRoundDoors };

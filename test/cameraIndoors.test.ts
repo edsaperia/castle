@@ -8,6 +8,7 @@ import { createFollowCamera, freeShare } from '../src/player/followCamera';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { View } from '../src/player/walk';
+import { spiralsOf, walkSpiral } from './helpers/spiralWalk';
 
 describe('the camera on the spiral stairs of castle 102', () => {
   let [dressed, level] = [] as unknown as [DressedCastle, Level];
@@ -43,5 +44,23 @@ describe('the camera on the spiral stairs of castle 102', () => {
     console.log(`${eyes.length} looks about on spiral stairs: at the eye or right behind the head ${near} (at the eye ${atEye}), more than 25° down ${steep}, and by the usual line alone ${usuallyNear}`);
     expect(eyes.length).toBeGreaterThan(300);
     expect(near).toBeLessThan(usuallyNear / 3);
+  });
+
+  it('shows the next steps to whoever goes down, and the animal on them: in none of the pictures before', () => {
+    const all = spiralsOf(dressed.storeys).slice(0, 8).flatMap((stair) => {
+      const own = walkSpiral(level, stair, true, createFollowCamera(level));
+      // Never in one bound.
+      for (let k = 1; k < own.length; k++) expect(Math.abs(own[k].seen.pitch - own[k - 1].seen.pitch)).toBeLessThan(0.03);
+      // The first quarter of a turn is what it learns the slope from.
+      return own.slice(Math.ceil(own.length / 4));
+    });
+    const shown = all.filter(({ shows }) => shows >= 0.25).length / all.length;
+    const drawn = all.filter(({ seen }) => (seen.body ?? 1) > 0.25).length / all.length;
+    console.log(`${all.length} pictures down spiral stairs: some of the next steps in ${(shown * 100).toFixed(0)}% of them, the animal in ${(drawn * 100).toFixed(0)}%`);
+    expect(all.length).toBeGreaterThan(500);
+    expect(shown).toBeGreaterThan(0.85);
+    expect(drawn).toBeGreaterThan(0.85);
+    // Never so far down as to see nothing else.
+    for (const { seen } of all) expect(seen.pitch).toBeGreaterThan(-0.63);
   });
 });

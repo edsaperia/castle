@@ -2,8 +2,8 @@
 // and a cage behind that for the axles. The wheels are the machine's own parts (`machineParts.ts`).
 import { box, Joinery, type Order } from './furnitureWork';
 
-/** In metres: how high the plate is, how thick the bars are, how far out from the wall the cage and the plate begin and end, and how high the axle of the great wheel is. */
-export const FRAME = { plate: 0.72, thick: 0.05, cage: [0.05, 0.38], bed: [0.4, 0.78], bearing: 1.44 } as const;
+/** In metres: how high the plate is, how thick the bars are, how far out from the wall the cage and the plate begin and end, and how high the axle of the great wheel is. The plate is as deep as Mouse’s clockwork, which stands on it. */
+export const FRAME = { plate: 0.72, thick: 0.05, cage: [0.05, 0.36], bed: [0.39, 0.79], bearing: 1.44 } as const;
 
 export function clockFrame({ width, height }: Order): Joinery {
   const work = new Joinery();

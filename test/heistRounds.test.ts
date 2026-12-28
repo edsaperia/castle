@@ -44,10 +44,10 @@ describe('the heist in rounds', () => {
   });
 
   it('says where the way out is, once in its room, and that they are to stop there', () => {
-    expect(outAct('by the gate', 'on your left', false)).toBe('the gate is on your left; stop there, and away');
-    expect(outAct('over the wall', 'straight ahead', false)).toBe('your way over the wall is straight ahead; stop there, and away');
-    expect(outAct('the way you came', 'behind you', false)).toBe('the way you came is behind you; stop there, and away');
-    expect(outAct('by the gate', 'straight ahead', true)).toBe('stop here, and away');
+    expect(outAct('by the gate', 'on the left', false)).toBe('the gate is on the left, and there we’re away');
+    expect(outAct('over the wall', 'straight ahead', false)).toBe('our way over the wall is straight ahead, and there we’re away');
+    expect(outAct('the way we came', 'behind us', false)).toBe('the way we came is behind us, and there we’re away');
+    expect(outAct('by the gate', 'straight ahead', true)).toBe('and here we’re away');
   });
 
   it('counts the loot: silver jug 10 + reliquary 35 + jewelled book 30 = 75; what has no worth, 0', () => {
@@ -75,8 +75,8 @@ describe('the heist in rounds', () => {
     ]);
   });
   it('says what is held, what is next and how much time is in hand', () => {
-    expect(offerWords(['Silver ewer'], ['Reliquary', 'Jewelled book'], 40.4)).toBe('Leave now with the silver jug, worth 10 coins, or go deeper for the reliquary and the jewelled book, worth 65 more coins. 40 s in hand.');
-    expect(offerWords([], ['Crown'], -12.6)).toBe('Leave now with nothing, or go deeper for the crown, worth 200 more coins. 13 s behind.');
+    expect(offerWords(['Silver ewer'], ['Reliquary', 'Jewelled book'], 40.4)).toBe('We leave now with the silver jug, worth 10 coins, or we go deeper for the reliquary and the jewelled book, worth 65 more coins. 40 s in hand.');
+    expect(offerWords([], ['Crown'], -12.6)).toBe('We leave now with nothing, or we go deeper for the crown, worth 200 more coins. 13 s behind.');
   });
 
   it('ends by saying what was got away with, and what was left', () => {
@@ -112,11 +112,11 @@ describe('the heist in rounds', () => {
 
   it('says a door both ways begin through once, and each way by itself where they part', () => {
     const along = (rooms: string[], at: number, words: string) => ({ segments: rooms.map((room) => ({ room })), at, words });
-    const door = 'Just here on your left: the door, into a room. After it, a spiral stair.';
+    const door = 'Just here on the left: the door, into a room. After it, a spiral stair.';
     expect(offerWay(along(['hall', 'room', 'gate'], 0, door), along(['hall', 'room', 'stair', 'chapel'], 0, door), 'by the gate', 'the chapel'))
-      .toEqual(['Just here on your left: the door, into a room. Then: out by the gate; or deeper, to the chapel.']);
-    expect(offerWay(along(['room', 'gate'], 0, 'Straight on: the gate.'), along(['room', 'stair'], 0, 'On your right: the stair.'), 'by the gate', 'the chapel'))
-      .toEqual(['Out by the gate: Straight on: the gate.', 'Deeper, to the chapel: On your right: the stair.']);
+      .toEqual(['Just here on the left: the door, into a room. Then: out by the gate; or deeper, to the chapel.']);
+    expect(offerWay(along(['room', 'gate'], 0, 'Straight on: the gate.'), along(['room', 'stair'], 0, 'On the right: the stair.'), 'by the gate', 'the chapel'))
+      .toEqual(['Out by the gate: Straight on: the gate.', 'Deeper, to the chapel: On the right: the stair.']);
   });
 
   it('heads home with the end in a few words', () => {
