@@ -91,7 +91,7 @@ function joining(plan: Pick<Plan, 'beats' | 'seed'>, i: number): string {
   return ['Next,', 'Then', 'Here'][(seed + i) % 3];
 }
 
-export function goalOf(plan: Pick<Plan, 'beats' | 'seed'>, i: number, names: ReadonlyMap<string, NamedRoom>): Goal {
+export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, 'windows'>>, i: number, names: ReadonlyMap<string, NamedRoom>): Goal {
   const beat: Beat = plan.beats[i];
   const { who, item, where } = beat;
   const rng = createRng(plan.seed * 31 + i * 7 + 5);
@@ -112,7 +112,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'>, i: number, names: Rea
   const does = broken && beat.game ? breakDoes(broken.for, (beat.game.laid as LaidRam).shut)
     : link ? doorDoes(link.for)
     : key ? (beat.kind === 'pass' ? passDoes : keyDoes)(key.for)
-    : window ? windowDoes(window.for)
+    : window ? windowDoes(window.for, plan.windows?.find(({ by }) => by === i)?.told)
     : dark ? darkDoes(dark.for)
     : lift ? liftDoes(lift.for)
     : beat.dinner?.rides ? ridesDoes(beat.dinner.for)

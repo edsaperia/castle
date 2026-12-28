@@ -267,6 +267,8 @@ export interface LinkWindow {
   inside: { x: number; y: number; z: number };
   by: number;
   for: number;
+  /** Which of the ways of telling it is told (`windowDoes`), so that the plan and the goal say the same. */
+  told?: number;
 }
 
 /** A room whose lamps one of the crew shoots out, so that another can cross it unseen (links.ts): dark once that beat is done. */
