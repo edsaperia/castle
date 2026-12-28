@@ -13,7 +13,7 @@ import { tuningOf } from '../src/minigames/evade/measures';
 import { watchIn, type Watch } from '../src/minigames/evade/place';
 import { isClearIn } from '../src/minigames/evade/sight';
 import { createMeshLevel } from '../src/player/meshLevel';
-import { IN_THE_DARK } from '../src/minigames/evade/words';
+import { IN_THE_DARK, saysNow } from '../src/minigames/evade/words';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
 const STILL = { right: 0, up: 0, press: false, isHeld: false };
@@ -204,6 +204,9 @@ describe('whoever stands before a guard', () => {
     light = 0;
     for (let k = 0; k < 120; k++) run.tick(TICK, STILL);
     expect([run.timesCaught, run.guards[0].awareness]).toEqual([0, 0]);
+    // Told of once it has passed, and never as noticed.
+    expect(run.happenings.map(({ kind }) => kind)).toEqual(['nearly']);
+    expect(saysNow(run)).toBe('By a whisker.');
     function startEvadeWith(howLit: HowLit) {
       const own = standsBefore(() => 0, sightRange * 0.6);
       const again = startEvade(own.watch, level, undefined, howLit);
