@@ -82,7 +82,7 @@ import { withoutEmpty } from './leftOut';
 import { begunFrom, isGathered, shortOf, standsBeside } from './goingOn';
 import type { Gaoler } from '../guards/gaoler';
 import { asleepIn, gaolerOf } from '../guards/live';
-import { createLightSleeper, SLEEPER, SLEEPER_SAYS, type LightSleeper, type SleeperSays } from './lightSleeper';
+import { createLightSleeper, SLEEPER, SLEEPER_SAYS, stirCurtains, type LightSleeper, type SleeperSays } from './lightSleeper';
 import { createScramble } from './blown';
 import { createOfferChoice, type Answer } from './offering';
 import type { ToSay } from '../narrator/turns';
@@ -321,6 +321,7 @@ export interface HeistNow {
   hasSeenPrize: boolean;
   cameFrom: { who: CrewName; at: Spot } | undefined;
   isWarned: boolean;
+  isCurtainTold: boolean;
   tolls: number;
   seekingRescue: Generator<void, void> | undefined;
   rescue: Rescue | undefined;
@@ -471,6 +472,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** Of each who can be woken, what they have heard and seen. */
   const sleepers = new Map<Gaoler, LightSleeper>();
   heist.isWarned = false;
+  heist.isCurtainTold = false;
   const scramble = createScramble();
   heist.tolls = 0;
   /** While a scene past the guards is played: who would come if they were caught there, once that is known. */
@@ -542,7 +544,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [heist.game, heist.owed, heist.isOver] = [undefined, 0, false];
     missed.clear();
     slips.clear();
-    [heist.hasSeenPrize, heist.cameFrom, heist.isWarned] = [false, undefined, false];
+    [heist.hasSeenPrize, heist.cameFrom, heist.isWarned, heist.isCurtainTold] = [false, undefined, false, false];
     sleepers.clear();
     scramble.stop();
     heist.tolls = 0;
@@ -656,7 +658,15 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (!heist.playing || !heist.castle) return;
     const { dressed, dungeon } = heist.castle;
     const gaoler = dungeon && gaolerOf(dressed);
-    for (const { room: theirs, own, says } of [...(gaoler ? [{ room: dungeon.room, own: gaoler, says: undefined }] : []), ...asleepIn(dressed)]) if (own.canWake) pastOne(own, theirs, player, room, seconds, says);
+    for (const { room: theirs, own, says, curtains } of [...(gaoler ? [{ room: dungeon.room, own: gaoler, says: undefined, curtains: undefined }] : []), ...asleepIn(dressed)]) if (own.canWake) {
+      if (curtains) {
+        const { light, isBrushed } = stirCurtains(curtains, player, seconds);
+        if (light > 0) own.hears(light);
+        if (isBrushed && !heist.isCurtainTold) speak(heist.playing, SLEEPER_SAYS.curtain, true);
+        heist.isCurtainTold ||= isBrushed;
+      }
+      pastOne(own, theirs, player, room, seconds, says);
+    }
   }
   function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number, says: SleeperSays = SLEEPER_SAYS) {
     if (!heist.isWarned && room === theirs) {
