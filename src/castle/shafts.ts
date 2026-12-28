@@ -108,11 +108,10 @@ export interface Shafts {
 export function createShafts({ windows, storeys }: DressedCastle, sky: Sky, pictureOf: (tile: number) => THREE.DataTexture, most: number): Shafts {
   const object = new THREE.Group();
   object.name = 'Light shafts';
-  // An open window has no picture for the light to bring in.
-  const lit = windows.filter(({ isOpen }) => !isOpen).flatMap((window) => {
-    // Only a line of it, where the curtains are drawn.
-    const pane = window.isCurtained ? betweenCurtains(window, storeys, sky.direct) : paneOf(window, storeys);
-    const shaft = pane && shaftThrough(pane, sky.direct);
+  // An open window has no picture for the light to bring in, and between drawn curtains it is a line (sleepersInTheSun.ts).
+  const lit = windows.filter(({ isOpen, isCurtained }) => !isOpen && !isCurtained).flatMap((window) => {
+    const pane = paneOf(window, storeys);
+    const shaft = shaftThrough(pane, sky.direct);
     return shaft ? [{ window, pane, shaft, middle: new THREE.Vector3(pane.foot.x, pane.foot.z + pane.height / 2, -pane.foot.y) }] : [];
   });
   type Lit = (typeof lit)[number];
