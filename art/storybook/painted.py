@@ -317,3 +317,65 @@ def dog(M, o, k, f, C):
         h.ribbon([(r, c if sd > 0 else 20 - c) for r, c in way], .0052, INK, taper=False)
     eyes(h, f, (.082, .040), (.060, .058), aside=.34, iris=('#7d431b', '#2b120a'), iris_r=.60, pupil_r=.38, peep=.62, lid=C['lid'], roll=4, brow=tan, brow_t=.42, brow_gap=.10, brow_long=(-.98, .80), lash=.17)
     return h
+
+
+def locks(h, each, tones):
+    """Locks of hair over the brow, each through places as seen from before it (across, up, and how far it stands off the skin), and so wide at
+    its root. Each has a ridge and a back to it, so that it is hair from the side too. They are the same in every face."""
+    M = h.M
+    for i, (way, wide) in enumerate(each):
+        n = len(way)
+        light, dark = tones[i % len(tones)]
+        P = []
+        for j, (x, z, off) in enumerate(way):
+            # Where there is no more skull before it, it goes from the edge of that.
+            in_ = next(q for q in np.linspace(1, .5, 26) if h.under(A(x * q, -1, z * q) * h.k + h.o, A(0, 1., 0)) is not None)
+            p = h.under(A(x * in_, -1, z * in_) * h.k + h.o, A(0, 1., 0)) + A(x, 0, z) * (1 - in_) * h.k
+            t = j / (n - 1)
+            a, b = A(*way[max(0, j - 1)][:2]), A(*way[min(n - 1, j + 1)][:2])
+            d = unit(b - a)
+            side = A(d[1], 0, -d[0]) * wide * h.k * (1.02 - t ** 2.2)
+            mid = p - A(0, off, 0) * h.k
+            P.append([mid - side, mid - A(0, wide * .75 * (1.05 - t), 0) * h.k, mid + side, mid + A(0, off * .85, 0) * h.k])
+        s = M.grid(np.array(P), 'head', lambda r, c: (light, dark, dark, dark)[c], True, FUR, soft=.12, flip=True)
+        M.cap(s.row(-1), np.mean(P[-1], 0) + (np.mean(P[-1], 0) - np.mean(P[-2], 0)) * .22, 'head', dark, FUR, .1, flip=True)
+
+
+FRINGE = (                                                                        # his right is where x is less than nothing
+    (((-.092, .165, .050), (-.126, .112, .050), (-.146, .046, .024)), .036), (((-.054, .182, .066), (-.092, .118, .070), (-.106, .074, .034)), .040),
+    (((.078, .172, .062), (.120, .122, .068), (.142, .066, .048), (.138, .012, .022)), .040), (((.002, .188, .070), (-.034, .118, .080), (-.060, .058, .036)), .044),
+    (((.052, .182, .070), (.078, .124, .078), (.092, .066, .038)), .040), (((.026, .188, .072), (.024, .120, .084), (.000, .040, .040)), .042))
+
+
+def bat(M, o, k, f, C):
+    """Half asleep, and missing nothing: a fruit bat's round head and short pale muzzle, great amber eyes under heavy lids, a fang, and a
+    fringe that falls over his brow to the corner of one eye."""
+    sm, sk, puff = f['smile'], f.get('skew', 0), f['puff']
+    rings = [(-.226, -.056, .030, .026, .022, .92, .86), (-.215, -.057, .048, .039, .032, .86, .86), (-.190, -.054, .060, .048, .044, .80, .86), (-.164, -.045, .071, .060, .053, .78, .86), (-.138, -.030, .096, .086, .068, .83, .87),
+             (-.104, -.010, .136, .126, .092, .90, .9), (-.060, .004, .160, .154, .110, .95, .92), (.000, .010, .172, .170, .122, .95, .92), (.060, .008, .162, .162, .120, .95, .9), (.115, .002, .118, .124, .098, .9, .9)]
+
+    def push(P):
+        for r in range(3, 6):
+            for c, sd in ((3, 1), (4, 1), (17, -1), (16, -1)):
+                P[r, c] += A(sd * (.004 + .010 * puff), 0, .007 * max(0, sm + sk * sd))
+        return P
+    fur, deep, pale = C['fur'], C['deep'], C['pale']
+    h = Skull(M, o, rings, fur, k, push=push, soft=1)
+    h.cap(-.233, -.056, pale)
+    h.cap(.158, .002, deep, True)
+    for sd in (1, -1):
+        h.mark(sd, [(0, 9.4), (1, 8.6), (2.2, 7.8), (3.2, 6.8), (4.2, 5.4), (5.4, 4.4), (6.6, 3.2)], pale, .22)
+    nose = h.at(0, 9.4) + A(0, -.004, .004 + f['nose'] * .01) * k
+    M.ball(nose, A(.031, .022, .023) * k, 'head', '#1d1418', n=9, rows=5, soft=1)
+    M.ball(nose + A(.008, -.018, .009) * k, A(.008, .004, .004) * k, 'head', '#8d8288', n=5, rows=3, soft=1)
+    jaw(M, A(*o) + A(0, -.095, -.094) * k, [(x * k, w * k, d * k, u * k) for x, w, d, u in ((-.02, .050, .012, 0), (.035, .044, .015, .008), (.07, .038, .013, .014), (.098, .030, .010, .018), (.116, .018, .006, .021))], f['jaw'] - 2, pale, '#5c1f28', '#c9686c', .007 * k, cols=5)
+    for sd in (1, -1):
+        up = sm + sk * sd
+        way = [(.4, .6), (1.1, 1.7), (2., 2.35), (2.9, 2.7 + .15 * up), (3.7, 2.95 + .7 * up), (4.3, 3.1 + 1.25 * up), (4.55, 3.15 + 1.6 * up)]
+        h.ribbon([(r, c if sd > 0 else 20 - c) for r, c in way], .0050, INK, taper=False)
+    # One fang shows whatever he does.
+    p = h.at(1.7, 2.1, -.004)
+    M.tube([p + A(0, 0, .010) * k, p - A(0, .002, .010) * k], [.0085 * k, .0062 * k], 'head', '#f6efe0', n=5, tip=.018 * k, mat=METAL)
+    eyes(h, f, (.086, .010), (.063, .064), aside=.38, white='#e09a2e', iris=('#45230f', '#160a08'), iris_r=.62, pupil_r=.42, peep=.55, lid=C['lid'], roll=5, brow='#2a1a30', brow_t=.24, brow_gap=.0, brow_long=(-1.02, .92), lash=.15)
+    locks(h, FRINGE, (('#33263f', '#1f1629'), ('#3d2e4a', '#271c32')))
+    return h
