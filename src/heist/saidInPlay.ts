@@ -10,6 +10,7 @@ import { LEVER_LINE } from './dinnerWords';
 import { onwardFrom } from './goingOn';
 import { cue, guideOn, type Guiding } from './guide';
 import type { HeistHud } from './hud';
+import { createLeverLooks, leverBefore, LEVER_SAID, leverSays } from './leverWords';
 import { lineAtClock, lineAtLift } from './liftLink';
 import { KEYS, LINK_KINDS, type LinksNow } from './linksInPlay';
 import type { Beat, Plan } from './plan';
@@ -33,6 +34,7 @@ export interface SaidTools {
 export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGameToCome, isToGoUp, waysFor, linksNow, ending }: SaidTools) {
   /** Where the star clock is, as it was first told on the landing: it stays so, however she turns. */
   let saidAtClock: string | undefined;
+  const leverLooks = createLeverLooks();
   /** The first line, told before they set out: it stays so while they look round, and as they go. */
   let waiting: { of: Plan; state: Guiding } | undefined;
   function read({ words, at, mood }: Guiding, seconds: number): string {
@@ -94,6 +96,9 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
     heist.keyLineNow = atLinks.get(KEYS);
     // Something shut that was just pushed at: what it wants, said for a little while (castle/shutPush.ts).
     if (heist.shutSaid) heist.shutSaid = heist.shutSaid.left > seconds ? { ...heist.shutSaid, left: heist.shutSaid.left - seconds } : undefined;
+    // And a lever that they stop before, which is none of this scene's: what it is for.
+    const lever = heist.clock.state === 'running' && !heist.leaving ? leverLooks.look(leverBefore(heist.castle.dressed, player), seconds) : undefined;
+    if (lever) heist.shutSaid = { words: leverSays(heist.plan, heist.clock.beat, lever), left: LEVER_SAID };
     const near = atLink ?? heist.shutSaid?.words ?? (isToPull ? LEVER_LINE : isToGoUp() ? WAITER_WORDS.near : undefined) ?? atClock ?? atLift;
     const words = heist.guiding && (near ?? after(read(heist.guiding, seconds)));
     const shown = setting ?? (heist.clock.state === 'running' ? heist.guiding : undefined);
