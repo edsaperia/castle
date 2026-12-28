@@ -27,7 +27,7 @@ const EYES = {
   // Him where he fell, with his lantern and halberd before him.
   his: { from: [-3.4, 1.2, 1.7], to: [0.2, -0.1, 0.7] },
 } as const;
-const [LIGHT, HIS_LIGHT] = [[2.5, 0.2, 2.3], [-2.2, 0.6, 2.4]] as const;
+const [LIGHT, HIS_LIGHT]: readonly Mark[] = [[2.5, 0.2, 2.3], [-2.2, 0.6, 2.4]];
 /** Where he stands outside, before its open side, along the axle and ahead. */
 const [OUT, ASIDE, FOOT_IN, SMELLS] = [[-1.45, -0.3], [-1.55, -0.8], [-0.62, -0.1], [-1.3, -0.35]] as const;
 /** Where his lantern is to lie, to be seen under his arms as he pushes; and where that is from his feet as he puts it down: before him, and to his left. */
