@@ -7,12 +7,12 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 | Kind | Whose | Told as |
 |---|---|---|
 | `walked` | everybody's | as ever, by doors and stairs |
-| `crept` | Fox | "Creep round by the wall behind the guard on your left" |
-| `balanced` | Fox | "Balance along the beam ahead on your left" |
-| `climbed` | Fox | "Climb the ivy straight ahead" |
-| `crawled` | Mouse | "Crawl in at the crack in the skirting on your right" |
-| `forced` | Dog | "Break through the cracked wall straight ahead" |
-| `over` | Bat | "Go over by the hall's roof behind you" |
+| `crept` | Fox | "We creep round by the wall behind the guard on the left" |
+| `balanced` | Fox | "We balance along the beam ahead on the left" |
+| `climbed` | Fox | "We climb the ivy straight ahead" |
+| `crawled` | Mouse | "We crawl in at the crack in the skirting on the right" |
+| `forced` | Dog | "We break through the cracked wall straight ahead" |
+| `over` | Bat | "We go over by the hall's roof behind us" |
 
 **No castle has a passage yet, and no heist asks for one:** every way is walked. This is the data that the builders of the passages need.
 

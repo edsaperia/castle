@@ -24,17 +24,17 @@ describe('the narrator’s recordings', () => {
     expect(keysFor(phrase('The door,'), packOf('the door.'))).toEqual(['the door.']);
   });
   it('make a rare phrase of the fewest others, and none of more than three', () => {
-    const pack = packOf('the door,', 'by the green shield,', 'the door by the green shield,', 'on your left,', 'on your left.');
-    expect(keysFor(phrase('The door by the green shield on your left.'), pack)).toEqual(['the door by the green shield,', 'on your left.']);
-    expect(keysFor(phrase('The door by the red shield on your left.'), pack)).toBeUndefined();
+    const pack = packOf('the door,', 'by the green shield,', 'the door by the green shield,', 'on the left,', 'on the left.');
+    expect(keysFor(phrase('The door by the green shield on the left.'), pack)).toEqual(['the door by the green shield,', 'on the left.']);
+    expect(keysFor(phrase('The door by the red shield on the left.'), pack)).toBeUndefined();
     expect(keysFor(phrase('a b c d,'), packOf('a,', 'b,', 'c,', 'd,'))).toBeUndefined();
     expect(keysFor(phrase('a b c,'), packOf('a,', 'b,', 'c,'))).toEqual(['a,', 'b,', 'c,']);
     expect(keysFor(phrase('a b c d,'), packOf('a b c,', 'a,', 'b,', 'c d,', 'b c d,'))).toEqual(['a,', 'b c d,']);
   });
   it('make a whole line or none of it, for a line with a hole in it misleads', () => {
     expect(recordingsFor('The door, into the crypt.', packOf('the door,'))).toBeUndefined();
-    const said = recordingsFor('The door on your left, into the crypt.', packOf('the door,', 'on your left,', 'into the crypt.'))!;
-    expect(said.map(({ key }) => key)).toEqual(['the door,', 'on your left,', 'into the crypt.']);
+    const said = recordingsFor('The door on the left, into the crypt.', packOf('the door,', 'on the left,', 'into the crypt.'))!;
+    expect(said.map(({ key }) => key)).toEqual(['the door,', 'on the left,', 'into the crypt.']);
     expect(said[0].breath).toBeLessThan(said[1].breath);
   });
 });
@@ -263,14 +263,14 @@ describe('the narrator', () => {
     let time = 0;
     const { said, narrator, voice } = make(undefined, () => time);
     const speaks = (is: boolean) => { (voice as { isSpeaking: boolean }).isSpeaking = is; };
-    narrator.begin('Quietly, now.');
-    expect(said).toEqual(['now: Quietly, now.']);
+    narrator.begin('And past them, without a sound.');
+    expect(said).toEqual(['now: And past them, without a sound.']);
     narrator.own('mouse', 'caught');
     speaks(true);
     narrator.begin('Up behind him.');
     time = 2;
     narrator.follow(1, undefined);
-    expect(said).toEqual(['now: Quietly, now.', `now: ${ownLine('mouse', 'caught')}`]);
+    expect(said).toEqual(['now: And past them, without a sound.', `now: ${ownLine('mouse', 'caught')}`]);
     speaks(false);
     narrator.follow(0.1, undefined);
     narrator.follow(0.1, undefined);
@@ -278,7 +278,7 @@ describe('the narrator', () => {
     // A warning is said at once, and nothing of what waited comes after it.
     time = 20;
     narrator.own('mouse', 'rescued');
-    narrator.begin('Quietly, now.');
+    narrator.begin('And past them, without a sound.');
     narrator.warn('Ten seconds.');
     time = 30;
     narrator.follow(0.1, undefined);

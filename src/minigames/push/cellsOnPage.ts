@@ -207,7 +207,7 @@ export function cellPushing(castle: Pick<OpenCastle, 'level' | 'dressed'>, work:
       return between(low, floor.camera, lift, floor.middle.y);
     },
     get says() { return wordsOf(run, floor, forWho); },
-    intro: `These are in ${forWho}’s way. Over to you, Dog.`,
+    intro: `These are in ${forWho}’s way. And then Dog is in theirs.`,
     get button() { return run.holding !== undefined ? 'Let go' : 'Take hold'; },
     get actions() {
       return [

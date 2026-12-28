@@ -1,8 +1,8 @@
 // The briefing: what the narrator says over the picture before the crew set out, a line at a time, written from the plan and
 // the castle it is for. Everything said is so: the rooms and what is in them are named as the heist itself names them.
 import type { FloorPlan } from '../floorplan/floorPlan';
-import type { CrewName } from '../heist/ask';
-import { CROWNED } from '../heist/crewNames';
+import { CREW_NAMES, type CrewName } from '../heist/ask';
+import { CROWNED, NAMES } from '../heist/crewNames';
 import { thingName } from '../heist/beats/pickUp';
 import { clockFace } from '../heist/countdown';
 import { LOOT } from '../heist/loot';
@@ -41,24 +41,37 @@ export function theCastle({ recipe }: Pick<FloorPlan, 'recipe'>): Line[] {
   ];
 }
 
-const WAYS: Readonly<Record<WayIn, string>> = {
-  'over the wall': 'You go over the wall', 'by a window': 'You climb, to an open window high up', 'in a chest': 'You ride in at the gate, shut up in a chest', 'from above': 'You fly in, high up', underneath: 'You dig, and come up inside',
+/** Of each by name, and of Fox, who tells it, as "I": what both say of getting in. */
+const WAYS: Readonly<Record<WayIn | 'by the gate', readonly [of: string, own: string]>> = {
+  'over the wall': ['goes over the wall', 'go over the wall'], 'by a window': ['climbs, to an open window high up', 'climb, to an open window high up'],
+  'in a chest': ['rides in at the gate, shut up in a chest', 'ride in at the gate, shut up in a chest'], 'from above': ['flies in, high up', 'fly in, high up'],
+  underneath: ['digs, and comes up inside', 'dig, and come up inside'], 'by the gate': ['walks in at the gate', 'walk in at the gate'],
 };
+const HER_OR_HIM: Readonly<Record<CrewName, string>> = { fox: 'me', mouse: 'her', bat: 'him', dachshund: 'her' };
+
+/** How one of them gets in: "Bat flies in, high up". */
+function wayIn(who: CrewName, by: WayIn | 'by the gate', waits = false): string {
+  const isFox = who === 'fox';
+  const way = `${isFox ? 'I' : NAMES[who]} ${WAYS[by][isFox ? 1 : 0]}`;
+  return waits ? `${way}, and ${isFox ? 'wait. There may yet be need of me' : `waits. We may need ${HER_OR_HIM[who]} yet`}` : way;
+}
+/** What each of them does, besides the gate, which is anybody's (src/heist/writeAsk.ts). */
+const THEIRS: Readonly<Record<CrewName, readonly WayIn[]>> = { fox: ['by a window', 'over the wall'], mouse: ['in a chest'], bat: ['from above'], dachshund: ['underneath'] };
+/** Each of those there is, for whoever records them. */
+export const everyWayIn = (): string[] => CREW_NAMES.flatMap((who) => ([...THEIRS[who], 'by the gate'] as const).flatMap((by) => [false, true].map((waits) => `${wayIn(who, by, waits)}.`)));
 
 /** Who does what: one line for each of the crew, in the order they first have something to do, and the time there is. */
 export function whoDoesWhat(plan: Plan, names: ReadonlyMap<string, NamedRoom>, inHand: number): Line[] {
   const order = [...new Set([...plan.beats.map(({ who }) => who), ...plan.crew])];
   const crew = order.map((who): Line => {
-    const by = plan.starts?.find((start) => start.who === who)?.by;
-    // It is Fox who tells it.
-    const way = (by ? WAYS[by] : 'You walk in at the gate').replace(/^You/, who === 'fox' ? 'I' : 'You');
+    const by = plan.starts?.find((start) => start.who === who)?.by ?? 'by the gate';
     const stops = plan.beats.filter((beat) => beat.who === who).map(({ where, item }) => {
       const place = names.get(where.room);
       const room = place ? called(place) : 'a room';
       return item ? `${room}, for the ${thingName(item.kind)}` : room;
     });
-    if (!stops.length) return { who, words: `${way}, and wait. There may yet be need of ${who === 'fox' ? 'me' : 'you'}.` };
-    return { who, words: `${way}. ${capital(stops.join('; then '))}.` };
+    if (!stops.length) return { who, words: `${wayIn(who, by, true)}.` };
+    return { who, words: `${wayIn(who, by)}. ${capital(stops.join('; then '))}.` };
   });
   const minutes = Math.max(1, Math.round(totalTarget(plan) / 60));
   return [...crew, { words: `About ${count(minutes, 'minute')} for all of it. ${capital(count(inHand, 'second'))} in hand to begin with, and more as each of us sets out. If the time runs out, the plan is blown.` }];

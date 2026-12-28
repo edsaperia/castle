@@ -53,7 +53,7 @@ for (const [castle, seed, wakes] of [['belfry-crag', 202, true], ['mousehold', 1
     }
     throw new Error('no space by the gaoler');
   });
-  if (wakes) await page.waitForFunction(() => (window as any).told.includes('This one sleeps lightly. No running.'), null, { timeout: 20_000 });
+  if (wakes) await page.waitForFunction(() => (window as any).told.includes('This one sleeps lightly. So nobody runs.'), null, { timeout: 20_000 });
   await page.keyboard.down('ShiftLeft');
   let least = Infinity;
   for (let i = 0; i < 16 && !await page.evaluate(() => (window as any).told.some((words: string) => words.startsWith('He has seen us'))); i++) {
@@ -66,13 +66,13 @@ for (const [castle, seed, wakes] of [['belfry-crag', 202, true], ['mousehold', 1
   const told = await page.evaluate(() => (window as any).told) as string[];
   if (wakes) {
     // Whoever is behind the bars may have whispered first; neither takes the other's words away.
-    assert.deepEqual(told.filter((words) => /light|stirs|dream/.test(words)), ['This one sleeps lightly. No running.', 'He stirs. Softly.', 'He’s awake! Out of his light.', 'He has seen us. A dream, he decides. It took a while.']);
+    assert.deepEqual(told.filter((words) => /light|stirs|awake|dream/.test(words)), ['This one sleeps lightly. So nobody runs.', 'He stirs. We go softly.', 'He’s awake! That wasn’t in the plan.', 'He has seen us. A dream, he decides. It took a while.']);
     assert.equal(least, 12);
     // Aloud too: the one between may be overtaken by the next before it begins.
     await page.waitForFunction(() => (window as any).said.some((words: string) => words.startsWith('He has seen us')), null, { timeout: 20_000 });
     const said = await page.evaluate(() => (window as any).said) as string[];
-    assert.ok(said.includes('This one sleeps lightly. No running.') && said.includes('He’s awake! Out of his light.'), JSON.stringify(said));
-    console.log(`    aloud: ${said.filter((words) => /light|stirs|dream/.test(words)).join(' / ')}`);
+    assert.ok(said.includes('This one sleeps lightly. So nobody runs.') && said.includes('He’s awake! That wasn’t in the plan.'), JSON.stringify(said));
+    console.log(`    aloud: ${said.filter((words) => /light|stirs|awake|dream/.test(words)).join(' / ')}`);
     if (process.argv[2]) await page.screenshot({ path: join(process.argv[2], 'gaoler-awake.jpg'), type: 'jpeg', quality: 85 });
   } else assert.ok(!told.some((words) => /light|stirs|awake/.test(words)), JSON.stringify(told));
   assert.deepEqual(errors, []);

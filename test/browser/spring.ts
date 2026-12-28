@@ -125,7 +125,7 @@ for (const [castle, seed, who, name] of CASTLES) {
     assert.equal(await page.evaluate(() => (window as any).castleChecks.scenes.isPlaying), false, 'the door opens to nobody without the keys');
     await put(places.keys);
     await page.waitForFunction(() => (window as any).castleChecks.castle().dungeon.keys.isTaken, null, limit);
-    await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`you have the keys. Now ${one}’s door`), name, limit);
+    await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`we have the keys. Now ${one}’s door`), name, limit);
     await put(places.door);
   }
   await page.waitForFunction(() => (window as any).castleChecks.scenes.isPlaying, null, limit);
@@ -138,7 +138,7 @@ for (const [castle, seed, who, name] of CASTLES) {
   await page.waitForFunction(() => { const { scenes } = (window as any).castleChecks; return !scenes.isPlaying || scenes.part === 'plan' && scenes.time > 7.4; }, null, limit);
   await picture('3-plan');
   await settle();
-  await page.waitForFunction((one: string) => (window as any).castleChecks.heist.offer?.startsWith(`Leave now with ${one}`), name, limit);
+  await page.waitForFunction((one: string) => (window as any).castleChecks.heist.offer?.startsWith(`We leave now with ${one}`), name, limit);
   await page.waitForTimeout(600);
   await picture('4-offer');
   step(`${castle}: the offer begins with ${name}`);

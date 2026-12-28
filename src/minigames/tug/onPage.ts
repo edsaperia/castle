@@ -95,7 +95,7 @@ export function tugging(place: TugPlace, run: TugRun, isPlain = true): Playing &
       const now = saysNow(run);
       return { task: taskOf(run), ...(now && { now }) };
     },
-    intro: 'He’s in the way, and he’s got a ham. Dog. Dog!',
+    intro: 'He’s in the way, and he’s got a ham. Dog has seen the ham.',
     get button() { return run.phase === 'heaves all' ? 'LET GO' : run.dug === undefined ? 'Dig in' : run.phase === 'rests' ? 'Heave' : 'Hold'; },
     meter: undefined,
     meterName: '',

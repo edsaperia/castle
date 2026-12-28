@@ -89,7 +89,7 @@ export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRu
       const left = leftOf(run);
       return { task: taskOf(run, floor.grille !== undefined), ...(left && { left }), ...(now && { now }) };
     },
-    intro: 'This lot needs shifting. Over to you, Dog.',
+    intro: 'This lot is in our way. And then Dog is in its way.',
     get button() {
       if (run.holding) return 'Let go';
       return 'Take hold';

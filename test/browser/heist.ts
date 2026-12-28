@@ -232,7 +232,7 @@ if (segments.length >= 3) {
     isWrongTried = true;
     const wrong = await (await page.waitForFunction(() => {
       const words = document.querySelector('#heist .heist-line.is-wrong')?.textContent ?? '';
-      return words.startsWith('Not that way.') && words;
+      return words.startsWith('That’s not the plan.') && words;
     }, null, { timeout: 10_000 })).jsonValue();
     await picture('heist-1-the-wrong-way');
     step(`in a room off the way: "${wrong}"`);
@@ -301,7 +301,7 @@ for (let i = 0; i < count; i++) {
   let further: { x: number; y: number; z: number } | undefined;
   if (i < count - 1 && await heist<string | undefined>('heist.offer')) {
     const offer = await heist<string>('heist.offer');
-    assert.match(offer, /^Leave now with .*, or go deeper for .*, worth \d+ more\. (\d+ s|[\d½]+ minutes?) (in hand|behind)\.$/);
+    assert.match(offer, /^We leave now with .*, or we go deeper for .*, worth \d+ more\. (\d+ s|[\d½]+ minutes?) (in hand|behind)\.$/);
     // The choice was told on the plan. On the screen, no larger than any other line: the way to each, a shared door said once.
     assert.match(await words(), /^Leave now, or go deeper\?(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)(\d+ s|[\d½]+ minutes?) (in hand|behind)$/);
     const clear = await page.evaluate(() => {
@@ -525,7 +525,7 @@ await openSeed(19);
 const firstLine = async () => { await signed.waitForTimeout(400); return await signed.textContent('#heist p') as string; };
 await signed.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);
 const asTheyStand = await firstLine();
-assert.match(asTheyStand, /^The door [^,.:]*on your right/);
+assert.match(asTheyStand, /^The door [^,.:]*on the right/);
 await signed.evaluate(() => { const { heist, face } = (window as any).castleChecks; face(heist.plan.starts[0].yaw - 0.9); });
 const asTheyTurn = await firstLine();
 assert.match(asTheyTurn, /^The door [^,.:]*straight ahead/);

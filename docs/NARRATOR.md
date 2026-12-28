@@ -4,18 +4,20 @@ The narrator is Fox, telling his own plan (Ed, 2026-12-27: "Actual spoken instru
 
 Two switches in the cog, kept on the device and both on at first: *Fox's voice, in a heist* and *His words, too*. Under a voice the words are smaller. Switched off, they are still shown whenever a line cannot be heard, so the way is never lost with them. An iPhone lets no sound out before the first tap, and none with its silent switch on.
 
+**He tells the plan, and gives no orders** (Ed, 2026-12-27: "it was in the plan all along"). The present tense, *we* and *ours*, and each of the crew by name and never spoken to: *"This is our floor."*, *"There's a lock. That's what Mouse is for."* The words that teach the hands (the glide's, the drop's) are on the page and not said. New lines are written so too.
+
 ## When he speaks
 
 `src/narrator/turns.ts`, fed each picture by what `src/heist/spoken.ts` says the line is about:
 
-- **Once for each step.** A step is a room of the way, or a floor passed on a stair. The words on the page follow the player ("ahead on your left", then "just here"); the voice does not say them again.
-- **Briefly to one who walks** (`forTheEar`). A room is crossed in about two seconds and a whole line takes four, so a way out close by is only which and where: *"The door on your left."*
+- **Once for each step.** A step is a room of the way, or a floor passed on a stair. The words on the page follow the player ("ahead on the left", then "just here"); the voice does not say them again.
+- **Briefly to one who walks** (`forTheEar`). A room is crossed in about two seconds and a whole line takes four, so a way out close by is only which and where: *"The door on the left."* One in four or so is joined to the one before, *"And, the door on the left."*, always the same ones (`joined`)
 - **The whole line** when the player has stood still for 5 seconds, and once more at 14, as it is by then, with the help it has grown. And at once when they press the words.
 - **A new line cuts off the old one**, but for a phrase that ends within half a second; a wrong turn cuts off even that. A direction that comes a second late is dropped, for late or wrong is worse than silent; a line of the table or the plan is given four.
 - **A line with a phrase he has not recorded is not said**, and stops the one before. It is shown. No other voice stands in for his.
-- **The countdown:** *"Thirty seconds."* and *"Ten seconds. Quickly, now."*, as they pass. A direction that a warning cuts off is said again after it, briefly.
-- **Sums are for the eye** (`aloud`): the offer is *"Leave now, or go deeper, for the jewelled book, and the astrolabe."*, without the worths and the seconds.
-- **In a minigame** he says one line as it begins (its own first words; past the guards, *"Quietly, now."*; the climb over the wall was told of in the air, *"First, I scale the wall."*) and then leaves the hands their quiet, but for the countdown's warnings. Where a guard has led one of them off, that is the task of whoever comes: *"He's got Mouse. Up behind him, and bonk."*, once the captive's own cry is over.
+- **The countdown:** *"Thirty seconds."* and *"Ten seconds. We're quick about it."*, as they pass. A direction that a warning cuts off is said again after it, briefly.
+- **Sums are for the eye** (`aloud`): the offer is *"We leave now, or we go deeper, for the jewelled book, and the astrolabe."*, without the worths and the seconds.
+- **In a minigame** he says one line as it begins (its own first words, or `told` where the page has to teach the hands; past the guards, *"And past them, without a sound."*; the climb over the wall was told of in the air, *"First, I scale the wall."*) and then leaves the hands their quiet, but for the countdown's warnings. Where a guard has led one of them off, that is the task of whoever comes: *"He's got Mouse. So Dog comes up behind him, and bonk."*, once the captive's own cry is over.
 - **Over a cut** to another of the crew, only the cut's own line. A line of the plan (`heist-says`) is said at once, and the directions wait until an event with no words.
 
 The music goes down by 9 decibels under the voice, and the world's sounds by 3.
@@ -28,9 +30,9 @@ A line of the heist that quotes one of them (*"“Psst! In here!” whispers Mou
 
 ## How a line is made
 
-Each line is cut at its stops into **phrases** (`phrases.ts`): *the spiral stair on your left,* / *up one floor.* Each phrase is one recording, with the voice held up as before more or falling as at a sentence's end, and a line is its phrases with a breath between, longer after a full stop than a comma. A phrase too rare to have its own recording is made of others: *the door by the green shield* + *on your left* (`keysFor` in `pack.ts`).
+Each line is cut at its stops into **phrases** (`phrases.ts`): *the spiral stair on the left,* / *up one floor.* Each phrase is one recording, with the voice held up as before more or falling as at a sentence's end, and a line is its phrases with a breath between, longer after a full stop than a comma. A phrase too rare to have its own recording is made of others: *the door by the green shield* + *on the left* (`keysFor` in `pack.ts`).
 
-All of them are in one file, `src/narrator/recordings.pack` (some 1,010 phrases and 52 lines of the crew’s own, 5.6 MB): a list, then MP3s one after another. It is fetched when the castle can be walked in, never before, and kept for playing offline with the rest of the site. Each phrase is opened when it is first said, and the last 60 are kept open.
+All of them are in one file, `src/narrator/recordings.pack` (some 1,060 phrases and 52 lines of the crew’s own, 5.9 MB): a list, then MP3s one after another. It is fetched when the castle can be walked in, never before, and kept for playing offline with the rest of the site. Each phrase is opened when it is first said, and the last 60 are kept open.
 
 ## Making the recordings
 

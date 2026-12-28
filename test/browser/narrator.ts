@@ -127,14 +127,14 @@ try {
     if (await checks('checks.scenes.isAsking')) await page.tap('.offer-answer[data-answer=deeper]');
     await until(`!checks.heist.isChanging && !checks.minigames.isPlaying && checks.heist.toSay`, 180_000);
     // Slow pictures are slow time: the way is said as soon as a third of a second of play has gone.
-    await page.waitForFunction(() => { const { said, plans } = window as any; return !plans.includes(said.at(-1)) && !/^(Leave now|“)/.test(said.at(-1)); }, null, { timeout: 60_000 });
+    await page.waitForFunction(() => { const { said, plans } = window as any; return !plans.includes(said.at(-1)) && !/^(We leave now|“)/.test(said.at(-1)); }, null, { timeout: 60_000 });
   }
   const { plans, said } = await page.evaluate(() => ({ plans: (window as any).plans, said: (window as any).said })) as { plans: string[]; said: string[] };
   assert.ok(plans.length >= 2);
   assert.ok(said.some((line) => /^“.+” says (Fox|Mouse|Bat|Dog)\.$/.test(line)), `nobody but Fox: ${JSON.stringify(said)}`);
   // The offer is said without its sums.
-  for (const words of plans) assert.ok(said.includes(words) || (words.startsWith('Leave now') && said.some((line) => line.startsWith('Leave now, or go deeper'))), `not said: “${words}”, but ${JSON.stringify(said)}`);
-  assert.ok(!plans.includes(said.at(-1)!) && !said.at(-1)!.startsWith('Leave now'), `nothing after the plan: ${JSON.stringify(said)}`);
+  for (const words of plans) assert.ok(said.includes(words) || (words.startsWith('We leave now') && said.some((line) => line.startsWith('We leave now, or we go deeper'))), `not said: “${words}”, but ${JSON.stringify(said)}`);
+  assert.ok(!plans.includes(said.at(-1)!) && !said.at(-1)!.startsWith('We leave now'), `nothing after the plan: ${JSON.stringify(said)}`);
   assert.deepEqual(await checks('checks.narrator.voice.unsaid'), []);
   step(`two scenes, with the plan between them: ${said.map((line) => `“${line}”`).join(' ')}`);
   // One of the crew cries out in their own voice, when a guard has them.

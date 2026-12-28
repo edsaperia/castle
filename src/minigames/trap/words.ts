@@ -2,7 +2,7 @@
 import type { MinigameResult } from '../frame';
 import type { TrapRun } from './trap';
 
-export const INTRO = 'Mind the floor, Mouse. Some of it isn’t.';
+export const INTRO = 'Mouse minds the floor. Some of it isn’t.';
 export const TASK = 'Reach the lever. Some stones are false.';
 const SAID_FOR = 2.2;
 

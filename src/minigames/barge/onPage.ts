@@ -89,7 +89,7 @@ export function barging(floor: BargeFloor, run: BargeRun): Playing & { run: Barg
       const count = run.charges;
       return { task: taskOf(run), left: `${count} ${count === 1 ? 'charge' : 'charges'}`, ...(now && { now }) };
     },
-    intro: 'There’s a way through here. Dog, make it one.',
+    intro: 'There’s a way through here. There is once Dog has been.',
     get button() { return run.wound === undefined ? 'Wind up' : 'Let go'; },
     get actions() {
       return [
