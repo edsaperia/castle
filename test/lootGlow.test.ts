@@ -1,7 +1,7 @@
 // The golden glow round what there is to take (#408).
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { createLootGlow, reachOf } from '../src/castle/lootGlow';
+import { createLootGlow, reachOf, lootMaterial } from '../src/castle/lootGlow';
 import { LOOT } from '../src/heist/loot';
 import { writeAsk } from '../src/heist/writeAsk';
 import { isGreatPrize, THING_SIZES, type ThingKind } from '../src/play/carry';
@@ -38,4 +38,10 @@ it('the best bedchamber has a casket in some heists and a bracelet in others, an
   const asked = Array.from({ length: 200 }, (_, seed) => writeAsk(seed).stops.flatMap(({ thing: own }) => (own === 'Jewel casket' || own === 'Bracelet' ? [own] : [])));
   for (const own of asked) expect(own.length).toBeLessThan(2);
   for (const kind of ['Jewel casket', 'Bracelet']) expect(asked.filter(([own]) => own === kind).length, kind).toBeGreaterThan(20);
+});
+
+it('leaves each thing its own colours where no light falls on it', () => {
+  const shader = { fragmentShader: '#include <emissivemap_fragment>' };
+  lootMaterial().onBeforeCompile(shader as never, undefined as never);
+  expect(shader.fragmentShader).toMatch(/totalEmissiveRadiance \+= diffuseColor\.rgb \* \(0\.[4-9]/);
 });
