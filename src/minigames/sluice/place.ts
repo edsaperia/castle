@@ -15,7 +15,8 @@ import { sightFrom, viewFrom } from '../tug/place';
 /** Of the mill's parts, the one that is let go of to stop it. */
 export const HAND_WHEEL = 'hand wheel';
 
-export interface SluicePlace {
+/** Where she hauls at something: what a chain comes to her from. */
+export interface HaulPlace {
   readonly room: string;
   /** Under the middle of the hand wheel, on the floor, and the way to it from where she hauls, level and of length 1. */
   readonly at: Vec;
@@ -24,6 +25,9 @@ export interface SluicePlace {
   readonly wheel: Vec;
   readonly radius: number;
   readonly camera: View;
+}
+
+export interface SluicePlace extends HaulPlace {
   /** Where the stones are seen to stop from, once she has let go, if there is anywhere. */
   readonly after?: View;
   /** In a castle whose mill has its water standing in a cellar, where that is seen to run off from: the head of its stair. */
@@ -51,19 +55,9 @@ function downTheStair(level: Level, water: Part | undefined): View | undefined {
   return { ...eye, yaw: Math.atan2(-(mark.x - eye.x), -(mark.z - eye.z)), pitch: Math.atan2(mark.y - eye.y, DOWN.at - DOWN.on) };
 }
 
-/** Always the same for the same castle. It stops now and then as it looks. */
-export function* findSluicePlace({ dressed, level }: { readonly dressed: Pick<OpenCastle['dressed'], 'machines'>; readonly level: Level }, inRoom?: string): Generator<void, SluicePlace | undefined> {
-  const parts = millOf(dressed.machines)?.parts;
-  const [wheel, stones] = [HAND_WHEEL, 'millstones'].map((id) => parts?.find((one) => one.id === id)) as (Part | undefined)[];
-  if (!wheel || wheel.room === null || !stones || !level.cast || (inRoom !== undefined && inRoom !== wheel.room)) return undefined;
-  // Its axle points in from the wall, and she hauls along the wall, away from the stones.
-  const along = { x: -Math.sin(wheel.yaw), z: -Math.cos(wheel.yaw) };
-  const side = Math.sign((stones.at.x - wheel.at.x) * along.x + (stones.at.z - wheel.at.z) * along.z);
-  const out = { x: along.x * side, z: along.z * side };
-  const before = { x: wheel.at.x - out.x * HAULS.from, z: wheel.at.z - out.z * HAULS.from };
-  const y = level.surfaceBelow(before.x, before.z, stones.at.y + metres(0.6), stones.at.y - metres(0.6));
-  if (y === undefined) return undefined;
-  const place = { at: { x: wheel.at.x, y, z: wheel.at.z }, out };
+/** Where she is seen best from as she hauls at a chain from a place, if there is floor for her there. `sees` is how high the wheel has to be in sight, in metres, and `off` how far before it. It stops now and then as it looks. */
+export function* haulsAt(level: Level, place: Pick<HaulPlace, 'at' | 'out'>, { sees, off }: { readonly sees: number; readonly off: number } = { sees: 1.7, off: 0 }): Generator<void, View | undefined> {
+  const { at: { y }, out } = place;
   for (let far = HAULS.from - HAULS.shifts; far <= HAULS.from + HAULS.shifts + 1e-9; far += HAULS.shifts / 2) {
     const { x, z } = inFrom(place, far);
     const under = level.surfaceBelow(x, z, y + metres(0.5), y - metres(0.5));
@@ -72,7 +66,7 @@ export function* findSluicePlace({ dressed, level }: { readonly dressed: Pick<Op
   yield;
   const point = (far: number, up: number) => { const { x, z } = inFrom(place, far); return { x, y: y + metres(up), z }; };
   const [near, end] = [HAULS.from - HAULS.shifts, HAULS.from + HAULS.shifts];
-  const marks = [point(0, 1.7), point(near, 0.75), point(HAULS.from, 0.75), point(end, 0.75), point(end, 0.3)];
+  const marks = [point(off, sees), point(near, 0.75), point(HAULS.from, 0.75), point(end, 0.75), point(end, 0.3)];
   const framed = [point(-metres(0.6), 1.7), point(-metres(0.6), 0), point(end + metres(0.45), 1.35), point(end + metres(0.45), 0)];
   const middle = point(HAULS.from / 2, 0.85);
   let best: { worth: number; view: View } | undefined;
@@ -90,7 +84,25 @@ export function* findSluicePlace({ dressed, level }: { readonly dressed: Pick<Op
     }
     yield;
   }
-  if (!best) return undefined;
+  return best?.view;
+}
+
+/** Always the same for the same castle. It stops now and then as it looks. */
+export function* findSluicePlace({ dressed, level }: { readonly dressed: Pick<OpenCastle['dressed'], 'machines'>; readonly level: Level }, inRoom?: string): Generator<void, SluicePlace | undefined> {
+  const parts = millOf(dressed.machines)?.parts;
+  const [wheel, stones] = [HAND_WHEEL, 'millstones'].map((id) => parts?.find((one) => one.id === id)) as (Part | undefined)[];
+  if (!wheel || wheel.room === null || !stones || !level.cast || (inRoom !== undefined && inRoom !== wheel.room)) return undefined;
+  // Its axle points in from the wall, and she hauls along the wall, away from the stones.
+  const along = { x: -Math.sin(wheel.yaw), z: -Math.cos(wheel.yaw) };
+  const side = Math.sign((stones.at.x - wheel.at.x) * along.x + (stones.at.z - wheel.at.z) * along.z);
+  const out = { x: along.x * side, z: along.z * side };
+  const before = { x: wheel.at.x - out.x * HAULS.from, z: wheel.at.z - out.z * HAULS.from };
+  const y = level.surfaceBelow(before.x, before.z, stones.at.y + metres(0.6), stones.at.y - metres(0.6));
+  if (y === undefined) return undefined;
+  const place = { at: { x: wheel.at.x, y, z: wheel.at.z }, out };
+  const camera = yield* haulsAt(level, place);
+  if (!camera) return undefined;
+  const point = (far: number, up: number) => { const { x, z } = inFrom(place, far); return { x, y: y + metres(up), z }; };
   // And then the stones on their frame, the pit wheel under them, and the hand wheel beside.
   const { x: sx, z: sz } = stones.at;
   const wide = stones.size + metres(0.3);
@@ -111,5 +123,5 @@ export function* findSluicePlace({ dressed, level }: { readonly dressed: Pick<Op
     yield;
   }
   const down = downTheStair(level, parts!.find(({ id }) => id === STANDING_WATER));
-  return { room: wheel.room, ...place, wheel: wheel.at, radius: wheel.size, camera: best.view, ...(then && { after: then.view }), ...(down && { down }) };
+  return { room: wheel.room, ...place, wheel: wheel.at, radius: wheel.size, camera, ...(then && { after: then.view }), ...(down && { down }) };
 }

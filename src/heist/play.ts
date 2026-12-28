@@ -35,6 +35,8 @@ import { takeDown } from '../castle/ownLeaves';
 import { standForHeist, withLiftKept } from './liftLink';
 import { roomsWithHoles } from '../castle/mouseholes';
 import { resetFloorLevers } from '../castle/floorLevers';
+import { withAllFour } from './allFour';
+import type { Table } from '../minigames/paw/place';
 import { setTakenWords, withSet } from './sets';
 import { wayInWindow } from './wayInWindow';
 import { withDarkLink, withLinks } from './links';
@@ -54,7 +56,7 @@ import { goingUp, WAITER_TRY } from './waiterScene';
 import { cooksNow, hatchOf, isDinnerUp, keepDown } from './dinner';
 import { machinesInPlay } from '../machines/live';
 import { MOUSE_DOOR_TRY } from './mouseDoor';
-import { VAULT_TRY, vaultOf } from './vault';
+import { comesToDoor, VAULT_TRY, vaultOf } from './vault';
 import { canTakeOff } from '../minigames/snatch/lay';
 import { snatching } from '../minigames/snatch/onPage';
 import { setGuardsInPlay } from '../guards/live';
@@ -1186,7 +1188,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     // Mouse's own door is no game of a beat's: it is on the way of hers that opens it. Nor is the vault's, which the last scene goes in by.
     const vault = name === VAULT_TRY ? vaultOf(heist.plan) : undefined;
     const mouses = vault ?? (name === MOUSE_DOOR_TRY ? heist.plan!.doors?.find(({ isMouses }) => isMouses) : undefined);
-    const i = vault ? vault.for : mouses ? mouses.by : heist.plan!.beats.findIndex(({ game: own, comesIn: first }) => own?.name === name || first?.name === name);
+    const i = vault ? comesToDoor(heist.plan!) : mouses ? mouses.by : heist.plan!.beats.findIndex(({ game: own, comesIn: first }) => own?.name === name || first?.name === name);
     const { game, who, route, comesIn } = heist.plan!.beats[i] ?? {};
     // One that its beat begins with, from before the way.
     const isFirst = !mouses && comesIn?.name === name;
@@ -1711,6 +1713,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           if (heist.made) heist.made = withRopeKept(heist.made, withSomething(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks }, heist.castle.level), heist.flight, heist.castle.dressed, heist.graph);
           // A set over a floor in the last round of a larger castle (sets.ts).
           if (heist.made) heist.made = withSet(heist.made, heist.castle.dressed, heist.graph);
+          // And the last scene of the family's vault as the four that it is (allFour.ts).
+          if (heist.made) heist.made = withAllFour(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks }, heist.castle.dressed, heist.castle.level, clearOf(heist.castle.dressed));
           heist.placing = heist.made && placeScenes(heist.made, heist.castle.dressed, heist.castle.level, heist.names, heist.graph, { seen: tried.seen(), wants: tried.wants });
           // The castle has been cleared since the starts were found, so that a spot in the furniture has given way to
           // another. Whoever has set out meanwhile is left where they are.
@@ -1875,7 +1879,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         }
         // A thing is taken by walking up to it.
         const thing = beat.item && heist.things.find(({ at }) => at === beat.item!.at);
-        if (thing && !thing.isTaken && isInReach(player, thing.at, heist.castle.level)) {
+        // The crown is lifted off its hook in the steady paw, and is in Fox's paws as that is over.
+        const isLifted = beat.game?.name === 'paw' && (beat.game.laid as Table | undefined)?.takes === 'crown' && heist.game?.beat === heist.clock.beat && heist.game.isOver;
+        if (thing && !thing.isTaken && (isLifted || isInReach(player, thing.at, heist.castle.level))) {
           thing.isTaken = true;
           // It is seen to be taken as a beat ends. Where there is more to do in the same one, now.
           if (beat.dinner?.rides) {
@@ -1955,7 +1961,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         return { x: x - Math.sin(yaw) * far, y: dungeon.cells[friend.cell].door.y, z: z - Math.cos(yaw) * far };
       }
       // Mouse goes on from the landing to the clock that she sets going.
-      if (beat.kind === 'mend' && beat.game?.from) return beat.game.from;
+      // And Fox to behind the cousin, from where the crown is lifted off its hook.
+      if ((beat.kind === 'mend' || (beat.game?.laid as Table | undefined)?.takes === 'crown') && beat.game?.from) return beat.game.from;
       const y = Number.isNaN(heist.graph.height[end]) ? (heist.graph.floor[end] - 1) * 2 : heist.graph.height[end];
       const stand = beat.item?.stand;
       // At a link: a door to unbar, a window to open, or where a link's key is to be had next (linksInPlay.ts).

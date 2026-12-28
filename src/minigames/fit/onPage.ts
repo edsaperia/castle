@@ -10,6 +10,7 @@ import type { Minigame, Playing, Seen } from '../minigame';
 import { layPuzzle, type Puzzle } from './cut';
 import { startFit, type FitRun } from './fit';
 import { AT_WORK, EYE, FACE, HAND, LOOKS } from './measures';
+import { greatLock, type LaidLock } from './greatDoor';
 import { doorFor, lockPlace, type LockedDoor } from './place';
 import { createFitEars } from './sounds';
 import { createFitView, type FitView } from './view';
@@ -88,7 +89,7 @@ export function fitting(locked: LockedDoor, puzzle: Puzzle, level: Level): Playi
     },
     camera,
     get says() {
-      const now = waited < comesIn ? undefined : saysNow(run, locked.cell !== undefined);
+      const now = waited < comesIn ? undefined : saysNow(run, locked.cell !== undefined, locked.opens);
       const left = puzzle.pieces.length - run.homes;
       return { task: TASK, left: left === 0 ? 'full' : left === 1 ? 'one piece left' : `${left} pieces left`, ...(now && { now }) };
     },
@@ -125,7 +126,10 @@ export const fit: Minigame = {
   name: 'fit',
   label: 'The lock',
   begin(castle, round, seed, room) {
-    const own = fitIn(castle, round, seed, room);
+    // Where the castle's vault is the family's, it is that one's, unless another room is asked for.
+    const great = greatLock(castle, round, seed);
+    const own = great && (room === undefined || room === great.locked.before) ? great : fitIn(castle, round, seed, room);
     return own && fitting(own.locked, own.puzzle, castle.level);
   },
+  beginLaid: (castle, laid) => { const { locked, puzzle } = laid as LaidLock; return fitting(locked, puzzle, castle.level); },
 };

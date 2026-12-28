@@ -5,6 +5,7 @@ import type { DressedCastle } from '../castle/dressCastle';
 import { isRoom } from '../castle/storeys';
 import type { NavGraph } from '../guards/navigation';
 import type { Level } from '../player/level';
+import { isGreatPrize } from '../play/carry';
 import { BEAT_KINDS } from './beats';
 import { isGathered } from './goingOn';
 import { LINK_KINDS } from './links';
@@ -101,9 +102,10 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
       // player meets of a piece is a plain block round all that is on it, so that says nothing of how high its top is.
       const { source, spare = [] } = names.get(beat.where.room) ?? {};
       if (![...(source ? [source] : []), ...spare].some(({ at }) => Math.hypot(at.x - x, at.y - y, at.z - z) <= 0.01)) say(`the ${beat.item.kind} stands on nothing`);
-      // And that block is there.
+      // And that block is there, but where the great prize hangs from a hook.
       const surface = level?.surfaceBelow(x, z, y + 1, y - 0.05);
-      if (level && surface === undefined) say(`there is no furniture where the ${beat.item.kind} is`);
+      const hangs = dressed.crown[3] !== undefined && source?.kind === beat.item.kind && isGreatPrize(beat.item.kind);
+      if (level && surface === undefined && !hangs) say(`there is no furniture where the ${beat.item.kind} is`);
     }
 
     // The words: only what is on the way, the room itself, and how to know it.

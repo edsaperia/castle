@@ -480,7 +480,7 @@ export type IsClear = (x: number, y: number, height: number, isUnderWindow?: boo
  * stretch to either side that nothing stands in front of, or else on the nearest bare wall of the room that has such a
  * stretch, within `KEY_FROM_DOOR` of the door: clear of low windows too if it can be. Undefined if there is none. Without `isClear`, halfway to the corner beside the door.
  */
-function keyBy(graph: NavGraph, storeys: Guide['storeys'], opening: FloorPlan['openings'][number], way: number, inside: number, isClear?: IsClear): Pick<LinkKey, 'at' | 'facing'> | undefined {
+export function keyBy(graph: NavGraph, storeys: Guide['storeys'], opening: FloorPlan['openings'][number], way: number, inside: number, isClear?: IsClear): Pick<LinkKey, 'at' | 'facing'> | undefined {
   // Clear of windows too where it can be, else under one, which hides less of it than anything else would.
   return keyIn(graph, storeys, opening, way, inside, isClear) ?? (isClear && keyIn(graph, storeys, opening, way, inside, (x, y, height) => isClear(x, y, height, true)));
 }
@@ -677,7 +677,7 @@ function withKeyLink(plan: Plan, guide: Guide, isClear?: IsClear, doors?: OwnDoo
 }
 
 /** The scenes that only a link puts in. */
-export const LINK_KINDS: ReadonlySet<string> = new Set(['unbar', 'break', 'key', 'pass', 'unlatch', 'mend']);
+export const LINK_KINDS: ReadonlySet<string> = new Set(['unbar', 'break', 'key', 'pass', 'unlatch', 'mend', 'lock', 'haul']);
 
 /** With its walks to be short (docs/HEIST.md, *Short walks*), no link may make a scene a longer walk than this, 150 m, that was not one before. */
 const SHORT = { longest: metres(150) } as const;

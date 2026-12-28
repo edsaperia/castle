@@ -46,6 +46,14 @@ function toGo({ plan, graph, seen }: Pick<HeistNow, 'plan' | 'graph' | 'seen'>, 
   return pathLength(graph, path.slice(away.indexOf(Math.min(...away))));
 }
 
+/** The first of the scenes that end at its door: the one that the others wait there for. */
+export function comesToDoor({ beats, doors }: Pick<Plan, 'beats' | 'doors'>): number {
+  const door = vaultOf({ doors })!;
+  let first = door.for;
+  while (first > 0 && beats[first - 1].where.room === door.room && beats[first - 1].round === beats[door.for].round && beats[first].who !== 'bat') first--;
+  return first;
+}
+
 const linesOf = ({ plan }: Pick<HeistNow, 'plan'>): VaultLines => VAULT_LINES[vaultOf(plan)?.opener ?? 'clock'];
 
 /** The strongroom's door, as a link of the plan's: what opens it, and what is said there. */
@@ -54,17 +62,27 @@ export const VAULT: LinkKind = {
   clear() { now = undefined; },
   backTo(heist, i) {
     const door = vaultOf(heist.plan);
-    if (door && i <= door.for) heist.castle?.strongroom?.put(false);
+    // The family's is hauled open for good, by the beat that does it.
+    if (door && i <= door.for) heist.castle?.strongroom?.put(door.opener === 'family' && door.by < i);
     now = undefined;
   },
   toBegin(heist, seconds) {
     const [door, strong] = [vaultOf(heist.plan), heist.castle?.strongroom];
-    if (!door || !strong || heist.clock.beat !== door.for || heist.clock.state !== 'running') return;
+    if (!door || !strong || heist.clock.state !== 'running') return;
+    if (door.opener === 'family') {
+      const first = comesToDoor(heist.plan!);
+      if (heist.clock.beat === first && (now?.heist !== heist || now.beat !== first)) now = { heist, beat: first, seconds: 0, within: undefined, isMissed: false };
+      if (now?.beat === heist.clock.beat) now.seconds += seconds;
+      // Whoever goes in finds it open, though nobody could haul at it there, or did.
+      if (heist.clock.beat >= door.for && !strong.isEntered) strong.swing();
+      return;
+    }
+    if (heist.clock.beat !== door.for) return;
     const { dressed } = heist.castle!;
     const clock = machinesInPlay(dressed).find(({ machine }) => machine.name === 'star clock');
     if (now?.heist !== heist || now.beat !== door.for) now = { heist, beat: door.for, seconds: 0, within: undefined, isMissed: false };
     now.seconds += seconds;
-    if (dressed.storeys.plan.recipe.strongroom !== 'clock' || !clock || strong.isEntered) return;
+    if (door.opener !== 'clock' || !clock || strong.isEntered) return;
     if (now.within === undefined) {
       // Not while there is something to be played on the way, whose end nobody knows: but at the door it is time.
       const { game } = heist.plan!.beats[door.for];
@@ -80,13 +98,20 @@ export const VAULT: LinkKind = {
     [now.isMissed, now.within] = [true, STRIKES.again];
     hastenOn(clock, STRIKES.again);
   },
+  // However the haul went, the door is open after it.
+  ended(heist, beat) {
+    const door = vaultOf(heist.plan);
+    if (door?.opener === 'family' && beat === door.by && !heist.castle?.strongroom?.isEntered) heist.castle?.strongroom?.swing();
+  },
   first(heist) {
     return now && now.heist === heist && heist.clock.beat === now.beat && now.seconds < TOLD && !heist.leaving ? linesOf(heist).told : undefined;
   },
   near(heist, _links, _player, room) {
     const [door, strong] = [vaultOf(heist.plan), heist.castle?.strongroom];
-    if (!door || !strong || heist.clock.state !== 'running' || heist.leaving || heist.clock.beat !== door.for || room !== door.room || strong.isEntered) return undefined;
+    if (!door || !strong || heist.clock.state !== 'running' || heist.leaving || room !== door.room) return undefined;
     const lines = linesOf(heist);
+    if (door.opener === 'family') return heist.clock.beat === door.for ? lines.open : heist.clock.beat === comesToDoor(heist.plan!) ? lines.waits : undefined;
+    if (heist.clock.beat !== door.for || strong.isEntered) return undefined;
     return strong.share > 0 ? lines.open : now?.isMissed ? lines.missed : lines.waits;
   },
 };
