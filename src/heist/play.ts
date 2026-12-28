@@ -376,6 +376,13 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     reset();
   });
 
+  /** Nobody is locked up, or has lately been. A castle's cells go by number, and the next castle may have fewer. */
+  function emptyCells() {
+    [prisoners, freed, lines, lineLeft, seenBy, waved] = [new Map(), undefined, [], 0, new Set(), 0];
+    whispered.clear();
+    isGameShut = false;
+  }
+
   function reset(isAgain = true) {
     attempt++;
     if ((game && !game.isOver) || flown === 'flying') minigames.stop();
@@ -398,9 +405,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     castle?.dungeon?.reset();
     castle?.snuffed.clear();
     castle?.ropes.clear();
-    [prisoners, freed, lines, lineLeft, seenBy, waved] = [new Map(), undefined, [], 0, new Set(), 0];
-    whispered.clear();
-    isGameShut = false;
+    emptyCells();
     if (castle?.dungeon) for (const { friend } of plan?.beats ?? []) if (friend) prisoners.set(friend.who, friend.cell);
     things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, turn: item.turn, isTaken: false }] : []));
     // The links' doors: shut and barred again, and solid (the castle's shut ways) until they are wholly open.
@@ -1216,6 +1221,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [game, flown, flight, seekingFlight] = [undefined, 'not yet', undefined, undefined];
     if (playing) playAs();
     forgetCapture();
+    emptyCells();
     [seeking, openingClimb] = [undefined, undefined];
     [cut, changing, offer, leaving, away, hasOffered, changes] = [undefined, undefined, undefined, undefined, new Set(), false, 0];
     gone = 'not yet';
