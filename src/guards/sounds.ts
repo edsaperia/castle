@@ -7,6 +7,7 @@ import type { HeardAt } from '../sounds/ears';
 import type { GuardState } from './brain';
 import type { HouseName } from '../houses';
 import type { GuardBody } from './guards';
+import { turnBetween } from './senses';
 import { NEARLY } from './tuning';
 import { doingOf, dueOf, NOTHING, type Doing } from './storybook/heard';
 
@@ -18,6 +19,8 @@ const VOICE = { near: 2.2, far: FAR, height: 0.8 } as const;
 /** Seconds between what one mutters on his round, and between shouts in a chase. */
 const MUTTERS = [9, 26] as const;
 const SHOUTS = [2.6, 4.6] as const;
+/** Turned so far on the spot, in radians, he has moved a foot. */
+const SHIFTS = 0.8;
 /** Asleep, he snores with every breath. */
 const BREATHS = [3.1, 3.7] as const;
 
@@ -38,16 +41,21 @@ function says(was: GuardState, now: GuardState): HeardAt['name'] | undefined {
 export function createGuardEars(underfoot: (x: number, y: number, z: number) => Underfoot, seed = 1, house?: HouseName): (seconds: number, bodies: readonly GuardBody[], player: { x: number; y: number; z: number }) => HeardAt[] {
   const rng = createRng(seed);
   const between = ([low, high]: readonly [number, number]) => low + rng() * (high - low);
-  interface Known { state: GuardState; steps: number; next: number; sure: number; isAlmost: boolean; doing: Doing; readonly pitch: number }
+  interface Known { state: GuardState; steps: number; next: number; sure: number; isAlmost: boolean; yaw: number; turned: number; doing: Doing; readonly pitch: number }
   let known: Known[] = [];
 
   return (seconds, bodies, player) => {
     // Others than before: they are met afresh.
-    if (known.length !== bodies.length) known = bodies.map(({ state, stride }) => ({ state, steps: Math.floor(stride + 0.5), next: between(MUTTERS) * rng(), sure: 0, isAlmost: false, doing: NOTHING, pitch: 0.9 + 0.22 * rng() }));
+    if (known.length !== bodies.length) known = bodies.map(({ state, stride }) => ({ state, steps: Math.floor(stride + 0.5), next: between(MUTTERS) * rng(), sure: 0, isAlmost: false, yaw: NaN, turned: 0, doing: NOTHING, pitch: 0.9 + 0.22 * rng() }));
     return bodies.flatMap((body, i) => {
       const own = known[i];
       const [was, steps] = [own.state, Math.floor(body.stride + 0.5)];
-      const isStep = steps > own.steps;
+      // Turning about where he stands, he shifts his feet.
+      if (!Number.isNaN(own.yaw) && body.speed < 0.01 && body.state !== 'stunned' && !body.act) own.turned += Math.abs(turnBetween(own.yaw, body.yaw));
+      own.yaw = body.yaw;
+      const isShifting = own.turned > SHIFTS;
+      if (isShifting) own.turned = 0;
+      const isStep = steps > own.steps || isShifting;
       const before = own.doing;
       own.doing = doingOf(before, body, house, seconds);
       [own.state, own.steps] = [body.state, steps];

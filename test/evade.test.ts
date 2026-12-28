@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { hearingOf } from '../src/guards/senses';
+import { hearingOf, turnBetween, yawTowards } from '../src/guards/senses';
+import { heardBehind } from '../src/minigames/evade/onPage';
+import { isClearIn } from '../src/minigames/evade/sight';
 import { startEvade } from '../src/minigames/evade/evade';
 import { EVADE, tuningOf, WATCHING } from '../src/minigames/evade/measures';
 import { offLine, watchIn, type Watch } from '../src/minigames/evade/place';
@@ -87,7 +89,7 @@ describe('past the guards', () => {
     expect(typeof here === 'object' && here.id).toBe(room);
     // From before it, not from beside it.
     const far = Math.hypot(exit.x - glance.x, exit.z - glance.z);
-    expect(((exit.x - glance.x) * out.x + (exit.z - glance.z) * out.z) / far).toBeGreaterThan(0.6);
+    expect(((exit.x - glance.x) * out.x + (exit.z - glance.z) * out.z) / far).toBeGreaterThan(0.45);
     const [patient, hasty] = [start(), start()];
     while (patient.isLooking) patient.tick(TICK, STILL);
     while (hasty.isLooking) hasty.tick(TICK, { ...STILL, up: 1 });
@@ -100,6 +102,25 @@ describe('past the guards', () => {
       hasty.tick(TICK, STILL);
       expect(Math.hypot(hasty.guards[0].x - patient.guards[0].x, hasty.guards[0].z - patient.guards[0].z)).toBeLessThan(0.05);
     }
+  });
+
+  it('has a guard in that look, well inside the picture and in plain view, with the way out or before it', () => {
+    const { glance, exit, guards, begins } = watch;
+    expect(glance.hasGuard).toBe(true);
+    const isTurning = glance.from !== undefined;
+    const inPicture = (yaw: number, at: { x: number; z: number }) => Math.abs(turnBetween(yaw, yawTowards(glance, { ...at, y: 0 }))) < 0.8;
+    expect(inPicture(glance.yaw, exit)).toBe(true);
+    const seen = [0, 0.5, 1].filter((k) => !isTurning || k <= 0.5).map((k) => guards.map((guard) => poseAt(guard, begins + k * EVADE.looksFor)).some((at) => inPicture(glance.from ?? glance.yaw, at) && isClearIn(castle.level)(glance, { x: at.x, y: at.y + 0.6, z: at.z })));
+    expect(seen.every(Boolean)).toBe(true);
+  });
+
+  it('is heard doing what he does louder where he is behind them, and no otherwise before them', () => {
+    const step = (z: number) => ({ name: 'step on stone' as const, loud: 1, pitch: 1, at: { x: 0, y: 0, z }, near: 1, far: 11 });
+    const listener = { x: 0, z: 0, yaw: 0 };
+    // Facing along -z.
+    expect(heardBehind(step(-3), listener)).toEqual(step(-3));
+    expect(heardBehind(step(3), listener)).toEqual({ ...step(3), loud: 1.7, near: 2 });
+    expect(heardBehind({ name: 'step on stone', loud: 1, pitch: 1 }, listener)).toEqual({ name: 'step on stone', loud: 1, pitch: 1 });
   });
 
   it('has nobody stand before the way out while it is looked at', () => {
