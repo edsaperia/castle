@@ -160,8 +160,9 @@ and paw prints once it can no longer be done; 5 to 12 moves of things.
   that would make the best board is asked for on #94.
 - **In the heist** (`src/heist/dogsPlace.ts`): Dog's beat gets the push as its minigame (`game.work`), and the beat it is
   for needs `way clear` (and `grille up`), slower by the way round. The things stand in the castle from the heist's start,
-  solid (`dogsThings.ts`, as shut ways) and drawn by the `heist` feature, with the grille down; once Dog is done they stay
-  where Dog left them, and the grille is up.
+  solid and drawn, with the grille down, as Dog's other games stand (`src/minigames/standing.ts`): Dog's beat lays the
+  board as its place (`LaidCells`), the push stands it (`standCells`) and begins on it (`beginLaid`), and the `minigames`
+  feature draws it while it is not played. Once Dog is done the things stay where Dog left them.
 - **Played** (`cellRun.ts`, `cellsOnPage.ts`, `createCellView` in `view.ts`): the stick points the dog at the next cell
   nearest its way on the picture, a cell for a short push; the button takes hold of a sack beside it, which then follows
   wherever the dog walks, and lets go. A wall, or a way too narrow for a thing, is said in words.
