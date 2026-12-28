@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
 import { planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { Storeys } from '../src/castle/storeys';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan, Room } from '../src/floorplan/floorPlan';
 import type { HeistStop } from '../src/heist/ask';
@@ -44,6 +45,28 @@ describe('a heist that asks for a mill', () => {
   });
 });
 
+describe('Bearbridge’s plan', () => {
+  const { recipe } = castleNamed('bearbridge')!;
+  it.each([1, 2, 4, 8, 9, 11, 12, 13, 15, 19, 20, 21, 22, 28, 34])('has the mill in castle %i, on the bank that the gate is on, with one whole wall on the water', (seed) => {
+    const { plan } = planFor(settle(recipe, seed), seed, true);
+    const place = plan.critical!.places!.find(({ asked: { is } }) => is === 'mill')!;
+    if (!place.given) throw new Error(place.why);
+    // Across the river is where the two numbers of a cell's name add up to more than nothing.
+    const across = (cell: string) => cell.split(':')[1].split(',').map(Number).reduce((sum, one) => sum + one, 0);
+    const room = plan.rooms.find(({ id }) => id === place.rooms[0])!;
+    expect(Math.max(...room.cells.map(across))).toBe(-6);
+    const storeys = new Storeys(plan);
+    const walls = room.cells.flatMap((cell) => storeys.cells.get(cell)!.sides.filter(({ beyond, length }) => beyond !== undefined && storeys.isOverChannel(beyond) && length > 1.7));
+    expect(walls.length).toBeGreaterThan(0);
+  });
+
+  it.each([1, 2, 4, 8])('has a doorway at each end of every spiral stair, in castle %i', (seed) => {
+    const { plan } = planFor(settle(recipe, seed), seed, true);
+    const spirals = plan.stairs.filter(({ kind }) => kind === 'spiral').flatMap(({ bottom, top }) => [bottom, top]);
+    expect(spirals.filter(({ floor, cell }) => !plan.openings.some((one) => one.floor === floor && one.between.includes(cell)))).toEqual([]);
+  });
+});
+
 describe.each([5, 7, 10, 14, 20])('the mill of Bearbridge, seed %i', (seed) => {
   let [plan, dressed, room] = [] as unknown as [FloorPlan, DressedCastle, Room];
   beforeAll(() => { plan = planFor(settle(castleNamed('bearbridge')!.recipe, seed), seed, true).plan; });
@@ -56,7 +79,10 @@ describe.each([5, 7, 10, 14, 20])('the mill of Bearbridge, seed %i', (seed) => {
     expect(place.by[0].who).toBe('dachshund');
     expect(room.floor).toBe(1);
     expect(room.cells.length).toBeGreaterThanOrEqual(4);
-    expect(nameRooms(dressed).get(room.id)!.name).toBe('mill');
+    const named = nameRooms(dressed).get(room.id)!;
+    expect(named.name).toBe('mill');
+    // The miller's chest is flat on top, for something to lie on.
+    if (dressed.furnishings.pieces.some((piece) => piece.room === room.id && dressed.furnishings.models[piece.model].kind === 'Chest')) expect(named.source?.on).toBe('the chest');
   });
 
   it('has all of the machine there, with its wheel over open water', () => {

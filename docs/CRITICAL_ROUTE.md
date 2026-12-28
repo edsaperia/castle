@@ -75,11 +75,11 @@ With Dog first and the room for a puzzle, counted over the 65 different castles 
 
 ## The mill
 
-A castle by a river whose recipe has `machine: 'mill'` (Bearbridge) is asked for a room for it: the place `mill`, at a stop of Dog's on the ground floor (`millFor` in `src/heist/writeAsk.ts`). There is nothing to take in it. If hers was the only stop of its round with something, another of that round has it, with the room it is in.
+A castle by a river whose recipe has `machine: 'mill'` (Bearbridge) is asked for a room for it: the place `mill`, at a stop of Dog's on the ground floor (`millFor` in `src/heist/writeAsk.ts`). If hers had something to take, or its round has little else, there is something on the miller's chest. No round has all that it has to take on the ground floor.
 
-`FEATURES.mill` in `layOut.ts` lays it on the bank: up to three cells by three, and four at the least. One of its walls is on the water, with a room's floor two cells deep behind it, for the stones and the hoist, and a cell to one side for the hand wheel. Before that wall three cells along the bank and two out stay open to the sky on every floor (`openRiverBefore`), whatever was to be built over them, and no octagon beside cuts the wall. Symmetry gives way there.
+`FEATURES.mill` in `layOut.ts` lays it on the bank that the gate is on, for on the ground there is no way over the river: up to three cells by three, and four at the least. One of its walls is on the water, whole, with floor two cells deep behind it for the stones and the hoist, and a cell to one side for the hand wheel. Before that wall three cells along the bank and two out stay open to the sky on every floor (`openRiverBefore`), whatever was to be built over them. Symmetry gives way there. With everybody's first stairs on that bank too, what else is on the ground is given up before the mill is (`isInMillsWay` in `createFloorPlan.ts`).
 
-Of seeds 1 to 40, 37 have it, all with the hoist and the hand wheel. In the other three Dog's stop is a late one, and there is no space for all that was asked.
+Of seeds 1 to 80, 79 have it, all with the hoist and the hand wheel, and in each of 1 to 20 Dog can stop it.
 
 ## Known limits
 
