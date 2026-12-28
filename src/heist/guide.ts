@@ -664,3 +664,9 @@ export function linesAlong(guide: Guide, route: PlanRoute, act: string): { room:
     return { room: segments[i + 1].room, words, isOne };
   });
 }
+
+/**
+ * Tells the page's sounds (#103) of a moment worth one: `heist-cue` on the window, its detail the cue: 'right' for a step
+ * done, 'wrong' for a wrong turn, 'arrived' for a beat's place reached.
+ */
+export const cue = (kind: Cue) => globalThis.dispatchEvent?.(new CustomEvent('heist-cue', { detail: kind }));
