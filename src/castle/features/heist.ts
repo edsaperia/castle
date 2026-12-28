@@ -1,15 +1,18 @@
 // The things a heist's plan asks the player to pick up (src/heist/), drawn where the plan says they are while a heist is
 // on, with their glow (lootGlow.ts), and gone once taken; and the shields that are its signs, by the ways out where the words need them (signs.ts). The great prize is the castle's own, on its stand, and is hidden there once taken.
 import * as THREE from 'three';
+import type { ChestAt } from '../../heist/chestBy';
 import { heistInPlay } from '../../heist/live';
 import { prizeOf } from '../../heist/loot';
 import { SIGN_PAINTS } from '../../heist/signColours';
 import type { Sign } from '../../heist/signs';
 import { isGreatPrize, type ThingKind } from '../../play/carry';
 import { playStage } from '../../play/stage';
+import { openChest } from '../../props/cart';
 import { crown as crownShape } from '../../props/crown';
 import { thingShape } from '../../props/playThings';
 import { signShield } from '../../props/signShield';
+import { metres } from '../../scale';
 import { lightInRoom } from '../castleLight';
 import { AFTER_GLOW, createLootGlow, lootMaterial } from '../lootGlow';
 import { isRoom } from '../storeys';
@@ -83,6 +86,23 @@ export const heist = feature({
     };
     const glow = createLootGlow();
     object.add(glow.object);
+    // The chest that the mouse came in, made as there first is one.
+    const timber = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+    let chest: THREE.InstancedMesh | undefined;
+    let stands: ChestAt | undefined;
+    const putChest = (at: ChestAt | undefined) => {
+      stands = at;
+      if (chest) chest.count = at ? 1 : 0;
+      if (!at) return;
+      if (!chest) {
+        chest = new THREE.InstancedMesh(openChest(), timber, 1);
+        chest.name = 'Chest';
+        chest.frustumCulled = false;
+        object.add(chest);
+      }
+      chest.setMatrixAt(0, new THREE.Matrix4().makeRotationY(at.turn).scale(new THREE.Vector3().setScalar(metres(1))).setPosition(at.x, at.y, at.z));
+      chest.instanceMatrix.needsUpdate = true;
+    };
     let rooms: ReadonlySet<string> | undefined;
     /** Not through a wall, nor for a room that is not drawn. */
     const roomAt = new WeakMap<object, string>();
@@ -104,6 +124,8 @@ export const heist = feature({
         glow.show((play?.things ?? []).filter(({ kind }) => !isGreatPrize(kind) || !isCrownPlayed(dressed)).map(({ kind, at, isTaken, carried }) => ({ kind, at, isHung: kind === 'Crown' && dressed.crown[3] === 'hung' && !carried, isTaken: isTaken && !(carried && carried.size > 0.95), held: carried && Math.hypot(carried.x - at.x, carried.y - at.y, carried.z - at.z) > 0.02 ? carried : undefined })), isSeen, seconds);
         const signs = play?.signs ?? NONE;
         if (signs !== hung) hang(signs);
+        if (play?.chest !== stands) putChest(play?.chest);
+        if (chest) chest.visible = stands !== undefined && isSeen(stands);
         crown.visible = false;
         for (const { kind, at, turn = 0, isTaken, carried } of play?.things ?? []) {
           if (kind === 'Crown' && carried) {
@@ -145,6 +167,9 @@ export const heist = feature({
           mesh.geometry.dispose();
           mesh.dispose();
         }
+        chest?.geometry.dispose();
+        chest?.dispose();
+        timber.dispose();
         glow.dispose();
         painted.dispose();
         rim.dispose();

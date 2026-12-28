@@ -21,6 +21,8 @@ const BY_IT = [0.3, 0.55, 0.8].map((near) => metres(near));
 const LIFTS = [0, 0.22, 0.45];
 /** So much of it in sight, from first to last, is enough to look no further. */
 const ENOUGH = 0.85;
+/** A great prize as tall as Bearbridge's honey pot is seen from further off than that, or its top is cut off as the shot begins, near to it (#408): the most of the picture's height it may have then, and how far up it the camera looks. */
+const TALL = { fills: 0.53, up: 0.36 } as const;
 const ROOM = metres(6);
 const LENS = 1.35;
 /** And at the most so many times as much. */
@@ -72,6 +74,12 @@ function farFor(size: Size | undefined): number {
   if (!size) return FURTHEST;
   const long = Math.max(size.wide, size.deep, size.high);
   return Math.min(FURTHEST, Math.max(NEAREST, (long * LENS) / (2 * Math.tan((FIELD_OF_VIEW * Math.PI) / 360) * FILLS)));
+}
+
+/** How far off a great prize has the camera stand, for all of it to be in the picture from the first moment. */
+function farForPrize(size: Size | undefined): number {
+  if (!size) return FURTHEST;
+  return Math.max(FURTHEST, (size.high * LENS) / (2 * Math.tan((FIELD_OF_VIEW * Math.PI) / 360) * TALL.fills * MOVES[LAST].far[0]));
 }
 
 /** How wide it is from a side, of its widest. */
@@ -140,10 +148,11 @@ export function shotOfHung(level: Level, { at, isIn = () => true }: Seen, behind
 export function shotOfThing(level: Level, seen: Seen, nth = 0, isLast = false): LootShot {
   const { at, isIn = () => true, friend, size } = seen;
   const { turn, high, far } = MOVES[isLast ? LAST : nth % LAST];
-  const about = { x: at.x, y: at.y + (friend ? FACE[friend.who] * 0.8 : isLast || !size ? OVER : size.high * 0.55), z: at.z };
+  const furthest = isLast ? farForPrize(size) : FURTHEST;
+  const about = { x: at.x, y: at.y + (friend ? FACE[friend.who] * 0.8 : furthest > FURTHEST ? size!.high * TALL.up : isLast || !size ? OVER : size.high * 0.55), z: at.z };
   const [lower, further] = friend ? [0.35, 1.35] : [1, 1];
-  const most = isLast || friend ? FURTHEST : farFor(size);
-  const tried = [...new Set(FAR.map((one) => Math.min(FURTHEST, Math.max(NEAREST, one * most))))];
+  const most = isLast || friend ? furthest : farFor(size);
+  const tried = [...new Set(FAR.map((one) => Math.min(furthest, Math.max(NEAREST, one * most))))];
   /** `moves`: how much of its own move it makes. Still in the middle of it, it is where the whole move would have it. */
   const from = (round: number, off: number, k: number, moves: number, lift: number) => { const on = mix(0.5, k, moves); return viewOf({ about, round: round + mix(...turn, on), high: mix(...high, on) * lower + lift, far: off * further * mix(...far, on) }); };
   let best = { round: friend?.facing ?? 0, off: Math.min(...tried), moves: 1, lift: 0, share: 0, worth: -Infinity };
