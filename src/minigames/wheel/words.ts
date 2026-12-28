@@ -1,14 +1,22 @@
 // What is said while Dog walks in the great wheel.
-import type { WheelWalk } from './wheel';
+import { NEARLY, type Landing, type WheelWalk } from './wheel';
 
-export const TASK = 'The bridge is up. Walk it down, in the great wheel.';
+export const TASK = 'The bridge is up. Walk it down, and set it down softly.';
 export const INTRO = 'And Dog gets the gate. It’s a big gate.';
 export const FOR_US = 'Dog lets the bridge down, for our way out.';
 
-export function saysNow({ phase, share, isTreading }: WheelWalk): string | undefined {
-  if (phase === 'there') return 'Down it comes. That’s our way out.';
-  if (phase !== 'walks' || isTreading) return undefined;
-  return share < 0.02 ? 'Hold to walk.' : 'It stays where she leaves it. Walk on.';
+/** From this pace on she is told to ease off. */
+const FAST = 1.45;
+
+export function saysNow({ phase, share, isTreading, pace, awayFor, landed }: WheelWalk): string | undefined {
+  if (phase === 'there') return landed === 'softly' ? 'Like a feather. That’s our way out.' : landed === 'heavily' ? 'Down. That’s our way out.' : 'They heard that in the next valley. Still, that’s our way out.';
+  if (phase !== 'walks') return undefined;
+  if (awayFor !== undefined) return 'It’s running away with her!';
+  if (pace > FAST) return isTreading ? 'Let go! The bridge is pulling.' : 'She digs in…';
+  if (share < 0.02 && !isTreading) return 'Hold to walk.';
+  if (share > NEARLY) return 'Nearly down. Softly now.';
+  if (share > 0.25 && share < 0.45) return 'It pulls now. A little at a time.';
+  return isTreading || pace > 0 ? undefined : 'It stays where she leaves it. Walk on.';
 }
 
-export const VERDICTS = { well: 'The bridge is down.', slowly: 'The bridge is down, in her own time.', badly: 'The bridge is down, at last.' } as const;
+export const VERDICTS: Readonly<Record<Landing, string>> = { softly: 'The bridge is down, and nobody heard a thing.', heavily: 'The bridge is down, with a thump.', 'with a bang': 'The bridge is down. All of it, at once.' };

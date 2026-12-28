@@ -21,6 +21,13 @@ const DEEP = 0.85;
 /** A puff is seen for so many seconds, and is made of so many balls. */
 const [LASTS, BALLS] = [2.6, 6];
 
+/** Two strokes across each other, as far out as `reach`. */
+function crossOf(reach: number, wide: number): THREE.BufferGeometry {
+  const [a, b] = [reach + wide / 2, reach - wide / 2].map((out) => out * Math.SQRT1_2);
+  const c = wide * Math.SQRT1_2;
+  return new THREE.ShapeGeometry(new THREE.Shape([[a, b], [c, 0], [a, -b], [b, -a], [0, -c], [-b, -a], [-a, -b], [-c, 0], [-a, b], [-b, a], [0, c], [b, a]].map(([x, y]) => new THREE.Vector2(x, y)).reverse()));
+}
+
 export function createBrewView({ group, library }: MinigameStage, { at, away }: BenchPlace, run: BrewRun): BrewView {
   const { takes, isEachSeen } = BREW[run.round];
   const rng = createRng(run.seed * 41 + 7);
@@ -95,8 +102,9 @@ export function createBrewView({ group, library }: MinigameStage, { at, away }: 
   mesh(cutMetal([boxLine(SLATE.from, SLATE.low, SLATE.to, SLATE.high, 0.2)], 0.12, 0.05), wood, flat);
   mesh(cutMetal([boxLine(SLATE.from + 0.16, SLATE.low + 0.16, SLATE.to - 0.16, SLATE.high - 0.16, 0.12)], 0.02, 0.01), keep(new THREE.MeshBasicMaterial({ color: 0x23282c, fog: false })), flat, 0, 0, 0.115);
   const each = (SLATE.high - SLATE.low - 0.5) / SLATE.rows;
-  const chalk = { gold: light(COLOURS.gold), blue: light(COLOURS.blue), none: light(0x9aa6ad) } as const;
-  const [dot, hollow] = [keep(new THREE.CircleGeometry(0.14, 16)), keep(new THREE.RingGeometry(0.09, 0.14, 16))];
+  const chalk = { gold: light(COLOURS.gold), blue: light(COLOURS.blue), none: light(0xb8a78e) } as const;
+  // What is not in it at all has a cross of plain chalk, and no ring: that looked like a blue one.
+  const [dot, cross] = [keep(new THREE.CircleGeometry(0.14, 16)), keep(crossOf(0.13, 0.05))];
   let lines: THREE.Group[] = [];
   function write(index: number) {
     const line = new THREE.Group();
@@ -110,7 +118,7 @@ export function createBrewView({ group, library }: MinigameStage, { at, away }: 
       small.position.set(0.46 + step * k, 0, 0.05);
     });
     (isEachSeen ? smoke : together(smoke)).forEach((one, k) => {
-      const mark = new THREE.Mesh(one === 'none' ? hollow : dot, chalk[one]);
+      const mark = new THREE.Mesh(one === 'none' ? cross : dot, chalk[one]);
       mark.frustumCulled = false;
       if (isEachSeen) mark.position.set(0.46 + step * k + 0.52, 0, 0.02);
       else mark.position.set(0.46 + step * takes + 0.1 + (k % 2) * 0.36, k < 2 ? 0.17 : -0.17, 0.02);

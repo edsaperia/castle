@@ -5,7 +5,7 @@
 /** What a stop's room is for. `way` is any room that the route goes through, and `court` a court. A `wall-walk` and a `cellar` are where a way in leads, and the `dungeon` is where somebody is locked up. */
 export const STOP_PURPOSES = [
   'gate hall', 'crown room', 'kitchen', 'chapel', 'library', 'great hall', 'stables', 'guard room', 'games room', 'study', 'bath room',
-  'portrait gallery', 'best bedchamber', 'court', 'way', 'store room', 'wall-walk', 'cellar', 'dungeon', 'bell tower', 'cloister',
+  'portrait gallery', 'best bedchamber', 'court', 'way', 'store room', 'wall-walk', 'cellar', 'dungeon', 'bell tower', 'cloister', 'mill',
 ] as const;
 export type StopPurpose = (typeof STOP_PURPOSES)[number];
 
@@ -65,8 +65,8 @@ export interface CriticalWay {
   second?: { climb: Climb; mostRooms: number; rank: Rank };
 }
 
-/** What a place can be asked for as: a room where the ways of two of the crew cross, or a castle's own grand feature (#213). */
-export const PLACE_KINDS = ['crossing', 'great hall', 'great tower', 'cloister', 'stairwell', 'hall over water', 'great kitchen'] as const;
+/** What a place can be asked for as: a room where the ways of two of the crew cross, a castle's own grand feature (#213), or the mill of one by a river, with a wall on the water. */
+export const PLACE_KINDS = ['crossing', 'great hall', 'great tower', 'cloister', 'stairwell', 'hall over water', 'great kitchen', 'mill'] as const;
 export type PlaceKind = (typeof PLACE_KINDS)[number];
 
 /** One of the crew at a place: their own stop is there, or their way from one of their stops to the next leads through it. */

@@ -10,7 +10,7 @@ import { planFromAnswer } from '../src/heist/fromAnswer';
 import type { Plan } from '../src/heist/plan';
 import { heistRecipe } from '../src/heist/writeAsk';
 import { criticalRefusals } from '../src/recipe/criticalRoute';
-import { firstCastleInHooks } from './helpers/firstCastle';
+import { firstCastle } from './helpers/firstCastle';
 
 const recipeOf = (id: string, seed: number, overlooks: number) => settle({ ...castleNamed(id)!.recipe, crossings: 1, overlooks }, seed);
 const askOf = (seed: number, overlooks: number) => heistRecipe(recipeOf('bearbridge', seed, overlooks), seed).criticalRoute!;
@@ -45,7 +45,10 @@ const isOverlooked = ({ critical }: FloorPlan) => critical!.places?.some((place)
 
 describe.each(['goosemere', 'bearbridge', 'owlscar'])('a room that Fox looks down into, in the first castle of %s that has one', (id) => {
   let made: FloorPlan, dressed: DressedCastle, graph: NavGraph, plan: Plan;
-  firstCastleInHooks(id, { crossings: 1, overlooks: 1 }, isOverlooked, (plan) => { made = plan; });
+  beforeAll(() => {
+    // Without its mill, which has a stop of Dog's of its own.
+    made = firstCastle(id, { crossings: 1, overlooks: 1, machine: 'none' }, isOverlooked);
+  }, 60_000);
   beforeAll(() => { dressed = dressCastle(made); }, 60_000);
   beforeAll(() => {
     graph = buildNavGraph(dressed.storeys);

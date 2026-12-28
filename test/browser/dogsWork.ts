@@ -1,5 +1,5 @@
 // Dog's push on the castle's own cells in a whole heist (#94), on `vite preview` of the build, at the size of a phone held
-// sideways: Goosemere at seed 12, found for it (src/heist/dogArches.ts), from the start to home.
+// sideways: in Bearbridge at seed 6, from the start to home.
 //   node test/browser/dogsWork.ts [folder for pictures, or -] [push]
 // With `push`, it stops once the push is over, for its pictures.
 // On the heist's own site, by its address (`?castle=bearbridge&seed=6`, or DOGS=owlscar:2 for another of the four large castles, which have crossings), from the tavern's table, through the opening. The sacks stand across Mouse's way and the grille is down from the start, solid; Dog's beat begins the push on the cells

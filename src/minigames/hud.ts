@@ -82,8 +82,8 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       const words = intro ?? says.now;
       if (words) put(now, words);
       now.classList.toggle('shown', words !== undefined);
-      meter.classList.toggle('shown', playing.meter !== undefined && playing.meter < 0.995);
-      meter.classList.toggle('low', (playing.meter ?? 1) < 0.3);
+      meter.classList.toggle('shown', playing.meter !== undefined && (playing.meterIs !== undefined || playing.meter < 0.995));
+      meter.classList.toggle('low', playing.meterIs === 'a danger' ? (playing.meter ?? 0) > 0.66 : !playing.meterIs && (playing.meter ?? 1) < 0.3);
       put(meterName, playing.meterName);
       left.style.width = `${Math.round((playing.meter ?? 1) * 100)}%`;
       aim.classList.toggle('shown', playing.aim !== undefined);

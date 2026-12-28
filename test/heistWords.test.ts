@@ -35,6 +35,28 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
   const lineOn = (segments: readonly Segment[], at: number, spot: { x: number; y: number }, yaw: number, height: number) =>
     lineFor(guide, { segments, at, facing: yaw, isWrong: false, still: 0, visits: {} }, { room: segments[at].room, floor: Math.floor(height / 2 + 0.2) + 1, ...spot, yaw, height }, 'look').words;
 
+  it('never say “straight ahead” of a way out in a side wall that is seen edge-on, but on which side it is', () => {
+    let tried = 0;
+    for (const { route } of plan.beats) for (const segment of segmentsOf(graph, route)) {
+      if (!segment.door || segment.by || segment.within) continue;
+      const own = dressed.storeys.plan.openings.filter(({ floor }) => floor === segment.out).map(({ edge: [[x1, y1], [x2, y2]] }) => ({ x: (x1 + x2) / 2, y: (y1 + y2) / 2, along: Math.atan2(y2 - y1, x2 - x1) })).find(({ x, y }) => Math.hypot(x - segment.door!.x, y - segment.door!.y) < 0.05);
+      const next = exitsOf(dressed.storeys, segment.room, segment.out, graph).find(({ x, y }) => Math.hypot(x - segment.door!.x, y - segment.door!.y) < 0.05);
+      if (!own || !next) continue;
+      for (const [way, off] of [[0, 0.2], [0, -0.2], [Math.PI, 0.2], [Math.PI, -0.2]]) {
+        const from = own.along + way + off;
+        const spot = { x: own.x - Math.cos(from) * 2, y: own.y - Math.sin(from) * 2 };
+        const here = dressed.storeys.under(spot.x, (segment.out - 1) * 2 + 0.1, -spot.y);
+        if (typeof here !== 'object' || here.id !== segment.room || !canSee(dressed.storeys, segment.room, segment.out, spot, next)) continue;
+        const { words } = wayOut(guide, { room: segment.room, floor: segment.out }, spot, yawAlong(own.x - spot.x, own.y - spot.y), next.to, segment.door);
+        tried++;
+        expect(words).not.toMatch(/straight ahead/);
+        // Off to the left of its wall as they look along it, they have it on the right.
+        expect(words, `${segment.room} ${off}`).toMatch(off > 0 ? /ahead on the left/ : /ahead on the right/);
+      }
+    }
+    expect(tried).toBeGreaterThan(0);
+  });
+
   it('say where a spiral stair’s steps begin, as the player stands, and which way they wind', () => {
     const all = spirals();
     expect(all.length).toBeGreaterThan(1);

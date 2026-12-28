@@ -18,9 +18,9 @@ import { createMeshLevel } from '../src/player/meshLevel';
 import { nameRooms } from '../src/heist/places';
 import { heistRecipe, writeAsk } from '../src/heist/writeAsk';
 import { criticalRefusals } from '../src/recipe/criticalRoute';
+import { MOUSEHOLD_BEFORE } from './helpers/mouseholdBefore';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
 import { planInHooks } from './helpers/castleInHooks';
-import { MOUSEHOLD_BEFORE } from './helpers/mouseholdBefore';
 
 const houndsmoor = castleNamed('houndsmoor')!.recipe;
 const recipeOf = (id: string, seed: number) => settle(castleNamed(id)!.recipe, seed);
@@ -63,7 +63,12 @@ describe('the heist of a castle with a feasting hall', () => {
 
   // Or where it asks for crossings, which are places too (#227), as the campaign's four large castles do (#350).
   it('is asked for only where a castle’s recipe names one, or crossings', () => {
-    for (const { recipe } of CASTLES) expect(heistRecipe(settle(recipe, 1), 1).criticalRoute!.places !== undefined).toBe((recipe.grandFeature ?? 'none') !== 'none' || (recipe.crossings ?? 0) > 0);
+    for (const { recipe } of CASTLES) {
+      const places = heistRecipe(settle(recipe, 1), 1).criticalRoute!.places ?? [];
+      // Bearbridge has its mill besides, which is a machine's room and no grand feature.
+      expect(places.filter(({ is }) => is !== 'mill').length > 0).toBe((recipe.grandFeature ?? 'none') !== 'none' || (recipe.crossings ?? 0) > 0);
+      expect(places.some(({ is }) => is === 'mill')).toBe(recipe.machine === 'mill');
+    }
     expect(writeAsk(1, 4, 3)).not.toHaveProperty('places');
   });
 });
