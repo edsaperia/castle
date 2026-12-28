@@ -1,4 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { prizeOf } from '../src/heist/loot';
+import { isGreatPrize } from '../src/play/carry';
 import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
@@ -113,26 +115,26 @@ const each = (check: (heist: Heist) => void) => {
 };
 
 describe('a plan for a castle', () => {
-  it('has about six beats in its real rooms, the crown last, and passes every check', () => {
+  it('has about six beats in its real rooms, the great prize last, and passes every check', () => {
     each(({ dressed, graph, level, plan }) => {
       // The demo's castles have rooms enough for every beat; a small castle may have only a few rooms to be told apart.
       expect(plan.beats.length).toBeGreaterThanOrEqual(dressed.plan.recipe.floors >= 6 ? HEIST.beats : 3);
       expect(plan.beats.length).toBeLessThanOrEqual(HEIST.beats);
       const last = plan.beats.at(-1)!;
-      expect([last.kind, last.item?.kind, dressed.storeys.plan.rooms.find(({ id }) => id === last.where.room)?.kind]).toEqual(['pick up', 'Crown', 'topRoom']);
+      expect([last.kind, last.item?.kind, dressed.storeys.plan.rooms.find(({ id }) => id === last.where.room)?.kind]).toEqual(['pick up', prizeOf(dressed.storeys.plan), 'topRoom']);
       expect(new Set(plan.beats.map(({ where }) => where.room)).size).toBe(plan.beats.length);
       expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
     });
   });
 
-  it('leads no way through the crown room before the crown’s own beat', () => {
+  it('leads no way through the top room before the great prize’s own beat', () => {
     each(({ dressed, graph, plan }) => {
       const crownRoom = dressed.storeys.plan.rooms.find(({ kind }) => kind === 'topRoom')!.id;
       for (const beat of plan.beats.slice(0, -1)) expect(roomsOf(graph, beat.route), beat.words).not.toContain(crownRoom);
     });
   });
 
-  it('is made for a castle with no crown room, without the crown', () => {
+  it('is made for a castle with no top room, without a great prize', () => {
     const [{ dressed, graph, level }] = heists;
     // The same castle, its top room taken for a plain chamber.
     const { plan } = dressed.storeys;
@@ -140,7 +142,7 @@ describe('a plan for a castle', () => {
     const crownless = { ...dressed, storeys };
     const made = makePlan(crownless, graph, level);
     expect(made.beats.length).toBeGreaterThanOrEqual(3);
-    expect(made.beats.some(({ item }) => item?.kind === 'Crown')).toBe(false);
+    expect(made.beats.some(({ item }) => item && isGreatPrize(item.kind))).toBe(false);
     expect(checkPlan(made, crownless, graph, level)).toEqual([]);
   });
 
@@ -232,7 +234,7 @@ describe('a plan', () => {
   });
 });
 
-describe('the crown, once taken', () => {
+describe('the great prize, once taken', () => {
   it('is hidden by the heist after the prototypes have put it back, picture by picture: their order in the list', () => {
     const names = FEATURES.map(({ name }) => name);
     expect(names).toContain('prototypes');

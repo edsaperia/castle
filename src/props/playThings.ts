@@ -1,10 +1,11 @@
 // The shapes of the prototypes' things: a crossbow bolt, the crossbow, the grappling hook and its rope, and the small
 // things that can be carried. Each is one shape with its colours in its corners, so that it is drawn at once.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { ThingKind } from '../play/carry';
 import { metres } from '../scale';
+import { isLootThing, lootThing } from './lootThings';
 import { box, post, turned } from './parts';
+import { joined, tinted } from './tinted';
 
 const WOOD = 0x6b4a2c;
 const DARK_WOOD = 0x3e2a1a;
@@ -23,24 +24,9 @@ const RUBY = 0xb3202c;
 const SAPPHIRE = 0x2b4fb0;
 const EMERALD = 0x1f8a55;
 const GLASS = 0x7fb8c9;
+const PEACOCK = 0x0f7394;
 const CRUST = 0xb9742f;
 const CRUMB = 0xf0d49a;
-
-/** One part, in one colour. Only positions and normals are kept. */
-function tinted(geometry: THREE.BufferGeometry, colour: number): THREE.BufferGeometry {
-  const loose = geometry.index ? geometry.toNonIndexed() : geometry;
-  for (const name of Object.keys(loose.attributes)) if (name !== 'position' && name !== 'normal') loose.deleteAttribute(name);
-  const { r, g, b } = new THREE.Color(colour);
-  const count = loose.getAttribute('position').count;
-  loose.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: count * 3 }, (_, i) => [r, g, b][i % 3]), 3));
-  return loose;
-}
-
-const joined = (parts: THREE.BufferGeometry[]): THREE.BufferGeometry => {
-  const geometry = mergeGeometries(parts)!;
-  for (const part of parts) part.dispose();
-  return geometry;
-};
 
 /** A bolt, its head at the middle and its shaft back along +z, so that it points along -z. */
 export function boltShape(length = metres(0.38)): THREE.BufferGeometry {
@@ -95,6 +81,7 @@ const jewels = (radius: number, y: number, count: number, colour: number) =>
 
 /** A thing standing with its foot's middle at the origin. The crown is the castle's own (src/props/crown.ts). */
 export function thingShape(kind: Exclude<ThingKind, 'Crown'>): THREE.BufferGeometry {
+  if (isLootThing(kind)) return lootThing(kind);
   switch (kind) {
     case 'Goblet':
       return lathe([[0, 0], [0.04, 0], [0.038, 0.008], [0.008, 0.02], [0.007, 0.08], [0.012, 0.09], [0.038, 0.12], [0.045, 0.17], [0.04, 0.17], [0.034, 0.125], [0, 0.11]], GOLD);
@@ -114,13 +101,19 @@ export function thingShape(kind: Exclude<ThingKind, 'Crown'>): THREE.BufferGeome
         tinted(box(metres(0.006), metres(0.022), metres(0.006), 0, metres(0.095), 0), EBONY),
         tinted(box(metres(0.016), metres(0.006), metres(0.006), 0, metres(0.097), 0), EBONY),
       ]);
-    case 'Silver ewer':
+    case 'Silver ewer': {
+      // It pours from its bill.
+      const neck = new THREE.CatmullRomCurve3([[-0.03, 0.14], [-0.062, 0.175], [-0.05, 0.225], [-0.075, 0.25], [-0.1, 0.232]].map(([x, y]) => new THREE.Vector3(metres(x), metres(y), 0)));
       return joined([
-        lathe([[0, 0], [0.05, 0], [0.045, 0.012], [0.02, 0.03], [0.05, 0.06], [0.062, 0.1], [0.045, 0.15], [0.025, 0.18], [0.034, 0.22], [0.03, 0.22], [0.02, 0.185], [0, 0.17]], SILVER),
-        tinted(new THREE.TorusGeometry(metres(0.045), metres(0.006), 5, 10, Math.PI).rotateZ(-Math.PI / 2).translate(metres(0.03), metres(0.15), 0), SILVER),
-        tinted(new THREE.ConeGeometry(metres(0.014), metres(0.05), 6).rotateZ(Math.PI / 3).translate(metres(-0.045), metres(0.215), 0), SILVER),
-        lathe([[0.063, 0.094], [0.066, 0.1], [0.063, 0.106]], GILT),
+        lathe([[0, 0], [0.046, 0], [0.042, 0.012], [0.02, 0.03], [0.054, 0.062], [0.066, 0.1], [0.05, 0.142], [0.03, 0.156], [0.034, 0.166], [0, 0.16]], SILVER),
+        tinted(new THREE.TubeGeometry(neck, 12, metres(0.0125), 7), SILVER),
+        tinted(new THREE.SphereGeometry(metres(0.018), 8, 6).translate(metres(-0.082), metres(0.248), 0), SILVER),
+        tinted(new THREE.ConeGeometry(metres(0.011), metres(0.04), 6).rotateZ(Math.PI / 2 + 0.45).translate(metres(-0.112), metres(0.234), 0), GILT),
+        tinted(new THREE.TorusGeometry(metres(0.048), metres(0.007), 5, 10, Math.PI).rotateZ(-Math.PI / 2 + 0.2).translate(metres(0.035), metres(0.125), 0), SILVER),
+        lathe([[0.066, 0.094], [0.069, 0.1], [0.066, 0.106]], GILT),
+        ...[-1, 1].map((z) => jewel(-0.085, 0.253, z * 0.017, SAPPHIRE, 0.005)),
       ]);
+    }
     case 'Salt cellar':
       return joined([
         lathe([[0, 0], [0.068, 0], [0.064, 0.014], [0.03, 0.03], [0.022, 0.08], [0.034, 0.1], [0.022, 0.115], [0.06, 0.145], [0.066, 0.17], [0.056, 0.17], [0.05, 0.155], [0, 0.15]], GILT),
@@ -164,7 +157,7 @@ export function thingShape(kind: Exclude<ThingKind, 'Crown'>): THREE.BufferGeome
       ]);
     case 'Scent bottle':
       return joined([
-        lathe([[0, 0], [0.028, 0], [0.042, 0.03], [0.036, 0.065], [0.014, 0.085], [0.012, 0.1], [0, 0.1]], GLASS),
+        lathe([[0, 0], [0.028, 0], [0.042, 0.03], [0.036, 0.065], [0.014, 0.085], [0.012, 0.1], [0, 0.1]], PEACOCK),
         lathe([[0.043, 0.026], [0.045, 0.03], [0.043, 0.034]], GILT),
         lathe([[0, 0.098], [0.016, 0.098], [0.016, 0.108], [0.006, 0.112], [0, 0.112]], GILT),
         jewel(0, 0.122, 0, EMERALD, 0.013),
@@ -177,17 +170,6 @@ export function thingShape(kind: Exclude<ThingKind, 'Crown'>): THREE.BufferGeome
         tinted(box(metres(0.206), metres(0.01), metres(0.136), 0, metres(0.076), 0), GILT),
         jewel(0, 0.07, 0.069, RUBY, 0.016), jewel(-0.04, 0.05, 0.066, EMERALD), jewel(0.04, 0.05, 0.066, SAPPHIRE),
       ]);
-    case 'Jewelled bracelet': {
-      // Standing on its edge, leaning a little, its great stone up in front.
-      const [ring, lean] = [0.046, 0.6];
-      const about = (one: THREE.BufferGeometry) => one.rotateX(-lean).translate(0, metres(0.03), 0);
-      const stones = Array.from({ length: 10 }, (_, k) => { const turn = (k / 10) * Math.PI * 2 + 0.31; return jewel(Math.sin(turn) * (ring + 0.005), Math.cos(turn) * (ring + 0.005) * 0.62, 0.003, [RUBY, SAPPHIRE, EMERALD][k % 3], 0.0085); });
-      return joined([
-        about(tinted(new THREE.TorusGeometry(metres(ring), metres(0.009), 6, 22).scale(1, 0.62, 1.7), GILT)),
-        ...stones.map(about),
-        about(jewel(0, ring * 0.62 + 0.006, 0.007, RUBY, 0.018)),
-      ]);
-    }
     case 'Gold candlestick':
       // Taller than an iron one, on a broad foot, with a knop half way up and rubies round it; a white candle.
       return joined([

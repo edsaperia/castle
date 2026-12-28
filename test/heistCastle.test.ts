@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { dealLoot, prizeOf } from '../src/heist/loot';
 import { castleSolids, DEMO_RECIPE, firstHeistPlan, firstPlan, planFor } from '../src/castle/createCastle';
 import { walksOf } from '../src/castle/askedRooms';
 import { settle } from '../src/castle/wish';
@@ -105,7 +106,7 @@ describe('a heist written before its castle', () => {
       expect(readRecipe(recipe).ok).toBe(true);
       expect(recipe).toEqual({ ...DEMO_RECIPE, symmetry, symmetryDegree: 'outline', criticalRoute: recipe.criticalRoute });
     }
-    expect(heistRecipe(DEMO_RECIPE, 3)).toEqual({ ...DEMO_RECIPE, criticalRoute: writeAsk(3) });
+    expect(heistRecipe(DEMO_RECIPE, 3)).toEqual({ ...DEMO_RECIPE, criticalRoute: dealLoot(writeAsk(3), 'mixed', 3) });
   });
 
   it('gives up great towers inside two rings of walls, and great arches too over a river, but no more', () => {
@@ -142,7 +143,7 @@ describe('a castle for a heist', () => {
     it('has somewhere for each of the crew to start and something to take', () => {
       const { plan } = planFromAnswer(dressed, graph, level)!;
       expect(plan.crew).toEqual(CREW_NAMES.slice(0, recipe.pathsToTopRoom));
-      expect(plan.beats.at(-1)!.item?.kind).toBe('Crown');
+      expect(plan.beats.at(-1)!.item?.kind).toBe(prizeOf(dressed.storeys.plan));
       expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
     });
   });
@@ -193,9 +194,9 @@ describe.each(CASTLES)('the heist in a castle %s', (_, recipe, seed) => {
     told = planFromAnswer(dressed, graph, level)!;
   }, 60_000);
 
-  it('passes every check, with the crown last', () => {
+  it('passes every check, with the great prize last', () => {
     expect(checkPlan(told.plan, dressed, graph, level)).toEqual([]);
-    expect(told.plan.beats.at(-1)!.item?.kind).toBe('Crown');
+    expect(told.plan.beats.at(-1)!.item?.kind).toBe(prizeOf(dressed.storeys.plan));
     expect(new Set(told.plan.beats.map(({ round }) => round))).toEqual(new Set([1, 2, 3]));
   });
 
