@@ -3,6 +3,7 @@ import { SIZE, type CellBoard, type CellState } from '../src/minigames/push/cell
 import { startCellRun, type CellRun } from '../src/minigames/push/cellRun';
 import { PROUD } from '../src/minigames/push/run';
 import type { Asked } from '../src/minigames/frame';
+import { wordsOf } from '../src/minigames/push/cellsOnPage';
 
 // Boards drawn by hand, a cell a unit apart. Seen from above with right along x and away along -z.
 // A row of cells 0..n-1 along x, all wide enough and straight on along the row; `round` adds a cell n, at the middle of the
@@ -140,5 +141,25 @@ describe('Dog’s push on cells, the stick', () => {
     hold(pushed, stick(1, 0), 0.05);
     expect(pushed.state).toEqual(at(1, [2]));
     expect(pushed.happenings.at(-1)?.kind).toBe('narrow');
+  });
+});
+
+// A stranger had the crate on the plate, saw 'On the plate: the grille stirs.', and then nothing for eight seconds: the sack
+// stood on the dog's own way on, which nothing marks (#466). Now what is left is said.
+describe('what the push says is left, with every plate held', () => {
+  // Cells 0 to 3 in a row, the plate at 3 with the crate on it, the dog at 2 and a sack at 1; cell 4, away from 1 and 2,
+  // is where the dog can walk with the sack coming after into 2.
+  it('names the dog’s own way on, when a sack stands in it', () => {
+    const board = { ...row(4, { plates: [3], round: [1, 2] }), exit: 0 };
+    const run = startCellRun(board, at(2, [3], [1]), WAYS, 1);
+    expect(run.isStuck).toBe(false);
+    expect(wordsOf(run, {}, 'our mouse').now).toBe('Something still blocks the dog’s own way on: shift it.');
+  });
+
+  it('names the other’s way, when a sack is still on it', () => {
+    const board = row(4, { plates: [3], clear: [1], round: [1, 2] });
+    const run = startCellRun(board, at(2, [3], [1]), WAYS, 1);
+    expect(run.isStuck).toBe(false);
+    expect(wordsOf(run, {}, 'our mouse').now).toBe('Something is still on our mouse’s way.');
   });
 });
