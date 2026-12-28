@@ -23,6 +23,15 @@ function told(seconds: number, far: number, speed: number, { crouching = false, 
 }
 
 describe('the gaoler who sleeps lightly', () => {
+  it('sees by his candle no further than 7 m, and in a light room right across it', () => {
+    const seenAt = (far: number, sees?: number) => {
+      const [gaoler, sleeper] = [createGaoler({ at: AT, soundness: SLEEPER.soundness }), createLightSleeper()];
+      gaoler.hears(2);
+      return Array.from({ length: 90 }, () => sleeper.tick(1 / 60, gaoler, someone(far), () => true, true, sees)).includes('sees');
+    };
+    expect([seenAt(metres(6)), seenAt(metres(9)), seenAt(metres(9), SLEEPER.seesInLight)]).toEqual([true, false, true]);
+  });
+
   it('hears a run from 9 m, a walk from 3.5 m, and nobody who creeps or stands', () => {
     expect(footsteps(someone(metres(4.5), FAST_SPEED), metres(4.5))).toBeCloseTo(SLEEPER.run.loud / 2);
     expect(footsteps(someone(metres(9), FAST_SPEED), metres(9))).toBe(0);

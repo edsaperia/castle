@@ -729,7 +729,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (!heist.playing || !heist.castle) return;
     const { dressed, dungeon } = heist.castle;
     const gaoler = dungeon && gaolerOf(dressed);
-    for (const { room: theirs, own, says, curtains } of [...(gaoler ? [{ room: dungeon.room, own: gaoler, says: undefined, curtains: undefined }] : []), ...asleepIn(dressed)]) if (own.canWake || says) {
+    for (const { room: theirs, own, says, curtains, isInLight } of [...(gaoler ? [{ room: dungeon.room, own: gaoler, says: undefined, curtains: undefined, isInLight: false }] : []), ...asleepIn(dressed)]) if (own.canWake || says) {
       if (curtains) {
         const { light, isBrushed, isLit } = stirCurtains(curtains, player, seconds);
         if (light > 0) {
@@ -741,7 +741,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         heist.isCurtainTold ||= isBrushed;
         heist.isSunTold ||= isLit;
       }
-      pastOne(own, theirs, player, room, seconds, says, curtains !== undefined, curtains?.some(({ sun }) => sun));
+      pastOne(own, theirs, player, room, seconds, says, curtains !== undefined, curtains?.some(({ sun }) => sun), isInLight);
     }
   }
   /** Whether whoever walks the great prize out has got to where the way ends, or been long enough in its room. */
@@ -770,7 +770,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     jingling.last = { x: player.x, y: player.y, z: player.z, reach: JINGLE[does].carries, since: 0 };
     globalThis.dispatchEvent?.(new CustomEvent('heist-noise', { detail: { at, carries: JINGLE[does].carries, reaches } satisfies Noise }));
   }
-  function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number, says: SleeperSays = SLEEPER_SAYS, isInBedroom = false, isInSun = false) {
+  function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number, says: SleeperSays = SLEEPER_SAYS, isInBedroom = false, isInSun = false, isInLight = false) {
     if (!heist.warnedOf.has(asleep) && room === theirs) {
       heist.warnedOf.add(asleep);
       speak(heist.playing!, isInSun ? SLEEPER_SAYS.nearSun : says.near);
@@ -784,7 +784,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       return heist.castle!.level.cast?.(x, y + 0.65, z, dx / far, dy / far, dz / far, far - 0.1) === undefined;
     };
     if (!sleepers.has(asleep)) sleepers.set(asleep, createLightSleeper());
-    const tells = sleepers.get(asleep)!.tick(seconds, asleep, player, isClear, room === theirs);
+    const tells = sleepers.get(asleep)!.tick(seconds, asleep, player, isClear, room === theirs, isInLight ? SLEEPER.seesInLight : SLEEPER.sees);
     if (!tells) return;
     const isByDay = tells === 'stirs' && heist.clock.elapsed - (heist.litAt.get(asleep) ?? -Infinity) < 1;
     speak(heist.playing!, isByDay ? SLEEPER_SAYS.stirsByDay : says[tells], true);
