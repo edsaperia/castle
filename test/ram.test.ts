@@ -3,6 +3,7 @@ import { NOTHING_ASKED, ROUNDS, type Asked } from '../src/minigames/frame';
 import { RAM } from '../src/minigames/ram/measures';
 import { ramming, stand, type LaidRam } from '../src/minigames/ram/onPage';
 import type { RamPlace } from '../src/minigames/ram/place';
+import { WINDS } from '../src/minigames/windUp';
 import { needsOf, startRam, type RamRun } from '../src/minigames/ram/ram';
 import { saysNow } from '../src/minigames/ram/words';
 import { rammer } from './helpers/rammers';
@@ -14,7 +15,7 @@ function blow(run: RamRun, seconds: number) {
   for (let k = 0; k < 75; k++) tick(run);
 }
 /** Seconds of holding that wind her up to so many spots. */
-const upTo = (run: RamRun, force: number) => RAM[run.round].winds * (force - 0.5);
+const upTo = (force: 1 | 2 | 3 | 4) => WINDS[force - 1] + 0.15;
 function play(run: RamRun, slow: number, most = 120): RamRun {
   const asks = rammer(run, slow);
   for (let k = 0; k < 60 * most && !run.result; k++) tick(run, asks(1 / 60));
@@ -32,12 +33,12 @@ describe('the ram', () => {
 
   it('gives to a blow that is just as hard, silently; holds to a softer one; and gives loudly to a harder', () => {
     const run = startRam(1, [1, 2, 3, 4, 5, 6, 7, 8].find((seed) => needsOf(1, seed)[0] === 3)!);
-    blow(run, upTo(run, 2));
+    blow(run, upTo(2));
     expect(run).toMatchObject({ given: 0, mistakes: 1, noises: 0 });
-    blow(run, upTo(run, 3));
+    blow(run, upTo(3));
     expect(run).toMatchObject({ given: 1, clean: 1, noises: 0 });
     const loud = startRam(1, [1, 2, 3, 4, 5, 6, 7, 8].find((seed) => needsOf(1, seed)[0] === 3)!);
-    blow(loud, upTo(loud, 4));
+    blow(loud, upTo(4));
     expect(loud).toMatchObject({ given: 1, clean: 0, noises: 1 });
   });
 
@@ -47,7 +48,7 @@ describe('the ram', () => {
     expect(saysNow(run)).toContain('Knock');
     blow(run, 0.05);
     expect(run).toMatchObject({ need: run.needs[0], given: 0, mistakes: 0 });
-    blow(run, upTo(run, run.needs[0]));
+    blow(run, upTo(run.needs[0]));
     expect(run.given).toBe(1);
     expect(run.need).toBeUndefined();
   });

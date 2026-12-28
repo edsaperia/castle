@@ -3,6 +3,7 @@
 // as well but is heard. After the last there is a way, and there is one from then on.
 import { createRng } from '../../rng';
 import { judge, type Asked, type Happening, type MinigameResult, type Round } from '../frame';
+import { createWind } from '../windUp';
 import { BACK, DOWN, HARDEST, HOLDS, PROUD, RAM, RUNS, type Force } from './measures';
 
 export type RamKind = 'winds' | 'wound up' | 'goes' | 'knocks' | 'holds' | 'gives' | 'loud' | 'through' | 'slips' | 'done';
@@ -50,11 +51,11 @@ export function needsOf(round: Round, seed: number): Force[] {
 }
 
 export function startRam(round: Round, seed: number): RamRun {
-  const { winds, isHidden, par } = RAM[round];
+  const { isHidden, par } = RAM[round];
   const needs = needsOf(round, seed);
   let [time, clean, noises, mistakes, given] = [0, 0, 0, 0, 0];
   let isShown = !isHidden;
-  let wound: number | undefined;
+  const wind = createWind();
   let struck: Force = 1;
   /** When she let go, and when she struck. */
   let wentAt: number | undefined;
@@ -71,7 +72,6 @@ export function startRam(round: Round, seed: number): RamRun {
     happenings.push({ kind, number: number++, at: time });
     if (happenings.length > MOST_KEPT) happenings.shift();
   };
-  const forceOf = (seconds: number) => Math.min(HARDEST, 1 + Math.floor(seconds / winds)) as Force;
   const lasts = () => RUNS.gentle + ((RUNS.hard - RUNS.gentle) * (struck - 1)) / (HARDEST - 1);
 
   function strike() {
@@ -106,8 +106,8 @@ export function startRam(round: Round, seed: number): RamRun {
     round, needs, par,
     get given() { return given; },
     get need() { return isShown && given < needs.length ? needs[given] : undefined; },
-    get wound() { return wound; },
-    get force() { return wound === undefined ? struck : forceOf(wound); },
+    get wound() { return wind.wound; },
+    get force() { return wind.wound === undefined ? struck : wind.force; },
     get runs() { return wentAt === undefined ? undefined : Math.min(1, (time - wentAt) / lasts()); },
     get back() { return hitAt === undefined || throughAt !== undefined ? undefined : Math.min(1, (time - hitAt) / BACK); },
     get isDown() { return time < downTill; },
@@ -140,24 +140,24 @@ export function startRam(round: Round, seed: number): RamRun {
         hitAt = undefined;
       }
       if (time < downTill) return;
-      if (wound === undefined) {
+      if (wind.wound === undefined) {
         if ((asked.isHeld || asked.press) && !mustLetGo) {
-          wound = 0;
+          wind.begin();
           tell('winds');
         }
         return;
       }
       if (!asked.isHeld) {
-        struck = forceOf(wound);
-        [wound, wentAt] = [undefined, time];
+        struck = wind.force;
+        wentAt = time;
+        wind.stop();
         tell('goes');
         return;
       }
-      const was = forceOf(wound);
-      wound += seconds;
-      if (forceOf(wound) > was) tell('wound up');
-      if (wound >= winds * (HARDEST - 1) + HOLDS) {
-        [wound, mustLetGo, downTill] = [undefined, true, time + DOWN];
+      if (wind.hold(seconds)) tell('wound up');
+      if (wind.wound >= HOLDS) {
+        wind.stop();
+        [mustLetGo, downTill] = [true, time + DOWN];
         mistakes++;
         tell('slips');
       }
