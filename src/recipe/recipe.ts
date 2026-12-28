@@ -138,7 +138,13 @@ export interface CastleRecipe {
   grandFeature: GrandFeature;
   /** Which working machine it has (docs/MACHINES.md), where it has space for it. The plan is the same whatever it is. */
   machine: MachineChoice;
+  /** Where those whose castle it is are for the length of a heist (docs/HEIST.md, *Who is at home*). The plan is the same whatever it is. */
+  household: HouseholdChoice;
 }
+
+/** `any`: nothing is said of them. `on the lake`: out on the water, all but one, until breakfast. */
+export const HOUSEHOLDS = ['any', 'on the lake'] as const;
+export type HouseholdChoice = (typeof HOUSEHOLDS)[number];
 
 /** Those who can be locked up: the fox comes for them. */
 export const CAPTIVES = ['mouse', 'bat', 'dachshund'] as const;
@@ -188,6 +194,7 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   climbingTower: 'none',
   grandFeature: 'none',
   machine: 'none',
+  household: 'any',
 };
 
 type CountProperty = 'size' | 'rounds' | 'watches' | 'crossings' | 'overlooks' | 'shortWalks' | 'ownWays' | 'wetCellar' | 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
@@ -251,6 +258,7 @@ const CHOICES = {
   loot: { name: 'loot', values: ['chance', 'everyRound'] },
   grandFeature: { name: 'grand feature', values: ['none', 'great hall', 'great tower', 'cloister', 'stairwell', 'great kitchen'] },
   machine: { name: 'machine', values: [...MACHINE_NAMES, 'all', 'none'] },
+  household: { name: 'household', values: HOUSEHOLDS },
   climbingTower: { name: 'climbing tower', values: ['none', 'one', 'low'] },
   walkways: { name: 'walkways', values: ['none', 'some', 'many'] },
   buttresses: { name: 'buttresses', values: ['none', 'some', 'many'] },

@@ -60,7 +60,7 @@ export const CASTLES: readonly CampaignCastle[] = [
   {
     id: 'goosemere', name: 'Goosemere', setting: 'in its own water', hardness: 'usual', isGaolerLight: true,
     jobs: ['Goosemere. Water all round, and geese. The geese are worse.', 'This is Goosemere. Pretty place. It bites.', 'Goosemere. Nobody gets past a goose. We go round.'],
-    recipe: { ownWays: 1, house: 'honk', machine: 'waterworks', watches: 1, ...PLAIN, climbingTower: 'one', grandFeature: 'cloister', cloisters: 1, shortWalks: 1, roomSizes: 'large', size: 22, rounds: 3, floors: 4, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 5, curtainWall: 'octagonal', ground: 'green', siteKind: 'valley', entrance: 'moat' },
+    recipe: { ownWays: 1, house: 'honk', household: 'on the lake', machine: 'waterworks', watches: 1, ...PLAIN, climbingTower: 'one', grandFeature: 'cloister', cloisters: 1, shortWalks: 1, roomSizes: 'large', size: 22, rounds: 3, floors: 4, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 5, curtainWall: 'octagonal', ground: 'green', siteKind: 'valley', entrance: 'moat' },
     sky: { season: 'spring', weather: 'clear', time: 'dawn' },
   },
   {
