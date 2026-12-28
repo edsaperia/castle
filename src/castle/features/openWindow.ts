@@ -17,8 +17,8 @@ declare module '../feature' {
   interface Made { 'open window': readonly OpenPane[] }
 }
 
-/** The casements, in grid units: how thick their frames are, how wide, and how far they are open, in radians. */
-const CASEMENT = { thick: metres(0.05), frame: metres(0.07), open: 2.35, lattice: 3 } as const;
+/** The casements, in grid units: how thick their frames are, how wide, and how far they are open, in radians: flat against the wall by a ledge, for whoever goes along it. */
+const CASEMENT = { thick: metres(0.05), frame: metres(0.07), open: 2.35, flat: 3.08, lattice: 3 } as const;
 /** The curtain: its rows and columns, and how far out of the window it is drawn. */
 const CURTAIN = { across: 16, down: 14, out: metres(0.75), share: 0.42 } as const;
 const FOLDS = 19;
@@ -44,7 +44,7 @@ function halfArch(window: CastleWindow, way: number, inset: number): THREE.Vecto
 }
 
 /** One casement, hinged on its jamb at x = 0. */
-function casement(window: CastleWindow, way: number, frame: THREE.Material, pane: THREE.Material): THREE.Group {
+function casement(window: CastleWindow, way: number, isFlat: boolean, frame: THREE.Material, pane: THREE.Material): THREE.Group {
   const outline = new THREE.Shape(halfArch(window, way, 0.004));
   outline.holes.push(new THREE.Path(halfArch(window, way, CASEMENT.frame).reverse()));
   const leaf = new THREE.Group();
@@ -59,7 +59,7 @@ function casement(window: CastleWindow, way: number, frame: THREE.Material, pane
   }
   leaf.add(new THREE.Mesh(new THREE.BoxGeometry(metres(0.025), high, metres(0.03)).translate(toHinge + (way * window.width) / 4, high / 2 + CASEMENT.frame / 2, 0), frame));
   // Open outwards, and back.
-  leaf.rotation.y = way * CASEMENT.open;
+  leaf.rotation.y = way * (isFlat ? CASEMENT.flat : CASEMENT.open);
   leaf.position.set((way * window.width) / 2, window.foot, HALF_WALL + CASEMENT.thick);
   return leaf;
 }
@@ -131,6 +131,7 @@ export const openWindow = feature({
   view: ({ camera }) => ({ castle: { dressed }, sky }) => {
     const open = dressed.windows.filter(({ isOpen }) => isOpen);
     if (!open.length) return {};
+    const isByLedge = ({ cell, side, floor }: CastleWindow) => dressed.ledges.some((ledge) => ledge.floor === floor && ledge.ends.some((end) => end.cell === cell && end.side === side));
     const outside = new THREE.Group();
     const night = 1 - Math.min(1, sky.direct.source === 'moon' ? 0 : sky.direct.strength / 2);
     const wood = new THREE.MeshLambertMaterial({ color: 0x4a3322 });
@@ -145,7 +146,7 @@ export const openWindow = feature({
       group.position.set(x, 0, -y);
       group.rotation.y = yaw;
       outside.add(group);
-      for (const way of [-1, 1]) group.add(casement(window, way, wood, pane));
+      for (const way of [-1, 1]) group.add(casement(window, way, isByLedge(window), wood, pane));
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(2 * GLOW.reach, 2 * GLOW.reach).translate(0, (window.foot + window.top) / 2, HALF_WALL + metres(0.12)), light);
       glow.name = 'Light of the open window';
       group.add(glow);

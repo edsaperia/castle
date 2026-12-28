@@ -23,7 +23,7 @@ export const balance: HeistGame = {
 };
 
 /** How near to its window, in plan, a ledge is begun along: as one comes up to it. */
-const AT_WINDOW = metres(1.9);
+const AT_WINDOW = metres(2.2);
 
 /** The ledge that a beat's way goes by, if the castle has it in stone; and where on the way one goes out to it. */
 export function ledgeOn({ ledges, plan: { passages = [] } }: Pick<DressedCastle, 'ledges' | 'plan'>, graph: NavGraph, { route: { path, stretches = [] } }: Pick<Beat, 'route'>): { ledge: CastleLedge; isBackwards: boolean; at: number } | undefined {
@@ -47,6 +47,6 @@ export function withLedges(plan: Plan, dressed: DressedCastle, level: Level, gra
     const laid: Course = { round, seed, room: stretch.room, stretches: [stretch] };
     const { x, y, z } = stretch.from;
     // Its own words say it already: the way is told by its passages.
-    return { ...beat, game: { name: 'balance', round, seed, room: stretch.room, laid, isRough: true, from: { x, y: y - own.ledge.foot + (own.ledge.floor - 1) * 2, z, within: AT_WINDOW } }, target: beat.target + parOf(laid) };
+    return { ...beat, game: { name: 'balance', round, seed, room: stretch.room, laid, isRough: true, from: { x, y: y - own.ledge.foot + (own.ledge.floor - 1) * 2, z, within: AT_WINDOW, yaw: Math.atan2(-stretch.out!.x, -stretch.out!.z) } }, target: beat.target + parOf(laid) };
   }) };
 }

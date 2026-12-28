@@ -24,6 +24,8 @@ const HARDER: readonly (readonly Round[])[] = [[1, 2], [2, 1], [3, 2, 1]];
 const MOST = 14;
 /** It begins as the player comes this near to its start, or into its room no further from it than whoever walks in may be. */
 const NEAR = metres(2);
+/** Turned to it by no more than 50 degrees to either side: whoever has just come in by a window is not sent out by it again before they have looked round. */
+const TURNED = Math.cos((50 * Math.PI) / 180);
 
 /** The ways a beat goes through rooms, from doorway to doorway. */
 export function throughs({ route }: Pick<Beat, 'route'>, graph: NavGraph): Through[] {
@@ -94,8 +96,8 @@ export function* placeWatches(plan: Plan, dressed: DressedCastle, level: Level, 
  * little before its room, where the guards can be seen from, or as they come in close by; for one who comes in by some other
  * way there is none, for its beginning would have to snatch them across the room.
  */
-export function beginsAt({ room, watch, from }: NonNullable<Beat['game']>, here: string | undefined, { x, y, z }: Pick<Player, 'x' | 'y' | 'z'>): boolean {
-  if (from) return here === room && Math.abs(y - from.y) < metres(0.5) && Math.hypot(x - from.x, z - from.z) < from.within;
+export function beginsAt({ room, watch, from }: NonNullable<Beat['game']>, here: string | undefined, { x, y, z, yaw = 0 }: Pick<Player, 'x' | 'y' | 'z'> & Partial<Pick<Player, 'yaw'>>): boolean {
+  if (from) return here === room && Math.abs(y - from.y) < metres(0.5) && Math.hypot(x - from.x, z - from.z) < from.within && Math.cos(yaw - from.yaw) > TURNED;
   if (!watch) return here === room;
   const far = Math.hypot(x - watch.start.x, z - watch.start.z);
   return Math.abs(y - watch.start.y) < metres(0.5) && (far < NEAR || here === room && far < JOINS);

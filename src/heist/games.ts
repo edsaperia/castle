@@ -71,12 +71,12 @@ export interface RoughAsked { readonly seen?: Readonly<Record<string, number>>; 
 export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, { seen = {}, wants, games = HEIST_GAMES, graph }: RoughAsked = {}): Generator<void, Plan> {
   const rng = createRng(plan.seed ^ 0x2b8d);
   const beats = [...plan.beats];
-  const order = games.filter(({ isRough, name }) => isRough && !there.has(name)).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
-  const wanted = heistGameNamed(wants, games);
   // A beat of the bare plan that has one is one whose way is played: a round with one of those has had its own.
   const own = bare.beats.filter(({ game }) => game?.isRough);
   const had = new Set<number>(own.flatMap(({ round }) => (round === undefined ? [] : [round])));
   const there = new Set(own.map(({ game }) => game!.name));
+  const order = games.filter(({ isRough, name }) => isRough && !there.has(name)).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
+  const wanted = heistGameNamed(wants, games);
 
   function* put(game: HeistGame, mayReplace: boolean): Generator<void, boolean> {
     const places = bare.beats.flatMap((beat, i) => {
