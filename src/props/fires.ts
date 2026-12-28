@@ -12,6 +12,8 @@ import { foiled } from './windowPlans';
 export interface FireOptions {
   /** Whether it burns. Unlit, it has its logs and no lamp. */
   isLit?: boolean;
+  /** Burnt down: embers in the ash, and no flame nor lamp. */
+  isEmbers?: boolean;
   seed?: number;
 }
 
@@ -41,7 +43,7 @@ function hood(low: readonly [number, number], high: readonly [number, number], f
  * A stone fireplace in proportion to its wall; nothing if none fits. It stands against the wall, so that the wall needs no
  * hole: its back is at z = 0 and it stands on height 0. Its chimney breast rises to the wall's top.
  */
-export function fireplace(library: MaterialLibrary, wall: Wall, { isLit = true, isDentilled = false, seed = library.seed }: FireOptions & { isDentilled?: boolean } = {}): THREE.Group | undefined {
+export function fireplace(library: MaterialLibrary, wall: Wall, { isEmbers = false, isLit = !isEmbers, isDentilled = false, seed = library.seed }: FireOptions & { isDentilled?: boolean } = {}): THREE.Group | undefined {
   const fit = fitFireplace(wall);
   if (!fit) return undefined;
   const { units, width, height, opening } = fit;
@@ -125,7 +127,7 @@ export function fireplace(library: MaterialLibrary, wall: Wall, { isLit = true, 
   const [y, z] = [metres(0.05), depth * 0.46];
   addDogs(parts, size, y, z);
   const lift = Math.min(size.height * 0.1, metres(0.12));
-  addLogs(parts, size, seed, isLit, 0, y + lift, z);
+  addLogs(parts, size, seed, isLit || isEmbers, 0, y + lift, z);
   const group = parts.build('Fireplace');
   if (isLit) light(group, { ...size, height: size.height - lift }, 0, y + lift, z, at(0, opening.height * 0.55, depth + 0.2), seed);
   return group;

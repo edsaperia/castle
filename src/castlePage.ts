@@ -409,7 +409,7 @@ let lastFailure = '';
 let eye: View | undefined;
 
 // The first castle's panes of glass come before the walls on their thread, for they are sooner needed.
-const seedAsked = asked.seed ?? anySeed();
+const seedAsked = asked.seed ?? campaign?.seedFor(anySeed()) ?? anySeed();
 /** The seed of the castle being made, or, once it is made, its own. */
 let seedNow = seedAsked;
 nameHouse(seedAsked, wanted.house);
@@ -468,7 +468,7 @@ const opening = createOpening({
       void build(seedNow);
     },
   },
-  another: () => void build(anySeed()),
+  another: () => void build(campaign?.seedFor(anySeed()) ?? anySeed()),
   choose: () => chooser.open(wanted),
   controls: () => openPanel(true),
   draw(from, seconds = 0, face) {
@@ -1029,8 +1029,10 @@ function walkAndDraw(now: number) {
     }
     heistMusic.follow(heistPlay, fox.animal.name);
     narrator.follow(seconds, isInMinigame || opening.hasPlayer ? undefined : heistPlay.toSay);
-    // One line as each minigame begins, but for the opening's climb.
+    // One line as each minigame begins, but for the opening's climb; and one as it ends, of what came of it (#161: a game
+    // that began and ended with no word of how it went), which its page shows the while.
     if (isInMinigame && minigames.playing !== lastGame && heistPlay.isOn && !opening.hasPlayer) narrator.begin(beginning(minigames.playing?.told ?? minigames.playing?.intro));
+    if (!isInMinigame && lastGame?.verdict && heistPlay.isOn && !opening.hasPlayer) narrator.begin(lastGame.verdict);
     lastGame = isInMinigame ? minigames.playing : undefined;
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();

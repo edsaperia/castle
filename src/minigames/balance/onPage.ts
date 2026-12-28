@@ -11,7 +11,7 @@ import { BEAM, CAMERA, LEDGE, SLIP } from './measures';
 import { alongStrung, findCourse, ropesIn, type Course } from './place';
 import { createBalanceEars } from './sounds';
 import { createBalanceView, type BalanceView } from './view';
-import { resultWords, saysNow, taskOf } from './words';
+import { resultWords, saysNow, taskOf, introFor } from './words';
 
 function play({ level, ropes }: OpenCastle, course: Course): Playing & { run: BalanceRun } {
   const run = startBalance(course);
@@ -93,7 +93,7 @@ function play({ level, ropes }: OpenCastle, course: Course): Playing & { run: Ba
       const now = saysNow(run);
       return { task: taskOf(run), ...(now && { now }) };
     },
-    intro: course.stretches[0].kind === 'rope' ? 'And there’s our rope. So old fox takes a walk.' : course.stretches[0].isBuilt ? 'A barred door. An open window.' : 'Not by the stairs. Not tonight.',
+    intro: introFor(course.stretches[0]),
     get button() { return run.isUp && run.gust.nears > 0 ? 'Let go' : run.hangs === undefined && run.gust.nears > 0 ? 'Stay down' : run.hangs !== undefined ? 'Climb up' : 'Walk'; },
     meter: undefined,
     meterName: '',
