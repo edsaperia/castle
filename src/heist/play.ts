@@ -1841,7 +1841,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (heist.clock.state === 'running') {
         const beat = heist.plan.beats[heist.clock.beat];
         // The guard on the stairs is met besides whatever else the beat has, which may still come.
-        if (heist.game?.isMeeting && heist.game.isOver && !heist.taken && !heist.rescue) heist.game = undefined;
+        if (heist.game?.isMeeting && heist.game.isOver && (heist.taken ? heist.taken.phase !== 'led off' && heist.taken.phase !== 'locked up' : !heist.rescue)) heist.game = undefined;
         if (beat.onStairs && heist.metOnStairs !== heist.clock.beat && meetsGuard(beat.onStairs, heist.castle.dressed, room, player)) {
           heist.metOnStairs = heist.clock.beat;
           beginGame({ name: 'evade', ...beat.onStairs }, true);
@@ -1894,7 +1894,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         // The countdown, not the running total, blows the plan.
         // A beat in which a link's key comes to somebody is done only once it has.
         const handed = LINK_KINDS.map((kind) => kind.handed?.(heist)).find((one) => one !== undefined);
-        const isDone = !isToGoUp() && kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false, opened: LINK_KINDS.some((kind) => kind.isOpened?.(heist)), handed, isGameOver: heist.game?.beat === heist.clock.beat && heist.game.isOver, isFree }) && (beat.hand === undefined || (handed ?? 0) >= beat.hand);
+        const isDone = !isToGoUp() && kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false, opened: LINK_KINDS.some((kind) => kind.isOpened?.(heist)), handed, isGameOver: heist.game?.beat === heist.clock.beat && heist.game.isOver && !heist.game.isMeeting, isFree }) && (beat.hand === undefined || (handed ?? 0) >= beat.hand);
         heist.clock = tick(heist.plan, heist.clock, seconds, isDone, Infinity);
         // Once the beat with a link's shot is done, its room's lamps are out, and stay out.
         for (const kind of LINK_KINDS) kind.ticked?.(linksNow());

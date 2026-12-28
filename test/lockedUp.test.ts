@@ -183,6 +183,15 @@ it('whatever tells of a later beat by its number means the same one once the bac
   expect(beats[2].route.path).toEqual([7]);
 });
 
+it('caught by the guard on the stairs, only he is behind them, and what they came for is still to be played', () => {
+  const [mends, sprung] = [{ kind: 'mend', game: { name: 'cogs' }, onStairs: { room: 'stair' } }, { kind: 'spring' }] as unknown as Plan['beats'];
+  const beatsWith = (isOnStairs?: boolean) => withBackup({ beats: [mends] } as unknown as Plan, 0, sprung as LockedUp['beat'], { path: [7], length: 1, through: [] }, isOnStairs).beats;
+  expect(beatsWith(true)[1]).toMatchObject({ kind: 'mend', game: { name: 'cogs' } });
+  expect(beatsWith(true)[1].onStairs).toBeUndefined();
+  expect(beatsWith()[1].game).toBeUndefined();
+  expect(beatsWith()[1].onStairs).toBeDefined();
+});
+
 it('the doors that links keep shut are the same ones in the same order once the backup is put in, with one that Dog is to ram between them', () => {
   const beat = (more: object = {}) => ({ words: '', who: 'fox', kind: 'walk', route: { path: [], length: 0, through: [] }, ...more });
   const before = { beats: [beat(), beat(), beat(), beat()], doors: [{ room: 'a', by: 0, for: 1 }, { room: 'b', by: 1, for: 2, lock: 'ram' }, { room: 'c', by: 2, for: 3, lock: 'key' }] } as unknown as Plan;

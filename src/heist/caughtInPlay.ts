@@ -95,7 +95,7 @@ export function createCaught(heist: HeistNow, { hardness, minigames, hud, slips,
     const barred = barredNow(linksNow());
     const on = wayOnFrom(broken, beat.friend!.node, new Set(barred.keys())) ?? broken.route;
     heist.onward = Math.max(0, on.length - (wayOnFrom(broken, from)?.length ?? on.length));
-    heist.plan = withBackup(heist.plan, i, beat, on);
+    heist.plan = withBackup(heist.plan, i, beat, on, heist.game?.isMeeting);
     // The guard has been through with them: a barred door that there is no way round is left open. The rest are for later beats now.
     for (const id of [...beat.route.path, ...on.path]) {
       const one = barred.get(id);
@@ -107,6 +107,7 @@ export function createCaught(heist: HeistNow, { hardness, minigames, hud, slips,
     // Whatever is kept of the beats by their number.
     const moved = (one: number) => (one >= i ? one + 1 : one);
     slips.putIn(i);
+    if (heist.metOnStairs !== undefined) heist.metOnStairs = moved(heist.metOnStairs);
     const rides = [...ridden].map(moved);
     ridden.clear();
     for (const one of rides) ridden.add(one);
@@ -168,7 +169,8 @@ export function createCaught(heist: HeistNow, { hardness, minigames, hud, slips,
     own.isComing = false;
     const hung = heist.spots.get(caught);
     if (hung) heist.spots.set(caught, { ...hung, y: heist.castle.level.surfaceBelow(hung.x, hung.z, hung.y, hung.y - 1) ?? hung.y });
-    const scene = { beat: heist.clock.beat, isOver: false };
+    // Caught by the guard on the stairs, they have still to do what they came for, once they are loose.
+    const scene = { beat: heist.clock.beat, isOver: false, isMeeting: heist.game?.isMeeting };
     heist.game = scene;
     hud.hide();
     let laid: ReturnType<typeof bonking> | undefined;
