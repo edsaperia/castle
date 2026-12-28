@@ -30,12 +30,12 @@ export const LEAST_CLEAR = metres(0.8);
 
 /**
  * After the last piece: so long for it to settle; then the eye goes to the bottle, looks through it, and comes back; Dog
- * winds it at so much a second while it is held, and by himself if nobody has after so long; Fox slides the umbrella in;
+ * winds it at so much a second while it is held, and by herself if nobody has after so long; Fox slides the umbrella in;
  * and the eye goes back behind Mouse. In seconds.
  */
 export const AFTER = { settles: 0.5, toGlass: 0.5, looks: 1, fromGlass: 0.5, winds: 0.7, windsAlone: 6, bolt: 1.2, back: 1.6 } as const;
 /** Where Dog and Fox stand, in metres from the lute's belly: to the right, and behind it. At work they come into the picture beside Mouse; aside, they wait behind the eye. */
-const FRIENDS = { dogAt: { x: -0.75, behind: 0.55 }, dogAside: { x: -0.3, behind: 2.6 }, foxAt: { x: 0.75, behind: 0.35 }, foxAside: { x: 0.3, behind: 2.6 } } as const;
+const FRIENDS = { dogAt: { x: -0.75, behind: 0.55 }, dogAside: { x: -0.3, behind: 3.6 }, foxAt: { x: 0.75, behind: 0.35 }, foxAside: { x: 0.3, behind: 3.6 } } as const;
 /** What has just happened is said for so long, in seconds. */
 const SAID_FOR = 1.8;
 /**
@@ -43,8 +43,8 @@ const SAID_FOR = 1.8;
  * the roof, looking at a place so far beyond the picture's middle. The crew are as tall as people in the castle, so it
  * looks down past her hood at some 54 degrees, and her hood and ears are at the foot of the picture.
  */
-export const TIPPED = { behind: metres(0.3), aside: metres(0.3), high: metres(2.3), beyond: metres(0.15) } as const;
-export const MOUSE = { back: metres(1.35), left: 0, pace: metres(1.4), most: metres(0.9) } as const;
+export const TIPPED = { behind: metres(0.3), aside: metres(0.3), high: metres(2.6), beyond: metres(0.15) } as const;
+export const MOUSE = { back: metres(1.6), left: 0, pace: metres(1.4), most: metres(0.9) } as const;
 
 export const INTRO = 'And Mouse puts it together.';
 export const TASK = 'The skis, the line and the bottle, each to its place on the lute.';
@@ -54,15 +54,17 @@ export type After = 'pieces' | 'settles' | 'glass' | 'winds' | 'bolt' | 'back' |
 export function crossbowSaysNow(run: FitRun, after: After): string | undefined {
   const { happenings, time, homes, puzzle: { pieces } } = run;
   if (after === 'settles' || after === 'glass') return 'Bow, string, and a spyglass.';
-  if (after === 'winds') return 'And Dog winds it. Hold.';
+  if (after === 'winds') return 'And Dog winds it. Hold a finger down anywhere.';
   if (after === 'bolt' || after === 'back' || after === 'done') return 'And Fox puts in the bolt.';
   const has = (kind: string) => happenings.some((one) => one.kind === kind);
   const outcome = happenings.filter(({ kind }) => kind !== 'over its place' && kind !== 'taken').at(-1);
-  const latest = (kind: string) => outcome?.kind === kind && time - outcome.at < SAID_FOR;
-  if (latest('helped')) return 'That one found its own place.';
+  // What became of the last piece let go is said until another is taken, and no longer.
+  const isTaking = happenings.at(-1)?.kind === 'taken';
+  const latest = (kind: string) => !isTaking && outcome?.kind === kind && time - outcome.at < SAID_FOR;
+  if (latest('helped')) return 'Mouse sees where that one goes.';
   if (latest('nearly')) return `Nearly. A little ${run.nearly}.`;
   if (latest('slips')) return 'It doesn’t go there.';
-  if (!has('turned')) return run.paws.isByKeys ? 'R turns a piece. Space takes it, and lets it go.' : 'Tap a piece to turn it. Drag it to the lute.';
+  if (!has('turned')) return run.paws.isByKeys ? 'R turns a piece. Space takes it, and lets it go.' : 'Hold a piece: its place shows faintly. Tap to turn it, and drag it there.';
   if (time - (happenings.at(-1)?.at ?? 0) > TELLS_WRONG && run.isSpoilt) return 'Something’s in the wrong place. Take it out again.';
   if (homes === pieces.length - 1) return 'One more.';
   return undefined;
@@ -173,7 +175,7 @@ export function puttingTogether(place: BenchPlace, round: Round, seed: number): 
       if (run.homes < run.puzzle.pieces.length) return;
       since += seconds;
       if (phase() !== 'winds') return;
-      // Wind up: while it is held, or by Dog himself once nobody has for long enough.
+      // Wind up: while it is held, or by Dog herself once nobody has for long enough.
       windsSince += seconds;
       if (isWinding(asked) || windsSince > AFTER.windsAlone) wound = Math.min(1, wound + AFTER.winds * seconds);
       if (wound >= 1) woundAt = since;
@@ -197,7 +199,7 @@ export function puttingTogether(place: BenchPlace, round: Round, seed: number): 
     get seconds() { return run.took; },
     par: run.par,
     another: 'Another place',
-    counts: { clean: ['one piece right first time', 'pieces right first time'], mistakes: ['one found its own place', 'found their own places'] } as Playing['counts'],
+    counts: { clean: ['one piece right first time', 'pieces right first time'], mistakes: ['one Mouse saw at last', 'Mouse saw at last'] } as Playing['counts'],
     get result() { return phase() === 'done' ? run.result : undefined; },
     get verdict() { return phase() === 'done' && run.result ? crossbowResultWords(run.result, run.puzzle.pieces.length) : undefined; },
     ends: stand,

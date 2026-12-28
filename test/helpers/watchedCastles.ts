@@ -95,7 +95,10 @@ export function checkWatchesOf(seeds: readonly number[], found: Map<number, numb
         // Early is late by all but so much of a round.
         for (const late of [0, margin, watch.period - margin]) {
           const run = playEvade(startEvade(watch, castle.level, undefined, howLitIn(castle)), late);
-          expect(run.happenings.map(({ kind }) => kind).filter((kind) => kind !== 'hidden'), `${late.toFixed(1)} s late in ${watch.room}`).toEqual(['past']);
+          // All but noticed is not noticed; and it is not told again and again.
+          const nearly = run.happenings.filter(({ kind }) => kind === 'nearly').map(({ at }) => at);
+          for (let k = 1; k < nearly.length; k++) expect(nearly[k] - nearly[k - 1]).toBeGreaterThanOrEqual(12);
+          expect(run.happenings.map(({ kind }) => kind).filter((kind) => kind !== 'hidden' && kind !== 'nearly'), `${late.toFixed(1)} s late in ${watch.room}`).toEqual(['past']);
         }
       }
     });
