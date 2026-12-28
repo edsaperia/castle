@@ -34,9 +34,15 @@ export function metalOf(run: FitRun, i: number): { x: number; y: number } {
   const [dx, dy] = [[0, -0.3], [0.3, 0], [0, 0.3], [-0.3, 0]][one.side];
   return { x: at.x + (one.x + 0.5 + dx - wide / 2) * run.square, y: at.y + (one.y + 0.5 + dy - high / 2) * run.square };
 }
-/** Where a finger has to be for a piece, taken by the metal as it lies now, to be over a place: the piece is over the finger, and as far to its side as it was taken. */
+/** Where a finger has to be for a piece, taken by the metal as it lies now, to be over a place: the piece is over the finger, and as far to its side as it was taken; or, in a puzzle that holds it where it was taken, just so. */
 export function fingerFor(run: FitRun, { piece, at }: Placed): { x: number; y: number } {
-  const { wide } = run.puzzle.pieces[piece].turned[at.turn];
+  const { wide, high } = run.puzzle.pieces[piece].turned[at.turn];
+  if (run.puzzle.isHeldWhereTaken) {
+    // Held where it was taken: the finger is as far from the place's middle as the metal is from the piece's.
+    const metal = metalOf(run, piece);
+    const { at: middle } = run.pieces[piece];
+    return { x: run.corner.x + (at.x + wide / 2) * run.square - (middle.x - metal.x), y: run.corner.y + (at.y + high / 2) * run.square - (middle.y - metal.y) };
+  }
   const most = wide * run.square * 0.2;
   const aside = Math.max(-most, Math.min(most, run.pieces[piece].at.x - metalOf(run, piece).x));
   return { x: run.corner.x + (at.x + wide / 2) * run.square - aside, y: run.corner.y + at.y * run.square - THUMB.above };

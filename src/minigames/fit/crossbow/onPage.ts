@@ -39,12 +39,13 @@ const FRIENDS = { dogAt: { x: -0.75, behind: 0.55 }, dogAside: { x: -0.3, behind
 /** What has just happened is said for so long, in seconds. */
 const SAID_FOR = 1.8;
 /**
- * The eye over Mouse's right shoulder as she crouches at the foot of the cloth: so far behind her, to her right and over
- * the roof, looking at a place so far beyond the picture's middle. The crew are as tall as people in the castle, so it
- * looks down past her hood at some 54 degrees, and her hood and ears are at the foot of the picture.
+ * The eye over Mouse's right shoulder as she crouches at the foot of the cloth: straight over her, to her right, looking
+ * at a place so far beyond the picture's middle. The crew are as tall as people in the castle, so it looks down past her
+ * hood at some 54 degrees, and only the top of her hood and an ear are at the foot of the picture (#382: from 0.3 m
+ * behind her, her head covered the foot of the cloth).
  */
-export const TIPPED = { behind: metres(0.3), aside: metres(0.3), high: metres(2.6), beyond: metres(0.15) } as const;
-export const MOUSE = { back: metres(1.6), left: 0, pace: metres(1.4), most: metres(0.9) } as const;
+export const TIPPED = { behind: 0, aside: metres(0.3), high: metres(2.6), beyond: metres(0.15) } as const;
+export const MOUSE = { back: metres(1.9), left: 0, pace: metres(1.4), most: metres(0.9) } as const;
 
 export const INTRO = 'And Mouse puts it together.';
 export const TASK = 'The skis, the line and the bottle, each to its place on the lute.';

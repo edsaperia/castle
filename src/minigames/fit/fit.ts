@@ -93,7 +93,14 @@ export function startFit(puzzle: Puzzle): FitRun {
   const tell = (kind: FitKind, piece?: number) => happenings.push({ kind, number: happenings.length + 1, at: time, ...(piece !== undefined && { piece }) });
 
   // Where pieces lie.
-  const halfOf = (i: number): Spot2 => { const { wide, high } = shapeAt(i, pieces[i].turn); return { x: (wide * square) / 2, y: (high * square) / 2 }; };
+  /** Half its size as it is drawn, in hands: its shape's, or as large as it is drawn, turned as it lies. */
+  const halfOf = (i: number): Spot2 => {
+    const { turn: now } = pieces[i];
+    const { wide, high } = shapeAt(i, now);
+    const drawn = puzzle.pieces[i].drawn ?? { wide: 0, high: 0 };
+    const [x, y] = now % 2 === 0 ? [drawn.wide, drawn.high] : [drawn.high, drawn.wide];
+    return { x: (Math.max(wide, x) * square) / 2, y: (Math.max(high, y) * square) / 2 };
+  };
   /** The nearest place to one, on that side of the hollow, where all of the piece lies on the wood. */
   function onTray(i: number, { x, y }: Spot2): Spot2 {
     const half = halfOf(i);
@@ -202,7 +209,11 @@ export function startFit(puzzle: Puzzle): FitRun {
       // From the middle of its own triangle, less about half its size.
       best = Math.min(best, Math.hypot(out - 0.34, along) - 0.2);
     }
-    return Math.max(0, best) * square;
+    if (puzzle.pieces[i].drawn === undefined) return Math.max(0, best) * square;
+    // A piece drawn larger than its shape is on whatever it is drawn over, but after one whose own shape is there.
+    const half = halfOf(i);
+    const [outX, outY] = [Math.max(0, Math.abs(x - at.x) - half.x), Math.max(0, Math.abs(y - at.y) - half.y)];
+    return Math.min(Math.max(0, best) * square, Math.hypot(outX, outY) + 1e-6);
   }
   const isFree = (i: number) => !pieces[i].isHeld && !pieces[i].isFixed;
   /** The piece that a place is on, or near enough to: a loose one before one that has only just gone home over it. */
@@ -223,10 +234,10 @@ export function startFit(puzzle: Puzzle): FitRun {
     pieces[hold.piece].slot = undefined;
     tell('taken', hold.piece);
   }
-  /** Where the held piece's middle is wanted: under the mouse as it was taken, over a finger, and always in the picture. */
+  /** Where the held piece's middle is wanted: under the mouse as it was taken, over a finger (or where it took it, in a puzzle that asks for that), and always in the picture. */
   function wanted({ piece, at, off, isFinger }: Hold): Spot2 {
     const half = halfOf(piece);
-    const [x, y] = isFinger ? [at.x + within(off.x, -half.x * 0.4, half.x * 0.4), at.y + half.y + THUMB.above * back] : [at.x + off.x, at.y + off.y];
+    const [x, y] = isFinger && !puzzle.isHeldWhereTaken ? [at.x + within(off.x, -half.x * 0.4, half.x * 0.4), at.y + half.y + THUMB.above * back] : [at.x + off.x, at.y + off.y];
     return { x: within(x, half.x - PICTURE.wide, PICTURE.wide - half.x), y: within(y, half.y - 1, 1 - half.y) };
   }
   function home(i: number, slot: { x: number; y: number }, kind: 'home' | 'helped') {
