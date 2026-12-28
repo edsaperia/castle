@@ -29,7 +29,10 @@ describe.each([[112, true], [113, false]] as const)('the ledge on Fox’s way, i
   let plan: Plan;
   let beat: Beat;
   let course: Course;
-  beforeAll(() => { dressed = dressCastle(planFor(settle({}, seed), seed, true).plan); });
+  let built: ReturnType<typeof planFor>;
+  // A step in each hook, for CI's machines are slow.
+  beforeAll(() => { built = planFor(settle({}, seed), seed, true); });
+  beforeAll(() => { dressed = dressCastle(built.plan); });
   beforeAll(() => {
     level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
     graph = buildNavGraph(dressed.storeys);
