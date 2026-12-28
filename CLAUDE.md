@@ -55,6 +55,7 @@ When this file describes the code differently from how it is, follow the code, s
   - The climbing tower that the campaign's small castles are given for that window: `src/floorplan/climbingTower.ts` ([docs/FLOORPLAN.md](docs/FLOORPLAN.md), *The climbing tower*).
   - The open window that a heist's fox climbs to: chosen by `src/castle/climbWindow.ts`, drawn by the `open window` feature ([docs/MINIGAMES.md](docs/MINIGAMES.md), *The open window*).
   - Minigames (each on a line in `src/minigames/minigames.ts`; `?minigame=`): what they share is in `src/minigames/`, with a folder for each; drawn through `src/castle/features/minigames.ts` ([docs/MINIGAMES.md](docs/MINIGAMES.md)).
+  - Wind up and let go, one of it for Dog's barge, topple and tray: `src/minigames/windUp.ts` (#267; [docs/MINIGAMES.md](docs/MINIGAMES.md), *What they share*).
   - Again, Undo and help after a while, one of each for the puzzles that have them: `src/minigames/again.ts` (#267; [docs/MINIGAMES.md](docs/MINIGAMES.md), *What they share*).
   - A room measured once: what the minigames measure of a room that no round or seed changes, kept by room, `src/minigames/roomFacts.ts` (#267; [docs/MINIGAMES.md](docs/MINIGAMES.md), *What they share*).
   - The long shot (#276): the great crossbow's five innocent pieces and the crossbow made of them, `src/props/longShot.ts`; standing about the taverns beforehand, `src/tavern/smuggled.ts`; Mouse putting it together on the lock's rules, `src/minigames/fit/crossbow/`; the shot and the ride with the bolt, `src/minigames/longshot/` ([docs/LONG_SHOT.md](docs/LONG_SHOT.md)).
@@ -78,6 +79,7 @@ When this file describes the code differently from how it is, follow the code, s
   - The sluice (Dog stops the mill, by the tug's rules with the river on the other end; a minigame, rough): `src/minigames/sluice/`; the still wheel's paddles as holds, `src/castle/machines/wheelHolds.ts` ([docs/MINIGAMES.md](docs/MINIGAMES.md), *The sluice*).
   - Dog's tray (down through the castle on a shield, a minigame, rough): `src/minigames/tray/`, and for a heist, on her way out, `src/heist/ride.ts` ([docs/TRAY.md](docs/TRAY.md)).
   - Dog's tug (she and a guard on the chain of the portcullis in the doorway her way goes on by, a minigame, rough): `src/minigames/tug/` ([docs/TUG.md](docs/TUG.md)).
+  - The great wheel (Dog walks the gate's drawbridge down in its treadwheel, a minigame): `src/minigames/wheel/`; it is Houndsmoor's gate, shut until she has ([docs/MACHINES.md](docs/MACHINES.md), *The gate found shut*).
   - The narrator's voice, which is Fox's: `src/narrator/` says the heist's lines from recordings joined together (`recordings.pack`), told what to say by `src/heist/spoken.ts`; `tools/narrator/` chooses the phrases and makes the recordings ([docs/NARRATOR.md](docs/NARRATOR.md)).
   - The castle's working machines (the clock, the mill and the rest): `src/machines/` is what they are and how they go, as plain data; `src/castle/machines/` lays them in a castle and says how each part is drawn, through `src/castle/features/machines.ts` ([docs/MACHINES.md](docs/MACHINES.md)).
   - Floors that carry whoever stands on them (the lift; for a sack hoist and a waiter too): when one goes, `src/machines/ride.ts`; one in a level, `src/castle/carriers.ts` ([docs/MACHINES.md](docs/MACHINES.md), *A floor that carries*).
@@ -225,5 +227,6 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 - **kit** (Bat's): all that he can do over the roofs, to be tried with no task. **hook** (his): three prongs on a rope, thrown by hand. **hold** (for it): where it would catch.
 - **the tray**: Dog's minigame down through the castle on a shield. **course**: the line she rides. **dig in**: her paws, held in, to turn sharper and be wound up round a bend.
 - **the tug**: Dog's minigame of tug of war. **pull** / **heave**: his turn at the chain / hers. **the gold line**: what he is to be pulled over, after which he pulls with all he has and she lets go of the chain.
+- **the great wheel**: Dog's minigame of walking in the gate's treadwheel, which lets the drawbridge down.
 - **the shot**: the minigame with the crossbow. **mark**: what there is to hit: a **lantern**, a **rope** (with a sack on it) or a **bell**.
 - **brush** / **lean** / **crash** (of things that can fall): touched at a walk, which rocks them / pushed at for most of a second, or run into, which has them over. **pair**: two of them with the way between. **room left**: what there is between one and a body on the middle of a way.
