@@ -12,6 +12,7 @@ import { buildNavGraph, type NavGraph } from '../src/guards/navigation';
 import { offBridges } from '../src/guards/play';
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
+import { byRope } from '../src/clatter/play';
 import { withRopeKept, type BatRope } from '../src/heist/batRope';
 import { withRopeWalk } from '../src/heist/games/balance';
 import type { Plan } from '../src/heist/plan';
@@ -171,6 +172,14 @@ describe('Bat’s rope over it, and Fox’s walk', () => {
     const lever = dressed.machines.find(({ name }) => name === rope!.bridge)!.parts.find(({ id }) => id === rope!.lever)!;
     // Whoever comes off the rope has it in reach.
     expect(Math.hypot(lever.at.x - stretch.lands.x, lever.at.z - stretch.lands.z)).toBeLessThan(LEVER_REACH - 0.05);
+  });
+
+  it('has places kept clear of what can be knocked over: at either end of the rope, and by its levers', () => {
+    const { rope } = plan;
+    const levers = dressed.machines.find(({ name }) => name === rope!.bridge)!.parts.filter(({ kind }) => kind === 'lever');
+    const { top, foot } = rope!.strung.stands!;
+    expect(byRope(rope!, dressed.machines)).toEqual([top, foot, ...levers.map(({ at }) => at)]);
+    expect(levers).toHaveLength(2);
   });
 
   it('is the same bridge from its other side', () => {
