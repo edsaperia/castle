@@ -82,7 +82,7 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
   const own = bare.beats.filter(({ game }) => game?.isRough);
   const had = new Set<number>(own.flatMap(({ round }) => (round === undefined ? [] : [round])));
   const there = new Set(own.map(({ game }) => game!.name));
-  const order = games.filter(({ isRough, name }) => isRough && !there.has(name)).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
+  const order = games.filter(({ isRough, name }) => isRough && !there.has(name) && !beats.some(({ game }) => game?.name === name)).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
   const wanted = heistGameNamed(wants, games);
 
   function* put(game: HeistGame, mayReplace: boolean): Generator<void, boolean> {

@@ -124,6 +124,8 @@ export interface CastleRecipe {
   crossings: number;
   /** At most so many of those that Fox looks down into, from a gallery outside a room of his own a floor above. */
   overlooks: number;
+  /** Whether those of a heist's crew who have a way of their own (docs/WAYS.md) are to go by it where they can: 1, or 0 for everybody on foot. */
+  ownWays: number;
   /** Whether a heist is to have short walks between the things that happen in it (docs/HEIST.md, *Short walks*): 1, or 0 for whatever its castle gives. */
   shortWalks: number;
   /** `everyRound`: a heist always has something to take in each round. `chance`: its first may have nothing. Without a heist it makes no difference. */
@@ -177,6 +179,7 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   watches: 3,
   crossings: 0,
   overlooks: 0,
+  ownWays: 0,
   shortWalks: 0,
   loot: 'chance',
   climbingTower: 'none',
@@ -184,12 +187,13 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   machine: 'none',
 };
 
-type CountProperty = 'size' | 'rounds' | 'watches' | 'crossings' | 'overlooks' | 'shortWalks' | 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
+type CountProperty = 'size' | 'rounds' | 'watches' | 'crossings' | 'overlooks' | 'shortWalks' | 'ownWays' | 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
 
 /** The most of each that the generator is tested with; not a rule of the game. */
 const COUNTS: Record<CountProperty, { name: string; least: number; tooFew: string; most: number }> = {
   size: { name: 'units from its middle to its edge', least: 14, tooFew: 'A castle needs at least 14 units from its middle to its edge, or it has no space for its rooms.', most: 32 },
   rounds: { name: 'rounds', least: 1, tooFew: 'A heist has at least 1 round.', most: 3 },
+  ownWays: { name: 'ways of their own for each of the crew', least: 0, tooFew: 'Nobody can have fewer than no ways of their own.', most: 1 },
   shortWalks: { name: 'heists of short walks', least: 0, tooFew: 'A heist can have its walks short, or not.', most: 1 },
   overlooks: { name: 'rooms where the crew cross that Fox looks down into', least: 0, tooFew: 'Fox can’t look down into fewer than no rooms.', most: 1 },
   crossings: { name: 'rooms where the crew’s ways cross', least: 0, tooFew: 'A heist can’t have fewer than no rooms where the crew’s ways cross.', most: 2 },
