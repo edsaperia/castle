@@ -66,6 +66,7 @@ When this file describes the code differently from how it is, follow the code, s
   - Shut things that are pushed at, one rule for all: `src/castle/shutPush.ts` (when it gives and what it wants), `features/shutGive.ts` (its dust), `src/heist/shutWords.ts` (what is said), and `leverWords.ts` of a lever that is none of the scene's ([docs/HEIST.md](docs/HEIST.md), *Pushing at something shut*).
   - Minigames (each on a line in `src/minigames/minigames.ts`; `?minigame=`): what they share is in `src/minigames/`, with a folder for each; drawn through `src/castle/features/minigames.ts` ([docs/MINIGAMES.md](docs/MINIGAMES.md)).
   - The minigames' own cameras (over the shoulder, the room behind, the chase along a way): `src/minigames/cameras.ts` and `wayCamera.ts` (#267; [docs/MINIGAMES.md](docs/MINIGAMES.md), *What they share*).
+  - The minigames' one button, and what of a press that is too soon: `src/minigames/button.ts` ([docs/MINIGAMES.md](docs/MINIGAMES.md), *What they share*).
   - Wind up and let go, one of it for Dog's barge, topple and tray: `src/minigames/windUp.ts` (#267; [docs/MINIGAMES.md](docs/MINIGAMES.md), *What they share*).
   - Again, Undo and help after a while, one of each for the puzzles that have them: `src/minigames/again.ts` (#267; [docs/MINIGAMES.md](docs/MINIGAMES.md), *What they share*).
   - A room measured once: what the minigames measure of a room that no round or seed changes, kept by room, `src/minigames/roomFacts.ts` (#267; [docs/MINIGAMES.md](docs/MINIGAMES.md), *What they share*).
