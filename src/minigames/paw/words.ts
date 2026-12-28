@@ -47,6 +47,8 @@ export function resultWords({ grade, mistakes, clean }: MinigameResult, isFree: 
   const ours = takes === 'crown' ? 'The crown is ours' : takes === 'bell' ? 'The bell is ours' : 'The keys are ours';
   const never = takes === 'bell' ? 'it never rang' : 'not a clink';
   if (mistakes === 0) return clean ? `${ours}: ${never}, and by a whisker.` : `${ours}: ${never}.`;
-  if (stirs === 0) return grade === 'well' ? `${ours}, and he never stirred.` : `${ours}, in the end, and he never stirred.`;
+  // He did stir, as a prize came free.
+  const still = isPrizes({ takes }) ? 'he never woke' : 'he never stirred';
+  if (stirs === 0) return grade === 'well' ? `${ours}, and ${still}.` : `${ours}, in the end, and ${still}.`;
   return `${ours}. He will say he dreamed it.`;
 }

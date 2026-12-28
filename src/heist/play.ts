@@ -38,6 +38,7 @@ import { standForHeist, withLiftKept } from './liftLink';
 import { roomsWithHoles } from '../castle/mouseholes';
 import { resetFloorLevers } from '../castle/floorLevers';
 import { isStraightOn, withAllFour } from './allFour';
+import { offItsHook } from './bellHook';
 import { gaolersHook } from '../castle/gaolersHook';
 import { OUT } from '../minigames/paw/measures';
 import { pawing } from '../minigames/paw/onPage';
@@ -1484,7 +1485,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (heist.changing.isTake) {
         const { item } = heist.plan.beats[beat];
         return {
-          from: heist.playing, to: heist.playing, side: 'right', isLate: false, kind: 'straight', isTake: true, thing: item && heist.things.find((one) => one.at === item.at),
+          from: heist.playing, to: heist.playing, side: 'right', isLate: false, kind: 'straight', isTake: true, thing: item && offItsHook(heist.things.find((one) => one.at === item.at), heist.plan.beats[beat], heist.changing.player),
           progress: progressOf(heist.plan, beat + 1, heist.graph, standsAt, extent, undefined, { isSeen: true }), words: [item && beat === heist.clock.beat ? oursWords(item.kind) : doneWords(heist.plan, beat, heist.names), ''],
         };
       }
@@ -1498,7 +1499,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         const beats = [...heist.plan.beats, ...(heist.made?.beats.slice(heist.plan.beats.filter(({ kind, isBackup }) => kind !== 'out' && !isBackup).length) ?? [])];
         return {
           from: heist.playing, side: 'right', isLate: false, kind: heist.choice !== 'moment' ? heist.choice : 'iris',
-          thing: heist.leaving ? undefined : item && heist.things.find((one) => one.at === item.at),
+          thing: heist.leaving ? undefined : item && offItsHook(heist.things.find((one) => one.at === item.at), heist.plan.beats[beat], heist.changing.player),
           escapes: end.who.map((who) => ({ who, load: loadOf(who), words: awayByRope(zipLineOf(heist.plan, heist.castle!.ropes), who, awayWords(who)) })),
           progress: progressOf({ ...heist.plan, beats }, heist.plan.beats.length, heist.graph, standsAt, extent, {}),
           words: [how === 'prize' ? won(held()) : endingHeadline(held(), false, heist.leaving?.round ?? 1, heist.leaving?.rounds ?? 1, sprung()), homeWords(how, held().length + (sprung() ? 1 : 0), heist.plan.seed, slips.count > 0)],
@@ -1524,7 +1525,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         return {
           from: heist.playing, to: heist.playing, side: 'right', isLate: false, kind: heist.choice !== 'moment' ? heist.choice : 'wipe', isOffer: true,
           ...(ahead && { stake: { seen: seenIn(heist.castle!.dressed.storeys, ahead.shown[0].at!, ahead.shown[0].room), kind: ahead.shown[0].kind, turn: ahead.shown[0].turn, words: ahead.words, isPrize: ahead.shown[0].isPrize === true } }),
-          thing: item && heist.things.find((one) => one.at === item.at), friend: heist.freed,
+          thing: item && offItsHook(heist.things.find((one) => one.at === item.at), heist.plan.beats[beat], heist.changing.player), friend: heist.freed,
           progress: { ...far, offer: { who: heist.playing, out: line(heist.offer.out), deeper: line(heist.offer.deeper), title: heist.offer.view.title } },
           words: [doneWords(heist.plan, beat, heist.names, missed.has(beat), backup()), heist.offer.words],
           ...(answering.now === 'press' && { tellsTheWay: true, asks: { title: heist.offer.view.title, held: heist.offer.view.held, next: heist.offer.view.next, time: heist.offer.view.time, risk: OFFER_RISK } }),

@@ -11,7 +11,9 @@ import { standsAt } from '../src/castle/sight';
 import { faceOf, inTheDark } from '../src/castle/sleepers';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
+import { offItsHook } from '../src/heist/bellHook';
 import { checkPlan } from '../src/heist/checkPlan';
+import type { ThingToTake } from '../src/heist/live';
 import type { Plan } from '../src/heist/plan';
 import { seenIn, shotOfHung } from '../src/heist/scenes/lootShots';
 import { wholePlan } from '../src/heist/wholePlan';
@@ -71,6 +73,18 @@ describe.each([1, 2, 3])('the jewelled bell of Belfry Crag %i', (seed) => {
     expect((over.at[0] - laid.wall.x) * laid.out.x + (-over.at[1] - laid.wall.z) * laid.out.z).toBeLessThan(OUT.hook);
     expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
     expect(paw.beginLaid!({ dressed, level } as unknown as OpenCastle, laid)!.says.task).toBe(BELL_TASK);
+  });
+
+  it('is in the paws of whoever has lifted it, as they are seen to have it, and the thing that is carried is the plan’s own', () => {
+    const last = plan.beats.find(({ item }) => item?.kind === 'Jewelled bell')!;
+    const thing: ThingToTake = { kind: 'Jewelled bell', at: last.item!.at, isTaken: true };
+    const by = { x: 1, y: 2, z: 3, yaw: 0 };
+    const seen = offItsHook(thing, last, by)!;
+    expect(seen.at.x).toBeCloseTo(1);
+    expect(3 - seen.at.z).toBeCloseTo(metres(0.34));
+    seen.carried = { x: 0, y: 0, z: 0, turn: 0, size: 1 };
+    expect(thing.carried).toBe(seen.carried);
+    expect(offItsHook(thing, plan.beats[0], by)).toBe(thing);
   });
 });
 

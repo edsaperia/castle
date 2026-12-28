@@ -64,6 +64,8 @@ export function pawing({ dressed, level, strongroom, dungeon }: OpenCastle, tabl
     isPointed: true,
     // The top of the wire is where the words would be.
     saysLow: true,
+    // Off its hook, it is only looked at: nothing is left to press, nor to give up.
+    get isDone() { return isCrown && run.isFree; },
     get button() { return run.isFree ? isCrown ? 'Softly' : 'Got them' : run.isHeld ? 'Let go' : 'Hold'; },
     get meter() { return 1 - run.roused; },
     meterName: 'Asleep',
@@ -73,7 +75,8 @@ export function pawing({ dressed, level, strongroom, dungeon }: OpenCastle, tabl
     another: isCrown ? 'Another hook' : 'Another sleeper',
     counts: { clean: ['one by a whisker', 'by a whisker'], mistakes: ['one clink', 'clinks'], noises: ['he stirred once', 'times he stirred'] },
     get result() { return run.result; },
-    get verdict() { return run.result && resultWords(run.result, run.isFree, run.stirs, table.takes); },
+    // In the heist it is told as the bell is held up, and once is enough.
+    get verdict() { return table.takes === 'bell' && table.who ? undefined : run.result && resultWords(run.result, run.isFree, run.stirs, table.takes); },
     ends: { ...feet, yaw },
     // For whoever has a locked door to come to (#94): off the hook, however many clinks it took.
     get leaves() { return run.result && run.isFree && !table.takes ? { room: table.room, crates: [], plates: [], fact: 'has keys' as const } : undefined; },

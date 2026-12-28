@@ -25,7 +25,11 @@ export function createPawEars(run: PawRun, hook: Vec, takes?: Table['takes']): (
       } else if (kind === 'lifted') add('armour clinks', 0.25, 2);
       else if (kind === 'new dip') add('put down', 0.8, 1.6);
       else if (kind === 'whisker') add('clean spring', 1, 1.2);
-      else if (kind === 'clinked') takes === 'bell' ? add('bell rings', 0.16, 2.6) : add('armour clinks', 1.4, 1.5);
+      else if (kind === 'clinked') {
+        add(takes === 'bell' ? 'bell rings' : 'armour clinks', takes === 'bell' ? 0.16 : 1.4, takes === 'bell' ? 2.6 : 1.5);
+        // And he is heard to mind.
+        if (takes === 'bell') add('guard grumbles', 0.5, 1, { ...there, after: 0.3 });
+      }
       else if (kind === 'stirred') add('guard mutters', 1);
       else if (kind === 'free') {
         add('taken', 1.2, 1.1);

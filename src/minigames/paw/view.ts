@@ -21,8 +21,11 @@ const UP = new THREE.Vector3(0, 1, 0);
 /** The crown, its hook and the arm to it are drawn as if nearer by so many of the smallest steps of depth, a hand's breadth or two at that range. */
 const OVER = 4e5;
 
-/** The fur of each one's paw, and what light it has of its own. */
-const FUR: Readonly<Record<CrewName, readonly [number, number]>> = { fox: [0x8a4322, 0x2c140a], mouse: [0xa39488, 0x34302c], bat: [0x5b4358, 0x1e161d], dachshund: [0x6b3a22, 0x22120a] };
+/** Each one's paw and sleeve, and what light they have of their own: the mouse's paws are bare. */
+const PAWS: Readonly<Record<CrewName, { readonly paw: readonly [number, number]; readonly sleeve: readonly [number, number] }>> = {
+  fox: { paw: [0x8a4322, 0x2c140a], sleeve: [0x5a4033, 0x1c120d] }, mouse: { paw: [0xd98f88, 0x3a2220], sleeve: [0x5f6145, 0x1c1d14] },
+  bat: { paw: [0x5b4358, 0x1e161d], sleeve: [0x4a2450, 0x180b1a] }, dachshund: { paw: [0x6b3a22, 0x22120a], sleeve: [0x5a4033, 0x1c120d] },
+};
 
 export interface PawView { draw(run: PawRun, seconds: number): void; dispose(): void }
 
@@ -109,7 +112,8 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
   const paw = add(new THREE.Group(), flat);
   // By the ring, from the side that it has come from: what is ahead on the wire is not to be behind it.
   if (isCrown) paw.rotation.z = -0.8;
-  const [fur, leather, plate, worn] = [lit(...FUR[table.who ?? 'fox']), lit(0x5a4033, 0x1c120d), lit(0x3d2925, 0x140c0a), lit(0x8d6b4d, 0x2c1f14)];
+  const theirs = PAWS[table.who ?? 'fox'];
+  const [fur, leather, plate, worn] = [lit(...theirs.paw), lit(...theirs.sleeve), lit(0x3d2925, 0x140c0a), lit(0x8d6b4d, 0x2c1f14)];
   add(new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.04), 12, 9).scale(1.1, 0.9, 0.8)), fur), paw);
   for (const k of [-1, 0, 1]) add(new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.016), 8, 6).scale(1, 1.4, 1).translate(k * metres(0.024), metres(0.036), metres(0.004))), fur), paw);
   const [long, wrist, elbow] = [metres(isCrown ? 1.6 : 0.6), metres(0.03), metres(isCrown ? 0.075 : 0.06)];
