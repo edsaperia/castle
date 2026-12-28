@@ -32,7 +32,6 @@ import { greatArches } from './features/greatArches';
 import { guards } from './features/guards';
 import { heist } from './features/heist';
 import { houseStatues } from './features/houseStatues';
-import { nicheHeads } from './features/nicheHeads';
 import { lamps } from './features/lamps';
 import { ledges } from './features/ledges';
 import { lightWells } from './features/lightWells';
@@ -96,7 +95,6 @@ export const FEATURES: readonly AnyFeature[] = [
   geese,
   garden,
   houseStatues,
-  nicheHeads,
   cloths,
   mouldings,
   mouseholes,
