@@ -213,7 +213,8 @@ The first rough stretch of **Fox's own way through a castle** ([issue #273](http
 
 - **By a whisker:** down in the last 0.4 s before a gust, time slows for a blink, and a second comes off the clock.
 - **Slipped,** Fox hangs by the front paws from its side, and is up again after 2.6 s where it was, a little steadier than before. Nobody falls.
-- **On a ledge** there is a wall to lean on, and the wind is always off it.
+- **On a ledge** the wind is always off the wall, and whoever leans on the wall comes off it with a push that has to be caught: holding on and doing nothing slips.
+- **On a short way** the calms are shorter, down to half, so that a ledge of 7 m has two gusts or three.
 - **From the ledge to the beam** Fox is down for 1.1 s, when no stick is heeded, and no gust comes for 3 s.
 - A small lantern stands at the end of each.
 - It is over at four times its par.
@@ -228,7 +229,7 @@ The first rough stretch of **Fox's own way through a castle** ([issue #273](http
 
 **What it needs of a castle:** for a beam, an indoor room two storeys high with two walls 4.5 to 14 m apart, square to the way between them, and no chandelier within 1.5 m of it, nor a banner within 0.8 m. For a ledge, two windows on one straight wall and floor, upstairs, as far apart, with open air before them. Of castles 1 to 20 and 100 to 119, 33 have a ledge and 17 a beam, and three (20, 114 and 119) have neither. By itself it is a ledge and then a beam, where there are both.
 
-**It is not yet a way that the castle has.** The beam, its two dark openings and the ledge are put there for it, and gone after. `place.ts` gives each as a line with its two ends, as a `Passage` of the kind `balanced` is to be ([WAYS.md](WAYS.md)): then the castle is built with them, and a heist's way goes by them.
+**Where a heist's way goes round a barred door by a ledge, it is played on the castle's own** ([WAYS.md](WAYS.md), *Fox's ledge*): `alongLedge` makes the course from it. Elsewhere the beam, its two dark openings and the ledge are put there for it, and gone after.
 ## The long shot (`src/minigames/longshot/`)
 
 One bolt from the battlements, through a spyglass, by the wind: [LONG_SHOT.md](LONG_SHOT.md).

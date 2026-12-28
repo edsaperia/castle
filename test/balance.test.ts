@@ -58,6 +58,21 @@ describe('balancing', () => {
     expect([letGo(0.2), letGo(0.8)]).toEqual([1, 0]);
   });
 
+  it('is over the edge of a ledge by itself if one only holds the button, wall or no wall', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const run = startBalance({ ...plainCourse(1, seed), stretches: [plainCourse(1, seed).stretches[0]] });
+      until(run, () => run.isAcross || run.slips > 0, GO);
+      expect([seed, run.slips]).toEqual([seed, 1]);
+    }
+  });
+
+  it('has two gusts or more on a short ledge', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const run = balanceOut({ ...plainCourse(1, seed), stretches: [plainCourse(1, seed).stretches[0]] }, balancer('practised', seed));
+      expect(run.happenings.filter(({ kind }) => kind === 'gust').length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
   it('leans on the wall along a ledge, and falls only away from it', () => {
     const run = startBalance(plainCourse(5, 3));
     let least = 0;

@@ -241,7 +241,7 @@ describe.each(CASTLES)('the heist in a castle %s', (_, recipe, seed) => {
   });
 
   /** Walks along a way of the graph as the player does, and says how many seconds it took. */
-  function follow({ path }: PlanRoute, name: string, last: readonly { x: number; y: number }[] = []): number {
+  function follow({ path, stretches = [] }: PlanRoute, name: string, last: readonly { x: number; y: number }[] = []): number {
     const [first] = path;
     const high = Number.isNaN(graph.height[first]) ? (graph.floor[first] - 1) * 2 : graph.height[first];
     let player = placePlayer(graph.x[first], high + 0.05, -graph.y[first], 0);
@@ -251,7 +251,12 @@ describe.each(CASTLES)('the heist in a castle %s', (_, recipe, seed) => {
       player = done.player;
       ticks += done.ticks;
     };
-    for (const id of path) go(graph.x[id], -graph.y[id], 0.15);
+    path.forEach((id, i) => {
+      // Along a passage one goes by its own minigame, and is put down at its other end.
+      const by = stretches.find(({ passage, from, to }) => passage !== undefined && i > from && i <= to);
+      if (by && i === by.to) player = placePlayer(graph.x[id], graph.height[id] + 0.05, -graph.y[id], 0);
+      if (!by) go(graph.x[id], -graph.y[id], 0.15);
+    });
     // Round a table if need be, to where the thing is in reach.
     for (const { x, y } of last) go(x, -y, 0.06);
     return ticks / TICKS_PER_SECOND;

@@ -481,9 +481,11 @@ export function lineFor(guide: Guide, state: Pick<Guiding, 'segments' | 'at' | '
 
 /** What is done at a passage, and which side its near end is on: "We balance along the beam ahead on the left". */
 function along({ storeys }: Guide, passage: string, at: { x: number; y: number }, spot: Spot, facing: number): string {
-  const { kind, called: own } = storeys.plan.passages!.find(({ id }) => id === passage)!;
+  const { kind, called: own, past } = storeys.plan.passages!.find(({ id }) => id === passage)!;
   const angle = bearing(spot, facing, at);
   const slant = sideOf(angle) !== 'straight' && Math.abs(angle) < HALF_LEFT ? 'ahead ' : '';
+  // Round a barred door: what is to be seen there is the window.
+  if (past) return `The far door is barred. Out by the window ${slant}${sideWords(angle)}, and along the ledge`;
   return `We ${GONE_ALONG[kind]} ${own} ${slant}${sideWords(angle)}`;
 }
 

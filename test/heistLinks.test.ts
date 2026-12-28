@@ -11,7 +11,7 @@ import { planFromAnswer } from '../src/heist/fromAnswer';
 import { doorFact, doorWords, everyLinkLine, findDoorLink, LINK_DOOR, madeLinks, withLinks } from '../src/heist/links';
 import type { Guide } from '../src/heist/guide';
 import { marksOf, nameRooms } from '../src/heist/places';
-import type { LinkDoor, Plan } from '../src/heist/plan';
+import type { LinkDoor, Plan, PlanRoute } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, tick as step, type Player } from '../src/player/movement';
@@ -37,7 +37,9 @@ function crossingOf(graph: NavGraph, path: readonly number[], door: LinkDoor): {
  * Walks a beat's path as the player walks, place by place, as far as it gets: to the place past the door if it goes
  * through it, or else on to the door from the end of the path. How near it came to the door, and whether it got through.
  */
-function walk(level: Level, graph: NavGraph, path: readonly number[], door: LinkDoor): { nearest: number; isThrough: boolean } {
+function walk(level: Level, graph: NavGraph, { path: whole, stretches = [] }: PlanRoute, door: LinkDoor): { nearest: number; isThrough: boolean } {
+  // A passage is gone along by its own minigame, and is before the door: on foot from where it comes out.
+  const path = whole.slice(stretches.filter(({ passage }) => passage !== undefined).at(-1)?.to ?? 0);
   const at = (id: number) => ({ x: graph.x[id], z: -graph.y[id] });
   const height = (id: number) => (Number.isNaN(graph.height[id]) ? (graph.floor[id] - 1) * 2 : graph.height[id]);
   let player: Player = placePlayer(graph.x[path[0]], height(path[0]) + 0.02, -graph.y[path[0]], 0);
@@ -73,7 +75,8 @@ describe.each(CASTLES.flatMap(([name, recipe, seed]) => [true, false].map((hasMo
     guide = { graph, storeys: dressed.storeys, names: nameRooms(dressed), marks: marksOf(dressed, plan.signs) };
     if (!hasMouse) plan = { ...plan, crew: plan.crew.filter((who) => who !== 'mouse') };
     linked = withLinks(plan, guide);
-    door = linked.doors?.[0];
+    // The link's own is the last of them: one that Fox's ledge goes round is in the plan already (test/ledgeWay.test.ts).
+    door = linked.doors?.at(-1);
     isShared = !door?.isMouses && findDoorLink(plan, graph, dressed.storeys.plan) !== undefined;
     if (door) found.push(`${name} (${isShared ? 'a door both go through' : `${linked.beats[door.by].who} sent to unbar it`})`);
   }, 60_000);
@@ -112,12 +115,12 @@ describe.each(CASTLES.flatMap(([name, recipe, seed]) => [true, false].map((hasMo
     const shut = withShutWays(level, [door]);
     // The opener comes within reach of it (0.6, as play.ts opens it) before it stops them.
     // Mouse goes in at her own from 0.85, and gets no further by walking.
-    const opener = walk(shut, graph, linked.beats[door.by].route.path, door);
+    const opener = walk(shut, graph, linked.beats[door.by].route, door);
     expect(opener.nearest).toBeLessThanOrEqual(door.isMouses ? 0.85 : 0.6);
     if (door.isMouses) expect(opener.isThrough).toBe(false);
     // The other is stopped by it while it is shut, and goes through once it is open.
-    expect(walk(shut, graph, linked.beats[door.for].route.path, door).isThrough).toBe(false);
-    expect(walk(level, graph, linked.beats[door.for].route.path, door).isThrough).toBe(true);
+    expect(walk(shut, graph, linked.beats[door.for].route, door).isThrough).toBe(false);
+    expect(walk(level, graph, linked.beats[door.for].route, door).isThrough).toBe(true);
   }, 30_000);
 
   it('goes on the plan as a link and a fact, which the plan’s check finds in order', () => {

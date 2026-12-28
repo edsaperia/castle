@@ -15,6 +15,10 @@ export const GUST = { warns: 1.1, blows: 0.8 } as const;
 export const SLIP = { takes: 2.6, steadier: 0.88, down: metres(1.08), off: metres(0.14) } as const;
 /** Down only this long before the gust is by a whisker. */
 export const WHISKER = { within: 0.4, gives: 1, pace: 0.3, lasts: 0.5 } as const;
+/** Against the wall along a ledge, at such a lean, one comes off it again with such a push, and has to catch that. */
+export const WALL = { at: 0.45, off: 1.7 } as const;
+/** The first gust is seen coming after so long; and on a short way, one that takes less than `long` to go, the calms are shorter, down to such a share. */
+export const SOON = { first: [1, 1.9], long: 14, least: 0.5 } as const;
 /** From one stretch to the next: Fox is down for so long, and what the stick was pushed for before is not heeded; and there is no gust for so long. */
 export const CROSSES = 1.1;
 export const CALM_FIRST = 3;
@@ -24,7 +28,7 @@ export const LINGERS = 1.1;
 export const CAMERA = { behind: metres(2.5), up: metres(1.75), pitch: -0.36, aside: metres(0.9), overBeam: metres(0.7) } as const;
 /** A beam is so wide and thick, and a ledge so deep. */
 export const BEAM = { wide: metres(0.26), thick: metres(0.3) } as const;
-export const LEDGE = { deep: metres(0.5), thick: metres(0.16), off: metres(0.36), clear: metres(0.14) } as const;
+export { LEDGE } from '../../castle/ledges';
 
 export interface BalanceRound {
   /** Seconds between two gusts, from the end of one to the warning of the next. */

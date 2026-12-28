@@ -4,6 +4,8 @@
 import { isRoom, type Storeys } from '../../castle/storeys';
 import type { CastleWindow, DressedCastle } from '../../castle/dressCastle';
 import type { Lamp } from '../../castle/lamps';
+import type { CastleLedge, LedgeEnd } from '../../castle/ledges';
+import { FLOOR, HALF_WALL } from '../../castle/measures';
 import { fits } from '../../play/body';
 import { castIn } from '../../play/bolts';
 import { length, sub, type Vec } from '../../play/vec';
@@ -23,6 +25,8 @@ export interface Stretch {
   readonly out?: { readonly x: number; readonly z: number };
   /** How far it is down from it. */
   readonly drop: number;
+  /** It is the castle's own, in stone: nothing of it is drawn for the game but what one goes to. */
+  readonly isBuilt?: true;
   /** The floor that Fox comes down on at its far end. */
   readonly lands: Vec;
 }
@@ -137,6 +141,16 @@ export function* ledgesOn(storeys: Storeys, level: Level, windows: readonly Cast
     if (best) ledges.push(best.ledge);
   }
   return ledges;
+}
+
+/** One of the castle's own ledges (`src/castle/ledges.ts`), from either end. */
+export function alongLedge({ foot, floor, out: [ox, oy], ends }: CastleLedge, isBackwards: boolean, level: Pick<Level, 'cast'>): Stretch {
+  const [one, other] = isBackwards ? [ends[1], ends[0]] : ends;
+  const out = { x: ox, z: -oy };
+  const at = ({ at: [x, y] }: LedgeEnd, off: number, up: number): Vec => ({ x: x + ox * off, y: up, z: -(y + oy * off) });
+  const [from, to] = [one, other].map((end) => at(end, HALF_WALL + LEDGE.off, foot));
+  const half = { x: (from.x + to.x) / 2 + out.x * 0.4, y: foot + metres(0.5), z: (from.z + to.z) / 2 + out.z * 0.4 };
+  return { kind: 'ledge', room: one.room, from, to, out, drop: level.cast?.(half.x, half.y, half.z, 0, -1, 0, 60)?.distance ?? 60, isBuilt: true, lands: at(other, -metres(1.2), (floor - 1) * FLOOR) };
 }
 
 /** Every banner in the castle and outside it, as the drop has those of one room. */

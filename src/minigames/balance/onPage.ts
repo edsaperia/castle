@@ -67,7 +67,7 @@ function play({ level }: OpenCastle, course: Course): Playing & { run: BalanceRu
       const now = saysNow(run);
       return { task: taskOf(run), ...(now && { now }) };
     },
-    intro: 'Not by the stairs. Not tonight.',
+    intro: course.stretches[0].isBuilt ? 'A barred door. An open window.' : 'Not by the stairs. Not tonight.',
     get button() { return run.isUp && run.gust.nears > 0 ? 'Let go' : 'Hold'; },
     meter: undefined,
     meterName: '',

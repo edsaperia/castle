@@ -22,7 +22,7 @@ const STAIRS: ReadonlySet<string> = new Set(['stairTower', 'straightStair', 'sta
 export const LINK_DOOR = { thick: 0.12, slower: 30, farthest: 45 } as const;
 
 /** Where a way of the graph is, by its floor and the middle of its edge. */
-const keyOf = (floor: number, x: number, y: number) => `${floor} ${x.toFixed(3)} ${y.toFixed(3)}`;
+export const keyOf = (floor: number, x: number, y: number) => `${floor} ${x.toFixed(3)} ${y.toFixed(3)}`;
 
 /** One crossing of a doorway on a beat's way: the way's place, and the rooms before and after it. */
 interface Crossing { way: number; from: string; to: string; opening: FloorPlan['openings'][number] }
@@ -51,6 +51,7 @@ export function findDoorLink(plan: Plan, graph: NavGraph, floorPlan: Pick<FloorP
     const [[ax, ay], [bx, by]] = opening.edge;
     return [keyOf(opening.floor, (ax + bx) / 2, (ay + by) / 2), opening] as const;
   }));
+  withoutBarred(doorways, plan);
   const passes = plan.beats.map((beat) => crossings(graph, doorways, beat.route.path));
   for (let need = 1; need < plan.beats.length; need++) {
     for (const crossing of passes[need]) {
@@ -67,8 +68,13 @@ export function findDoorLink(plan: Plan, graph: NavGraph, floorPlan: Pick<FloorP
   return undefined;
 }
 
+/** Those that a ledge goes round are barred already (`fromAnswer.ts`). */
+function withoutBarred(doorways: Map<string, unknown>, { doors = [] }: Plan): void {
+  for (const { at: [x, y, z] } of doors) doorways.delete(keyOf(Math.round(z / 2) + 1, x, y));
+}
+
 /** The door at a crossing, barred on the side it is gone into. */
-function doorOf(graph: NavGraph, { way, from, to, opening }: Crossing, by: number, need: number): LinkDoor {
+export function doorOf(graph: NavGraph, { way, from, to, opening }: Omit<Crossing, 'opening'> & { opening: Pick<Crossing['opening'], 'edge'> }, by: number, need: number): LinkDoor {
   const [[ax, ay], [bx, by_]] = opening.edge;
   const [x, y] = [(ax + bx) / 2, (ay + by_) / 2];
   const long = Math.hypot(bx - ax, by_ - ay);
@@ -118,6 +124,7 @@ export function findUnbarLink(plan: Plan, graph: NavGraph, floorPlan: Pick<Floor
     const [[ax, ay], [bx, by]] = opening.edge;
     return [keyOf(opening.floor, (ax + bx) / 2, (ay + by) / 2), opening] as const;
   }));
+  withoutBarred(doorways, plan);
   const passes = plan.beats.map((beat) => crossings(graph, doorways, beat.route.path));
   for (const isMouses of [true, false]) for (let need = 1; need < plan.beats.length; need++) {
     const other = plan.beats[need];
@@ -206,7 +213,10 @@ export function withLinks(plan: Plan, guide: Guide): Plan {
       const route = routeTo(graph, sent.to, [way.route.path.at(-1)!]);
       return route ? { ...way, route, target: Math.round(route.length / HEIST.pace) } : way;
     });
-    linked = { ...plan, beats, ...(waysOut ? { waysOut } : {}) };
+    // The beats after it are one later than they were, and so are the doors they open.
+    const later = (i: number) => (i >= sent.at ? i + 1 : i);
+    const doors = plan.doors?.map((own) => ({ ...own, by: later(own.by), for: later(own.for) }));
+    linked = { ...plan, ...(doors && { doors }), beats, ...(waysOut ? { waysOut } : {}) };
     door = sent.door;
   }
   const fact = doorFact(door);
@@ -216,7 +226,7 @@ export function withLinks(plan: Plan, guide: Guide): Plan {
     if (i === door!.for) return { ...beat, needs: [...beat.needs, fact], slower: { ...beat.slower, [fact]: LINK_DOOR.slower } };
     return beat;
   });
-  return { ...linked, beats, doors: [door] };
+  return { ...linked, beats, doors: [...(linked.doors ?? []), door] };
 }
 
 /** The links of a plan that are made so far: those whose beat is done. A link whose beat was never done is left off. */
