@@ -173,7 +173,7 @@ export function consoleTable({ width, depth, design, timber }: Order): Joinery {
   } else {
     work.add('china', lathe([[0.06, 0], [0.075, 0.02], [0.126, 0.1], [0.105, 0.19], [0.04, 0.24], [0.055, 0.28], [0.04, 0.275], [0, 0.2]], 0, top, depth * 0.5, 12));
     // Stems and their flowers, leaning out of its neck.
-    for (const [x, high, along, stuff] of [[-0.13, 0.33, 0.02, 'linen'], [-0.05, 0.41, -0.02, 'red velvet'], [0.04, 0.35, 0.05, 'gilding'], [0.06, 0.42, -0.03, 'linen'], [0.14, 0.33, 0, 'red velvet']] as const) {
+    for (const [x, high, along, stuff] of [[-0.13, 0.33, 0.02, 'linen'], [-0.05, 0.41, -0.02, 'red velvet'], [0.04, 0.35, 0.05, 'blue velvet'], [0.06, 0.42, -0.03, 'linen'], [0.14, 0.33, 0, 'red velvet']] as const) {
       const [from, to] = [new THREE.Vector3(x * 0.15, top + 0.25, depth * 0.5), new THREE.Vector3(x, top + high - 0.02, depth * 0.5 + along)];
       const way = to.clone().sub(from);
       work.add('green velvet', new THREE.ConeGeometry(0.02, way.length(), 4).rotateX(Math.PI).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.clone().normalize())).translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2));

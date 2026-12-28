@@ -467,13 +467,17 @@ Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in
    - `waysOut`: for each round and each of the crew, the way out from where they are then, by what, through which rooms, and how long the walk takes. For the offer to leave or go deeper, which is not made yet.
    - Each beat has its `round`.
 
+**Taking a thing** (`src/heist/inReach.ts`): it is taken by walking up to what it stands on, from any side: within 1.4 m, as the plan has whoever comes for it stand, or up to 1.9 m with no wall between. And it is seen to be taken: they step up, reach for it, and put it away. That is played as a beat ends; and in the kitchen, where Mouse has still to go up with the dinner in the same beat, as she takes it. From then on the dumb waiter, once it is down, waits for her.
+
+**The golden glow** (`src/castle/lootGlow.ts`; Ed, 2026-12-28: "In the game, the loot should have a golden glow around it"). Everything that a heist still has to take has a soft golden halo that breathes, its light on what it stands on, and a glint now and then. From across a room it is what one sees first; close to it draws back, so that the thing itself is seen; far off it keeps a least size on the screen. The crown's is the largest. It is not seen through a wall, nor for a room that is not drawn. The thing itself is drawn over it, so that it stands out before its light. As paws lift it, the glow swells and goes. Nothing else has one, and nothing on a table there can be taken for the thing (FURNITURE.md, *No doubles*). It is light only to the player: it is no lamp, and the guards see by none of it. All of them are one draw. In the best bedchamber it is a casket in one heist and a bracelet in the next, by the seed.
+
 **What there is to take** (`src/heist/loot.ts`), one prize for each sort of room, worth more than anything in the round before. The worths are what the offer between rounds and the end count (`rounds.ts`); the weights nothing uses yet.
 
 | Round | Prizes, with their worth and weight |
 |---|---|
 | 1 | silver jug in the kitchen (10, 1.5 kg), golden salt cellar in the great hall (15, 1 kg) |
 | 2 | golden chess king in the games room (25, 0.8 kg), jewelled book in the library (30, 2.5 kg), reliquary in the chapel (35, 3 kg) |
-| 3 | scent bottle in the bath room (45, 0.3 kg), astrolabe in the study (60, 1.5 kg), jewel casket in the best bedchamber (80, 4 kg), the crown (200, 2 kg) |
+| 3 | scent bottle in the bath room (45, 0.3 kg), astrolabe in the study (60, 1.5 kg), jewel casket (80, 4 kg) or jewelled bracelet (70, 0.2 kg) in the best bedchamber, the crown (200, 2 kg) |
 
 Each stands at a bare, flat place on top of a piece of furniture, `SPOTS` in the same file: found by letting rays fall on the piece as it is made, as `test/loot.test.ts` does again for every size. The plan's last steps go straight to where the thing is in reach, on whichever side of its table, or round the table if they must (`bends`). In 104 castles, 5 of about 310 things besides the crown could not be reached, and those beats are walks.
 
