@@ -5,7 +5,7 @@ import { pathLength, type NavGraph } from '../guards/navigation';
 import { metres } from '../scale';
 import { HEIST } from './measures';
 import type { Beat, Plan, PlanRoute } from './plan';
-import { routeTo } from './route';
+import { comeTo, routeTo } from './route';
 
 /** Nobody is sent so much further than straight on for the sake of a minigame: 30 m. */
 const FURTHER = metres(30);
@@ -33,12 +33,8 @@ export function onwardFrom(graph: NavGraph, beat: Pick<Beat, 'game' | 'route'>, 
   const own = new Set(graph.room.flatMap((room, id) => (room === beat.game!.room && id !== path[at] ? [id] : [])));
   const first = routeTo(graph, from, [path[at]], beat.game!.watch && !own.has(from) ? own : undefined, true);
   if (!first) return straight;
-  const whole = [...first.path, ...path.slice(at + 1)];
-  const length = pathLength(graph, whole);
-  if (straight && length > straight.length + FURTHER) return straight;
-  const rooms: string[] = [];
-  for (const id of whole) if (graph.room[id] && rooms.at(-1) !== graph.room[id]) rooms.push(graph.room[id]);
-  return { path: whole, length, through: rooms.slice(1, -1) };
+  const whole = comeTo(graph, first.path, beat.route, at);
+  return straight && whole.length > straight.length + FURTHER ? straight : whole;
 }
 
 /** A beat begun from somewhere else, its target longer or shorter by the walk; `times` is how the plan's times are paced. */

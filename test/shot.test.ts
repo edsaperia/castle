@@ -5,7 +5,7 @@ import { NOTHING_ASKED, ROUNDS, type Round } from '../src/minigames/frame';
 import { cameraAt, rangeIn, type Mark, type Range } from '../src/minigames/shot/place';
 import { turnTo } from '../src/sums';
 import { startShot, type ShotRun } from '../src/minigames/shot/shot';
-import { resultWords, saysNow, taskOf } from '../src/minigames/shot/words';
+import { resultWords, saysNow, taskOf, whyOf } from '../src/minigames/shot/words';
 import { fits } from '../src/play/body';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -88,15 +88,85 @@ describe('the shot', () => {
   it('looses nothing while the bow is being wound', () => {
     // Pointed well away from the lantern, or the first bolt would end it.
     const run = startShot({ ...ahead(7), yaw: -Math.PI / 2 - 0.6 }, hall);
+    // Held long enough each time for the eye to come to the sight: 0.35 s of its 0.4 s is past 0.7 of the way.
     for (let i = 0; i < 2; i++) {
-      pass(run, 0.2, HOLD);
+      pass(run, 0.35, HOLD);
       run.tick(TICK, NOTHING_ASKED);
     }
     expect(run.bolts).toBe(3);
     pass(run, 1.5);
-    pass(run, 0.2, HOLD);
+    pass(run, 0.35, HOLD);
     run.tick(TICK, NOTHING_ASKED);
     expect(run.bolts).toBe(2);
+  });
+
+  it('looses nothing for a tap or a swipe to look round: only once the eye has come to the sight', () => {
+    // Pointed away from the lantern, so that a bolt would only miss.
+    const run = startShot({ ...ahead(7), yaw: -Math.PI / 2 - 0.6 }, hall);
+    // A swipe: a finger down for a fifth of a second, turning the bow as it goes, and up. The eye is half way to the sight.
+    pass(run, 0.2, { ...HOLD, turnLeft: 0.02 });
+    expect(run.sight).toBeCloseTo(0.5, 1);
+    run.tick(TICK, NOTHING_ASKED);
+    expect([run.bolts, kinds(run).includes('loosed')]).toEqual([4, false]);
+    // A tap does no more.
+    pass(run, 0.05, HOLD);
+    run.tick(TICK, NOTHING_ASKED);
+    expect(run.bolts).toBe(4);
+    // Held 0.3 s, past 0.7 of the way, letting go looses one.
+    pass(run, 1);
+    pass(run, 0.3, HOLD);
+    run.tick(TICK, NOTHING_ASKED);
+    expect(run.bolts).toBe(3);
+  });
+
+  /** Points the bow over the lantern by its fall, held from `holds` on, until it is on and, if held, steady at the sight. */
+  function onIt(run: ShotRun, holds: number) {
+    for (let i = 0; i < 300 && !(run.isOn && i > holds + 40); i++) {
+      const [at, from] = [run.middle(0), run.camera];
+      const to = { x: at.x - from.x, y: at.y + 0.08 * M - from.y, z: at.z - from.z };
+      const [side, up] = [turnTo(run.yaw, Math.atan2(-to.x, -to.z)), Math.atan2(to.y, Math.hypot(to.x, to.z)) - run.pitch];
+      run.tick(TICK, { right: Math.max(-1, Math.min(1, -side / 0.03)), up: Math.max(-1, Math.min(1, up / 0.03)), press: false, isHeld: i > holds });
+    }
+    expect(run.isOn).toBe(true);
+  }
+  /** How far, in radians, the lantern is from the middle of the picture as it is drawn. */
+  const offMiddle = (run: ShotRun) => {
+    const { x, y, z, yaw, pitch } = run.seen;
+    const to = { x: run.middle(0).x - x, y: run.middle(0).y + 0.08 * M - y, z: run.middle(0).z - z };
+    return Math.hypot(turnTo(yaw, Math.atan2(-to.x, -to.z)), Math.atan2(to.y, Math.hypot(to.x, to.z)) - pitch);
+  };
+
+  it('comes to the sight as it is held, with what is aimed at still in the middle of the picture', () => {
+    const run = startShot(ahead(7), hall);
+    onIt(run, 9999);
+    const shoulder = run.seen;
+    expect(offMiddle(run)).toBeLessThan(0.01);
+    // Held for half a second: the eye is at the sight, 0.35 m ahead of the bow at 1.5 m up, some 0.9 m from the shoulder,
+    // and the body is no longer drawn; and the lantern is in the middle still.
+    pass(run, 0.5, HOLD);
+    const at = run.seen;
+    const bow = { x: -11 * M + 0.35 * M * -Math.sin(run.yaw), y: 1.5 * M, z: 0.35 * M * -Math.cos(run.yaw) };
+    expect(Math.hypot(at.x - bow.x, at.z - bow.z)).toBeLessThan(0.05 * M);
+    expect(Math.hypot(shoulder.x - at.x, shoulder.z - at.z)).toBeGreaterThan(0.6 * M);
+    expect(offMiddle(run)).toBeLessThan(0.01);
+  });
+
+  it('lets go just after the ring was gold, and the bolt goes where it was gold; later, where it points', () => {
+    const fired = (late: number) => {
+      const run = startShot(ahead(7), hall);
+      onIt(run, 60);
+      // A swipe throws it off, still held: at the sight 0.4 × 0.3 of 0.3, 0.036 rad, which is 25 cm at 7 m, past the
+      // lantern's 22 cm.
+      run.tick(TICK, { ...HOLD, turnLeft: 0.3 });
+      pass(run, late, HOLD);
+      expect(run.isOn).toBe(false);
+      run.tick(TICK, NOTHING_ASKED);
+      pass(run, 0.5);
+      return run.hitAt[0] !== undefined;
+    };
+    // Within a quarter of a second of gold, for a hand is no quicker: it hits. Half a second on, it is where it points.
+    expect(fired(0.1)).toBe(true);
+    expect(fired(0.5)).toBe(false);
   });
 
   it('is turned by a swipe as well as by the stick, and only so far', () => {
@@ -176,7 +246,7 @@ describe('the shot', () => {
   it('ends when the bolts are spent, at best badly', () => {
     const run = startShot(ahead(7), hall);
     for (let i = 0; i < 4; i++) {
-      pass(run, 0.1, { ...HOLD, up: 1 });
+      pass(run, 0.35, { ...HOLD, up: 1 });
       run.tick(TICK, NOTHING_ASKED);
       pass(run, 1.6);
     }
@@ -189,6 +259,13 @@ describe('the shot', () => {
   it('ends by itself for one who does nothing at all', () => {
     const run = shootOut(ahead(7), hall, () => NOTHING_ASKED);
     expect(run.result?.grade).toBe('badly');
+  });
+
+  it('says why a thief shoots at them as it begins: too much light, what is in the sack, and the bell for the others', () => {
+    const of = (kinds: Mark['kind'][]) => whyOf({ marks: kinds.map((kind) => ({ ...ahead(7).marks[0], kind })) });
+    expect(of(['lantern', 'lantern'])).toBe('Too much light in here. Fox has brought the crossbow.');
+    expect(of(['lantern', 'bell'])).toBe('Too much light in here, and one ring of that bell tells the others the way is clear. Fox has brought the crossbow.');
+    expect(of(['lantern', 'rope', 'bell'])).toBe('Too much light in here, what we need is in that sack, and one ring of that bell tells the others the way is clear. Fox has brought the crossbow.');
   });
 
   it('is told in a line', () => {
