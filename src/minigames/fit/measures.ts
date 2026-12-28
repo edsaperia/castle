@@ -45,6 +45,11 @@ export const HOLLOW = { wide: 1.34, high: 1.12, square: 0.262, up: 0.12 } as con
 /** Where the loose pieces lie, to either side: from the hollow's edge out, and between two heights, clear of the words above. */
 export const TRAY = { from: 0.15, to: 2.02, low: -0.93, high: 0.6, between: 0.03 } as const;
 
+/**
+ * A piece held no further than this from a place it fits, in squares, has that place lit in the hollow, and drops into it
+ * if it is let go: it floats over the thumb, and two new players of two let it go too low (#541). From `near` on it is drawn in as well.
+ */
+export const LANDS = 1.3;
 /** A piece let go no further than this from a place it fits, in squares, was nearly there: that is said. */
 export const NEARLY = 1.7;
 

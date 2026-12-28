@@ -164,6 +164,14 @@ body.heist-ended #heist-plan {
   display: block;
 }
 
+#heist-plan .offer-time .offer-left {
+  font-size: 17px;
+}
+
+#heist-plan .offer-time .offer-more {
+  font-size: 13px;
+}
+
 #heist-plan .offer-time .offer-stands {
   font-size: 13px;
   font-style: italic;

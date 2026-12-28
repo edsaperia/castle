@@ -11,6 +11,8 @@ Why a castle is mostly empty (Ed, 2026-12-28, issue #429: "makes a lot of sense 
 - **Light by day** (`DAY_INDOORS`, `castleLight.ts`): in these castles, while the sun is up, 2.6 times as much of the sky's light is let in by the windows. It is the one number for it.
 - **Dark** (`ASLEEP.dark`): of all the light that gets into such a room, by its doors too, 22% is left. The sun falls in as a line: `curtainsInTheSun` hangs the cloths in the sun's own map of the glass, for furniture casts no shadow. Where the castle's own walls stand in the sun's way outside, the line is there all the same, as every window's shaft is.
 - **By the bedside** (`isAsleep`, `writeAsk.ts`): the last round's first stop is the best bedchamber, for the moonstone earrings on its vanity, or in Owlscar for the hourglass of diamond dust (`loot.ts`). In Belfry Crag whoever has just been sprung goes there: Bat, past his own jailers. Of seeds 1 to 24, 22 have it, each with somebody asleep there; in the other 2 the castle has no space for that room. Of Owlscar's seeds 1 to 16, 14 have it with an owl in the bed.
+- **In the briefing** *They’re all asleep, until the bell at dusk* is told over one of the bats, upside down on his bar, by the shot that Bearbridge has of its bears (`shotOfSleeper`): two strangers crept by, and one of them never knew where to look.
+- **Bat's swoop is never in such a room** (`findHall`), for its candles would light it.
 - **What is said** (`BY_DAY`, `src/narrator/crew.ts`): by day nobody of the crew speaks of the night.
 - Without a heist, the plan, the furniture and the windows are the same as in a castle where nobody sleeps.
 
@@ -22,6 +24,7 @@ They are the gaoler of [HEIST.md](HEIST.md) (*A gaoler who can be woken*) in ano
 | `seated` | on a stool, head on the table | his own movement | sits up |
 | `lying` (the owls, in bed) | as their house drops off when it is knocked down: an owl sits, a mouse is on their back | turns to and fro | gets up beside themselves, and drops off again |
 | `curled` (the goose of Goosemere, `src/castle/sittingGoose.ts`) | on a cushion, her head under her wing | lifts her head a little way | looks about her |
+| `onBack` (mice) | on their back in a very small bed | turns to and fro | never |
 | `inBed` (bears) | on their front on the covers, chin over the foot of the bed | turns to and fro | sits up in it, legs under the covers |
 | `hanging` (bats) | from the bar, by one foot | swings to and fro | hangs awake |
 
@@ -43,6 +46,16 @@ Bearbridge, in winter at dusk: `household: 'asleep until spring'` in a recipe. T
 - **In the briefing** the last line, how long there is, is told over a shot of one of them asleep (`shotOfSleeper`, `src/heist/scenes/lootShots.ts`), as Goosemere's is over its geese.
 - **As the plan is blown all of them wake** (`wakeAll`, `src/guards/live.ts`), in any castle that has sleepers, and Fox says nothing then of each. Whoever has the crew by the collar in such a castle has just got up: no helmet, no halberd, only his lantern.
 - **What Fox says** of one: `BEAR_SAYS` (`lightSleeper.ts`).
+
+## By night
+Mousehold: `household: 'asleep by night'`. *"Small castle, small beds, good silver."* It is the first castle of all, so its sleepers are there to be smiled at, and to teach nothing yet: nothing wakes them.
+
+- **Every bed in it is very small** (`makeBedsSmall`, `src/castle/furnish.ts`): 60% of its size (`SMALL_BED`), four-posters too, where it stood, with its head to the wall.
+- **In two or three of them a mouse of the usual size** (`onBack`, `sleepers.ts`), on his back in his nightcap (`src/props/nightcap.ts`), his feet over the end.
+- **A night light by each** (`src/props/nightLight.ts`), a stub of candle on a stool: the one thing that burns there. The curtains are drawn as in the others.
+- **What Fox says** (`MOUSE_SAYS`): *Fast asleep, and nothing wakes him. Look at the size of that bed.*, and of one who hears a run, *He turns over, and that is all he does.*
+- **In the briefing** the last line is told over one of them, as over Bearbridge's bears.
+- **Not there yet:** the kitchen that gets up to bake is heard as the time runs out, and not seen.
 
 ## Putting one somewhere else
 Give it to what `make` returns in `src/castle/features/sleepers.ts`, in `asleep`:

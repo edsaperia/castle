@@ -3,7 +3,7 @@ import type { MinigameResult } from '../frame';
 import { FIT, TELLS_WRONG } from './measures';
 import type { FitRun } from './fit';
 
-export const INTRO = 'There’s a lock. That’s what our mouse is for.';
+export const INTRO = 'A lock, between us and the way on. That’s what our mouse is for.';
 export const TASK = 'Fill the lock with its pieces.';
 
 /** What has just happened is said for so long, in seconds. */

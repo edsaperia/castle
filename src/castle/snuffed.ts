@@ -35,7 +35,7 @@ const BANKED = 0.3;
  * from the start, nor once all is lit again, and a fire is banked: somebody sleeps there (sleepers.ts). `low` is how much
  * of each burns from the start in a house that is shut up (shutUp.ts).
  */
-export function createSnuffed(fires: readonly { readonly room: string | null; readonly light: readonly [number, number, number] }[] = [], asleep: ReadonlySet<string> = new Set(), low: BurnsLow = () => 1): Snuffed {
+export function createSnuffed(fires: readonly { readonly room: string | null; readonly light: readonly [number, number, number]; /** Not banked: somebody sleeps by it. */ readonly isNightLight?: true }[] = [], asleep: ReadonlySet<string> = new Set(), low: BurnsLow = () => 1): Snuffed {
   const dark = new Set<string>();
   const isFire = (room: string, x: number, y: number) => fires.some((one) => one.room === room && Math.hypot(one.light[0] - x, one.light[1] - y) < HEARTH);
   const spots = new Map<string, { x: number; y: number; reach: number }[]>();
@@ -63,6 +63,7 @@ export function createSnuffed(fires: readonly { readonly room: string | null; re
     shareOf(room, x, y) {
       if (has(room, x, y)) return 0;
       for (const [key, one] of lows) if (key.startsWith(`${room} `) && Math.hypot(one.x - x, one.y - y) < one.reach) return one.share;
+      if (fires.some((one) => one.isNightLight && one.room === room && Math.hypot(one.light[0] - x, one.light[1] - y) < HEARTH)) return 1;
       return room !== null && asleep.has(room) ? BANKED : low(room, x, y);
     },
     countIn: (room) => spots.get(room)?.length ?? 0,

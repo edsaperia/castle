@@ -9,7 +9,8 @@ import type { Plan } from '../src/heist/plan';
 import { setMachinesInPlay } from '../src/machines/live';
 import { startMachine, type MachineRun } from '../src/machines/run';
 import { NOTHING_ASKED, ROUNDS, type Round } from '../src/minigames/frame';
-import { stand, wheel, type LaidWheel } from '../src/minigames/wheel/onPage';
+import { stand, wheel, wheelIn, type LaidWheel } from '../src/minigames/wheel/onPage';
+import { stopped } from '../src/minigames/stopped/onPage';
 import { startWheelWalk, type WheelWalk } from '../src/minigames/wheel/wheel';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
@@ -28,8 +29,10 @@ for (const seed of [3, 5]) describe(`the gate of Houndsmoor, seed ${seed}, found
     setMachinesInPlay(castle.dressed, [(run = startMachine(castle.dressed.machines[0]))]);
   }, 60_000);
   afterAll(() => setMachinesInPlay(castle.dressed, undefined));
-  const beat = () => plan.beats.find(({ game }) => game?.name === 'wheel')!;
-  const laid = () => beat().game!.laid as LaidWheel;
+  const beat = () => plan.beats.find(({ game }) => game?.name === 'stopped')!;
+  /** For her own walk in it, as where there is no room for her behind it. */
+  let own: LaidWheel;
+  const laid = () => (own ??= { ...wheelIn(castle.dressed, beat().where.room)!, round: beat().round as Round });
   const pass = (seconds: number, each: () => void = () => {}) => { for (let t = 0; t < seconds; t += 1 / 60) { each(); run.tick(1 / 60); } };
   /** Whether anybody can go through the gate at the height of their middle. */
   const isShut = () => { const { x, y, z } = laid().gate; return withGateWorks(castle.level, castle.dressed, castle.dressed.storeys.plan).nearest(x, z, y + 0.1, y + 0.5, 0.15) !== undefined; };
@@ -38,6 +41,18 @@ for (const seed of [3, 5]) describe(`the gate of Houndsmoor, seed ${seed}, found
     expect(beat()).toMatchObject({ who: 'dachshund', round: 2, kind: 'walk' });
     expect(castle.names.get(beat().where.room)!.kind).toBe('gateHall');
     expect(beat().links).toEqual([expect.objectContaining({ kind: 'door', beat: plan.beats.length - 1, words: 'The dog lets the bridge down, for our way out.' })]);
+  });
+
+  it('is found half wound up where a guard is at it, and shut to everybody all the same', () => {
+    const standing = stopped.stand!(beat().game!.laid, castle as unknown as OpenCastle)!;
+    pass(1);
+    expect(isShut()).toBe(false);
+    standing.comes!();
+    pass(3);
+    expect([isShut(), isWheelLeft(castle.dressed), run.movedOf('drawbridge')]).toEqual([true, true, 0.4]);
+    standing.open();
+    pass(14);
+    expect([isShut(), isWheelLeft(castle.dressed)]).toEqual([false, false]);
   });
 
   it('is down until they go deeper, and then shut, with nobody in the wheel, until she has walked it down', () => {

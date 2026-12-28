@@ -154,7 +154,7 @@ export function createFitView(stage: MinigameStage, run: FitRun, locked: LockedD
     return { body, turningPart, shadow, lift: 0, bounce: 0 };
   });
 
-  // Where the piece in the paws goes, in the first round.
+  // Where the piece in the paws goes, in the first round; and in all of them where it drops into, once it is near.
   const glowing = see(0xffb84d, 0, true);
   const glows = pieces.map(({ turned: [first] }) => {
     const one = mesh(cutFlat(outlineOf(first)!.map((line) => line.map(([x, y]): At => [(x - first.wide / 2) * square, (y - first.high / 2) * square])), 0.01), glowing, lock, 0, 0, LIES.floor + 0.02);
@@ -261,13 +261,14 @@ export function createFitView(stage: MinigameStage, run: FitRun, locked: LockedD
         rims[i].rotation.z = own.turningPart.rotation.z;
       });
 
-      const { glow } = now;
+      // Where it drops into if it is let go now is lit, and brighter than where the first round says that it goes.
+      const glow = now.lands ?? now.glow;
       glows.forEach((one, i) => { one.visible = glow?.piece === i; });
       if (glow) {
         const { wide, high: tall } = pieces[glow.piece].turned[glow.at.turn];
         glows[glow.piece].position.set(corner.x + (glow.at.x + wide / 2) * square, corner.y + (glow.at.y + tall / 2) * square, LIES.floor + 0.02);
         glows[glow.piece].rotation.z = -glow.at.turn * (Math.PI / 2);
-        glowing.opacity = 0.42 + 0.18 * Math.sin(clock * 4.5);
+        glowing.opacity = now.lands ? 0.85 : 0.42 + 0.18 * Math.sin(clock * 4.5);
       }
       flash.opacity = isFull ? 0.55 * Math.exp(-since * 3.2) * Math.min(1, since * 14) : 0;
 

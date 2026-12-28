@@ -42,6 +42,8 @@ They walk, run, turn, wonder, search, fall and get up by themselves, as their bo
 | `lead` | round | Walking with them so, the halberd on his back. |
 | `fall`, then `asleep` | 1.3 | Round and round, and down: Crumb and Dangle on their backs with their helmets beyond them, Drool on his nose like a tree. Honk sits, his neck in a knot; Scratch goes down like a rug, everything out to the sides; Hoot sits, and his head runs down; Swank sits in his ruff. |
 | `get up` | 1.2 | And everything picked up again. |
+| `lays down` | 0.9 | Stoops, and puts his halberd and lantern on the floor; up again with empty paws. Whoever has a `laidFrom` has them lie there, whatever he does after, until it is gone again. |
+| `heaves` | 1.1, round | His whole weight against the wheel's floor before him, his feet sliding. |
 | `habit begins`, then `habit` | 0.3 to 0.9 | Crumb sets down his lantern and eats a biscuit; Dangle goes up to hang from a bar 2.6 m up; Drool follows his nose. Honk stretches out his neck and honks; Scratch goes up and down with his back against whatever is behind him, his eyes shut, and hums; Hoot's head goes right round, to his left, in 7 s, stopping before and after; Swank struts, his nose too high to see what is under it. |
 | `habit ends` | the same | Back to his post. |
 | `begs`, then `begging` (Crumb) | 0.35 | Eyes shut and nose up, his right paw out for his dinner, which beckons. |

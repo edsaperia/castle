@@ -35,8 +35,9 @@ export function saysNow(run: ToppleRun): string | undefined {
 }
 
 export function resultWords({ grade, isHelped }: MinigameResult & { isHelped?: boolean }, run: ToppleRun): string {
-  if (isHelped) return 'Through, with a little help.';
-  if (run.rams === 1) return `Through, with one ram. ${capital(numbered(run.most))} down.`;
-  if (grade === 'well') return `Through, and quick about it. ${capital(numbered(run.most))} down in one run.`;
-  return grade === 'slowly' ? 'Through, in the end.' : 'Through. Somebody will have to put all that back.';
+  // What came of it first: the barricade is down; and no numbers, for each is recorded (#161).
+  if (isHelped) return 'The barricade is down, with a little help.';
+  if (run.rams === 1) return 'The barricade is down, with one ram.';
+  if (grade === 'well') return 'The barricade is down, and quick about it.';
+  return grade === 'slowly' ? 'The barricade is down, in the end.' : 'The barricade is down. Somebody will have to put all that back.';
 }

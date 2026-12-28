@@ -62,7 +62,7 @@ describe.each([2, 10, 16])('Owlscar %i', (seed) => {
     const ends = plan.beats.flatMap((_, i) => (isRoundEnd(plan, i) ? [i] : []));
     expect(ends.length).toBeGreaterThan(0);
     for (const i of ends) expect(vaultNext(plan, i) !== undefined).toBe(roundOf(plan.beats[i + 1]) === roundOf(last()));
-    expect(offerWords([], nextRoundThings(plan, ends.at(-1)!), 40, undefined, [vaultNext(plan, ends.at(-1)!)!.item!.kind])).toBe('We leave now with nothing, or we try the vault for the orrery. 40 s in hand.');
+    expect(offerWords([], nextRoundThings(plan, ends.at(-1)!), 40, undefined, [vaultNext(plan, ends.at(-1)!)!.item!.kind])).toBe('We leave now with nothing, or we try the vault for the orrery. 40 seconds, and more with each scene.');
   });
 
   it('is told of at the table', () => {
