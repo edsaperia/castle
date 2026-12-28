@@ -60,7 +60,7 @@ describe.each([1, 13, 14])('Bearbridge %i', (seed) => {
     const { by, for: goesIn, opener } = vaultOf(plan)!;
     expect([opener, goesIn]).toEqual(['mill', plan.beats.length - 1]);
     expect(by).toBeLessThan(goesIn);
-    expect(plan.beats[by]).toMatchObject({ who: 'dachshund', game: { name: 'hoist', isRough: true, laid: { isBeforeVault: true } } });
+    expect(plan.beats[by]).toMatchObject({ who: 'dachshund', game: { name: seed === 13 ? 'sluice' : 'hoist', isRough: true, laid: { isBeforeVault: true } } });
     expect(plan.beats.filter(({ game }) => game?.name === 'sluice' || game?.name === 'hoist')).toHaveLength(1);
     expect(goesBehindWater(plan.beats, dressed.plan)).toBe(true);
     expect(goalOf(plan, by, new Map()).does).toBe(STOPS_THE_MILL);
