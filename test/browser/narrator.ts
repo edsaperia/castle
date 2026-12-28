@@ -144,7 +144,7 @@ try {
   step('Mouse cries out in her own voice as a guard takes her');
   // A minigame: one line as it begins.
   assert.equal(await checks('checks.minigames.begin("shot", 1, 1)'), true);
-  await until('/^(Too much light in here\\. )?Out with the crossbow\\.$/.test(checks.narrator.voice.last)', 60_000);
+  await until('/^(Too much light in here\\. So Fox puts it out|Fox has brought the crossbow)\\.$/.test(checks.narrator.voice.last)', 60_000);
   step(`a minigame begins with “${await checks<string>('checks.narrator.voice.last')}”`);
   assert.deepEqual(errors, []);
   step('no errors');
