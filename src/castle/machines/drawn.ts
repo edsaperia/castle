@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { Vec } from '../../clatter/clatter';
 import type { Part, PartKind } from '../../machines/machine';
+import type { MachineRun } from '../../machines/run';
 import { chain } from '../../props/chain';
 import { clockDial, clockHand, cog, drum, METAL, pendulum, pulley as sheave, pulleyFork, rope, shaft, starPlate, weight } from '../../props/machineParts';
 import { CHAIN_DRAWN, chainDrum, pulley, treadwheel } from '../../props/treadwheel';
@@ -14,7 +15,9 @@ import { fitPortcullis } from '../../doorFitting';
 import type { FloorPlan } from '../../floorplan/floorPlan';
 import type { CastleMaterials } from '../castleMaterials';
 import { DECK } from '../entranceStone';
+import { TRAIN } from './clockTrain';
 import { SPIT_PARTS, SPIT_WORKS } from './drawnSpit';
+import { train } from './drawnTrain';
 import { MILL_PARTS, WATER_PARTS, WATER_WORKS } from './drawnWater';
 import { archOf, bridgeOf } from './gateWorks';
 import { LIFT, weightAt } from './lift';
@@ -23,8 +26,10 @@ import { entersAt, liftPlaceOf } from './liftPlace';
 export interface DrawnPart {
   /** About the part's own middle, its axle along z where its `yaw` is 0. */
   readonly object: THREE.Object3D;
-  /** Only while it can be seen, and moves: how far it has moved, and whether what is on it is taken off. */
-  show?(moved: number, isBare?: boolean): void;
+  /** Only while it can be seen, and moves: how far it has moved. */
+  show?(moved: number, run: MachineRun): void;
+  /** For one that looks otherwise when something besides its own movement changes: that, to be compared with the last. */
+  follows?(run: MachineRun): unknown;
 }
 export type DrawPart = (part: Part, materials: CastleMaterials, plan: FloorPlan) => DrawnPart | undefined;
 
@@ -54,7 +59,7 @@ const SWING = 0.085;
 
 export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
   ...WATER_PARTS,
-  cog: (part, materials) => (MILL_PARTS[part.what ?? ''] ?? SPIT_PARTS[part.what ?? ''])?.(part, materials) ?? turning(cog(part.size, part.what === 'steel' ? METAL.steel : METAL.brass, part.reach), upright(part)),
+  cog: (part, materials, plan) => (part.what === TRAIN.what ? train(part, materials, plan) : part.what === TRAIN.drive ? undefined : (MILL_PARTS[part.what ?? ''] ?? SPIT_PARTS[part.what ?? ''])?.(part, materials) ?? turning(cog(part.size, part.what === 'steel' ? METAL.steel : METAL.brass, part.reach), upright(part))),
   shaft: (part, materials) => MILL_PARTS[part.what ?? '']?.(part, materials) ?? turning(shaft(part.size), upright(part)),
 
   /** For a rope, with that running up from it, `reach` high; or a treadwheel's, for a chain, whose top goes the way `to` is. */

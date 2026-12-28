@@ -37,7 +37,7 @@ The recipe's `machine` asks for one by name, or for `all` (`&machine=clock` in t
 
 Its view puts what moves in its place by hand (`placeByHand`), for the castle's objects are otherwise kept where they were built.
 
-**A new kind of part's shape:** its geometry in `src/props/`, and one line in `src/castle/machines/drawn.ts`: an object about the part's middle, and `show(moved)`, which is called only while it moves and can be seen. The shapes there are: cog, shaft, drum, pulley, weight, pendulum and a clock's face with its hands (`src/props/machineParts.ts`), all with teeth of one size, so that any two cogs meet: `meshedTurn` gives a wheel's `starts` for its teeth to stand in another's gaps.
+**A new kind of part's shape:** its geometry in `src/props/`, and one line in `src/castle/machines/drawn.ts`: an object about the part's middle, and `show(moved, run)`, which is called only while it moves and can be seen; one that looks otherwise for another reason says for what in `follows(run)`. The shapes there are: cog, shaft, drum, pulley, weight, pendulum and a clock's face with its hands (`src/props/machineParts.ts`), all with teeth of one size, so that any two cogs meet: `meshedTurn` gives a wheel's `starts` for its teeth to stand in another's gaps.
 
 It is made after the doors, the entrances, the furniture and the garden, so it can read where all those are (`castle.made`).
 
@@ -49,17 +49,18 @@ It is made after the doors, the entrances, the furniture and the garden, so it c
 
 Belfry Crag has it (`machine: 'clock'`), and any castle with a great tower as its grand feature could. `src/castle/machines/clock.ts` lays it, `src/machines/clock.ts` strikes it.
 
-*Weight → pulley → drum → great wheel → second wheel → crown wheel → pendulum*, in an iron frame at the foot of the bell tower; and from the second wheel three wheels that lie flat on the frame's plate, a shaft up past the bells, and one across to the *hands* outside. The tower's three bells are its own (`bells.ts`).
+*Weight → pulley → drum → great wheel → second wheel → crown wheel → pendulum*, in an iron frame at the foot of the bell tower; and from the second wheel a shaft down behind the plate and under it, Mouse's train that lies flat on the plate, a shaft from under that up past the bells, and one across to the *hands* outside. The tower's three bells are its own (`bells.ts`).
 
 - **The face** is chosen before the windows (`src/castle/clockFace.ts`): on the tower's highest two storeys, on the side that whoever comes to the gate sees best. There is no window behind it.
 - **The hour** is that of the castle's sky as one comes, and goes four times as fast as a watch: an hour of the clock is 15 minutes. So in a heist one sees the minute hand move and hears a quarter every 3¾ minutes: two small bells for each quarter gone, and the great bell for the hours.
 - **`untilItStrikes`** says how many seconds until then, and `hastenTo` puts the clock on to strike a quarter in so many. The first scene past the guards does so, to give the chance ([MINIGAMES.md](MINIGAMES.md)).
 - **Blown,** it is the great bell that tolls, where the castle has a clock.
-- **For Mouse:** the three wheels on the plate, at the height of the clockwork's bench: *first wheel*, *going wheel*, *last wheel*. With one of them `missing` the hands and the bells stand still, and the pendulum goes on. `FRAME` (`src/props/clockFrame.ts`) has the plate's place.
+- **For Mouse:** her clockwork ([MINIGAMES.md](MINIGAMES.md)) lies on the frame's plate, as one part of the clock, the *going train* (`src/castle/machines/clockTrain.ts`, drawn by `drawnTrain.ts`): the works that `layWorks` makes for the castle's seed, whole and turning for anybody who walks by. In a heist with a scene past the guards (`src/heist/clockwork.ts`) its cogs lie beside it from the start: the pendulum goes on, and the hands and the bells stand still. She mends it, it goes on with the cogs where she put them, the picture goes up along the shaft, and it strikes the next quarter. If she leaves it, it stays still, and hides nobody.
+- **It is mended first.** The castle is built with a stop of hers in the bell tower in the first round, before the jail (`writeAsk.ts`), so that round always has three beats. Of seeds 1 to 40, 37 have it to mend; the other three have no great tower.
 - **For Bat:** `dressed.bells` has the bells, their beams and their ropes; `ring` swings a bell, sounds it and hides a noise.
 - **For Fox:** `dressed.clockFace` has the middle, the way it faces and the radius; `movedOf('hands')` is the hour, so the minute hand is at that share of a turn.
 - **The bells** are cast in `src/props/bell.ts`, the shot's small one too.
-- Of seeds 1 to 40, 36 have it. Three have no great tower, and one has no wall free for the frame.
+- Of seeds 1 to 40, 37 have it. Three have no great tower.
 
 ## The water
 
@@ -155,3 +156,5 @@ Mousehold has it (`machine: 'spit'`), in the great kitchen that its heist goes t
 `test/machines.test.ts`: what is refused; a change that runs along a machine part by part, and back; the same on a slow phone; and that a castle which asks for none has none.
 
 `test/clock.test.ts`: what is struck and when, heard and hidden; and in eight castles, that the clock is whole and goes, its teeth meet, its shafts stay inside the tower and clear of the beams, and its face is on a clear wall with no window behind.
+
+`test/clockTrain.test.ts`: that Mouse is in the tower in the first round at 200 seeds; and in five castles, that its train is hers to mend once, before anybody goes past the guards, that the clock stands still from the heist's start until she has, and that it strikes then.

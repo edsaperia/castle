@@ -1,9 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
-import { dressCastle } from '../src/castle/dressCastle';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { createGreatDoors, ducksAt, greatDoorsOf, type GreatDoor } from '../src/castle/greatDoors';
 import { withShutWays, type ShutWay } from '../src/castle/shutWays';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, tick, type Player } from '../src/player/movement';
@@ -14,12 +15,16 @@ describe.each(['gatehouse', 'porch'] as const)('the great doors of a castle with
   let all: GreatDoor[];
   let [stone, level] = [] as unknown as [Level, Level];
   const shut = new Set<ShutWay>();
+  let plan: FloorPlan;
+  let dressed: DressedCastle;
+  // A step in each hook, for each has its own time.
+  beforeAll(() => { plan = firstPlan({ ...USUAL_RECIPE, entrance }, 7); });
+  beforeAll(() => { dressed = dressCastle(plan); });
+  beforeAll(() => { stone = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), ...castleSolids(dressed)]); });
   beforeAll(() => {
-    const dressed = dressCastle(firstPlan({ ...USUAL_RECIPE, entrance }, 7));
     all = greatDoorsOf(dressed);
-    stone = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), ...castleSolids(dressed)]);
     level = withShutWays(stone, shut);
-  }, 60_000);
+  });
 
   /** Walks straight on from so far out before the gate, or behind it, `aside` of its middle, and says how far through it got: over 0 is out. */
   function walkOn({ doorway: { at: [x, y, z], out }, along }: GreatDoor, from: number, aside: number): number {
@@ -99,9 +104,15 @@ describe.each(['gatehouse', 'porch'] as const)('the great doors of a castle with
   });
 });
 
-it('are left alone where a machine winds the gate', () => {
-  const dressed = dressCastle(firstPlan(DEMO_RECIPE, 1));
-  const before = greatDoorsOf(dressed).length;
-  const wound = { ...dressed, machines: [{ name: 'treadwheel', parts: [{ what: 'portcullis' }] }] } as unknown as Parameters<typeof greatDoorsOf>[0];
-  expect(greatDoorsOf(wound)).toHaveLength(before - 1);
+describe('at a gate that a machine winds', () => {
+  let plan: FloorPlan;
+  let dressed: DressedCastle;
+  beforeAll(() => { plan = firstPlan(DEMO_RECIPE, 1); });
+  beforeAll(() => { dressed = dressCastle(plan); });
+
+  it('are left alone', () => {
+    const before = greatDoorsOf(dressed).length;
+    const wound = { ...dressed, machines: [{ name: 'treadwheel', parts: [{ what: 'portcullis' }] }] } as unknown as Parameters<typeof greatDoorsOf>[0];
+    expect(greatDoorsOf(wound)).toHaveLength(before - 1);
+  });
 });

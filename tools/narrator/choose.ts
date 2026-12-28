@@ -58,3 +58,17 @@ export function choosePhrases(castles: readonly (readonly string[])[], always: r
   // Atoms that nothing here needs are left out only if others make them too.
   return [...kept].sort();
 }
+
+/** Said in fewer than this share of the castles, on their ways or at the table, a phrase can wait for the second file. */
+const SELDOM = 0.3;
+
+/** Which of the phrases go in the second file: what only one castle or one minigame says, and what is said late. `soon` are lines that any heist may have at once. */
+export function seldomOf(phrases: readonly string[], castles: readonly (readonly string[])[], soon: readonly string[]): string[] {
+  const has = { has: (key: string) => all.has(key) };
+  const all = new Set(phrases);
+  const used = (lines: readonly string[]) => new Set(lines.flatMap(phrasesOf).flatMap((phrase) => keysFor(phrase, has) ?? []));
+  const often = new Map<string, number>();
+  for (const lines of castles) for (const key of used(lines)) often.set(key, (often.get(key) ?? 0) + 1);
+  const first = used(soon);
+  return phrases.filter((key) => !first.has(key) && (often.get(key) ?? 0) < SELDOM * castles.length);
+}

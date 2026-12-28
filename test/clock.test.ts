@@ -117,7 +117,7 @@ describe('what a clock strikes', () => {
 });
 
 const belfry = castleNamed('belfry-crag')!.recipe;
-describe.each([1, 2, 3, 4, 7, 9, 12, 20])('the clock of Belfry Crag, seed %i', (seed) => {
+describe.each([1, 2, 3, 4, 7, 10, 12, 20])('the clock of Belfry Crag, seed %i', (seed) => {
   let plan: FloorPlan;
   let castle: DressedCastle;
   let own: Map<string, Part>;
@@ -132,8 +132,8 @@ describe.each([1, 2, 3, 4, 7, 9, 12, 20])('the clock of Belfry Crag, seed %i', (
     expect(machineRefusals(castle.machines[0])).toEqual([]);
     const run = startMachine(castle.machines[0]);
     for (const { id } of castle.machines[0].parts) expect(run.stateOf(id), id).toBe('going');
-    // One wheel out, and the hands stand still.
-    run.fail('going wheel', 'missing');
+    // The train out, and the hands stand still.
+    run.fail('going train', 'missing');
     run.tick(5);
     expect(['great wheel', 'hands', 'great bell'].map(run.stateOf)).toEqual(['going', 'still', 'still']);
   });

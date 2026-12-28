@@ -5,6 +5,7 @@ import type { Layer, Performance } from '../../crew/storybook/performer';
 import { METRES_PER_UNIT } from '../../scale';
 import type { GuardBody } from '../guards';
 import { turnBetween } from '../senses';
+import { NEARLY } from '../tuning';
 
 /** What each hand has, and his helmet: bones of their own, which a clip can put down. */
 export const THINGS = ['halberd', 'lantern', 'helmet'] as const;
@@ -23,6 +24,8 @@ export interface GuardActing {
 
 /** How long one movement takes to become another. */
 const FADE = 0.18;
+/** And how long his lantern is held up, once he has all but noticed somebody. */
+const HUMS = 0.9;
 /** Metres a second: walking from here, and running from here. */
 const WALKS = 0.08;
 const RUNS = 1.95;
@@ -48,6 +51,8 @@ export function createGuardActing(model: Model, nth = 0): GuardActing {
   /** What a scene last told him to do. */
   let acted: string | undefined;
   let wondered = 0;
+  /** For how long yet he holds up his lantern, having all but noticed somebody. */
+  let hums = 0;
 
   function wanted(body: GuardBody, speed: number): string {
     if (body.act && clips[body.act.clip]) {
@@ -132,7 +137,10 @@ export function createGuardActing(model: Model, nth = 0): GuardActing {
         play(then);
       }
 
-      const search = (body.state === 'searching' || body.state === 'suspicious') && top.clip.name === 'walk' ? 1 : 0;
+      // One who has all but noticed lifts it for a moment too, wherever he stands.
+      hums = body.state === 'patrolling' && !body.act && body.awareness >= NEARLY ? HUMS : Math.max(0, hums - seconds);
+      const isWalking = top.clip.name === 'walk';
+      const search = (body.state === 'searching' || body.state === 'suspicious') && isWalking || (hums > 0 && body.state === 'patrolling' && (isWalking || top.clip.name === 'stand')) ? 1 : 0;
       peers += Math.max(-seconds / 0.3, Math.min(seconds / 0.3, search - peers));
       const looks = ['stand', 'walk', 'turn', 'wonder'].includes(top.clip.name) ? Math.max(-1.1, Math.min(1.1, body.head ?? 0)) : 0;
       head += (looks - head) * Math.min(1, seconds * 14);

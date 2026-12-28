@@ -10,7 +10,9 @@ import { dogArchesFor } from '../heist/dogArches';
 import { HEIST } from '../heist/measures';
 import { heistRecipe } from '../heist/writeAsk';
 import type { Level } from '../player/level';
-import { piecesOf, withPieces } from './pieceLevel';
+import { bothLevels } from './bothLevels';
+import { piecesOf, withLeaves, withPieces } from './pieceLevel';
+import { castleSolids, geometryOf } from './solids';
 import { createGreatDoors, greatDoorsOf, type GreatDoors } from './greatDoors';
 import { withShutWays, type ShutWay } from './shutWays';
 import { withCarriers } from './carriers';
@@ -26,8 +28,7 @@ import { chanceOf } from './chance';
 import { LEAST_FLOORS } from './climbWindow';
 import { climbWindowOf, dressCastle, type DressedCastle } from './dressCastle';
 import type { MadeOnLand } from './feature';
-import { FEATURES, madeBy, propsOf, solidsOf } from './features';
-import type { Block, Furnishing } from './furnish';
+import { FEATURES, madeBy } from './features';
 import type { Approach } from './approach';
 import { entrancesOf, groundFall, outOfFrame, startOut } from './entrances';
 import { ROAD } from './entranceStone';
@@ -40,6 +41,8 @@ import { landWithout, pitsMap, pitsOf } from './pits';
 import { isFelledFor, lawnLeft } from './secretPassage';
 import { Storeys, type Grille } from './storeys';
 import { watersIn, type Waters } from './waters';
+
+export { bothLevels, castleSolids, geometryOf };
 
 /**
  * A grand castle without symmetry or magic, which the tests and the fault hunter keep as a fixed example. It was the
@@ -102,21 +105,6 @@ export function firstHeistPlan(recipe: RecipeRequest, seed: number, options: Flo
     if (tried >= HEIST.castlesTried && (spare || hasJail) || tried >= HEIST.jailsTried) return spare ?? plan;
     next = plan.seed + 1;
   }
-}
-
-export const geometryOf = ({ positions, index }: Pick<MeshData, 'positions' | 'index'>): THREE.BufferGeometry =>
-  new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3)).setIndex(new THREE.BufferAttribute(index, 1));
-
-/** One walks through leaves and flowers, and wades. */
-const NOT_SOLID: ReadonlySet<string> = new Set(['Ledge plants', 'Flowers', 'Water']);
-
-/** Everything of the castle's that is solid: all there is to see of its stone, and what stands in its rooms. */
-export const castleSolids = (castle: DressedCastle): THREE.BufferGeometry[] =>
-  [...[...castle.rooms.values(), ...castle.outside].flat().filter(({ material }) => !NOT_SOLID.has(material)).map(geometryOf), ...solidsOf(castle), ...propsOf(castle).flatMap(({ props }) => props.pieces.flatMap(propSolid))];
-
-/** A prop is met as a plain block, or as a few. */
-function propSolid({ at: [x, y, z], facing, block, more = [] }: Furnishing): THREE.BufferGeometry[] {
-  return (block ? [block, ...more] : more).map(({ width, from, to, height, aside = 0 }: Block) => new THREE.BoxGeometry(to - from, height, width).translate((from + to) / 2, height / 2, -aside).rotateY(facing).translate(x, z, -y));
 }
 
 /** In front of the gate, facing it. */
@@ -210,26 +198,6 @@ export function buildLand(recipe: RecipeRequest, seed: number, { plan, terrain }
   return { ground, onLand, stone, pits: pitsMap(pits), start: startOn(plan, ground.approach), level: packMeshLevel([...outdoors, ...met.map(geometryOf), ...solids]) };
 }
 
-/** What is met in either of two levels. */
-export function bothLevels(one: Level, other: Level): Level {
-  const pieces = one.pieces ?? other.pieces;
-  return {
-    ...(pieces && { pieces }),
-    surfaceBelow(x, z, top, bottom) {
-      const [a, b] = [one.surfaceBelow(x, z, top, bottom), other.surfaceBelow(x, z, top, bottom)];
-      return a === undefined || (b !== undefined && b > a) ? b : a;
-    },
-    nearest(x, z, bottom, top, radius) {
-      const [a, b] = [one.nearest(x, z, bottom, top, radius), other.nearest(x, z, bottom, top, radius)];
-      return !a || (b && b.distance < a.distance) ? b : a;
-    },
-    cast(x, y, z, dx, dy, dz, far) {
-      const [a, b] = [one.cast?.(x, y, z, dx, dy, dz, far), other.cast?.(x, y, z, dx, dy, dz, far)];
-      return !a || (b && b.distance < a.distance) ? b : a;
-    },
-  };
-}
-
 export function createCastle(recipe: RecipeRequest, seed: number): Castle {
   const planned = planFor(recipe, seed);
   const [{ plan, dressed, level: stone }, { ground, onLand, start, level: land }] = [buildStone(recipe, seed, planned), buildLand(recipe, seed, planned)];
@@ -306,6 +274,6 @@ export function openShape({ plan, dressed, storeys: { raised, towers, grilles } 
 }
 export function openToWalk(shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle {
   const shut = new Set<ShutWay>();
-  return { ...shape, shut, greatDoors: createGreatDoors(greatDoorsOf(shape.dressed), shut), level: withCarriers(withShutWays(withGateWorks(withDungeonWays(withPieces(bothLevels(openMeshLevel(stone), openMeshLevel(land)), piecesOf(shape.dressed)), shape.dressed.dungeon?.places, shape.dungeon), shape.dressed, shape.plan), shut), carriersIn(shape.dressed)) };
+  return { ...shape, shut, greatDoors: createGreatDoors(greatDoorsOf(shape.dressed), shut), level: withCarriers(withShutWays(withGateWorks(withDungeonWays(withPieces(withLeaves(bothLevels(openMeshLevel(stone), openMeshLevel(land)), shape.dressed), piecesOf(shape.dressed)), shape.dressed.dungeon?.places, shape.dungeon), shape.dressed, shape.plan), shut), carriersIn(shape.dressed)) };
 }
 export const openCastle = (stone: PackedStone, land: PackedLand): OpenCastle => openToWalk(openShape(stone, land), stone.level, land.level);

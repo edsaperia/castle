@@ -80,6 +80,18 @@ describe('what is heard of a guard', () => {
     expect(names(hear(0, [guard({ stride: 5, state: 'suspicious' })], HERE))).toEqual([]);
   });
 
+  it('is a “hm?” as he all but notices somebody and it passes, and none where he does notice', () => {
+    const heardAs = (sure: readonly number[], then?: GuardState) => {
+      const hear = ears();
+      hear(0, [guard()], HERE);
+      const all = sure.flatMap((awareness) => names(hear(0, [guard({ awareness })], HERE)));
+      return then ? [...all, ...names(hear(0, [guard({ awareness: 0.21, state: then })], HERE))] : all;
+    };
+    expect(heardAs([0.04, 0.09, 0.14, 0.1, 0.05, 0])).toEqual(['guard mutters']);
+    expect(heardAs([0.02, 0.05, 0.02, 0])).toEqual([]);
+    expect(heardAs([0.04, 0.09, 0.14, 0.19], 'suspicious')).toEqual(['who is there']);
+  });
+
   it('is a voice of his own for each', () => {
     const hear = ears(2);
     const pair = (state: GuardState) => [guard({ state }), guard({ state, x: 5 })];

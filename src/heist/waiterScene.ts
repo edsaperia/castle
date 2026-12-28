@@ -37,7 +37,7 @@ const GRACE = 0.25;
 export const WAITER_PAR = 17;
 
 export const WAITER_WORDS = {
-  near: 'Up with the dinner: into the waiter.', up: 'Up with the dinner.', still: 'Keep still. Wait for his paw.', now: 'Now! Hold out the cheese.',
+  near: 'Into the waiter, and up with the dinner.', up: 'Up with the dinner.', still: 'Quite still, till his paw is out.', now: 'Now we hold out the cheese.',
   soon: 'Too soon. Dinner doesn’t move.', off: 'Off, behind his back.', past: 'He never looked twice.', button: 'Cheese',
 } as const;
 
