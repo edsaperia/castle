@@ -496,8 +496,17 @@ function spiralFrom(guide: Guide, segment: Segment, from: From): { begin: string
   return { begin, winds: isUp ? 'left' : 'right', door: isUp ? 'right' : 'left' };
 }
 
+/**
+ * To which floor a stair is taken, and, where that is not the goal's, which one it is on the way to: *to the fourth floor, on the way
+ * to the third*. "Down one floor, to the fourth floor", with the goal on the third, read as a mistake (#534).
+ */
+function toFloor(out: number, goal: number): string {
+  const name = floorName(goal);
+  return `to the ${floorName(out)}${goal === out ? '' : `, on the way to the ${goal > 1 ? name.replace(/ floor$/, '') : name}`}`;
+}
+
 /** The words of a stair: up or down, how many floors more, and to which. */
-function stairWords(guide: Guide, segment: Segment, floor: number, entered: number, spot: Spot, from: From): { words: string; mood: Mood } {
+function stairWords(guide: Guide, segment: Segment, goal: number, floor: number, entered: number, spot: Spot, from: From): { words: string; mood: Mood } {
   const stair = guide.names.get(segment.room);
   const spiral = spiralFrom(guide, segment, from);
   const togo = segment.out - floor;
@@ -510,8 +519,8 @@ function stairWords(guide: Guide, segment: Segment, floor: number, entered: numb
   if (togo === 0) return { words: `The next landing is ours, on the ${floorName(segment.out)}${spiral ? `, by the door on the ${spiral.door} as we come to it` : ''}.`, mood: 'climb' };
   if (floor !== entered) return { words: `${Math.abs(togo) === 1 ? 'One more floor' : `${capital(NUMBERS[Math.abs(togo)] ?? `${Math.abs(togo)}`)} more floors`}, to the ${floorName(segment.out)}.`, mood: 'climb' };
   // On its steps, and no longer where they begin.
-  if (spiral && spot.height !== undefined && Math.abs(spot.height - (floor - 1) * 2) > ON_STEPS) return { words: `On ${up ? 'up' : 'down'}, round to the ${spiral.winds}: ${floors(Math.abs(togo))}, to the ${floorName(segment.out)}.`, mood: 'climb' };
-  return { words: `${up ? 'Up' : 'Down'} ${stair ? called(stair, true) : 'the stair'}: ${floors(Math.abs(togo))}, to the ${floorName(segment.out)}.${spiral ? ` The steps begin ${spiral.begin}, and wind ${up ? 'up' : 'down'} to the ${spiral.winds}.` : ''}`, mood: 'climb' };
+  if (spiral && spot.height !== undefined && Math.abs(spot.height - (floor - 1) * 2) > ON_STEPS) return { words: `On ${up ? 'up' : 'down'}, round to the ${spiral.winds}: ${floors(Math.abs(togo))}, ${toFloor(segment.out, goal)}.`, mood: 'climb' };
+  return { words: `${up ? 'Up' : 'Down'} ${stair ? called(stair, true) : 'the stair'}: ${floors(Math.abs(togo))}, ${toFloor(segment.out, goal)}.${spiral ? ` The steps begin ${spiral.begin}, and wind ${up ? 'up' : 'down'} to the ${spiral.winds}.` : ''}`, mood: 'climb' };
 }
 
 /** More, for a player who hesitates: what to look for beyond the way out, and where it leads after. */
@@ -552,7 +561,7 @@ export function lineFor(guide: Guide, state: Pick<Guiding, 'segments' | 'at' | '
   // On a stair: which floor the player is nearest, and whether they stand at the landing of the floor to leave by.
   const level = state.level ?? levelAt(spot);
   const isLanded = isLandedOn(segment, spot);
-  if (climbing && !isLanded) return stairWords(guide, segment, level, segment.floor, spot, state.from);
+  if (climbing && !isLanded) return stairWords(guide, segment, segments.at(-1)!.out, level, segment.floor, spot, state.from);
   // Off a stair's steps, never by the door one got on to it at, which is on another floor.
   const from: From = climbing && state.from.door ? { ...state.from, door: undefined, isOff: true } : state.from;
   const out = wayOut(guide, { room: segment.room, floor: climbing ? segment.out : spot.floor }, from, next.room, next.room === state.cameFrom ? undefined : segment.door, state.cameFrom, state.tried);
@@ -565,7 +574,7 @@ export function lineFor(guide: Guide, state: Pick<Guiding, 'segments' | 'at' | '
   // Down the climbing tower there is one door out, on to the wall-walk.
   const tower = guide.storeys.plan.climbingTower;
   const isTowersWay = tower !== undefined && next.room === tower.stair && next.out === tower.entry && next.out < next.floor;
-  const climb = isStair(guide.names, next.room) && next.out !== next.floor ? `: ${next.out > next.floor ? 'up' : 'down'} ${floors(Math.abs(next.out - next.floor))}, to the ${floorName(next.out)}${isTowersWay ? ', then along the wall' : ''}.` : '';
+  const climb = isStair(guide.names, next.room) && next.out !== next.floor ? `: ${next.out > next.floor ? 'up' : 'down'} ${floors(Math.abs(next.out - next.floor))}, ${isTowersWay ? `to the ${floorName(next.out)}, then along the wall` : toFloor(next.out, segments.at(-1)!.out)}.` : '';
   const told = climb ? out.words.replace(/\.$/, out.words.includes(':') ? climb.replace(/^:/, ',') : climb) : out.words;
   // The turn just inside, if the line stays short enough to take in at a glance.
   const inside = justInside(guide, segments, at);

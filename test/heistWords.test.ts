@@ -18,6 +18,8 @@ import { createMeshLevel } from '../src/player/meshLevel';
 /** How many ways out of all these castles were told by a thing beside them. */
 let thingsTold = 0;
 let turnedAbout = 0;
+let onTheWay = 0;
+afterAll(() => expect(onTheWay).toBeGreaterThan(0));
 afterAll(() => expect(turnedAbout).toBeGreaterThan(3));
 afterAll(() => expect(thingsTold).toBeGreaterThan(0));
 
@@ -242,6 +244,18 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
       // And then the next floor is counted, once.
       const after = [1.3, 1.5, 1.6].map((height) => at(foot + up * height, 0));
       expect(new Set([...said, ...after]).size, `${segment.room}: ${after.join(' / ')}`).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('say of a stair that ends on another floor than the goal’s which one it is on the way to, and only of such a one', () => {
+    for (const { segments, segment, at, door } of spirals()) {
+      const goal = segments.at(-1)!.out;
+      const words = lineOn(segments, at, door, 0, (segment.floor - 1) * 2);
+      expect(words, `to ${segment.out} of ${goal}`).toContain(`to the ${floorName(segment.out)}`);
+      expect(words.includes('on the way to'), words).toBe(segment.out !== goal);
+      if (segment.out === goal) continue;
+      onTheWay++;
+      expect(words).toContain(`to the ${floorName(segment.out)}, on the way to the ${floorName(goal).split(' ')[0]}`);
     }
   });
 
