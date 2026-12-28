@@ -12,7 +12,7 @@ export function createHeistMode(search: string, store: Pick<Storage, 'getItem' |
   // A minigame that the address asks for is played by itself, as on the castle's site. The switch is not kept or read here,
   // for the two sites share what a browser keeps: it is the castle's.
   const address = new URLSearchParams(search);
-  const isOn = address.has('heist') || !address.has('minigame');
+  const isOn = address.has('heist') || !address.has('minigame') && !address.has('bat');
   return { isOn: () => isOn, set() {}, listen: () => () => {} };
 }
 
