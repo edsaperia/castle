@@ -237,7 +237,7 @@ if (segments.length >= 3) {
     isWrongTried = true;
     const wrong = await (await page.waitForFunction(() => {
       const words = document.querySelector('#heist .heist-line.is-wrong')?.textContent ?? '';
-      return words.startsWith('Not that way.') && words;
+      return words.startsWith('That’s not the plan.') && words;
     }, null, { timeout: 10_000 })).jsonValue();
     await picture('heist-1-the-wrong-way');
     step(`in a room off the way: "${wrong}"`);
@@ -282,7 +282,7 @@ async function keyScene(i: number, isTold: boolean) {
         await placeAt(back, facing(back, at));
       }
       if (isTold) {
-        await page.waitForFunction(() => document.querySelector('#heist .heist-line')?.textContent === 'Take the key.' || (window as any).castleChecks.heist.keys[0].handed >= 1, null, { timeout: 10_000 }).catch(async (error: unknown) => {
+        await page.waitForFunction(() => document.querySelector('#heist .heist-line')?.textContent === 'We take the key.' || (window as any).castleChecks.heist.keys[0].handed >= 1, null, { timeout: 10_000 }).catch(async (error: unknown) => {
           console.log('near the key:', JSON.stringify(await page.evaluate(() => { const { heist, player } = (window as any).castleChecks; return { line: document.querySelector('#heist .heist-line')?.textContent, keyLine: heist.keyLine, playing: heist.playing, cutting: heist.isCutting, handed: heist.keys[0].handed, beat: heist.clock.beat, state: heist.clock.state, who: heist.plan.beats[heist.clock.beat].who, player: player(), key: heist.keys[0].key.at }; })));
           throw error;
         });
@@ -309,7 +309,7 @@ async function keyScene(i: number, isTold: boolean) {
       const near = { x: there.x + ((me.x - there.x) / far) * 2.5, y: there.y, z: there.z + ((me.z - there.z) / far) * 2.5 };
       await placeAt(near, facing(near, there));
       if (isTold && playing === hands[k - 1].who) {
-        await page.waitForFunction((line: string) => document.querySelector('#heist .heist-line')?.textContent === line, other === 'fox' ? 'Give me the key.' : `Give ${({ dachshund: 'Dog', mouse: 'Mouse', bat: 'Bat' } as Record<string, string>)[other]} the key.`, { timeout: 10_000 });
+        await page.waitForFunction((line: string) => document.querySelector('#heist .heist-line')?.textContent === line, other === 'fox' ? 'So the key comes to me.' : `So the key goes to ${({ dachshund: 'Dog', mouse: 'Mouse', bat: 'Bat' } as Record<string, string>)[other]}.`, { timeout: 10_000 });
         if (pictures && k === hands.length - 1) {
           await page.waitForTimeout(800);
           await picture('heist-link-key-given');
@@ -379,7 +379,7 @@ for (let i = 0; i < count; i++) {
     const door = { x, y: z, z: -y };
     const back = { x: x + locked.out[0] * 1.5, y: z, z: -(y + locked.out[1] * 1.5) };
     await placeAt(back, facing(back, door));
-    await page.waitForFunction(() => document.querySelector('#heist .heist-line')?.textContent === 'Unlock the door.', null, { timeout: 10_000 });
+    await page.waitForFunction(() => document.querySelector('#heist .heist-line')?.textContent === 'We unlock the door.', null, { timeout: 10_000 });
     if (pictures) {
       await page.waitForTimeout(800);
       await picture('heist-link-key-door-locked');
@@ -419,7 +419,7 @@ for (let i = 0; i < count; i++) {
     assert.equal(await solid(), true, 'the door is solid while it is shut');
     const goal = await heist<string>(`heist.plan.beats[${i}].links.map(({ words }) => words).join(' ')`);
     assert.match(goal, /^(I unbar|(Mouse|Bat|Dog) unbars) a door, so that (I|Mouse|Bat|Dog) can come through\.$/);
-    // In the door's room, a step or two back from it and out of reach, facing it: the line is only "Unbar the door."
+    // In the door's room, a step or two back from it and out of reach, facing it: the line is only "We unbar the door."
     const [x, y, z] = link.door.at;
     const near = { x: x + link.door.out[0] * 0.9, y: z, z: -(y + link.door.out[1] * 0.9) };
     await placeAt(near, Math.atan2(link.door.out[0], -link.door.out[1]));
@@ -430,7 +430,7 @@ for (let i = 0; i < count; i++) {
       await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
       await placeAt(near, Math.atan2(link.door.out[0], -link.door.out[1]));
     }
-    await page.waitForFunction(() => document.querySelector('#heist .heist-line')?.textContent === 'Unbar the door.', null, { timeout: 10_000 }).catch(async (error: unknown) => {
+    await page.waitForFunction(() => document.querySelector('#heist .heist-line')?.textContent === 'We unbar the door.', null, { timeout: 10_000 }).catch(async (error: unknown) => {
       console.log('near the door:', JSON.stringify(await page.evaluate(() => { const { heist, minigames, player } = (window as any).castleChecks; return { line: document.querySelector('#heist .heist-line')?.textContent, beat: heist.clock.beat, state: heist.clock.state, kind: heist.plan.beats[heist.clock.beat].kind, game: minigames.isPlaying, cutting: heist.isCutting, player: player() }; })));
       throw error;
     });
@@ -485,7 +485,7 @@ for (let i = 0; i < count; i++) {
   let further: { x: number; y: number; z: number } | undefined;
   if (i < count - 1 && await heist<string | undefined>('heist.offer')) {
     const offer = await heist<string>('heist.offer');
-    assert.match(offer, /^Leave now with .*, or go deeper for .*, worth \d+ more\. (\d+ s|[\d½]+ minutes?) (in hand|behind)\.$/);
+    assert.match(offer, /^We leave now with .*, or we go deeper for .*, worth \d+ more\. (\d+ s|[\d½]+ minutes?) (in hand|behind)\.$/);
     // The choice was told on the plan. On the screen, no larger than any other line: the way to each, a shared door said once.
     assert.match(await words(), /^Leave now, or go deeper\?(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)(\d+ s|[\d½]+ minutes?) (in hand|behind)$/);
     const clear = await page.evaluate(() => {
@@ -542,7 +542,7 @@ if (await heist<boolean>('heist.plan.darks !== undefined')) {
   assert.match(darkSeen, /^(I shoot|(Mouse|Bat|Dog) shoots) out the lamps, so that (I|Mouse|Bat|Dog) can cross unseen\.$/);
   step(`a link: the room lit before the shot, and dark once it is done, for the one who crosses it: "${darkSeen}"`);
 } else step('no shot in a lit room that another crosses later, so no lamps out in this castle');
-step(keyLineSeen === 'Take the key.' ? 'near the key, the line is "Take the key."' : 'the key was taken as its first hand came in, by a window beside it');
+step(keyLineSeen === 'We take the key.' ? 'near the key, the line is "We take the key."' : 'the key was taken as its first hand came in, by a window beside it');
 step(`a link: the key taken from its nail and brought on, and the locked door opened with it: "${keyTaken}"${keyBrought && keyBrought !== keyTaken ? `, "${keyBrought}"` : ''}`);
 // The end: the crown put on, each of them away, and the plan as far as they got.
 const ending = await change();
@@ -729,7 +729,7 @@ await openSeed(19);
 const firstLine = async () => { await signed.waitForTimeout(400); return await signed.textContent('#heist p') as string; };
 await signed.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);
 const asTheyStand = await firstLine();
-assert.match(asTheyStand, /^The door [^,.:]*on your right/);
+assert.match(asTheyStand, /^The door [^,.:]*on the right/);
 await signed.evaluate(() => { const { heist, face } = (window as any).castleChecks; face(heist.plan.starts[0].yaw - 0.9); });
 const asTheyTurn = await firstLine();
 assert.match(asTheyTurn, /^The door [^,.:]*straight ahead/);

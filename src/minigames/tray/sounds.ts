@@ -1,5 +1,6 @@
 // What is heard of Dog's tray (docs/SOUNDS.md), from what happens in it, with sounds there are already: iron over stone,
 // quicker as she goes quicker and louder on a stair, crockery, and the loot. Plain data.
+import { woundUpSound } from '../windUp';
 import { createRng } from '../../rng';
 import type { HeardAt } from '../../sounds/ears';
 import { at } from './course';
@@ -14,7 +15,7 @@ export function createTrayEars(run: TrayRun): (animal: string) => HeardAt[] {
     const heard: HeardAt[] = [];
     const add = (name: HeardAt['name'], loud = 1, pitch = 1, after?: number) => heard.push({ name, loud: loud * (0.9 + 0.2 * rng()), pitch: pitch * (0.95 + 0.1 * rng()), ...(after !== undefined && { after }) });
     const SOUNDS: Readonly<Partial<Record<TrayKind, () => void>>> = {
-      'wound up': () => add('clean spring', 0.8, 0.9 + 0.2 * run.force),
+      'wound up': () => woundUpSound(add, run.force),
       goes: () => add('leap', 1.2, 0.7),
       jar() {
         add('vase breaks', 1.4, 0.9 + rng() * 0.3);

@@ -8,11 +8,11 @@ import { withShutWays } from '../src/castle/shutWays';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
-import { darkWords, doorFact, doorWords, everyLinkLine, findDoorLink, keyWords, LINK_DARK, LINK_DOOR, LINK_KEY, madeLinks, passWords, withDarkLink, withLinks } from '../src/heist/links';
+import { canComeBefore, darkWords, doorFact, doorWords, everyLinkLine, findDoorLink, isIn, keyWords, LINK_DARK, LINK_DOOR, LINK_KEY, madeLinks, passWords, withDarkLink, withLinks } from '../src/heist/links';
 import { withScenes } from '../src/heist/watches';
 import type { Guide } from '../src/heist/guide';
 import { clearOf, marksOf, nameRooms } from '../src/heist/places';
-import type { LinkDoor, LinkKey, Plan } from '../src/heist/plan';
+import type { Beat, LinkDoor, LinkKey, Plan, PlanRoute } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, tick as step, type Player } from '../src/player/movement';
@@ -38,7 +38,9 @@ function crossingOf(graph: NavGraph, path: readonly number[], door: LinkDoor): {
  * Walks a beat's path as the player walks, place by place, as far as it gets: to the place past the door if it goes
  * through it, or else on to the door from the end of the path. How near it came to the door, and whether it got through.
  */
-function walk(level: Level, graph: NavGraph, path: readonly number[], door: LinkDoor): { nearest: number; isThrough: boolean } {
+function walk(level: Level, graph: NavGraph, { path: whole, stretches = [] }: PlanRoute, door: LinkDoor): { nearest: number; isThrough: boolean } {
+  // A passage is gone along by its own minigame, and is before the door: on foot from where it comes out.
+  const path = whole.slice(stretches.filter(({ passage }) => passage !== undefined).at(-1)?.to ?? 0);
   const at = (id: number) => ({ x: graph.x[id], z: -graph.y[id] });
   const height = (id: number) => (Number.isNaN(graph.height[id]) ? (graph.floor[id] - 1) * 2 : graph.height[id]);
   let player: Player = placePlayer(graph.x[path[0]], height(path[0]) + 0.02, -graph.y[path[0]], 0);
@@ -60,15 +62,15 @@ function walk(level: Level, graph: NavGraph, path: readonly number[], door: Link
 
 const found: string[] = [];
 const keysFound: string[] = [];
-/** Each castle as made by the door's hooks, for the key's tests, which run after them. */
-const built = new Map<string, { linked: Plan; graph: NavGraph; level: Level; key: LinkKey | undefined; locked: LinkDoor | undefined; dressed: DressedCastle; guide: Guide }>();
 const darksFound: string[] = [];
+/** Each castle as made by the door's hooks, for the key's and the lamps' tests, which run after them. */
+const built = new Map<string, { linked: Plan; graph: NavGraph; level: Level; key: LinkKey | undefined; locked: LinkDoor | undefined; dressed: DressedCastle; guide: Guide }>();
+const EACH = CASTLES.flatMap(([name, recipe, seed]) => [true, false].map((hasMouse) => [`${name}, ${hasMouse ? 'with Mouse to send' : 'without her'}`, recipe, seed, hasMouse] as const));
 
-describe.each(CASTLES)('a link in a castle %s', (name, recipe, seed) => {
+// Mouse is sent wherever she can be, to her own door. With her left out of it, the others open doors as they did.
+describe.each(EACH)('a link in a castle %s', (name, recipe, seed, hasMouse) => {
   let [dressed, graph, level, plan, linked, guide] = [] as unknown as [DressedCastle, NavGraph, Level, Plan, Plan, Guide];
   let door: LinkDoor | undefined;
-  let key: LinkKey | undefined;
-  let locked: LinkDoor | undefined;
   let isShared = false;
   beforeAll(() => {
     dressed = dressCastle(firstHeistPlan(recipe, seed));
@@ -77,13 +79,15 @@ describe.each(CASTLES)('a link in a castle %s', (name, recipe, seed) => {
     while (!clearJoins(graph, level)(1000));
     plan = planFromAnswer(dressed, graph, level)!.plan;
     guide = { graph, storeys: dressed.storeys, names: nameRooms(dressed), marks: marksOf(dressed, plan.signs) };
-    linked = withLinks(plan, guide, clearOf(dressed));
-    door = linked.doors?.[0];
-    isShared = findDoorLink(plan, graph, dressed.storeys.plan) !== undefined;
+    if (!hasMouse) plan = { ...plan, crew: plan.crew.filter((who) => who !== 'mouse') };
+    linked = withLinks(plan, guide, dressed.doors, clearOf(dressed));
+    // The link's own is the last that is barred: one that Fox's ledge goes round is in the plan already (test/ledgeWay.test.ts),
+    // and the key's locked door comes after it.
+    door = linked.doors?.filter(({ lock }) => lock !== 'key').at(-1);
+    isShared = !door?.isMouses && findDoorLink(plan, graph, dressed.storeys.plan) !== undefined;
     if (door) found.push(`${name} (${isShared ? 'a door both go through' : `${linked.beats[door.by].who} sent to unbar it`})`);
-    key = linked.keys?.[0];
-    locked = key && linked.doors![key.door];
-    built.set(name, { linked, graph, level, key, locked, dressed, guide });
+    const key = linked.keys?.[0];
+    built.set(name, { linked, graph, level, key, locked: key && linked.doors![key.door], dressed, guide });
     if (key) keysFound.push(`${name} (${key.hands.map(({ who }) => who).join(' to ')}, in ${guide.names.get(key.room)!.short})`);
   }, 60_000);
 
@@ -94,9 +98,11 @@ describe.each(CASTLES)('a link in a castle %s', (name, recipe, seed) => {
     expect(opener.who).not.toBe(other.who);
     if (isShared) expect(crossingOf(graph, opener.route.path, door)).toEqual({ from: door.room, to: door.other });
     else {
-      // Sent to it: a beat of its own, ending in the barred side's place next to it, by a way that does not go through it.
+      // Sent to it: a beat of its own, ending in the barred side's place next to it, by a way that does not go through it;
+      // or, Mouse's, through her own door in it, from the side that the other comes to.
       expect(opener.kind).toBe('unbar');
-      expect(crossingOf(graph, opener.route.path, door)).toBeUndefined();
+      expect(door.isMouses === true).toBe(opener.who === 'mouse');
+      expect(crossingOf(graph, opener.route.path, door)).toEqual(door.isMouses ? { from: door.other, to: door.room } : undefined);
       expect(graph.room[opener.route.path.at(-1)!]).toBe(door.room);
       // From where their last beat left them, or where they came in.
       const last = linked.beats.slice(0, door.by).filter((beat) => beat.who === opener.who).at(-1);
@@ -119,10 +125,13 @@ describe.each(CASTLES)('a link in a castle %s', (name, recipe, seed) => {
     if (!door) return;
     const shut = withShutWays(level, [door]);
     // The opener comes within reach of it (0.6, as play.ts opens it) before it stops them.
-    expect(walk(shut, graph, linked.beats[door.by].route.path, door).nearest).toBeLessThanOrEqual(0.6);
+    // Mouse goes in at her own from 0.85, and gets no further by walking.
+    const opener = walk(shut, graph, linked.beats[door.by].route, door);
+    expect(opener.nearest).toBeLessThanOrEqual(door.isMouses ? 0.85 : 0.6);
+    if (door.isMouses) expect(opener.isThrough).toBe(false);
     // The other is stopped by it while it is shut, and goes through once it is open.
-    expect(walk(shut, graph, linked.beats[door.for].route.path, door).isThrough).toBe(false);
-    expect(walk(level, graph, linked.beats[door.for].route.path, door).isThrough).toBe(true);
+    expect(walk(shut, graph, linked.beats[door.for].route, door).isThrough).toBe(false);
+    expect(walk(level, graph, linked.beats[door.for].route, door).isThrough).toBe(true);
   }, 30_000);
 
   it('goes on the plan as a link and a fact, which the plan’s check finds in order', () => {
@@ -140,8 +149,7 @@ describe.each(CASTLES)('a link in a castle %s', (name, recipe, seed) => {
     expect(madeLinks(linked, door.by + 1).beats[door.by].links).toContainEqual(link);
   });
 });
-
-describe.each(CASTLES)('a key in a castle %s', (name) => {
+describe.each(EACH)('a key in a castle %s', (name) => {
   // The castle, its plan and the key are those of the link's own castle above, made in its hooks.
   const of = () => built.get(name)!;
 
@@ -186,6 +194,10 @@ describe.each(CASTLES)('a key in a castle %s', (name) => {
     const need = linked.beats[locked.for];
     expect(crossingOf(graph, need.route.path, locked)).toEqual({ from: locked.room, to: locked.other });
     for (const beat of linked.beats.slice(0, locked.for)) expect(crossingOf(graph, beat.route.path, locked)).toBeUndefined();
+    // The plan's doors are the one list of what is shut in it, whoever opens each and however (a bar, Mouse's door, the
+    // ledge, the key): no doorway is in it twice.
+    const at = linked.doors!.map(({ at: [x, y, z] }) => `${x.toFixed(2)} ${y.toFixed(2)} ${z}`);
+    expect(new Set(at).size).toBe(at.length);
     // Nor do the key's own walks go through the other link's door before the scene that opens it.
     for (const { beat } of key.hands) for (const own of linked.doors!) if (own !== locked && own.by > beat) expect(crossingOf(graph, linked.beats[beat].route.path, own)).toBeUndefined();
   });
@@ -193,7 +205,7 @@ describe.each(CASTLES)('a key in a castle %s', (name) => {
   it('stops the one it is for while the door is locked, and lets them through once it is open', () => {
     const { linked, graph, level, locked } = of();
     if (!locked) return;
-    const path = linked.beats[locked.for].route.path;
+    const path = linked.beats[locked.for].route;
     expect(walk(withShutWays(level, [locked]), graph, path, locked).isThrough).toBe(false);
     expect(walk(level, graph, path, locked).isThrough).toBe(true);
   }, 30_000);
@@ -219,7 +231,7 @@ describe.each(CASTLES)('a key in a castle %s', (name) => {
   });
 });
 
-describe.each(CASTLES)('the lamps out in a castle %s', (name) => {
+describe.each(EACH)('the lamps out in a castle %s', (name) => {
   let [scened, dark] = [undefined, undefined] as unknown as [Plan, Plan['darks']];
   beforeAll(() => {
     const { linked, graph, level, dressed, guide } = built.get(name)!;
@@ -252,22 +264,24 @@ describe.each(CASTLES)('the lamps out in a castle %s', (name) => {
   });
 });
 
+
 describe('links over the castles', () => {
   it('find a door to link in every one of them', () => {
     // Said, so that how often is known; the castles that have none are left as they were.
-    console.log(`a door to link in ${found.length} of ${CASTLES.length}: ${found.join('; ')}`);
-    expect(found.length).toBe(CASTLES.length);
+    console.log(`a door to link in ${found.length} of ${CASTLES.length * 2}: ${found.join('; ')}`);
+    expect(found.length).toBe(CASTLES.length * 2);
+    expect(found.filter((one) => one.includes('mouse sent')).length).toBeGreaterThan(0);
   });
 
   it('find a room to leave dark in some of them, wherever a shot can be put in a room another crosses later', () => {
     // Said, so that how often is known: a shot needs a long room or a court, and lamps in it.
-    console.log(`the lamps out in ${darksFound.length} of ${CASTLES.length}: ${darksFound.join('; ')}`);
+    console.log(`the lamps out in ${darksFound.length} of ${EACH.length}: ${darksFound.join('; ')}`);
     expect(darksFound.length).toBeGreaterThanOrEqual(1);
   });
 
   it('find a key to hand on in every one of them', () => {
-    console.log(`a key in ${keysFound.length} of ${CASTLES.length}: ${keysFound.join('; ')}`);
-    expect(keysFound.length).toBe(CASTLES.length);
+    console.log(`a key in ${keysFound.length} of ${EACH.length}: ${keysFound.join('; ')}`);
+    expect(keysFound.length).toBe(EACH.length);
   });
 });
 
@@ -278,7 +292,7 @@ describe('the words of a link', () => {
     expect(doorWords('bat', 'fox')).toBe('Bat unbars a door, so that I can come through.');
   });
 
-  it('say who takes a key, and who brings it, as short', () => {
+  it('say who takes a key, who brings it, and who shoots out the lamps, as short', () => {
     expect(keyWords('mouse', 'dachshund')).toBe('Mouse takes a key, so that Dog can open a door.');
     expect(keyWords('fox', 'bat')).toBe('I take a key, so that Bat can open a door.');
     expect(passWords('bat', 'dachshund')).toBe('Bat brings Dog the key.');
@@ -290,13 +304,38 @@ describe('the words of a link', () => {
 
   it('are all listed for whoever records them: each of the crew for each other, and the lines near a door or a key', () => {
     const lines = everyLinkLine();
-    // Four kinds of link sentence, each of the four for each other three; then the lines said near them.
-    expect(lines).toHaveLength(4 * 4 * 3 + 1 + 1 + 4 + 1);
+    // Four kinds of link sentence, each of the four for each other three; then the lines told near them.
+    expect(lines).toHaveLength(4 * 4 * 3 + 2 + 1 + 4 + 1);
     expect(lines).toContain('Mouse unbars a door, so that Bat can come through.');
     expect(lines).toContain('Bat brings me the key.');
-    expect(lines).toContain('Unbar the door.');
-    expect(lines).toContain('Give Dog the key.');
-    expect(lines).toContain('Give me the key.');
-    expect(lines.at(-1)).toBe('Unlock the door.');
+    expect(lines.slice(48)).toEqual(['We unbar the door.', 'In at the mouse door.', 'We take the key.', 'So the key comes to me.', 'So the key goes to Mouse.', 'So the key goes to Bat.', 'So the key goes to Dog.', 'We unlock the door.']);
+  });
+});
+
+// Small plans made by hand: only the beats' who, kind, round and way in matter to these.
+const beat = (who: Beat['who'], round: number, kind = 'walk', comesIn?: string) => ({ who, round, kind, ...(comesIn && { comesIn: { name: comesIn } }) }) as unknown as Beat;
+
+describe('who can be sent before a beat', () => {
+  it('is nobody whose first scene, later, is their way in: Bat before his flight', () => {
+    // 0 Fox climbs in, 1 Mouse walks, 2 Bat flies in, 3 Dog walks.
+    const beats = [beat('fox', 1, 'walk', 'climb'), beat('mouse', 1), beat('bat', 1, 'walk', 'glide'), beat('dachshund', 1)];
+    // Bat is not in before beat 2, nor at it (a scene put before it would be before his flight); after it, he is.
+    expect([1, 2, 3].map((at) => isIn({ beats }, 'bat', at))).toEqual([false, false, true]);
+    // Fox came in by the first beat, so is in for any after it; Mouse and Dog came with no way in of their own.
+    expect([1, 2, 3].map((at) => isIn({ beats }, 'fox', at))).toEqual([true, true, true]);
+    expect(isIn({ beats }, 'dachshund', 1)).toBe(true);
+    // Somebody with no beat at all is in wherever they are.
+    expect(isIn({ beats: beats.slice(0, 2) }, 'bat', 1)).toBe(true);
+  });
+});
+
+describe('where a link’s scene can be put', () => {
+  it('is never before the first beat of a round after the first, which goes on from where the last ended, nor before a way out', () => {
+    // Round 1: 0 Fox, 1 Mouse; round 2: 2 Dog, 3 Fox; then 4 Mouse gets out.
+    const beats = [beat('fox', 1), beat('mouse', 1), beat('dachshund', 2), beat('fox', 2), beat('mouse', 2, 'out')];
+    expect([0, 1, 2, 3, 4, 5].map((need) => canComeBefore({ beats }, need))).toEqual([false, true, false, true, false, false]);
+    // The first beat of a round that begins with a way in (Bat's flight) starts from where he comes in, so a scene may go before it.
+    const flown = [beat('fox', 1), beat('bat', 2, 'walk', 'glide')];
+    expect(canComeBefore({ beats: flown }, 1)).toBe(true);
   });
 });

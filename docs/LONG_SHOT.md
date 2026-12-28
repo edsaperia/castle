@@ -36,11 +36,45 @@ This is the moment in which the player sees what the skis were for. Mouse puts i
 | File | |
 |---|---|
 | `puzzle.ts` | One hand-made puzzle of four pieces: **the left ski** and **the right ski**, each under its own strap across the front of the belly; **the coil of line** on the hook at the pegs; and **the bottle** in the cradle on the neck. Its places are not drawn: the lute's own straps, buckles, hook and cradle show them (`luteFittings` in `src/props/longShot.ts`). Each piece fits only its own place, and one anywhere else spoils it, as a lock's piece may. They lie on the tray as they were carried: each ski upright (one tap), the bottle with its neck away (two), the coil any way. It is played as the lock's round 2 whatever the heist's round, so its par is 36 s. A square is 0.12 m on the roof. |
-| `view.ts` | Seen from straight over the lute, which is half the picture's height: a cloth whose far corner lifts in the wind, a lantern's warm light from beyond the foot of the picture, and Mouse's paws with whatever is held. A ski that goes in **springs out to its own side**; with both skis in and the line on its hook, the line runs **from tip to tip** as a string; as Dog winds, the skis **bend into a bow** and the string comes back to the nut; and the umbrella slides in along the neck. Nothing changes by magic: the crossbow is the very pieces, where they went. |
-| `onPage.ts` | The eye from behind Mouse's shoulder to over the lute. When the four are in: **one looks through the bottle** for a second, the view ringed by its glass; **Dog winds** at the pegs while it is held (the button, a finger, or Space), 1.4 s held, or by himself after 6 s; **Fox puts the umbrella in**; and the eye goes back. Dog's ears, and then Fox's, come into the foot of the picture. |
+| `view.ts` | The lute on its back on a cloth whose far corner lifts in the wind, by a lantern's warm light. A ski that goes in **springs out to its own side**; with both skis in and the line on its hook, the line runs **from tip to tip** as a string; as Dog winds, the skis **bend into a bow** and the string comes back to the nut; and the umbrella slides in along the neck. Nothing changes by magic: the crossbow is the very pieces, where they went. |
+| `onPage.ts` | The eye **over Mouse's right shoulder** as she crouches at the foot of the cloth, a little left of the neck, tipped some 58 degrees down: the crew are as tall as people in the castle, and so her hood and ears are at the foot of the picture. A finger on that picture is taken down to the cloth (`underFinger`) and given to the lock's rules as where it would be on their own picture. Mouse goes along the foot of the cloth to whatever she holds. When the four are in: **one looks through the bottle** for a second, a step forward of the same eye, and in its dark ring there is nothing of the lute, only what lies beyond; **Dog winds** at the pegs while it is held (the button, a finger or Space), 1.4 s held, or by himself after 6 s; **Fox puts the umbrella in**; and the eye goes back. Dog and Fox come in beside the lute, and wait behind the eye till then. |
+| `roof.ts` | Where it is done at Bearbridge: an edge from which a rope can be pulled tight (`ropeAcross`) over the river that runs through the castle, level or down from us, to dry ground or a roof beyond, never into the water; and the nearest level place with room for the cloth and Mouse, on the same roof if it has room, the roomiest first, facing the way the rope goes where it can. Fox shoots from that edge. A castle with no river through it has none. |
 
-`?minigame=fit&crossbow` plays it by itself, on clear floor in a room (1.8 m round its middle, or 1.2 m, or 0.8 m in a castle of small rooms), until a heist asks for it on a roof, where the slates will be under the cloth.
+`?minigame=fit&crossbow` plays it on that roof where the castle has a river through it (as Bearbridge, or `&site=river`), and else on clear floor in a room (1.8 m round its middle, or 1.2 m, or 0.8 m in a castle of small rooms).
+
+## One scene (`src/minigames/longshot/scene.ts`)
+
+`?minigame=longshot&site=river` plays all of it where the castle has a river through it, as Bearbridge: **put together, shot, and the rope across**, with no plan between them. Mouse puts it together on the roof `roof.ts` found; when it is whole and wound, the picture cuts to Fox at that roof's edge, the crossbow at his shoulder, and he shoots (below) at the board of a lantern post on the far side. The glass he looks through is the bottle on the lute, and all round it the picture is dark.
+
+- **The rope** is found first: from a roof's edge by `ropeAcross` with the long shot's own reach, **35 m to 70 m**, over the river and on beyond it, **down from us all the way**, for it is ridden; clear under it for whoever hangs from it; and checked to where it is really tied, 1.9 m up the post, at the board's middle. All of Bearbridges 1 to 20 have one, of 35 m to 57 m. Where a castle has none so long, it takes the longest it has, and the shot blows harder across and has a smaller board by the same share (`harderFor`): 35 m over its length.
+- **A hit:** the umbrella opens on the post and holds, and that very rope is **left as one of the castle's** (`castle.ropes`, [ROPES.md](ROPES.md)). Nobody walks it: longer than 16 m, a rope is for riding down. The shot is the first use of it.
+- **A miss** leaves none: the umbrella goes on past the post.
+- How it went is both parts' results as one: their seconds and par added, and how well as the mean of the two.
+- Elsewhere, `?minigame=longshot` is the shot alone, from the battlements at a post beyond the castle, as before. Not in a heist until two fresh players have had it.
+- The search takes 2 s to 4 s, before it begins.
 
 ## Still to come
 
-The roof at Bearbridge, with the shot and the ride, with Fox's builder. Dog winds it with a turn of the pegs (*wind up, let go*). The bolt is an umbrella: at Bearbridge it opens when it is across, and that is what holds the rope; at Goosemere it carries the draught, and drips.
+At Goosemere the umbrella carries the draught, and drips.
+
+## The shot (`src/minigames/longshot/`)
+
+**Rough**: `?minigame=longshot`. From the battlements of any castle to a post with a lantern, 42 to 78 m off on the open ground beyond it, with a line behind the bolt. No heist places it yet.
+
+- **The stick points it. Hold,** and the eye goes to the spyglass (the bottle: its green rim is round the picture) and the breath is held. **Let go, and it is loosed:** one bolt, and no other.
+- **The wind** takes the bolt aside, swells and falls, and comes from the other side by turns. Red ribbons by the bow and by the post tell it. Wait for them to hang, or aim off to the other side. In the first three rounds the dots go as far as can be seen through the glass, and bend with the wind.
+- **Out of breath,** the eye comes away by itself and nothing is loosed.
+- **The picture rides with it,** at half its pace. Across, the umbrella opens. Near the board's edge, it is by a whisker: time slows, and a second comes off the clock.
+- **A miss** is seen to its end, and the crew go the other way. Nobody shot at all in five times its par: likewise.
+
+| Round | The board | The wind | It swells and falls in | The breath |
+|---|---|---|---|---|
+| 1 | 1.5 m across | 50% | 7 s | 5 s |
+| 2 | 1.36 m | 65% | 6.4 s | 4.5 s |
+| 3 | 1.24 m | 80% | 5.8 s | 4 s |
+| 4 | 1.12 m | 90% | 5.2 s | 3.6 s |
+| 5 | 1 m | 100% | 4.7 s | 3.2 s |
+
+A full wind takes the bolt 1.7 m aside in its first second, and four times that in two. The bolt's fall is allowed for as it is laid, and is not the player's to think of.
+
+`place.ts` finds the wall-walk and the post (9 of castles 1 to 10), `longshot.ts` is the run, and `test/helpers/longShooters.ts` plays it by a script. What it uses again: the shot's breath, and the bank shot's ride and dots.

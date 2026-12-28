@@ -5,11 +5,11 @@ import { createTurns, HESITATES, SETTLES, type ToSay } from '../src/narrator/tur
 
 describe('a line’s phrases', () => {
   it('are cut at its stops, and keep whether the voice falls after them', () => {
-    expect(phrasesOf('Just here ahead on your right: the door by the green shield, into the games room.').map(keyOf))
-      .toEqual(['just here ahead on your right,', 'the door by the green shield,', 'into the games room.']);
+    expect(phrasesOf('Just here ahead on the right: the door by the green shield, into the games room.').map(keyOf))
+      .toEqual(['just here ahead on the right,', 'the door by the green shield,', 'into the games room.']);
   });
   it('are the same phrase whatever stands before them, and a longer breath follows a sentence', () => {
-    const [a, b] = [phrasesOf('The door straight ahead, into a study. Then left.'), phrasesOf('Off here. The door straight ahead, into a study.')];
+    const [a, b] = [phrasesOf('The door straight ahead, into a study. Then left.'), phrasesOf('This is our floor. The door straight ahead, into a study.')];
     expect(keyOf(a[0])).toBe(keyOf(b[1]));
     expect(a[1].breath).toBeGreaterThan(a[0].breath);
   });
@@ -31,9 +31,9 @@ describe('the narrator’s turns', () => {
   }
 
   it('says a step once, though its words change as the player walks', () => {
-    const said = run(createTurns(), 4, (t) => ({ step: 'hall', words: t < 1 ? 'The door ahead on your left.' : 'Just here on your left: the door.' }));
+    const said = run(createTurns(), 4, (t) => ({ step: 'hall', words: t < 1 ? 'The door ahead on the left.' : 'Just here on the left: the door.' }));
     expect(said).toHaveLength(1);
-    expect(said[0]).toMatchObject({ words: 'The door ahead on your left.', when: 'after' });
+    expect(said[0]).toMatchObject({ words: 'The door ahead on the left.', when: 'after' });
     expect(said[0].at).toBeGreaterThanOrEqual(SETTLES - 0.05);
   });
   it('does not say a room that is only touched in passing', () => {
@@ -41,12 +41,12 @@ describe('the narrator’s turns', () => {
     expect(said.map(({ words }) => words)).toEqual(['B.']);
   });
   it('cuts in at once with a wrong turn', () => {
-    const said = run(createTurns(), 2, (t) => (t < 1 ? { step: 'a', words: 'A.' } : { step: 'b', words: 'Not that way.', isWrong: true }), true);
-    expect(said[1]).toEqual({ at: 1, words: 'Not that way.', when: 'now' });
+    const said = run(createTurns(), 2, (t) => (t < 1 ? { step: 'a', words: 'A.' } : { step: 'b', words: 'That’s not the plan.', isWrong: true }), true);
+    expect(said[1]).toEqual({ at: 1, words: 'That’s not the plan.', when: 'now' });
   });
   it('says it again, as it is by then, when the player stands and hesitates, and no more than twice', () => {
-    const said = run(createTurns(), 60, (t) => ({ step: 'a', words: t < 4 ? 'The door.' : 'The door. Look for the altar.', still: t }));
-    expect(said.map(({ words }) => words)).toEqual(['The door.', 'The door. Look for the altar.', 'The door. Look for the altar.']);
+    const said = run(createTurns(), 60, (t) => ({ step: 'a', words: t < 4 ? 'The door.' : 'The door. The one with the altar.', still: t }));
+    expect(said.map(({ words }) => words)).toEqual(['The door.', 'The door. The one with the altar.', 'The door. The one with the altar.']);
     expect(said[1].at).toBeCloseTo(HESITATES[0]);
   });
   it('does not talk over itself for a hesitation', () => {
@@ -78,27 +78,27 @@ describe('the narrator’s turns', () => {
 describe('a line for the ear', () => {
   it.each([
     ['Just here ahead: the door, into a corridor with a torch.', 'The door straight ahead.'],
-    ['Just here ahead on your right: the door by the green shield, out into a court.', 'The door by the green shield on your right.'],
-    ['Just here on your left: the spiral stair, down two floors, to the ground floor.', 'The spiral stair on your left, down two floors.'],
-    ['Up a spiral stair: one floor, to the first floor. The steps begin on your right, and wind up to the left.', 'The steps begin on your right.'],
+    ['Just here ahead on the right: the door by the green shield, out into a court.', 'The door by the green shield on the right.'],
+    ['Just here on the left: the spiral stair, down two floors, to the ground floor.', 'The spiral stair on the left, down two floors.'],
+    ['Up a spiral stair: one floor, to the first floor. The steps begin on the right, and wind up to the left.', 'The steps begin on the right.'],
     ['Up a stair: one floor, to the third floor.', ''],
-    ['Nearly there: off at the next landing, on the third floor, by the door on your right as you come to it.', 'Off at the next landing.'],
-    ['Off here, on the first floor. Just here on your left: the door, into the games room.', 'Off here. The door on your left.'],
-    ['Not that way. Back through the door you came in by, into the great hall.', 'Not that way. Back through the door you came in by, into the great hall.'],
+    ['The next landing is ours, on the third floor, by the door on the right as we come to it.', 'The next landing is ours.'],
+    ['This is our floor, the first floor. Just here on the left: the door, into the games room.', 'This is our floor. The door on the left.'],
+    ['That’s not the plan. Back through the same door, into the great hall.', 'That’s not the plan. Back through the same door, into the great hall.'],
     ['The door straight ahead, into the library.', 'The door straight ahead, into the library.'],
-    ['Keep going: one more, to the third floor.', 'Keep going: one more, to the third floor.'],
+    ['One more floor, to the third floor.', 'One more floor, to the third floor.'],
   ])('of “%s”', (line, brief) => expect(forTheEar(line)).toBe(brief));
 });
 
 it.each([
-  ['Leave now with nothing, or go deeper for the golden chess king and the jewelled book, worth 55 more. 900 s in hand.', 'Leave now, or go deeper, for the golden chess king, and the jewelled book.'],
-  ['Leave now with the reliquary and the astrolabe, worth 95, or go deeper for the crown, worth 200 more. 13 s behind.', 'Leave now, or go deeper, for the crown.'],
-  ['Leave now with nothing, or go deeper for the reliquary, the astrolabe and the crown, worth 295 more. 5 s in hand.', 'Leave now, or go deeper, for the reliquary, for the astrolabe, and the crown.'],
-  ['Leave now with nothing, or go deeper. 5 s in hand.', 'Leave now, or go deeper.'],
+  ['We leave now with nothing, or we go deeper for the golden chess king and the jewelled book, worth 55 more. 900 s in hand.', 'We leave now, or we go deeper, for the golden chess king, and the jewelled book.'],
+  ['We leave now with the reliquary and the astrolabe, worth 95, or we go deeper for the crown, worth 200 more. 13 s behind.', 'We leave now, or we go deeper, for the crown.'],
+  ['We leave now with nothing, or we go deeper for the reliquary, the astrolabe and the crown, worth 295 more. 5 s in hand.', 'We leave now, or we go deeper, for the reliquary, for the astrolabe, and the crown.'],
+  ['We leave now with nothing, or we go deeper. 5 s in hand.', 'We leave now, or we go deeper.'],
   ['We have the crown. 1:05 to spare.', 'We have the crown.'],
   ['The jewelled book is ours.', 'The jewelled book is ours.'],
 ])('says “%s” without its sums', (line, said) => expect(aloud(line)).toBe(said));
 
 it('begins a minigame with its own first words, or his', () => {
-  expect([beginning('Right, Mouse. There’s a lock.'), beginning(undefined)]).toEqual(['Right, Mouse. There’s a lock.', 'Quietly, now.']);
+  expect([beginning('There’s a lock. That’s what Mouse is for.'), beginning(undefined)]).toEqual(['There’s a lock. That’s what Mouse is for.', 'And past them, without a sound.']);
 });

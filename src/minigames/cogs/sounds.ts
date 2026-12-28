@@ -39,6 +39,8 @@ export function createCogsEars(run: CogsRun, at: Vec): () => HeardAt[] {
           add('hook bites', 1.4, 0.45);
           add('sack lands', 0.9, 0.7);
         },
+        // The clock's own wheels and bells are heard from here on.
+        goes: () => add('hook bites', 1, 0.5),
         strikes: () => add('clean spring', 1.2, 1),
       };
       SOUNDS[kind]();

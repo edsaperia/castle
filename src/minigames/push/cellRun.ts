@@ -3,6 +3,7 @@
 // held. The button takes hold of a sack beside the dog, and lets go: walking on with it drags it after. Crates are only
 // pushed. Undo goes back a move of a thing at a time, as far as one likes; Again goes back to the start. Once the things
 // stand where it can no longer be done, paw prints show the thing moved last, and where it was.
+import { createUndos } from '../again';
 import { judge, type Asked, type Happening, type MinigameResult, type Round } from '../frame';
 import { bestStep, distancesToDone, isDone, keyOf, SIZE, stepCells, type CellBoard, type CellState, type CellStep } from './cells';
 import { STEP } from './measures';
@@ -80,7 +81,7 @@ export function startCellRun(board: CellBoard, start: CellState, ways: StickWays
   let moving: CellRun['moving'];
   let [time, moves, again] = [0, 0, 0];
   /** The positions before each move of a thing, the latest last. */
-  let undos: CellState[] = [];
+  const undos = createUndos<CellState>();
   let solvedAt: number | undefined;
   let result: MinigameResult | undefined;
   let tapped = false;
@@ -120,12 +121,12 @@ export function startCellRun(board: CellBoard, start: CellState, ways: StickWays
     get took() { return solvedAt ?? time; },
     get moves() { return moves; },
     get again() { return again; },
-    get canUndo() { return undos.length > 0 && solvedAt === undefined; },
+    get canUndo() { return undos.count > 0 && solvedAt === undefined; },
     get isStuck() { return solvedAt === undefined && stuckAt(state); },
     get prints() {
       if (solvedAt !== undefined || !stuckAt(state)) return undefined;
       // The last move of a thing, to be put back: Undo, once or more, until it can be done again.
-      const was = undos.at(-1);
+      const was = undos.last;
       if (!was) return undefined;
       const [before, after] = [[...was.crates, ...was.sacks], [...state.crates, ...state.sacks]];
       const back = before.find((cell) => !after.includes(cell));
@@ -208,7 +209,7 @@ export function startCellRun(board: CellBoard, start: CellState, ways: StickWays
       // Dragging a sack, the dog walks backwards, facing it.
       if (done.what !== 'pull') yaw = yawTo(state.dog, to);
       if (done.what !== 'walk') {
-        undos = [...undos, state];
+        undos.keep(state);
         moves++;
       }
       heldWay = way;
@@ -218,16 +219,16 @@ export function startCellRun(board: CellBoard, start: CellState, ways: StickWays
 
     beginAgain() {
       if (solvedAt !== undefined) return;
-      [state, holding, moving, undos] = [start, undefined, undefined, []];
+      [state, holding, moving] = [start, undefined, undefined];
+      undos.clear();
       moves = 0;
       again++;
       tell('again');
     },
 
     undo() {
-      if (!undos.length || solvedAt !== undefined) return;
-      [state, holding, moving] = [undos.at(-1)!, undefined, undefined];
-      undos = undos.slice(0, -1);
+      if (!undos.count || solvedAt !== undefined) return;
+      [state, holding, moving] = [undos.back()!, undefined, undefined];
       tell('undo');
     },
 

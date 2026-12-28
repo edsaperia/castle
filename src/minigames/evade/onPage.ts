@@ -1,9 +1,10 @@
 // The scene past the guards as the page plays it: the player's own walk and the camera behind them, with the guards on
 // their rounds, their light on the floor, and words.
-import { hastenTo, untilItStrikes } from '../../machines/clock';
+import { clockAmong, hastenTo, untilItStrikes } from '../../machines/clock';
 import { carriesUnder, underMachines } from '../../machines/cover';
 import { machinesInPlay } from '../../machines/live';
 import type { OpenCastle } from '../../castle/createCastle';
+import { isRoom, type Storeys } from '../../castle/storeys';
 import { underfootIn } from '../../castle/underfoot';
 import type { Feeling } from '../../crew/acts';
 import { facing, yawTowards, type HowLit } from '../../guards/senses';
@@ -26,8 +27,10 @@ import { roomiest } from './sideView';
 import { withPeople } from './solid';
 import { createLanternLight, type LanternLight } from './lanternLight';
 import { EVADE } from './measures';
-import { besideOf, habitOf, IN_THE_DARK, resultWords, saysNow, saysOfBells, taskOf, wayOutOf, type Sight } from './words';
+import { besideOf, DINNER, habitOf, IN_THE_DARK, resultWords, saysNow, saysOfBells, taskOf, wayOutOf, type Sight } from './words';
 
+/** What the guards of House Crumb do as a habit is eat (docs/GUARDS.md): halberd and lantern down, and both paws to it. */
+const EATS = { clip: 'habit begins' } as const;
 /** Steps for each grid unit walked, as heard. */
 const STEPS = 2.6;
 /** The habit is said until then, after the rule about his light where that is told. */
@@ -73,13 +76,16 @@ const STRIKES_IN = 14;
 const hastened = new WeakSet<object>();
 
 /** Whether the scene's room is dark on the whole, not only some corner that a guard looks into. */
-export const isDark = ({ places }: Pick<Watch, 'places'>, howLit: HowLit): boolean => places.reduce((sum, at) => sum + howLit(at), 0) < DARK.under * places.length;
+export function isDark({ places, room }: Pick<Watch, 'places' | 'room'>, howLit: HowLit, storeys: Storeys): boolean {
+  const own = places.filter(({ x, y, z }) => { const here = storeys.under(x, y, z); return isRoom(here) && here.id === room; });
+  return own.reduce((sum, at) => sum + howLit(at), 0) < DARK.under * own.length;
+}
 
 /** A scene already found, as the page plays it. */
 export function evading(castle: OpenCastle, watch: Watch, company?: Company): Playing & { run: EvadeRun } {
   const { level } = castle;
   const machines = machinesInPlay(castle.dressed);
-  const clock = machines.find(({ machine }) => machine.name === 'clock');
+  const clock = clockAmong(machines);
   // With no place given, only what is heard all over the castle: its bells.
   const isStriking = () => carriesUnder(machines) < 1;
   // Once in a castle, its clock strikes a quarter while they are at it: a few seconds in which nobody hears them.
@@ -109,6 +115,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   }
   const habit = habitOf(watch, sightsIn(castle, watch.room));
   const by = besideOf(watch, sightsIn(castle, watch.room));
+  const isEater = houseOf(castle.plan.seed) === 'crumb';
   const underfoot = underfootIn(castle);
   const [ears, guardEars] = [createEars(watch.seed), createGuardEars(underfoot, watch.seed, houseOf(castle.plan.seed))];
   let view: LanternLight | undefined;
@@ -117,6 +124,11 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   /** Since when it has been said that it is dark. */
   let darkAt: number | undefined;
   let lookedAt = -Infinity;
+  /** Dark already as it begins: then that is what Fox says of it, and it is shown once the look at the way out is over. */
+  const isDarkFrom = !saidIn.has(castle.dressed) && isDark(watch, howLit, castle.dressed.storeys);
+  if (isDarkFrom) saidIn.add(castle.dressed);
+  /** Then what he goes by is told after it, for as long as ever. */
+  const late = isDarkFrom ? DARK.said : 0;
 
   /** Something in the castle goes over with a crash: `heist-noise` on the window, its detail where it is and how far it carries, in grid units (#163). */
   const hearNoise = (event: Event) => {
@@ -134,6 +146,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       walked += Math.hypot(vx, vz) * seconds;
     },
     joins: run.joins,
+    ...(isDarkFrom ? { told: IN_THE_DARK } : watch.dinner && { told: DINNER[watch.dinner] }),
     isCutTo: true,
     get body() {
       const { x, y, z, yaw, pitch, vx, vz, vy, standing, crouching = false } = run.player;
@@ -152,17 +165,18 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       return isFirstPerson ? { ...at, distance: 0 } : at;
     },
     get says() {
+      if (isDarkFrom && !run.isLooking) darkAt ??= run.time;
       const bells = clock && { isStriking: isStriking(), until: untilItStrikes(clock) };
       if (!run.isLooking && !saidIn.has(castle.dressed) && run.time - lookedAt > DARK.looked) {
         lookedAt = run.time;
-        if (isDark(watch, howLit)) {
+        if (isDark(watch, howLit, castle.dressed.storeys)) {
           saidIn.add(castle.dressed);
           darkAt = run.time;
         }
       }
       // What the clock does is the more pressing.
       const isCalm = !saysOfBells(bells) && run.heldFor === undefined && run.guards.every(({ state }) => state === 'patrolling');
-      const now = (darkAt !== undefined && isCalm && run.time - darkAt < DARK.said ? IN_THE_DARK : undefined) ?? saysNow(run, company?.who, bells) ?? (run.time < HABIT ? habit : undefined);
+      const now = (darkAt !== undefined && isCalm && run.time - darkAt < DARK.said ? IN_THE_DARK : undefined) ?? saysNow(run, company?.who, bells, late) ?? (run.time < HABIT + late ? habit : undefined);
       if (run.time - where.at > SAID_ANEW) where = { words: wayOutOf(watch, run.player), at: run.time };
       return { task: taskOf(watch, to, where.words, by), ...(now && { now }) };
     },
@@ -179,7 +193,8 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       const { x, y, z, yaw } = run.player;
       return { x, y, z, yaw };
     },
-    get others() { return run.guards; },
+    // Whoever has his dinner is at it, until something is the matter.
+    get others() { return watch.dinner === 'fed' && isEater ? run.guards.map((guard) => (guard.state === 'patrolling' && !guard.act ? { ...guard, act: EATS } : guard)) : run.guards; },
     heard(animal): readonly HeardAt[] {
       const { x, y, z, vx, vz, vy, standing, crouching = false } = run.player;
       const seconds = run.time - listened;

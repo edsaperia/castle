@@ -1,19 +1,26 @@
 // The doors that a heist's links keep shut (src/heist/links.ts): a planked door in the doorway, with a bar across it on
 // the side it is opened from, until one of the crew comes up to it there; or locked, with an iron lock plate on both
 // faces, until whoever has its key comes to it. Then the bar is lifted off, or the lock turned, and the door swings open,
-// out of the way, and stays open. And the keys, each on its nail by a door until it is taken. Its solid part is the
+// out of the way, and stays open. And the keys, each on its board by a door until it is taken. Its solid part is the
 // castle's shut ways (shutWays.ts); this only draws it.
 import * as THREE from 'three';
-import { archedWay } from '../../doorFitting';
+import { fitLeaves, fitMouseDoor } from '../../doorFitting';
 import { heistInPlay, type DoorInPlay, type KeyInPlay } from '../../heist/live';
-import { doorLeaf } from '../../props/doors';
+import { doorLeaf, mouseFlap } from '../../props/doors';
 import { metres } from '../../scale';
+import { glowRound } from '../../props/doorGlow';
 import { lightInRoom } from '../castleLight';
 import { feature } from '../feature';
+import { HALF_WALL } from '../measures';
+import { FACE, hungAt, opensInward, type Pose } from '../ownLeaves';
 
-/** A door swings this far open, into the side it was opened from; the bar is lifted so high and falls away. */
-const SWING = (95 * Math.PI) / 180;
+/** A mouse door swings this far. */
+const FLAP = (100 * Math.PI) / 180;
+/** The bar is lifted so high and falls away. */
 const BAR = { high: metres(0.16), deep: metres(0.12), lift: metres(0.5), at: 0.42, colour: 0xc89a62 };
+
+interface SwingingLeaf { readonly hinge: THREE.Group; readonly shut: Pose; readonly open: Pose }
+
 /** A lock plate, how high it is on the door and how far in from its edge; a key, big as castle keys are, in bright brass to be seen. */
 const LOCK = { wide: metres(0.13), high: metres(0.2), thick: metres(0.015), at: metres(1.0), in: metres(0.13) };
 const KEY = { long: metres(0.3), ring: metres(0.05), colour: 0xd9a83a, board: { wide: metres(0.26), high: metres(0.5), thick: metres(0.025) } };
@@ -33,12 +40,6 @@ function keyMesh(brass: THREE.Material, iron: THREE.Material): THREE.Group {
   return key;
 }
 
-/** The dark board on the wall that the key hangs on, so that it is seen against it; it stays when the key is taken. */
-function keyBoard(timber: THREE.Material): THREE.Mesh {
-  const { wide, high, thick } = KEY.board;
-  return new THREE.Mesh(new THREE.BoxGeometry(wide, high, thick), timber);
-}
-
 export const linkDoors = feature({
   name: 'linkDoors',
 
@@ -48,9 +49,11 @@ export const linkDoors = feature({
     // The bar is pale new oak, to be seen at once against the dark door; it rests on two iron brackets.
     const timber = new THREE.MeshStandardMaterial({ map: library.get('Rough timber').map, color: BAR.colour, roughness: 0.85 });
     const iron = new THREE.MeshStandardMaterial({ color: 0x2e2a26, roughness: 0.6, metalness: 0.4 });
+    const pale = new THREE.MeshStandardMaterial({ map: library.get('Rough timber').map, color: 0xffe0b0, roughness: 0.8, emissive: 0x3a2410 });
+    const warm = new THREE.MeshBasicMaterial({ color: 0xffb45e, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    let made: { doors: readonly DoorInPlay[]; parts: { one: DoorInPlay; leaves: SwingingLeaf[]; bar: THREE.Mesh; brackets: THREE.Group; flap?: THREE.Group; glow?: THREE.Mesh; rooms: readonly string[]; share: number }[] } | undefined;
     const brass = new THREE.MeshStandardMaterial({ color: KEY.colour, roughness: 0.35, metalness: 0.8, emissive: KEY.colour, emissiveIntensity: 0.15 });
-    const hole = new THREE.MeshBasicMaterial({ color: 0x050403 });
-    let made: { doors: readonly DoorInPlay[]; parts: { one: DoorInPlay; hinge: THREE.Group; bar: THREE.Mesh; brackets: THREE.Group; rooms: readonly string[]; share: number }[] } | undefined;
+    const keyhole = new THREE.MeshBasicMaterial({ color: 0x050403 });
     const board = new THREE.MeshStandardMaterial({ map: library.get('Rough timber').map, color: 0x4a3322, roughness: 0.9 });
     let hung: { keys: readonly KeyInPlay[]; parts: { one: KeyInPlay; mesh: THREE.Group; board: THREE.Mesh }[] } | undefined;
     let inSight: ReadonlySet<string> = new Set();
@@ -61,30 +64,47 @@ export const linkDoors = feature({
       made = { doors, parts: [] };
       for (const one of doors) {
         const { at: [x, y, z], out, half, high, room, other } = one.door;
-        const way = archedWay({ width: half * 2, height: high });
-        const leaf = doorLeaf(library, way, { leaves: 1 });
-        if (!leaf) continue;
-        // Hinged at one side of the way; its front faces into the barred side.
-        const turn = Math.atan2(out[1], out[0]) + Math.PI / 2;
-        const along = [Math.cos(turn), Math.sin(turn)];
-        const hinge = new THREE.Group();
-        hinge.position.set(x - along[0] * half, z, -(y - along[1] * half));
-        hinge.rotation.y = turn;
-        hinge.add(leaf);
-        // A locked one has a lock plate on each face, near its free edge, with its keyhole.
-        if (one.door.lock === 'key') {
-          const box = new THREE.Box3().setFromObject(leaf);
-          for (const z of [box.max.z + LOCK.thick / 2, box.min.z - LOCK.thick / 2]) {
-            const plate = new THREE.Mesh(new THREE.BoxGeometry(LOCK.wide, LOCK.high, LOCK.thick), iron);
-            plate.position.set(box.max.x - LOCK.in, LOCK.at, z);
-            const keyhole = new THREE.Mesh(new THREE.BoxGeometry(LOCK.wide * 0.18, LOCK.high * 0.35, LOCK.thick * 1.2), hole);
-            keyhole.position.copy(plate.position);
-            leaf.add(plate, keyhole);
+        const isInward = opensInward(one.door);
+        const leaves: SwingingLeaf[] = [];
+        let [flap, glow]: [THREE.Group?, THREE.Mesh?] = [];
+        for (const { way, hand, leaves: count, isGrand, shut, open, hasMouses } of hungAt(one.door)) {
+          const isHers = one.door.isMouses === true && hasMouses;
+          const leaf = doorLeaf(library, way, { leaves: count, hand, isGrand, ...(isHers && { mouseDoor: 'open' as const }) });
+          if (!leaf) continue;
+          const hinge = new THREE.Group();
+          hinge.position.set(shut.x, z, -shut.y);
+          hinge.rotation.y = shut.turn;
+          hinge.add(leaf);
+          leaves.push({ hinge, shut, open });
+          // A locked one has a lock plate on each face, near its free edge, with its keyhole.
+          if (one.door.lock === 'key') {
+            const box = new THREE.Box3().setFromObject(leaf);
+            const edge = hand === 'left' ? box.max.x - LOCK.in : box.min.x + LOCK.in;
+            for (const face of [box.max.z + LOCK.thick / 2, box.min.z - LOCK.thick / 2]) {
+              const plate = new THREE.Mesh(new THREE.BoxGeometry(LOCK.wide, LOCK.high, LOCK.thick), iron);
+              plate.position.set(edge, LOCK.at, face);
+              const slot = new THREE.Mesh(new THREE.BoxGeometry(LOCK.wide * 0.18, LOCK.high * 0.35, LOCK.thick * 1.2), keyhole);
+              slot.position.copy(plate.position);
+              leaf.add(plate, slot);
+            }
           }
+          // Mouse's own, in the hole at its foot, of paler wood; and the light of the room beyond, round it and on the floor.
+          const hole = isHers ? fitMouseDoor(fitLeaves(way, count)!) : undefined;
+          if (!hole) continue;
+          const from = hand === 'left' ? hole.from : -(hole.from + hole.width);
+          flap = mouseFlap(library);
+          flap.position.set(from, hole.step, 0);
+          flap.traverse((part) => { if (part instanceof THREE.Mesh && part.material.map === timber.map) part.material = pale; });
+          // She comes from the side that it is not barred on: that is its front, if it opens into the barred room.
+          glow = new THREE.Mesh(glowRound(hole, isInward ? 1 : -1), warm);
+          glow.position.set(from, 0, 0);
+          leaf.add(flap, glow);
         }
+        if (!leaves.length) continue;
         // The bar across it, on the barred side, in the drawing's coordinates.
         const bar = new THREE.Mesh(new THREE.BoxGeometry(half * 2.2, BAR.high, BAR.deep), timber);
-        const front = BAR.deep / 2 + metres(0.08);
+        const front = BAR.deep / 2 + metres(0.05) + Math.max(HALF_WALL, isInward ? FACE + metres(0.05) : 0);
+        const turn = Math.atan2(out[1], out[0]) + Math.PI / 2;
         bar.position.set(x + out[0] * front, z + high * BAR.at, -(y + out[1] * front));
         bar.rotation.y = turn;
         // The brackets stay on the wall either side when the bar is lifted off.
@@ -98,14 +118,14 @@ export const linkDoors = feature({
         brackets.rotation.y = turn;
         const number = dressed.roomNumbers.get(room);
         if (number !== undefined) {
-          lightInRoom(hinge, light, number, 0.1);
+          for (const { hinge } of leaves) lightInRoom(hinge, light, number, 0.1);
           lightInRoom(bar, light, number, 0.1);
           lightInRoom(brackets, light, number, 0.1);
         }
         // These move, as the castle's own objects do not.
-        for (const moving of [hinge, leaf, bar]) moving.matrixAutoUpdate = true;
-        object.add(hinge, bar, brackets);
-        made.parts.push({ one, hinge, bar, brackets, rooms: [room, other], share: -1 });
+        for (const moving of [...leaves.flatMap(({ hinge }) => [hinge, ...hinge.children]), bar, ...(flap ? [flap] : [])]) moving.matrixAutoUpdate = true;
+        object.add(...leaves.map(({ hinge }) => hinge), bar, brackets);
+        made.parts.push({ one, leaves, bar, brackets, flap, glow, rooms: [room, other], share: -1 });
       }
       show();
     }
@@ -117,7 +137,7 @@ export const linkDoors = feature({
       for (const one of keys) {
         const { at, facing, room } = one.key;
         const mesh = keyMesh(brass, iron);
-        const plank = keyBoard(board);
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(KEY.board.wide, KEY.board.high, KEY.board.thick), board);
         // Flat on the wall, which faces into its room: +z along that, in the drawing's coordinates; the board just behind.
         const wall = new THREE.Vector3(facing[0], 0, -facing[1]);
         mesh.rotation.y = plank.rotation.y = Math.atan2(facing[0], -facing[1]);
@@ -131,20 +151,6 @@ export const linkDoors = feature({
       show();
     }
 
-    function show() {
-      for (const part of made?.parts ?? []) {
-        const isSeen = part.rooms.some((room) => inSight.has(room));
-        part.hinge.visible = isSeen;
-        part.brackets.visible = isSeen && part.one.door.lock !== 'key';
-        part.bar.visible = isSeen && part.one.door.lock !== 'key' && part.one.share < 1 / 3;
-      }
-      // A key is seen on its nail until it is taken.
-      for (const part of hung?.parts ?? []) {
-        part.mesh.visible = part.one.handed === 0 && inSight.has(part.one.key.room);
-        part.board.visible = inSight.has(part.one.key.room);
-      }
-    }
-
     function unhang() {
       for (const part of hung?.parts ?? []) {
         object.remove(part.mesh, part.board);
@@ -154,10 +160,26 @@ export const linkDoors = feature({
       hung = undefined;
     }
 
+    function show() {
+      for (const part of made?.parts ?? []) {
+        const isSeen = part.rooms.some((room) => inSight.has(room));
+        const isBarred = part.one.door.lock !== 'key';
+        for (const { hinge } of part.leaves) hinge.visible = isSeen;
+        part.brackets.visible = isSeen && isBarred;
+        part.bar.visible = isSeen && isBarred && part.one.share < 1 / 3;
+      }
+      // A key is seen on its nail until it is taken; its board stays.
+      for (const part of hung?.parts ?? []) {
+        part.mesh.visible = part.one.handed === 0 && inSight.has(part.one.key.room);
+        part.board.visible = inSight.has(part.one.key.room);
+      }
+    }
+
     function clear() {
       for (const part of made?.parts ?? []) {
-        object.remove(part.hinge, part.bar, part.brackets);
-        for (const own of [part.hinge, part.brackets]) own.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
+        const hinges = part.leaves.map(({ hinge }) => hinge);
+        object.remove(...hinges, part.bar, part.brackets);
+        for (const own of [...hinges, part.brackets]) own.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
         part.bar.geometry.dispose();
       }
       made = undefined;
@@ -176,6 +198,11 @@ export const linkDoors = feature({
         if (keys !== hung?.keys) hang(keys);
         for (const part of hung?.parts ?? []) if (part.mesh.visible && part.one.handed > 0) part.mesh.visible = false;
         for (const part of made?.parts ?? []) {
+          if (part.flap) {
+            // Pushed away from the side she comes from.
+            const turned = (part.one.flap ?? 0) * FLAP * (opensInward(part.one.door) ? 1 : -1);
+            if (part.flap.rotation.y !== turned) { part.flap.rotation.y = turned; part.flap.updateMatrixWorld(true); }
+          }
           if (part.share === part.one.share) continue;
           part.share = part.one.share;
           // The bar goes up first, then the door swings, out of the way into the side it was opened from.
@@ -183,15 +210,24 @@ export const linkDoors = feature({
           const swing = Math.max(0, (part.share - 1 / 3) * 1.5);
           part.bar.position.y = part.one.door.at[2] + part.one.door.high * BAR.at + lift * BAR.lift;
           part.bar.visible = lift < 1 && part.one.door.lock !== 'key' && part.rooms.some((room) => inSight.has(room));
-          part.hinge.children[0].rotation.y = -SWING * Math.min(1, swing);
-          part.hinge.updateMatrixWorld(true);
+          const k = Math.min(1, swing);
+          for (const { hinge, shut, open } of part.leaves) {
+            hinge.position.set(shut.x + (open.x - shut.x) * k, hinge.position.y, -(shut.y + (open.y - shut.y) * k));
+            hinge.rotation.y = shut.turn + (open.turn - shut.turn) * k;
+            hinge.updateMatrixWorld(true);
+          }
+          if (part.glow) part.glow.visible = k === 0;
           part.bar.updateMatrixWorld(true);
         }
       },
       dispose() {
         clear();
         unhang();
-        for (const own of [timber, iron, brass, hole, board]) own.dispose();
+        for (const own of [brass, keyhole, board]) own.dispose();
+        timber.dispose();
+        iron.dispose();
+        pale.dispose();
+        warm.dispose();
       },
     };
   },
