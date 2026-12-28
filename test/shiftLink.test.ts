@@ -45,6 +45,22 @@ describe.each([['bearbridge', 6], ['owlscar', 7]] as const)('the sacks that Dog 
   }, 30_000);
 });
 
+describe('sacks that the other comes to late, in Bearbridge 12', () => {
+  let [dressed, level, graph, bare] = [] as unknown as [DressedCastle, Level, NavGraph, Plan];
+  beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed('bearbridge')!.recipe, 12), 12, true).plan); }, 60_000);
+  beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); }, 60_000);
+  beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); }, 60_000);
+  beforeAll(() => { bare = planFromAnswer(dressed, graph, level)!.plan; }, 60_000);
+
+  it('are there, and are not told as done for them', () => {
+    const plan = withDogsWork(bare, dressed.storeys, graph, nameRooms(dressed));
+    const by = plan.beats.findIndex(({ game }) => game?.name === 'push');
+    expect(by).toBeGreaterThanOrEqual(0);
+    expect(plan.beats[by].links ?? []).toEqual([]);
+    expect(goalOf(plan, by, nameRooms(dressed)).words).not.toContain('so that');
+  }, 30_000);
+});
+
 describe('a scene of Dog’s that has its game already', () => {
   it('is given no sacks besides', () => {
     // The search is asked nothing of the castle where she has no other scene: the ways are made of these alone.
