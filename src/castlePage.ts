@@ -880,8 +880,8 @@ function walkAndDraw(now: number) {
   setMachinesPace(isHeld || isPause ? 0 : minigames.isPlaying ? minigames.pace : 1);
   sayTheirOwn();
   if (opening.advance(shown, seconds)) {
-    // The heist's plan is made while the crew talk.
-    if (walk) heistPlay.advance(0, walk.player, '');
+    // The heist's plan is made while the crew talk, with more of each picture, for nothing can be played (#267).
+    if (walk) heistPlay.advance(0, walk.player, '', 0, true);
     return;
   }
   // The picture has stopped, with a paw on somebody's collar: it stays as it is, and nothing goes on but Fox's voice.
