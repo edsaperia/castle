@@ -53,12 +53,14 @@ for (const [castle, seed, who, name] of CASTLES) {
   const put = (at: { x: number; y: number; z: number; yaw: number }) => page.evaluate((to: typeof at) => (window as any).castleChecks.placePlayer(to.x, to.y + 0.02, to.z, to.yaw), at);
   const says = () => page.evaluate(() => { const own = document.querySelector<HTMLElement>('#heist-says'); return own && !own.hidden ? own.textContent : ''; });
 
-  const jail: number = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.findIndex((beat: any) => beat.friend));
+  /** Which beat it is now: on a slow machine the plan is still being settled as the heist begins, and a beat before it can go. */
+  const jailBeat = (): Promise<number> => page.evaluate(() => (window as any).castleChecks.heist.plan.beats.findIndex((beat: any) => beat.friend));
   const toTheJail = async () => {
-    for (let beat = 0; beat < jail; beat++) {
+    for (let beat = 0; beat < await jailBeat(); beat++) {
       for (let again = 0; ; again++) {
         assert(again < 30, `beat ${beat + 1} of ${castle} is never done`);
         await settle();
+        if (beat >= await jailBeat()) break;
         // Bat's way in, by the glide or over the roofs, if it began before his beats' minigames were taken out.
         await letBatIn(page);
         // One that was placed only after they were taken out of the plan, as on a slow machine, is left as a player leaves it.
@@ -96,12 +98,15 @@ for (const [castle, seed, who, name] of CASTLES) {
   assert(places.seen, 'there is a place that their door is seen from');
   await put(places.seen);
   await page.waitForFunction((one: string) => (window as any).castleChecks.heist.others().find(({ who: own }: any) => own === one)?.doing?.play === 'waves through', who, limit);
-  assert.match(await says(), new RegExp(`whispers ${name.replace('our', 'the')}`));
+  const by: string = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.find((beat: any) => beat.friend).friend.by);
+  // Before Fox has the keys off the gaoler's hook they only wave: the whisper is for after, when it says where to go.
+  const whispers = new RegExp(`whispers ${name.replace('our', 'the')}`);
+  if (by === 'paw') assert.doesNotMatch(await says() ?? '', whispers);
+  else assert.match(await says(), whispers);
   await page.waitForTimeout(700);
   await picture('1-wave');
-  step(`${castle}: ${name} waves through the bars, and whispers`);
+  step(`${castle}: ${name} waves through the bars${by === 'paw' ? '' : ', and whispers'}`);
 
-  const by: string = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.find((beat: any) => beat.friend).friend.by);
   if (by === 'lock') {
     // Mouse needs no keys: at the door the lock begins. Left alone it fills itself in the end, which goes faster here.
     await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`our mouse picks the lock on ${one.replace('our', 'the')}’s door, `), name, limit);
@@ -143,6 +148,11 @@ for (const [castle, seed, who, name] of CASTLES) {
     } else await put(places.keys);
     await page.waitForFunction(() => (window as any).castleChecks.castle().dungeon.keys.isTaken, null, limit);
     await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`we have the keys. Now ${one.replace('our', 'the')}’s door`), name, limit);
+    if (by === 'paw') {
+      // And now the whisper, which says where.
+      await put(places.seen);
+      await page.waitForFunction((words: string) => { const own = document.querySelector<HTMLElement>('#heist-says'); return own && !own.hidden && own.textContent?.includes(words); }, `whispers ${name.replace('our', 'the')}`, limit);
+    }
     await put(places.door);
   }
   await page.waitForFunction(() => (window as any).castleChecks.scenes.isPlaying, null, limit);

@@ -14,6 +14,7 @@ import { isRoom } from '../castle/storeys';
 import { buildNavGraph, clearJoins, findPath, type NavGraph } from '../guards/navigation';
 import { toldOf, wantsOf } from '../castle/shutPush';
 import { isOnRoute, SHUT_SAID } from './shutInPlay';
+import { metres } from '../scale';
 import { SHUT_WORDS } from './shutWords';
 import { type Player } from '../player/movement';
 import type { PrototypeMode } from '../prototypes/mode';
@@ -643,6 +644,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** Whoever was locked up here, once they are out. */
   const sprung = (): CrewName | undefined => (heist.plan?.friend && heist.castle?.dungeon && !heist.prisoners.has(heist.plan.friend) ? heist.plan.friend : undefined);
 
+  /** Whether whoever is locked up waits for the keys that Fox is still to have off the gaoler's hook. */
+  const isWithHook = (who: CrewName): boolean => !heist.castle!.dungeon!.keys.isTaken && heist.plan?.beats.some(({ friend }) => friend?.who === who && isHooked(friend)) === true;
+
   /** Those behind bars who see the player come: they wave, and the first time, whisper. */
   function lookOut(player: Player, seconds: number) {
     heist.waved += seconds;
@@ -659,6 +663,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (isHidden) { heist.seenBy.delete(who); continue; }
       if (!heist.seenBy.has(who)) heist.waved = 0;
       heist.seenBy.add(who);
+      // While Fox has the gaoler's keys to steal, nobody whispers over his chair: it is once they are had that it says where to go.
+      if (isWithHook(who)) continue;
       if (!whispered.has(who)) speak(who, WHISPERS[who]);
       whispered.add(who);
     }
@@ -1687,7 +1693,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     pushedAt(way, from) {
       if (!heist.plan || !heist.graph) return;
       const beat = !heist.leaving && heist.clock.state === 'running' ? heist.plan.beats[heist.clock.beat] : undefined;
-      heist.shutSaid = { words: SHUT_WORDS[toldOf(wantsOf(way, from), !beat || isOnRoute(heist.graph, beat.route.path, way), heist.playing)], left: SHUT_SAID };
+      // The door that somebody is sprung from is on the way, though the route ends before it; with the keys had it is about to open.
+      const cell = beat?.friend && heist.castle?.dungeon?.cells[beat.friend.cell].door;
+      const isTheirs = cell !== undefined && Math.hypot(way.at[0] - cell.x, way.at[1] + cell.z) < metres(0.8);
+      if (isTheirs && heist.castle!.dungeon!.keys.isTaken) return;
+      heist.shutSaid = { words: SHUT_WORDS[toldOf(wantsOf(way, from), !beat || isTheirs || isOnRoute(heist.graph, beat.route.path, way), heist.playing)], left: SHUT_SAID };
     },
     takeLine() {
       if (heist.lineLeft > 0) return undefined;
