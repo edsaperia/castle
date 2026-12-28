@@ -8,8 +8,11 @@ import { forTheEar } from '../../src/heist/spoken';
 import { choosePhrases, seldomOf } from './choose';
 import { ALWAYS, SELDOM, SOON } from './always';
 
+/** Gathered before Ed took the crew's names out of what is said (2026-12-28): who does what is in `always.ts`, in every way it can be said. */
+const NAMED = /\b(?:Fox|Mouse|Bat|Dog)\b/;
+
 it('chooses the phrases', () => {
-  const castles = readdirSync('narrator-lines').filter((file) => file.endsWith('.json')).sort((a, b) => parseInt(a) - parseInt(b)).map((file) => JSON.parse(readFileSync(`narrator-lines/${file}`, 'utf8')) as string[]).map((lines) => [...new Set(lines.flatMap((line) => [line, forTheEar(line)]))]);
+  const castles = readdirSync('narrator-lines').filter((file) => file.endsWith('.json')).sort((a, b) => parseInt(a) - parseInt(b)).map((file) => JSON.parse(readFileSync(`narrator-lines/${file}`, 'utf8')) as string[]).map((lines) => [...new Set(lines.flatMap((line) => [line, forTheEar(line)]).filter((line) => !NAMED.test(line)))]);
   const phrases = choosePhrases(castles, ALWAYS, SELDOM);
   writeFileSync('tools/narrator/own.json', `${JSON.stringify(everyOwnLine().map(ownKey), undefined, 1)}\n`);
   writeFileSync('tools/narrator/phrases.json', `${JSON.stringify(phrases, undefined, 1)}\n`);

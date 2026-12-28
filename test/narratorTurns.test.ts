@@ -101,5 +101,5 @@ it.each([
 ])('says “%s” without its sums', (line, said) => expect(aloud(line)).toBe(said));
 
 it('begins a minigame with its own first words, or his', () => {
-  expect([beginning('There’s a lock. That’s what Mouse is for.'), beginning(undefined)]).toEqual(['There’s a lock. That’s what Mouse is for.', 'And past them, without a sound.']);
+  expect([beginning('There’s a lock. That’s what our mouse is for.'), beginning(undefined)]).toEqual(['There’s a lock. That’s what our mouse is for.', 'And past them, without a sound.']);
 });

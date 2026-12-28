@@ -30,7 +30,7 @@ async function begin(q: URLSearchParams): Promise<string> {
   await page.clock.install();
   await page.goto(`http://localhost:${port + 1}/castle/?${q}&tavern=no&time=day&weather=clear`);
   await page.waitForFunction(() => { const { heist } = (window as any).castleChecks ?? {}; return heist?.clock?.state === 'running' && !heist.isCutting && !document.body.classList.contains('making'); }, null, { timeout: 260000, polling: 200 });
-  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1500)));
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 5000)));
   const cdp = await page.context().newCDPSession(page);
   const own = { page, cdp, isUpright, count: 0 };
   sessions.set(out, own);
@@ -59,11 +59,13 @@ async function move(q: URLSearchParams): Promise<string> {
   const button = q.get('button')?.split('-').map(Number);
   const down = new Map<number, number[]>();
   const send = async (type: string) => { await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...down].map(([id, p]) => ({ id, ...at(p) })) }); };
+  // One finger of two lifted: the browser is told of those that stay, and it lets go of the other.
+  const lift = () => send(down.size ? 'touchMove' : 'touchEnd');
   const events: [number, () => Promise<void>][] = [];
-  if (stick) { events.push([0, async () => { down.set(1, [78, 306]); await send('touchStart'); }], [0.03, async () => { down.set(1, [78 + stick[0] * 60, 306 - stick[1] * 60]); await send('touchMove'); }], [long - 0.02, async () => { down.delete(1); await send('touchEnd'); }]); }
-  if (button) { const own = [777, 324]; events.push([button[0], async () => { down.set(2, own); await send('touchStart'); }], [Math.min(long - 0.01, Math.max(button[1], button[0] + 0.05)), async () => { down.delete(2); await send('touchEnd'); }]); }
-  if (tap) events.push([0, async () => { down.set(3, tap); await send('touchStart'); }], [0.08, async () => { down.delete(3); await send('touchEnd'); }]);
-  if (swipe) { const from = [600 - Math.sign(swipe[0]) * 60, 160]; const n = 8; events.push([0, async () => { down.set(4, from); await send('touchStart'); }]); for (let i = 1; i <= n; i++) events.push([0.05 * i, async () => { down.set(4, [from[0] + (swipe[0] * i) / n, from[1] + (swipe[1] * i) / n]); await send('touchMove'); }]); events.push([0.05 * n + 0.05, async () => { down.delete(4); await send('touchEnd'); }]); }
+  if (stick) { events.push([0, async () => { down.set(1, [78, 306]); await send('touchStart'); }], [0.03, async () => { down.set(1, [78 + stick[0] * 60, 306 - stick[1] * 60]); await send('touchMove'); }], [long - 0.02, async () => { down.delete(1); await lift(); }]); }
+  if (button) { const own = [777, 324]; events.push([button[0], async () => { down.set(2, own); await send('touchStart'); }], [Math.min(long - 0.01, Math.max(button[1], button[0] + 0.05)), async () => { down.delete(2); await lift(); }]); }
+  if (tap) events.push([0, async () => { down.set(3, tap); await send('touchStart'); }], [0.08, async () => { down.delete(3); await lift(); }]);
+  if (swipe) { const from = [600 - Math.sign(swipe[0]) * 60, 160]; const n = 8; events.push([0, async () => { down.set(4, from); await send('touchStart'); }]); for (let i = 1; i <= n; i++) events.push([0.05 * i, async () => { down.set(4, [from[0] + (swipe[0] * i) / n, from[1] + (swipe[1] * i) / n]); await send('touchMove'); }]); events.push([0.05 * n + 0.05, async () => { down.delete(4); await lift(); }]); }
   const count = 4, taken: Taken[] = [];
   for (let i = 1; i <= count; i++) events.push([(long * i) / count, async () => { taken.push({ ...(await picture(s)), at: (long * i) / count }); }]);
   events.sort((a, b) => a[0] - b[0]);

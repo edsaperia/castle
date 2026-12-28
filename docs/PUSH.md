@@ -94,7 +94,7 @@ floor, not in the front of the room, that is open and that a camera over the dog
 square of the floor, past every pillar. A room with none such has no grille, and the push is as before. The task says
 so: *Crates on the two plates lift the grille.* As the last crate lands the camera comes down from over the room, in a
 second, to over Dog's shoulder where it stands (or the best place on the floor, if the grille can't be seen from
-there), to one side of it; half a second on the grille goes up into the wall over 1.4 s, its chain creaking as it
+there), to one side of it; half a second on the grille goes up over 1.4 s, as far as a portcullis drawn up, its chain creaking as it
 starts and its iron clinking at the top: *The grille goes up. Good dog.*
 
 When it is over, `Playing.leaves` says where the crates stand, which plates are held, and `fact: 'grille up'`, for the
@@ -164,9 +164,9 @@ and paw prints once it can no longer be done; 5 to 12 moves of things.
   Owlscar, in 12, 8 on the crossing, 9 m in. Bearbridge 12 has it 219 m in: there the crossing is the only place their ways
   meet, for Dog's earlier beat is the mill's. (Before crossings, a table of
   seeds found by script had doorways made arches for it; it went once crossings were on.)
-- **It is a link** (`src/heist/dogsPlace.ts`, #273): *"Dog shifts the sacks, so that Mouse can come through."* It is said at the
+- **It is a link** (`src/heist/dogsPlace.ts`, #273): *"The dog shifts the sacks, so that our mouse can come through."* It is said at the
   table after her scene, is the goal of it (but where she has come for the crown, or for a friend), and is drawn on the plan. And
-  Mouse, come to the board: *"Dog has been here."*, with the way after it, as where the ram has been ([RAM.md](RAM.md)). It is put
+  Mouse, come to the board: *"The dog has been here."*, with the way after it, as where the ram has been ([RAM.md](RAM.md)). It is put
   on where the board is laid, and only where the other comes to where the sacks stood within 80 m of where their scene begins (`SHIFT`): a promise is
   kept soon, or not made. Never on a scene of hers that has a game already, such as the ram.
 - **In the heist** (`src/heist/dogsPlace.ts`): Dog's beat gets the push as its minigame (`game.work`), and the beat it is
@@ -177,11 +177,16 @@ and paw prints once it can no longer be done; 5 to 12 moves of things.
 - **Played** (`cellRun.ts`, `cellsOnPage.ts`, `createCellView` in `view.ts`): the stick points the dog at the next cell
   nearest its way on the picture, a cell for a short push; the button takes hold of a sack beside it, which then follows
   wherever the dog walks, and lets go. A wall, or a way too narrow for a thing, is said in words.
-- **Seen**: the camera rises high over the board as the lid comes off. What is in sight is worked out from inside every
+- **Seen**: the camera rises high over the board as the lid comes off, and comes as near as it can with the whole board
+  under the words at the top of the picture, more than half its height (#466). What is in sight is worked out from inside every
   room the board reaches into (`View.alsoFrom`, read by `castleView.ts`), so all of them are drawn, floors and all, and the
-  cells round them are darkened. Each cell's sides are outlined: gold where a thing goes through, orange where only the dog
-  does, dark for a wall; the plate's cell is ringed in gold and the other's way edged in blue. The grille, which the lid
-  leaves whole, goes up as soon as the plate is held; at the end the picture looks down at it from over the board.
+  cells round them are darkened, those of the board's own rooms off the board too. Each cell's sides are outlined: gold where a thing goes through, orange where only the dog
+  does; a wall is a low dark ridge, for a dark line read as a line on the floor; the plate's cell is ringed in gold and the other's way edged in blue. A sack walked into says that it is dragged, not pushed.
+  The grille only stirs while the plate is held. Once all is done, Undo, *Again* and *Take hold* are gone (`Playing.isDone`);
+  half a second on, the picture cuts to the grille from in the room at a head's height, with the lid on again, and it goes
+  up over 1.4 s as far as a portcullis drawn up, its spikes under the arch (`grilleRise` in `run.ts`): it went up the whole
+  height, into the wall, and with the lid off into walls that the lid had cut, and nobody saw it. Then *Cleared, and quick*,
+  *Cleared. Mouse can come through.* or *Cleared, though it took some shifting.*: never a sneer.
 
 ## The files
 

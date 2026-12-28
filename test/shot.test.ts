@@ -303,9 +303,9 @@ describe('the shot', () => {
 
   it('says why a thief shoots at them as it begins: too much light, what is in the sack, and the bell for the others', () => {
     const of = (kinds: Mark['kind'][]) => whyOf({ marks: kinds.map((kind) => ({ ...ahead(7).marks[0], kind })) });
-    expect(of(['lantern', 'lantern'])).toBe('Too much light in here. Fox has brought the crossbow.');
-    expect(of(['lantern', 'bell'])).toBe('Too much light in here, and one ring of that bell tells the others the way is clear. Fox has brought the crossbow.');
-    expect(of(['lantern', 'rope', 'bell'])).toBe('Too much light in here, what we need is in that sack, and one ring of that bell tells the others the way is clear. Fox has brought the crossbow.');
+    expect(of(['lantern', 'lantern'])).toBe('Too much light in here. Old fox has brought the crossbow.');
+    expect(of(['lantern', 'bell'])).toBe('Too much light in here, and one ring of that bell tells the others the way is clear. Old fox has brought the crossbow.');
+    expect(of(['lantern', 'rope', 'bell'])).toBe('Too much light in here, what we need is in that sack, and one ring of that bell tells the others the way is clear. Old fox has brought the crossbow.');
   });
 
   it('is told in a line', () => {

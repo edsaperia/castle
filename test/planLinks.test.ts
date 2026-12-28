@@ -50,7 +50,7 @@ describe('who is on the plan', () => {
     const later = at(plan, 2);
     expect(later.pawns).toHaveLength(2);
     expect(later.sprung).toBeUndefined();
-    expect(doneWords(plan, 0, new Map())).toBe('Mouse is with us.');
+    expect(doneWords(plan, 0, new Map())).toBe('Our mouse is with us.');
   });
   it('is one who has been led off, in their cell', () => {
     const { pawns, caught } = at(planOf([beat('fox', 1), beat('bat', 1)]), 1, undefined, { caught: { who: 'mouse', at: { x: 1, z: 0 }, to: { x: 3, z: -1 }, isNew: true } });

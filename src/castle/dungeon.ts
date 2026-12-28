@@ -123,7 +123,7 @@ export function placeDungeon({ plan }: { plan: { dungeon?: DungeonPlan } }, stor
     const spot: Point = bench ? on(bench, 0, bench.block!.to + 0.16) : [...storeys.cells.get(cell)!.centre];
     return {
       room, captive: spotAt(spot, base, [at[0] - spot[0], at[1] - spot[1]]), hasBreach: dungeon.breach?.cell === cell,
-      door: { at, out, half: CELL_DOOR.width / 2, high: CELL_DOOR.height, thick: metres(0.06) },
+      door: { at, out, half: CELL_DOOR.width / 2, high: CELL_DOOR.height, thick: metres(0.06), wants: 'key', stuff: 'iron' },
     };
   });
   const hangs = isSprungByBat(storeys.plan.recipe) ? airyDoors(dungeon, storeys, leaves)[0] : 0;
@@ -138,7 +138,7 @@ export function placeDungeon({ plan }: { plan: { dungeon?: DungeonPlan } }, stor
   const hole = dungeon.breach && wayThrough('grille', distance(...dungeon.breach.edge));
   return {
     room: dungeon.room, isBelow: dungeon.floor < 1, cells,
-    breach: breachWay && { room: dungeon.breach!.room, way: { ...breachWay, half: hole!.width / 2, high: hole!.top, thick: STONES_THICK } },
+    breach: breachWay && { room: dungeon.breach!.room, way: { ...breachWay, half: hole!.width / 2, high: hole!.top, thick: STONES_THICK, wants: 'dog', stuff: 'stone' } },
     gaoler: spotAt(gaoler, base, table ? [-face(table)[0], -face(table)[1]] : cells[0].door.out),
     keys: board ? spotAt(on(board, 0, KEYS_AT.out), base + KEYS_AT.up, face(board)) : onTheBars(cells[hangs].door, base),
     table: { x: top[0], y: base + (table ? metres(GAOLER_TABLE.top) : 0), z: -top[1] },
