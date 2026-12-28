@@ -24,6 +24,9 @@ export interface Snuffed {
 /** A fire takes up so much of its hearth, from the middle of its light, in grid units. */
 const HEARTH = 0.5;
 
+/** What is left of a fire's light when it has burnt down to embers: then it has no flame. */
+export const EMBERS = 0.12;
+
 /** What is left of a fire in a room where somebody sleeps. */
 const BANKED = 0.3;
 

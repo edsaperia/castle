@@ -80,7 +80,7 @@ export interface OpeningPage {
   /** Whose table it is, asked each time they sit down. Without it, it is the smoky corner, with all four. */
   table?(): Table;
   /** In the campaign: the castle chosen on the map. Its hour, weather and hardness are its own. */
-  readonly campaign?: { readonly name: string; readonly castle: { readonly jobs: readonly string[]; readonly opensWithSet?: true }; toMap(): void; isWon(): boolean; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
+  readonly campaign?: { readonly name: string; readonly castle: { readonly jobs: readonly string[]; readonly opensWithSet?: true }; toMap(): void; isWon(): boolean; wasBlown(): boolean; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
   /** The heist being played, or to be. */
   readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isChanging' | 'isLastLooking' | 'story'>;
 }
@@ -222,8 +222,8 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   const isFilmReady = () => film !== undefined && !film.left.length && film.drawn >= film.shots.length;
   /** Seconds into the stage, and pictures drawn behind the table to have the castle ready. */
   let [since, warmed] = [0, 0];
-  /** Whether the next try follows one that was blown: then it begins inside, and its briefing is one line (`goInside`). */
-  let isTryingAgain = false;
+  /** Whether the next try follows one that was blown, here or, in the campaign, the last time at this castle: then it begins inside, and its briefing is one line (`goInside`). */
+  let isTryingAgain = page.campaign?.wasBlown() ?? false;
 
   function go(next: Stage) {
     [stage, since, isParting] = [next, 0, false];

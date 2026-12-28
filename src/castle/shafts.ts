@@ -12,8 +12,6 @@ import { metres } from '../scale';
 import type { Sky } from '../sky/sky';
 import type { Point } from '../grid/grid';
 import type { Storeys } from './storeys';
-import { landingOf, stepBefore } from './stairs';
-import { spiralSteps } from '../architecture/stairs';
 
 /** The most shafts there are at once, on a computer and on a phone. */
 export const MOST_SHAFTS = 6;
@@ -49,48 +47,12 @@ export function betweenCurtains(window: CastleWindow, storeys: Storeys, { direct
 }
 
 /**
- * The height of the first tread of a spiral stair that the light through one of its windows meets, followed in plan from
- * the middle of the window's pane; or none, if the window is not on a turn that starts on its floor.
- */
-function stepMet(window: CastleWindow, storeys: Storeys, travel: { x: number; y: number; z: number }): number | undefined {
-  const cell = storeys.cells.get(window.cell)!;
-  const { plan } = storeys;
-  if (!plan.stairs.some(({ kind, bottom }) => kind === 'spiral' && bottom.floor === window.floor && bottom.cell === cell.id)) return undefined;
-  const base = (window.floor - 1) * FLOOR;
-  const { steps } = spiralSteps(cell.cell.outline, cell.centre, landingOf(plan, window.floor, cell));
-  const pane = paneOf(window, storeys);
-  const level = Math.hypot(travel.x, travel.y);
-  const fall = level < 1e-3 ? Infinity : -travel.z / level;
-  for (let along = 0; along < 3; along += 0.05) {
-    const [x, y] = [pane.foot.x + pane.inward.x * HALF_WALL + (travel.x / (level || 1)) * along, pane.foot.y + pane.inward.y * HALF_WALL + (travel.y / (level || 1)) * along];
-    const light = pane.foot.z + pane.height / 2 - fall * along;
-    const under = steps.find(({ outline }) => isInside([x, y], outline));
-    if (under && light <= base + under.top) return base + under.top;
-    if (light <= base) return base;
-  }
-  const before = stepBefore(plan, cell, window.floor, cell.sides[window.side]);
-  return before === undefined ? undefined : base + before;
-}
-
-/** Whether a point is inside a polygon. */
-function isInside([x, y]: Point, outline: readonly Point[]): boolean {
-  let inside = false;
-  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
-    const [[xi, yi], [xj, yj]] = [outline[i], outline[j]];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
-
-/**
  * What a window's light lands on: the room's floor, and each wall that the light meets, found by following it in plan from
  * the window's sides and middle. The lighting wants a convex room, and this gives it the part the light goes through.
  */
 export function landingSides(window: CastleWindow, storeys: Storeys, travel: { x: number; y: number; z: number }): LandingSide[] {
   const room = storeys.plan.rooms.find(({ id }) => id === window.room)!;
-  // Through a spiral stair's clear window the light lies on the first step that it meets (#213), not on the tower's floor far below.
-  const step = window.isClear ? stepMet(window, storeys, travel) : undefined;
-  const floor = step ?? (room.floor - 1) * FLOOR - storeys.dropOf(room);
+  const floor = (room.floor - 1) * FLOOR - storeys.dropOf(room);
   const ceiling = storeys.topFloorOf(room, window.cell) * FLOOR;
   const [sx, sy] = storeys.cells.get(window.cell)!.centre;
   const reach = 20;
@@ -147,7 +109,8 @@ export function createShafts({ windows, storeys }: DressedCastle, sky: Sky, pict
   const object = new THREE.Group();
   object.name = 'Light shafts';
   // An open window has no picture for the light to bring in, and between drawn curtains it is a line (sleepersInTheSun.ts).
-  const lit = windows.filter(({ isOpen, isCurtained }) => !isOpen && !isCurtained).flatMap((window) => {
+  // None through a spiral stair's clear windows: the sky's own light shows on the steps before them (`daylight` in dressCastle.ts).
+  const lit = windows.filter(({ isOpen, isCurtained, isClear }) => !isOpen && !isCurtained && !isClear).flatMap((window) => {
     const pane = paneOf(window, storeys);
     const shaft = shaftThrough(pane, sky.direct);
     return shaft ? [{ window, pane, shaft, middle: new THREE.Vector3(pane.foot.x, pane.foot.z + pane.height / 2, -pane.foot.y) }] : [];
@@ -157,8 +120,7 @@ export function createShafts({ windows, storeys }: DressedCastle, sky: Sky, pict
   let shown: Lit[] = [];
 
   function make(one: Lit): WindowLights {
-    // Clear glass, or none, brings in the light as it is.
-    const lights = createWindowLights([{ pane: one.pane, picture: one.window.isClear ? clearLight() : pictureOf(one.window.tile), sides: landingSides(one.window, storeys, one.shaft.travel) }], { motes: MOTES, hasPools: false, haze: HAZE });
+    const lights = createWindowLights([{ pane: one.pane, picture: pictureOf(one.window.tile), sides: landingSides(one.window, storeys, one.shaft.travel) }], { motes: MOTES, hasPools: false, haze: HAZE });
     lights.show(sky);
     return lights;
   }
@@ -189,14 +151,4 @@ export function createShafts({ windows, storeys }: DressedCastle, sky: Sky, pict
     draw(seconds, camera) { for (const one of shown) made.get(one)!.draw(seconds, camera); },
     dispose() { for (const lights of made.values()) lights.dispose(); },
   };
-}
-
-let clear: THREE.DataTexture | undefined;
-/** The picture of a pane of clear glass: white. */
-function clearLight(): THREE.DataTexture {
-  if (!clear) {
-    clear = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-    clear.needsUpdate = true;
-  }
-  return clear;
 }

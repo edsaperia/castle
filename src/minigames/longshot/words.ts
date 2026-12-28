@@ -19,6 +19,9 @@ function missed({ off }: LongRun): string {
   return off.up > 0 ? 'Over it.' : 'Short.';
 }
 
+/** What is to be done, and what for, as it begins (#161). */
+export const INTRO = 'One bolt, with our rope behind it: the way home, over the river.';
+
 export function resultWords({ grade, clean }: MinigameResult, isHit: boolean, wasLoosed: boolean): string {
   if (!wasLoosed) return 'It will be light before we shoot. The other way, then.';
   if (!isHit) return 'Well. It’s an umbrella. The other way, then.';

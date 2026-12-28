@@ -101,6 +101,35 @@ describe.each([2, 5])('the spiral stairs of Foxhall %i', (seed) => {
     expect(candles.filter(({ room }) => room !== null && niches.has(room)).length).toBeGreaterThanOrEqual(lit);
   });
 
+  it('has something on two walls in three at most, a light in every turn, and one niche in three at least with a light', () => {
+    let [walls, used] = [0, 0];
+    for (const { room, bottom: { floor, cell: id } } of turns()) {
+      const cell = dressed.storeys.cells.get(id)!;
+      for (const [i, side] of cell.sides.entries()) {
+        if (stepBefore(dressed.plan, cell, floor, side) === undefined || side.length < 0.99) continue;
+        walls++;
+        // Or on the same wall a storey up, where the turn has climbed to it.
+        if (has.has(`${room} ${floor} ${i}`) || (has.has(`${room} ${floor + 1} ${i}`) && has.get(`${room} ${floor + 1} ${i}`) !== 'window')) used++;
+      }
+    }
+    expect(used / walls).toBeGreaterThan(0.3);
+    // As few as leave something in sight from every step: about two in three (before, nine in ten).
+    expect(used / walls).toBeLessThan(0.75);
+    const { models, pieces } = dressed.furnishings;
+    // What is in each niche: the piece of its kind nearest the middle of its wall.
+    const inNiche = dressed.niches.map((niche) => {
+      const { from, to } = dressed.storeys.cells.get(niche.cell)!.sides[niche.side];
+      const [mx, my] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+      const [own] = pieces.filter(({ room, model }) => room === niche.room && NICHE_KINDS.has(models[model].kind) && !models[model].isOverDoorway).sort((a, b) => Math.hypot(a.at[0] - mx, a.at[1] - my, a.at[2] - niche.foot) - Math.hypot(b.at[0] - mx, b.at[1] - my, b.at[2] - niche.foot));
+      return { ...niche, isLit: ['Niche candle', 'Oil lamp'].includes(models[own.model].kind) };
+    });
+    for (const { room, bottom: { floor } } of turns()) expect(inNiche.some(({ turn, isLit }) => turn === `${room} ${floor}` && isLit), `${room} ${floor}`).toBe(true);
+    for (const room of new Set(inNiche.map(({ room }) => room))) {
+      const lit = inNiche.filter((one) => one.room === room).map(({ isLit }) => isLit);
+      lit.forEach((_, k) => k >= 2 && expect(lit.slice(k - 2, k + 1).some(Boolean), room).toBe(true));
+    }
+  });
+
   it('has a lamp in every room that an opening looks into', () => {
     const lit = new Set(dressed.lamps.map(({ room }) => room));
     for (const { beyond } of dressed.peeps) expect(lit.has(beyond.room), beyond.room).toBe(true);
@@ -130,6 +159,14 @@ describe('what is in the next niche up a stair', () => {
     expect(nicheKind(0.999, ['Shield', 'Jug', 'Oil lamp', 'Carved head'], true)).toBe('Shield');
     // Without the beast there is 8: candle 3, lamp 2, then the head from 5 to 6.
     expect(nicheKind(5.5 / 8, [], false)).toBe('Carved head');
+  });
+  it('takes a light where the two below have none, or where the turn must have one, whatever the stair has', () => {
+    // Only the candle's 3 and the lamp's 2 are left: the last of it is the lamp's.
+    expect(nicheKind(0.999, ['Jug', 'Carved head'], true)).toBe('Oil lamp');
+    expect(nicheKind(0.999, [], true, true, true)).toBe('Oil lamp');
+    expect(nicheKind(0.999, ['Niche candle', 'Oil lamp', 'Niche candle', 'Jug'], true, true, true)).toBe('Oil lamp');
+    // With the candle just below, the lamp is all there is.
+    expect(nicheKind(0, ['Jug', 'Niche candle'], true, true, true)).toBe('Oil lamp');
   });
   it('takes no light once three niches of the stair have one', () => {
     // Three lights are below and the head is just below: the beast's 1.5, the jug's 1 and the shield's 1 are left, 3.5 in all.

@@ -26,7 +26,7 @@ import { honeyPots } from '../props/honeyPots';
 import { nightLight } from '../props/nightLight';
 import { bootRack } from '../props/bootRack';
 import { slippers } from '../props/slippers';
-import { banquetTable, chair } from '../props/tables';
+import { banquetTable, chair, sheetedPiece } from '../props/tables';
 import { wallTapestry } from '../props/wallTapestry';
 import type { Model } from './furnish';
 import { cellBars } from '../props/dungeon';
@@ -63,6 +63,7 @@ export interface PackedModel {
 
 export interface PackedModels { models: PackedModel[]; pictures: Map<string, PropPicture> }
 
+const painted = (kind: Model['kind']) => kind === 'Portrait painting' || kind === 'Landscape painting';
 /** Each is as large as its model says, so whatever is asked for fits. */
 function build(library: MaterialLibrary, { kind, width, length, version, design, door, railing, arms, furniture: made, painting: choice, house, livery, breakfasts, isLeft, isPutUp, isSmall, isEmpty, stair }: Model): THREE.Group | undefined {
   // A hair more than its size, so that rounding never makes it fit one unit fewer.
@@ -73,6 +74,7 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
     bed?.children.forEach((part) => (part as THREE.Mesh).geometry.scale(by, by, by));
     return bed;
   }
+  if (isPutUp && (made || painted(kind))) return sheetedPiece(library, width, made?.depth ?? metres(0.1), length);
   if (made) return furniture(library, kind as FurnitureKind, { width: w, depth: made.depth + 1e-3, height: l }, { ...made, isLamp: false });
   if (arms) {
     const { display } = arms;
@@ -120,7 +122,7 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
     case 'Boot rack': return bootRack(library, version);
     case 'Slippers': return slippers(library, version);
     case 'Drawn curtains': return drawnCurtains(library, { width: w / metres(1), height: l / metres(1) });
-    case 'Oak chair': case 'High-backed chair': return chair(library, { isHigh: kind === 'High-backed chair' });
+    case 'Oak chair': case 'High-backed chair': return chair(library, { isHigh: kind === 'High-backed chair', isPutUp });
     default: return undefined;
   }
 }
