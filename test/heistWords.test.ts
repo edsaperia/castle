@@ -1,18 +1,22 @@
 // The words of the way, as playtesters stumbled on them (docs/HEIST.md, *Playtests*): each held to what the castle itself
 // has there, its steps, its walls and its furniture, and not to the code that says it.
 import * as THREE from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { propsOf } from '../src/castle/features';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { planFromAnswer } from '../src/heist/fromAnswer';
-import { bearing, bendTo, canSee, exitsOf, lineFor, linesAlong, segmentsOf, wayOut, yawAlong, type Guide, type Segment } from '../src/heist/guide';
+import { bearing, bendTo, canSee, comingIn, exitsOf, guideOn, lineFor, linesAlong, segmentsOf, sideOfEdgeOn, wayOut, yawAlong, type Exit, type Guide, type Guiding, type Segment } from '../src/heist/guide';
 import { marksOf, nameRooms } from '../src/heist/places';
 import type { Plan } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
+
+/** How many ways out of all these castles were told by a thing beside them. */
+let thingsTold = 0;
+afterAll(() => expect(thingsTold).toBeGreaterThan(0));
 
 const TURNS = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
 
@@ -33,7 +37,7 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
     return segments.flatMap((segment, at) => (segment.room.startsWith('stairTower') && segment.out !== segment.floor && at > 0 && at < segments.length - 1 && segments[at - 1].door ? [{ segments, segment, at, door: segments[at - 1].door!, route }] : []));
   });
   const lineOn = (segments: readonly Segment[], at: number, spot: { x: number; y: number }, yaw: number, height: number) =>
-    lineFor(guide, { segments, at, facing: yaw, isWrong: false, still: 0, visits: {} }, { room: segments[at].room, floor: Math.floor(height / 2 + 0.2) + 1, ...spot, yaw, height }, 'look').words;
+    lineFor(guide, { segments, at, from: { ...spot, facing: yaw, as: 'start' }, isWrong: false, still: 0, visits: {} }, { room: segments[at].room, floor: Math.floor(height / 2 + 0.2) + 1, ...spot, yaw, height }, 'look').words;
 
   it('never say “straight ahead” of a way out in a side wall that is seen edge-on, but on which side it is', () => {
     let tried = 0;
@@ -47,11 +51,13 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
         const spot = { x: own.x - Math.cos(from) * 2, y: own.y - Math.sin(from) * 2 };
         const here = dressed.storeys.under(spot.x, (segment.out - 1) * 2 + 0.1, -spot.y);
         if (typeof here !== 'object' || here.id !== segment.room || !canSee(dressed.storeys, segment.room, segment.out, spot, next)) continue;
-        const { words } = wayOut(guide, { room: segment.room, floor: segment.out }, spot, yawAlong(own.x - spot.x, own.y - spot.y), next.to, segment.door);
-        tried++;
+        const { words } = wayOut(guide, { room: segment.room, floor: segment.out }, { ...spot, facing: yawAlong(own.x - spot.x, own.y - spot.y), as: 'in' }, next.to, segment.door);
         expect(words).not.toMatch(/straight ahead/);
+        // One told by what it is, or by what is beside it, has no side.
+        if (!/on the (left|right) as/.test(words)) continue;
+        tried++;
         // Off to the left of its wall as they look along it, they have it on the right.
-        expect(words, `${segment.room} ${off}`).toMatch(off > 0 ? /ahead on the left/ : /ahead on the right/);
+        expect(words, `${segment.room} ${off}`).toMatch(off > 0 ? /on the left as/ : /on the right as/);
       }
     }
     expect(tried).toBeGreaterThan(0);
@@ -76,7 +82,7 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
       const first = { x: x + 0.75 * Math.cos(start + (round * Math.PI) / 4), y: y + 0.75 * Math.sin(start + (round * Math.PI) / 4) };
       for (const turn of TURNS) {
         const words = lineOn(segments, at, spot, turn, ground);
-        const [, begin, way, winds] = words.match(/ The steps begin (straight ahead|on the left|on the right|behind us), and wind (up|down) to the (left|right)\.$/) ?? [];
+        const [, begin, way, winds] = words.match(/ The steps begin (straight ahead|on the left|on the right|behind us) from where we start, and wind (up|down) to the (left|right)\.$/) ?? [];
         expect(way, words).toBe(isUp ? 'up' : 'down');
         // Walked anticlockwise, seen from above, one goes round to the left.
         expect(winds, words).toBe(round > 0 ? 'left' : 'right');
@@ -105,42 +111,158 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
     }
   });
 
-  /** Places in rooms with two ways out or more, on the beats' ways: the middle of each cell, and just inside each way in. */
-  const stands = () => [...new Set(plan.beats.flatMap(({ route }) => segmentsOf(graph, route).map(({ room, out }) => `${out} ${room}`)))].flatMap((key) => {
+  /** Each way through a room of the beats' ways that has a choice: in by one of its ways out, and out by another. */
+  const choices = () => [...new Set(plan.beats.flatMap(({ route }) => segmentsOf(graph, route).map(({ room, out }) => `${out} ${room}`)))].flatMap((key) => {
     const [floor, room] = [Number(key.split(' ')[0]), key.slice(key.indexOf(' ') + 1)];
     const exits = exitsOf(dressed.storeys, room, floor, graph);
-    if (exits.length < 2) return [];
-    const middles = dressed.storeys.plan.rooms.find(({ id }) => id === room)!.cells.map((id) => { const [x, y] = dressed.storeys.cells.get(id)!.centre; return { x, y }; });
-    const nearest = (to: { x: number; y: number }) => [...middles].sort((a, b) => Math.hypot(a.x - to.x, a.y - to.y) - Math.hypot(b.x - to.x, b.y - to.y))[0];
-    const inside = exits.map((one) => { const { x, y } = nearest(one); return { x: one.x + (x - one.x) * 0.3, y: one.y + (y - one.y) * 0.3 }; });
-    return [...middles.slice(0, 4), ...inside.slice(0, 4)].map((spot) => ({ room, floor, exits, spot }));
+    return exits.length < 2 ? [] : exits.slice(0, 5).map((entry) => ({ room, floor, exits, entry, from: comingIn(guide, room, floor, entry) }));
+  });
+  /** What stands in a doorway, by the castle's own doors: with nothing in it, it is an arch. */
+  const hungAt = ({ x, y, to }: Exit, floor: number, room: string) => {
+    const idAt = (cell: string) => { const own = dressed.storeys.at(floor, cell); return typeof own === 'object' ? own.id : undefined; };
+    const ways = dressed.storeys.plan.openings.filter(({ floor: own, between }) => own === floor && between.some((cell) => idAt(cell) === to) && between.some((cell) => idAt(cell) === room)).map(({ edge: [[x1, y1], [x2, y2]] }) => [(x1 + x2) / 2, (y1 + y2) / 2]).filter(([wx, wy]) => Math.hypot(wx - x, wy - y) < 2.5);
+    return dressed.doors.hung.find((one) => one.floor === floor && ways.some(([wx, wy]) => Math.hypot(one.at[0] - wx, one.at[1] - wy) < 0.01))?.kind ?? 'arch';
+  };
+  const nameIn = (floor: number, room: string) => (exit: Exit) => { const beyond = guide.names.get(exit.to)!; return /stair/i.test(beyond.kind) ? beyond.short : exit.kind === 'doorway' ? hungAt(exit, floor, room) : exit.kind === 'arcade' ? 'arch' : 'way through'; };
+  const isStairway = ({ to }: Exit) => /stair/i.test(guide.names.get(to)?.kind ?? '');
+  /** Hardly farther in than the door one comes in by: in its wall. */
+  const isAlong = (from: { x: number; y: number; facing: number }, one: { x: number; y: number }) => Math.abs((one.x - from.x) * -Math.sin(from.facing) + (one.y - from.y) * Math.cos(from.facing)) < 0.25;
+
+  it('tell each way out of a room in words that no other way out of it is told in, but for where two are one', () => {
+    let told = 0;
+    for (const { room, floor, exits, entry, from } of choices()) {
+      const lines = exits.filter((one) => one !== entry).map((exit) => ({ exit, words: wayOut(guide, { room, floor }, from, exit.to, exit).words.replace(/, (into|onto|out into) .*$/, '').replace(/\.$/, '') }));
+      for (const { exit, words } of lines) for (const other of lines) if (other.exit !== exit) { told++; expect(other.words, `${room}: to ${exit.to}, and to ${other.exit.to}`).not.toBe(words); }
+    }
+    expect(told).toBeGreaterThan(10);
   });
 
-  /** How often a hand was told, in all of the castle's places. */
-  let told = 0;
-  // In three shares: all the places in one test took 5 s on a slow machine of CI's, which is all that a test has.
-  it.each([0, 1, 2])('say left-hand or right-hand only of two that are both in the picture, and never the other as the player turns: share %i of 3', (share) => {
-    for (const { room, floor, exits, spot } of stands().filter((_, i) => i % 3 === share)) {
-      for (const exit of exits.slice(0, 5)) {
-        const hands = new Set<string>();
-        for (const turn of TURNS) {
-          const { words } = wayOut(guide, { room, floor }, spot, turn, exit.to, exit);
-          const [, hand] = words.match(/ (left|right)-hand /) ?? [];
-          if (!hand) continue;
-          told++;
-          hands.add(hand);
-          // The picture on a phone held sideways shows 0.9 radians to each side of straight ahead.
-          const inView = exits.filter((one) => Math.abs(bearing(spot, turn, one)) < 0.9 && canSee(dressed.storeys, room, floor, spot, one));
-          expect(inView, `${room}: ${words}`).toContain(exit);
-          expect(words).not.toMatch(/nearer|farther/);
-          // Another in the picture on the other hand.
-          expect(inView.some((one) => one !== exit && Math.sign(bearing(spot, turn, exit) - bearing(spot, turn, one)) === (hand === 'left' ? 1 : -1)), `${room}: ${words}`).toBe(true);
-        }
-        expect(hands.size, `${room} to ${exit.to}`).toBeLessThan(2);
-      }
+  it('say “only” and “other” of doors with none like them there, not even one that leads nowhere', () => {
+    let only = 0;
+    for (const { room, floor, exits, entry, from } of choices()) for (const exit of exits) {
+      if (exit === entry) continue;
+      const nameOf = nameIn(floor, room);
+      const { words } = wayOut(guide, { room, floor }, from, exit.to, exit);
+      const like = exits.filter((one) => one !== exit && nameOf(one) === nameOf(exit));
+      const isAnyShut = [...dressed.doors.blind.values()].some((one) => { const at = dressed.storeys.at(one.floor, one.cell); return one.floor === floor && typeof at === 'object' && at.id === room; });
+      if (/^The only other way out/.test(words)) { only++; expect([exits.length, isAnyShut], `${room}: ${words}`).toEqual([2, false]); }
+      else if (/^The other /.test(words)) { only++; expect(like, `${room}: ${words}`).toEqual([entry]); }
+      // A door with an arch on the same side is told from it by which hand or which of them, never by the word.
+    }
+    expect(only).toBeGreaterThan(0);
+  });
+
+  it('count from the door one comes in by, the nearest first on that hand', () => {
+    for (const { room, floor, exits, entry, from } of choices()) for (const exit of exits) {
+      const nameOf = nameIn(floor, room);
+      const [, count, side] = (exit === entry ? '' : wayOut(guide, { room, floor }, from, exit.to, exit).words).match(/^The (first|second|third|fourth|last) .* on the (left|right) as we come in(?!, (?:round the corner|along the same wall))/) ?? [];
+      if (!count) continue;
+      const shut = [...dressed.doors.blind.values()].flatMap((one) => { const at = dressed.storeys.at(one.floor, one.cell); const { from: [ax, ay], to: [bx, by] } = dressed.storeys.cells.get(one.cell)!.sides[one.side]; return one.floor === floor && typeof at === 'object' && at.id === room && !isStairway(exit) ? [{ to: '', kind: 'doorway' as const, x: (ax + bx) / 2, y: (ay + by) / 2 }] : []; });
+      if (!isStairway(exit)) for (const gate of dressed.storeys.plan.gates) { const at = dressed.storeys.at(gate.floor, gate.cell); if (gate.floor === floor && typeof at === 'object' && at.id === room) shut.push({ to: '', kind: 'doorway', x: (gate.edge[0][0] + gate.edge[1][0]) / 2, y: (gate.edge[0][1] + gate.edge[1][1]) / 2 }); }
+      // Those in sight on that side, the nearer the sooner.
+      const [hand, far] = [side === 'left' ? 1 : -1, (one: { x: number; y: number }) => Math.hypot(one.x - from.x, one.y - from.y)];
+      const before = [...exits.filter((one) => one !== exit && one !== entry && (isStairway(exit) ? nameOf(one) === nameOf(exit) : !isStairway(one))), ...shut].filter((one) => {
+        const off = bearing(from, from.facing, one) * hand;
+        return !bendTo(guide, { room, floor }, from, one) && !isAlong(from, one) && (off > 0.5 ? off < 2.5 : off > -0.5 && sideOfEdgeOn(dressed.storeys, { room, floor }, from, from.facing, one) === side) && far(one) < far(exit);
+      });
+      if (count === 'first') expect(before.length, room).toBe(0);
+      else if (count !== 'last') expect(before.length, `${room}: ${count}`).toBe(['first', 'second', 'third', 'fourth'].indexOf(count));
     }
   });
-  it('say so somewhere in the castle', () => expect(told).toBeGreaterThan(0));
+
+  it('tell a way out by a thing beside it only where that is in sight on the way in, and nothing like it is near another', () => {
+    for (const { room, floor, exits, entry, from } of choices()) for (const exit of exits) {
+      const [, words] = (exit === entry ? '' : wayOut(guide, { room, floor }, from, exit.to, exit).words).match(/^The [a-z ]+? by ((?:an?|the) [a-z ]+)/) ?? [];
+      if (!words || / shield$/.test(words)) continue;
+      thingsTold++;
+      const own = (guide.marks!.get(room) ?? []).filter((mark) => mark.words === words && mark.floor === floor);
+      expect(own.some((mark) => Math.hypot(mark.x - exit.x, mark.y - exit.y) < 2 && canSee(dressed.storeys, room, floor, from, mark)), `${room}: ${words}`).toBe(true);
+      for (const other of exits) if (other !== exit) for (const mark of own) expect(Math.hypot(mark.x - other.x, mark.y - other.y), `${room}: ${words}, by the way to ${other.to} too`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('say so of a way out in the wall that one comes in by, which cannot be seen from there', () => {
+    for (const { room, floor, exits, entry, from } of choices()) for (const exit of exits) {
+      const { words } = wayOut(guide, { room, floor }, from, exit.to, exit);
+      if (Math.hypot(exit.x - entry.x, exit.y - entry.y) > 0.1 && !/ shield|only other way out|round the corner/.test(words)) expect(/along the same wall/.test(words), `${room}: ${words}`).toBe(isAlong(from, exit));
+    }
+  });
+
+  it('are told again as they were after a minigame, from the door one had come in by; and a step over a wrong threshold is no wrong turn', () => {
+    let tried = 0;
+    for (const { route } of plan.beats) for (const [i, segment] of segmentsOf(graph, route).entries()) {
+      const before = segmentsOf(graph, route)[i - 1];
+      if (!before?.door || !segment.door || segment.by || segment.within || before.by || before.within || /tair/.test(segment.room + before.room)) continue;
+      const rest = { ...route, path: route.path.slice(route.path.findIndex((id) => graph.room[id] === segment.room && graph.floor[id] === segment.floor)) };
+      const from = comingIn(guide, segment.room, segment.floor, before.door);
+      const [cx, cy] = dressed.storeys.cells.get(dressed.storeys.plan.rooms.find(({ id }) => id === segment.room)!.cells[0])!.centre;
+      const spot = { room: segment.room, floor: segment.floor, x: cx, y: cy, yaw: 2, height: (segment.floor - 1) * 2 };
+      const again = guideOn({ ...guide, cameIn: { room: segment.room, from } }, undefined, 0, rest, 'look', spot, 0.1).state;
+      expect(again.from, segment.room).toEqual(from);
+      const wrong = exitsOf(dressed.storeys, segment.room, segment.floor, graph).find(({ to }) => to !== before.room && !/tair/.test(to) && !again.segments.some(({ room }) => room === to));
+      if (!wrong) continue;
+      tried++;
+      // Just through it, by its own way in; and then two metres and more.
+      const { facing } = comingIn(guide, wrong.to, segment.floor, wrong);
+      const at = (far: number) => ({ ...spot, room: wrong.to, x: wrong.x - Math.sin(facing) * far, y: wrong.y + Math.cos(facing) * far });
+      const step = guideOn(guide, again, 0, rest, 'look', at(0.2), 0.1);
+      expect([step.cues, step.state.words], `${segment.room} to ${wrong.to}`).toEqual([[], again.words]);
+      // Told so as wrong, or the way found on from there.
+      expect(guideOn(guide, step.state, 0, rest, 'look', at(1), 0.1).state.room, `${segment.room} to ${wrong.to}`).toBe(wrong.to);
+    }
+    expect(tried).toBeGreaterThan(0);
+  });
+
+  it('call two on one side by a word that is true of both, unless they are of one kind', () => {
+    for (const { room, floor, exits, entry, from } of choices()) for (const exit of exits) {
+      const { words } = wayOut(guide, { room, floor }, from, exit.to, exit);
+      expect(words).not.toMatch(/only (door|arch|iron gate|way through)/);
+      const [, own] = exit === entry ? [] : words.match(/^The (?:left-hand|right-hand|middle|first|second|third|last) (door|arch|iron gate)\b/) ?? [];
+      if (own) expect(exits.filter((one) => one !== entry && nameIn(floor, room)(one) === own).length + (own === 'door' ? dressed.doors.blind.size : 0), `${room}: ${words}`).toBeGreaterThan(1);
+    }
+  });
+
+  it('count the floors of a stair the same while one stands at its middle landing, half way between two', () => {
+    for (const { route } of plan.beats) for (const segment of segmentsOf(graph, route)) {
+      if (segment.floor === segment.out || !/tair/.test(segment.room)) continue;
+      const path = route.path.slice(route.path.findIndex((id) => graph.room[id] === segment.room));
+      const [x, y] = dressed.storeys.cells.get(dressed.storeys.plan.rooms.find(({ id }) => id === segment.room)!.cells[0])!.centre;
+      const up = Math.sign(segment.out - segment.floor);
+      let state: Guiding | undefined;
+      const at = (height: number, yaw: number) => { state = guideOn(guide, state, 0, { ...route, path }, 'look', { room: segment.room, floor: Math.floor(height / 2 + 0.2) + 1, x, y, yaw, height }, 0.1).state; return state.words; };
+      const foot = (segment.floor - 1) * 2;
+      for (const height of [0, 0.3, 0.6, 0.9]) at(foot + up * height, 0);
+      const said = new Set(TURNS.map((yaw, i) => at(foot + up * (1 + (i % 2 ? 0.06 : -0.06)), yaw)));
+      expect([...said], segment.room).toHaveLength(1);
+      // And then the next floor is counted, once.
+      const after = [1.3, 1.5, 1.6].map((height) => at(foot + up * height, 0));
+      expect(new Set([...said, ...after]).size, `${segment.room}: ${after.join(' / ')}`).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('stay as they are however one turns, and wherever in the room one goes', () => {
+    let rooms = 0;
+    for (const { route } of plan.beats) {
+      const segments = segmentsOf(graph, route);
+      let state: Guiding | undefined;
+      segments.slice(0, -1).forEach((segment, i) => {
+        if (/^(stair|straight)/.test(segment.room)) { state = undefined; return; }
+        const cells = dressed.storeys.plan.rooms.find(({ id }) => id === segment.room)!.cells.map((id) => dressed.storeys.cells.get(id)!.centre);
+        const door = segments[i - 1]?.door;
+        const said = new Set<string>();
+        const at = (x: number, y: number, yaw: number) => {
+          state = guideOn(guide, state, 0, route, 'look', { room: segment.room, floor: segment.out, x, y, yaw, height: (segment.out - 1) * 2 }, 0.1).state;
+          said.add(state.words);
+        };
+        if (door) at(door.x, door.y, 0);
+        for (const [x, y] of cells) for (const yaw of TURNS.slice(0, 5)) at(x, y, yaw * 3);
+        rooms++;
+        // More is said to one who stands: not here, for each place is a step from the last.
+        expect([...said], segment.room).toHaveLength(1);
+      });
+    }
+    expect(rooms).toBeGreaterThan(5);
+  });
 
   it('never send the player only “into a room” or “into a corridor”, but say what to look for, which is there', () => {
     const kinds = new Map<string, Set<string>>();
@@ -158,64 +280,25 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
       };
       for (const { words } of sights) if (words in isThere) expect(isThere[words], `${room}: ${words}`).toBe(true);
     }
-    // And it is in sight from the door, if anything there is.
+    // It is in sight from the door, if anything of its own is; and no room beside it has the same.
     let chosen = 0;
     for (const { route } of plan.beats) {
       const segments = segmentsOf(graph, route);
       linesAlong(guide, route, 'look').slice(0, -1).forEach(({ words }, i) => {
-        const [{ out, door }, next] = [segments[i], segments[i + 1]];
-        const sights = guide.names.get(next.room)!.sights;
-        const inSight = sights.filter(({ at }) => at.some((one) => door && Math.hypot(one.x - door.x, one.y - door.y) < 4.5 && canSee(dressed.storeys, next.room, out, door, one)));
-        if (!inSight.length || words.startsWith('Back ')) return;
+        const [{ room, out, door }, next] = [segments[i], segments[i + 1]];
+        const { sights } = guide.names.get(next.room)!;
+        const said = sights.find((one) => words.includes(`into ${one.words}.`));
+        const beside = [room, ...exitsOf(dressed.storeys, room, out, graph).map(({ to }) => to)].filter((one) => one !== next.room).flatMap((one) => guide.names.get(one)!.sights.map((sight) => sight.words));
+        const own = sights.filter((one) => !beside.includes(one.words));
+        const inSight = own.filter(({ at }) => at.some((one) => door && Math.hypot(one.x - door.x, one.y - door.y) < 4.5 && canSee(dressed.storeys, next.room, out, door, one)));
+        if (!said) return;
         chosen++;
-        const said = sights.find((one) => words.replace('into another ', 'into a ').includes(`into ${one.words}.`));
-        expect(said && said.at.some((one) => canSee(dressed.storeys, next.room, out, door!, one)), `${next.room}: ${words}`).toBe(true);
+        expect(beside, `${next.room}: ${words}`).not.toContain(said.words);
+        if (inSight.length) expect(said.at.some((one) => canSee(dressed.storeys, next.room, out, door!, one)), `${next.room}: ${words}`).toBe(true);
       });
     }
     expect(chosen).toBeGreaterThan(0);
     const lines = plan.beats.flatMap(({ route }) => linesAlong(guide, route, 'look').map(({ words }) => words));
-    expect(lines.some((words) => / (room|corridor) with a |a dark (room|corridor)/.test(words))).toBe(true);
     for (const words of lines) expect(words).not.toMatch(/\ba (room|corridor)[.,]/);
-  });
-
-  it('say “then left: the door” only of a door in sight once round that corner', () => {
-    let more = 0;
-    for (const { room, floor, exits, spot } of stands()) for (const exit of exits.slice(0, 5)) {
-      const { words } = wayOut(guide, { room, floor }, spot, 0, exit.to, exit);
-      const bend = bendTo(guide, { room, floor }, spot, exit);
-      if (!bend || !/, then (left|right)/.test(words)) continue;
-      // From the corner, or up to 1.5 m past it any way that is still in the room: is the door in plain view?
-      const past = TURNS.map((turn) => ({ x: bend.first.x + 1.25 * Math.cos(turn), y: bend.first.y + 1.25 * Math.sin(turn) })).filter((one) => canSee(dressed.storeys, room, floor, bend.first, one));
-      const isSeen = [bend.first, ...past].some((from) => canSee(dressed.storeys, room, floor, from, exit));
-      if (!isSeen) { more++; expect(words, `${floor} ${room}`).toMatch(/, then (left|right) and round the next corner: /); }
-    }
-    if (seed === 109) expect(more).toBeGreaterThan(0);
-  });
-
-  it('say “another” of a room like the one the player is in, for two of a sort can be side by side', () => {
-    let alike = 0;
-    for (const { route } of plan.beats) {
-      const segments = segmentsOf(graph, route);
-      const lines = linesAlong(guide, route, 'look');
-      segments.slice(0, -1).forEach(({ room }, i) => {
-        const [here, next] = [room, segments[i + 1].room].map((id) => guide.names.get(id)!);
-        if (here === next || here.name !== next.name || here.sights.length || next.sights.length || here.isOnly || here.kind !== 'chamber') return;
-        alike++;
-        expect(lines[i].words).toContain(`into another ${next.short}`);
-      });
-    }
-    if (seed === 5) expect(alike).toBeGreaterThan(0);
-  });
-
-  it('never say “Right to the end”, which was read as all the way on', () => {
-    let far = 0;
-    for (const { room, floor, exits, spot } of stands()) {
-      for (const exit of exits.slice(0, 5)) for (const turn of TURNS.filter((_, i) => i % 4 === 0)) {
-        const { words } = wayOut(guide, { room, floor }, spot, turn, exit.to, exit);
-        expect(words).not.toMatch(/\b(Left|Right|Back the other way) to the end/);
-        if (/to the end/.test(words)) { far++; expect(words).toMatch(/(Straight on to the end|(Left|Right), and on to the end|Back the other way, to the end), then (left|right)( and round the next corner)?: /); }
-      }
-    }
-    if (seed === 102) expect(far).toBeGreaterThan(0);
   });
 });

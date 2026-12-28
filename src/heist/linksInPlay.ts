@@ -90,8 +90,8 @@ export function darken({ plan, castle, clock, dark }: LinksNow) {
 }
 
 /** The key of a locked door. */
-/** The plan's doors that the links themselves keep shut, in their order: all but what Dog is to ram, which stands there by itself and is solid until she is through (dogBreaks.ts). */
-export const shutByLinks = (plan: Pick<Plan, 'doors'> | undefined): LinkDoor[] => (plan?.doors ?? []).filter(({ lock }) => lock !== 'ram');
+/** The plan's doors that the links themselves keep shut, in their order: all but what Dog is to ram, which stands there by itself and is solid until she is through (dogBreaks.ts), and the strongroom's, which is the castle's own (src/castle/strongroom.ts). */
+export const shutByLinks = (plan: Pick<Plan, 'doors'> | undefined): LinkDoor[] => (plan?.doors ?? []).filter(({ lock }) => lock !== 'ram' && lock !== 'strongroom');
 
 const keyOf = ({ keys, plan }: LinksNow, one: DoorInPlay) => keys.find(({ key }) => plan?.doors?.[key.door] === one.door);
 

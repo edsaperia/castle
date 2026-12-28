@@ -156,9 +156,10 @@ export interface LinkDoor {
   for: number;
   /**
    * How it is kept shut: barred on one side (the default), locked, to be opened from either side by whoever has its key, or
-   * walled up or jammed, for Dog's ram, which draws it and has it solid by itself (`dogBreaks.ts`).
+   * walled up or jammed, for Dog's ram, which draws it and has it solid by itself (`dogBreaks.ts`), or the strongroom's
+   * great door, which the castle draws and has solid by itself, and which opens when what `by` sets going opens it (`src/castle/strongroom.ts`).
    */
-  lock?: 'bar' | 'key' | 'ram';
+  lock?: 'bar' | 'key' | 'ram' | 'strongroom';
 }
 
 /**
@@ -271,6 +272,8 @@ export interface LinkWindow {
   inside: { x: number; y: number; z: number };
   by: number;
   for: number;
+  /** Which of the ways of telling it is told (`windowDoes`), so that the plan and the goal say the same. */
+  told?: number;
 }
 
 /** A room whose lamps one of the crew shoots out, so that another can cross it unseen (links.ts): dark once that beat is done. */

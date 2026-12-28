@@ -14,13 +14,13 @@ import { routeTo } from './route';
 /** A way shorter than this, some 20 seconds, is no scene by itself. */
 const SHORT = metres(45);
 
-/** Whether a beat is a short walk with nothing at its end. A key that is taken on it is taken in passing. */
-export const isNothing = ({ kind, item, friend, game, comesIn, dinner, route }: Beat): boolean =>
-  kind === 'walk' && !item && !friend && !game && !comesIn && !dinner && !route.stretches && route.length < SHORT;
+/** Whether a beat is a short walk with nothing at its end. A key that is taken on it is taken in passing. The first half of a walk in two (halfway.ts) is not one: it is there for what is put in it. */
+export const isNothing = ({ kind, item, friend, game, comesIn, dinner, isHalfway, route }: Beat): boolean =>
+  kind === 'walk' && !item && !friend && !game && !comesIn && !dinner && !isHalfway && !route.stretches && route.length < SHORT;
 
 /** Whether a beat is so short that a minigame is put in it besides its round's (games.ts `placeRough`): a walk, or one that takes a thing, but not the crown, which the heist ends with. */
-export const isShortScene = ({ kind, item, friend, game, comesIn, dinner, route }: Beat): boolean =>
-  (kind === 'walk' || (kind === 'pick up' && item?.kind !== 'Crown')) && !friend && !game && !comesIn && !dinner && !route.stretches && route.length < SHORT;
+export const isShortScene = ({ kind, item, friend, game, comesIn, dinner, isHalfway, route }: Beat): boolean =>
+  (kind === 'walk' || (kind === 'pick up' && item?.kind !== 'Crown')) && !friend && !game && !comesIn && !dinner && !isHalfway && !route.stretches && route.length < SHORT;
 
 /** The plan with something to take in each such scene, where its room has it and it can be walked up to. */
 export function withSomething(plan: Plan, guide: Guide, level: Solid): Plan {

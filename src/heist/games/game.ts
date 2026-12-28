@@ -20,7 +20,7 @@ export interface AskedPlace { readonly room: string; readonly round: Round; read
   readonly beats?: readonly Beat[] }
 
 /** A place for it: the seconds it is meant to take, its task in a sentence, and, if it is to begin just as it was found, all of that, for its `beginLaid`. */
-export interface GamePlace { readonly par: number; readonly task: string; readonly laid?: unknown; /** What it makes so for everybody's way out, for the plan on the table: its words, and where. */ readonly opens?: { readonly words: string; readonly at: { readonly x: number; readonly y: number; readonly z: number } } }
+export interface GamePlace { readonly par: number; readonly task: string; readonly laid?: unknown; /** A better place than most, for a game that `hasBetter`. */ readonly isWorthMore?: true; /** What it makes so for everybody's way out, for the plan on the table: its words, and where. */ readonly opens?: { readonly words: string; readonly at: { readonly x: number; readonly y: number; readonly z: number } } }
 
 export interface HeistGame {
   readonly name: Name;
@@ -36,6 +36,8 @@ export interface HeistGame {
   readonly isItsOwn?: boolean;
   /** It shuts the way its beat goes on by until it is done, from the heist's start: so nobody may go that way in a beat before. */
   readonly isInTheWay?: boolean;
+  /** Some of its places are better than others: having found one, a heist goes on looking for a better, over all of its rounds. */
+  readonly hasBetter?: true;
   /** The kind of way that it is played on (docs/WAYS.md): it is placed on every such stretch that a plan has, before any other minigame. */
   readonly goesBy?: PassageKind;
   /** The minigame's own rounds that each round of the heist may ask for, the wished one first. */

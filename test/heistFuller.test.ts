@@ -15,6 +15,7 @@ import { clearOf, marksOf, nameRooms, type NamedRoom } from '../src/heist/places
 import type { Plan } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
 import { withScenes } from '../src/heist/watches';
+import { wayInWindow } from '../src/heist/wayInWindow';
 import { standOn, waysIn, type WaysIn } from './helpers/pagePlan';
 
 // 1: Dog's hole makes Mouse's way to the kitchen short, and she takes a key there. 19: Dog's own way there is short. 2: nothing to mend.
@@ -28,7 +29,7 @@ describe.each([[1, 'mouse', 'Silver ewer'], [19, 'dachshund', 'Silver ewer'], [2
     names = nameRooms(dressed);
     const told = withWayIn(planFromAnswer(dressed, graph, level, starts, flight ? 'bat' : undefined, isByRope(flight) && flight.passage !== undefined)!.plan, flight);
     const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs) };
-    before = withLinks(told, { ...guide, holes: roomsWithHoles(dressed) }, dressed.doors, clearOf(dressed), flight && !isByRope(flight) ? flight.glide.course.window : undefined, { dressed, level });
+    before = withLinks(told, { ...guide, holes: roomsWithHoles(dressed) }, dressed.doors, clearOf(dressed), wayInWindow(flight, dressed), { dressed, level });
     plan = withSomething(before, guide, level);
   }, 60_000);
 
