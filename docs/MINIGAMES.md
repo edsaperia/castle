@@ -191,6 +191,18 @@ Fox's, from *Frogger* ([issue #222](https://github.com/edsaperia/castle/issues/2
 
 `floor.ts` has the lights and `wayThrough`, which looks for a way that stays dark, moment by moment: a floor without one, from any of three moments, is not used. `sweep.ts` is the run, `place.ts` finds the floor, and `test/helpers/sweepers.ts` plays it by a script. In a heist it is Fox's (`src/heist/games/sweep.ts`).
 
+## The sluice (`src/minigames/sluice/`)
+
+Dog stops the mill of Bearbridge ([MACHINES.md](MACHINES.md)). Its sluice hangs by a chain from a hand wheel beside the millstones, on a catch. **Rough:** nothing about it has been ruled on by Ed. What it is for is the coordinator's answer on #94: *And Dog stops the mill. Fox goes up the wheel.*
+
+**The rules are the tug's own** ([TUG.md](TUG.md)): `startTug`, with the river on the other end in place of a guard. Hold to dig in, let go to heave. The chain hangs slack, spots fill over the wheel as the river is about to pull, and it pulls. Hauled right in, the sluice is off its catch and the river has it with all its weight: then she lets go, and it drops. The picture cuts to the stones, which stand still 1.7 s after.
+
+- **Where** (`place.ts`): at the hand wheel, on floor that the mill keeps clear for it, from wherever in the room the two of them are best seen; and a second place that the stones are seen from. It looks at the castle as it stands, a few milliseconds at a time.
+- **What it leaves:** the fact `mill stopped`. The hand wheel is `shut`, so the wheel outside is still and can be climbed, the room is silent, and its rumble hides nothing any more. It stays so until the heist begins anew (`openAgain`).
+- **In a heist** (`src/heist/games/sluice.ts`) it is placed when Dog's way goes through the mill's room. No castle's does yet: that room is chosen where no way goes, until the floor plan lays one for it.
+- **To play:** `?minigame=sluice&castle=bearbridge&seed=2&heist&tavern=no`.
+- `src/props/strain.ts` (the spots and the chain) and `viewFrom` are shared with the tug.
+
 ## The beam and the ledge (`src/minigames/balance/`)
 
 The first rough stretch of **Fox's own way through a castle** ([issue #273](https://github.com/edsaperia/castle/issues/273): "fox sneaks and balances and climbs"): along a ledge outside, high up, from one window to another, and over a tall hall by a beam, from wall to wall. **Rough**: plain shapes, and sounds borrowed from the others.
