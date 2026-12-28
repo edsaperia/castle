@@ -12,8 +12,8 @@ declare module '../feature' {
 export const furnishings = feature({
   name: 'furnishings',
 
-  make({ storeys, chance, hasVault, hasWindow, workRooms, drawnBridges, made: { lamps, doors, chapel } }) {
-    const { candles, fires, ...own } = furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms, leavesIn: leavesOf(doors), atLevers: drawnBridges.flatMap(leverSpots), apart: new Set(chapel.chapels.map(({ room }) => room)) });
+  make({ storeys, chance, hasVault, hasWindow, workRooms, drawnBridges, niches, made: { lamps, doors, chapel } }) {
+    const { candles, fires, ...own } = furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms, leavesIn: leavesOf(doors), atLevers: drawnBridges.flatMap(leverSpots), apart: new Set(chapel.chapels.map(({ room }) => room)), niches });
     const clear = clearOfDoors(own, doors);
     // In a castle that a heist is played in, its suits of armour can be knocked over (src/clatter/), which draws them and
     // meets the player for them.

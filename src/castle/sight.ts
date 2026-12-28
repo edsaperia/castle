@@ -3,7 +3,7 @@
 import { frameOf } from './halfWall';
 import { FLOOR, wayThrough } from './measures';
 import { EYE_HEIGHT } from '../player/measures';
-import type { CastleWindow } from './dressCastle';
+import type { CastleWindow, Peep } from './dressCastle';
 import { springingOf } from './openWindow';
 import { isBuilt, isIndoors, type Storeys } from './storeys';
 import type { Point } from '../grid/grid';
@@ -121,6 +121,10 @@ function clip(a: Point, b: Point, right: Point | null, left: Point | null): [Poi
   return cross(a, b) > 1e-9 ? [a, b] : null;
 }
 
+/** What can be seen from where in a dressed castle, as the game sees it: through its open windows, its clear ones and its stairs' openings. */
+export const sightlinesOf = ({ storeys, windows, peeps }: { storeys: Storeys; windows: readonly CastleWindow[]; peeps: readonly Peep[] }) =>
+  new Sightlines(storeys, windows.filter(({ isOpen, isClear }) => isOpen || isClear), peeps);
+
 export class Sightlines {
   readonly doors: readonly OuterDoor[];
   /** Where each of `doors` is. */
@@ -134,7 +138,7 @@ export class Sightlines {
   private readonly wells: ReadonlyMap<string, SeenWell>;
 
   /** `open` are its windows with no glass: one sees out and in by them. */
-  constructor(private readonly storeys: Storeys, open: readonly CastleWindow[] = []) {
+  constructor(private readonly storeys: Storeys, open: readonly CastleWindow[] = [], peeps: readonly Peep[] = []) {
     this.wells = new Map(wellsOf(storeys).map(({ well: { room, cell, at, half }, foot }) => {
       const reach = half * Math.SQRT2;
       const maker = new ExtentMaker();
@@ -176,6 +180,12 @@ export class Sightlines {
         }
         this.ways.set(`${room.id} ${id}`, ways);
       }
+    }
+    // A spiral stair's openings into the room beside it are seen through both ways.
+    for (const { room, cell, side, foot, top, beyond } of peeps) {
+      const { from, to } = storeys.cells.get(cell)!.sides[side];
+      this.ways.get(`${room} ${cell}`)?.push({ from, to, foot, top, room: beyond.room, cell: beyond.cell });
+      this.ways.get(`${beyond.room} ${beyond.cell}`)?.push({ from: to, to: from, foot, top, room, cell });
     }
     for (const { room, cell, side, floor, width, foot, top } of open) {
       const { from, to, beyond } = storeys.cells.get(cell)!.sides[side];

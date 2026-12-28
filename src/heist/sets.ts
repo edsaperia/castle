@@ -9,6 +9,7 @@ import { thingName } from './beats/pickUp';
 import { setKindOf } from './loot';
 import { standingPlaces } from './places';
 import type { Plan, PlanSet } from './plan';
+import { piecesOf } from './rounds';
 
 /** From this size of castle, a set; with so many pieces at least and at most; and no piece this near (grid units) a thing a beat takes, nor another piece. */
 export const SET = { fromSize: 22, least: 3, most: 6, apart: 0.6 } as const;
@@ -78,9 +79,6 @@ export function setWords({ kind, pieces }: Pick<PlanSet, 'kind' | 'pieces'>, flo
   return `${counted} ${thingName(kind)}s, all over ${where}.`;
 }
 
-/** What is said as a piece is taken: "Two of six." */
-export function setTakenWords(taken: number, all: number): string {
-  const said = ['none', 'one', 'two', 'three', 'four', 'five', 'six'];
-  const of = said[all] ?? String(all);
-  return taken === all ? `That’s all ${of}.` : `${(said[taken] ?? String(taken)).replace(/^./, (letter) => letter.toUpperCase())} of ${of}.`;
-}
+/** What is read as a piece is taken: "Two of six amber necklaces". Beside it are as many small marks, of which two are filled (`hud.ts`). */
+export const setTakenWords = (taken: number, { kind, pieces }: Pick<PlanSet, 'kind' | 'pieces'>): string =>
+  piecesOf(taken, { kind, all: pieces.length }).replace(/^./, (letter) => letter.toUpperCase());

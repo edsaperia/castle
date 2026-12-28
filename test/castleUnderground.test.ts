@@ -4,7 +4,7 @@ import { DEMO_RECIPE, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { BODY_HEIGHT, BODY_RADIUS, EYE_HEIGHT, STEP_HEIGHT } from '../src/player/measures';
 import { settle } from '../src/castle/wish';
-import { Sightlines } from '../src/castle/sight';
+import { Sightlines, sightlinesOf } from '../src/castle/sight';
 import { isBuilt } from '../src/castle/storeys';
 import type { LightWell, Room } from '../src/floorplan/floorPlan';
 import type { Point } from '../src/grid/grid';
@@ -184,7 +184,7 @@ describe('light wells', () => {
   beforeAll(() => {
     castles = WITH_WELLS.map(([recipe, seed]) => {
       const castle = standCastle({ ...recipe, entrance: 'gatehouse' }, seed);
-      return { castle, wells: castle.plan.underground!.lightWells, see: looker(castle), sight: new Sightlines(castle.dressed.storeys) };
+      return { castle, wells: castle.plan.underground!.lightWells, see: looker(castle), sight: sightlinesOf(castle.dressed) };
     });
   }, 60_000);
   const eachWell = (check: (one: (typeof castles)[number], well: LightWell) => void, which = castles) => which.forEach((one) => { expect(one.wells.length).toBeGreaterThan(0); one.wells.forEach((well) => check(one, well)); });
