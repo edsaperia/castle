@@ -1,7 +1,9 @@
 // The high bridge that a heist asks for on Fox's way, after Bat's first scene (docs/WAYS.md): in the ask, on the paths, and in a castle.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import { planFor } from '../src/castle/createCastle';
+import { planFor, type Planned } from '../src/castle/createCastle';
+import { askedMachines } from '../src/castle/drawnBridges';
+import { dressCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
 import { heistRecipe } from '../src/heist/writeAsk';
@@ -57,6 +59,15 @@ describe('a high bridge asked for by a heist', () => {
       expect(new Set(way.rooms).size).toBe(way.rooms.length);
       expect(way.passed).toBeLessThanOrEqual(way.asked.mostRooms);
       expect(way.stretches).toBeUndefined();
+    });
+  });
+
+  describe('in Goosemere 3, where it would leave no place for the waterworks', () => {
+    let made: Planned;
+    beforeAll(() => { made = planFor(settle(castleNamed('goosemere')!.recipe, 3), 3, true); }, 60_000);
+    it('is given up for those', () => {
+      expect(askedMachines(made.dressed ?? dressCastle(made.plan)).map(({ name }) => name)).toEqual(['waterworks']);
+      expect(made.plan.critical!.ways.some(({ asked }) => asked.hasBridge)).toBe(false);
     });
   });
 });
