@@ -300,7 +300,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       sitDown();
     };
     const usual = outcomeOf(plan, clock, names, story);
-    const free = isUntried ? [{ label: INSTEAD_OF_THAT, choose: another }, { label: 'Tell that one again', choose: again }] : [{ label: 'Again', choose: again }, { label: 'Plan another', choose: another }];
+    const free = isUntried ? [{ ...INSTEAD_OF_THAT, choose: another }, { label: 'Tell that one again', note: 'The same castle', choose: again }] : [{ label: 'Again', choose: again }, { label: 'Plan another', choose: another }];
     const { told, choices } = campaign?.home(usual, another) ?? { told: usual, choices: free };
     const show = () => {
       page.tell(told.words);

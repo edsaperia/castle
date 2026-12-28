@@ -1,40 +1,46 @@
-// The long shot put together (#276, docs/LONG_SHOT.md) on the lock's own rules: the lute lies on its back on the
-// parapet, neck towards Fox, and its straps hold three places, for the skis across its belly, the coil of line by the
-// pegs and the bottle beside the neck. Mouse puts those three in; when it is full, Fox puts the umbrella in along the
-// neck, where the lock has its bolt. One hand-made `Puzzle`, which `startFit` plays as it plays any lock. Plain data.
+// The long shot put together (#276, docs/LONG_SHOT.md) on the lock's own rules. The lute lies on its back on the roof,
+// neck towards Fox, and what each piece fits is seen on the lute itself: two straps across its belly, one for each ski;
+// a hook at its pegs for the line; a cradle on its neck for the bottle. Mouse puts the four in; Dog winds it; Fox puts
+// the umbrella in last. One hand-made `Puzzle`, which `startFit` plays as it plays any lock. Plain data.
 import type { Round } from '../../frame';
 import { shapeOf, turnedOnce, type FitPiece, type Place, type Puzzle, type Shape } from '../cut';
 
-/** One of the lute's squares is so many metres across, on the parapet: the skis, 1.7 m, are nine of them. */
-export const CROSSBOW_SQUARE = 0.19;
+/** One of the puzzle's squares is so many metres across on the roof. */
+export const CROSSBOW_SQUARE = 0.12;
 
 /**
- * The lute and its places, seen from above with Fox below: x to the right, y away from Fox. Rows are drawn top first,
- * as in `hollows.ts`. The lute itself is not in the hollow: its belly is the three squares by three in the middle, and
- * its neck the one square below that.
+ * Where the pieces go, seen from above with Fox below: x to the right, y away from Fox, rows drawn top first as in
+ * `hollows.ts`. The columns run from 0.48 m left of the lute's middle to 0.48 m right of it, and the rows from 0.3 m in
+ * front of its belly's middle to 0.78 m behind it. These places are not drawn: the lute's own straps, hook and cradle
+ * show them.
  */
 const PLACES = [
-  '◢███████◣', // the skis, across the belly, their tips curling forward
-  '·········',
-  '·········',
-  '·········',
-  '··◢◣·█···', // the coil of line by the pegs, and the bottle beside the neck
-  '··◥◤·◥···',
+  '◢██████◣', // the two skis' tails, under their straps across the front of the belly
+  '········',
+  '········',
+  '····█···', // the bottle in its cradle beside the neck, foot forward
+  '····█···',
+  '····◥···',
+  '········',
+  '···◢◣···', // the coil of line on the hook at the pegs
+  '···◥◤···',
 ] as const;
 
-/** Where the lute's belly and neck lie, in the same squares, for its drawing. */
-export const LUTE_ON_GRID = { belly: { x: 3, y: 2, wide: 3, high: 3 }, neck: { x: 4, y: 0, high: 2 } } as const;
+/** The lute's belly's middle, in the puzzle's squares from its lowest and leftmost corner. */
+export const LUTE_MIDDLE = { x: 4, y: 6.5 } as const;
 
-/** Each piece as it fits its place, and how it lies on the tray: as it was carried. */
+export type CrossbowPiece = 'left ski' | 'right ski' | 'line' | 'bottle';
+
+/** Each piece as it fits its place, where that is, and how it lies on the tray: as it was carried. */
 const PIECES: readonly { readonly name: CrossbowPiece; readonly rows: readonly string[]; readonly home: { x: number; y: number }; readonly lies: number }[] = [
-  // Upright, as they leant by the harbour's door: one tap lays them across.
-  { name: 'skis', rows: ['◢███████◣'], home: { x: 0, y: 5 }, lies: 3 },
-  { name: 'line', rows: ['◢◣', '◥◤'], home: { x: 2, y: 0 }, lies: 0 },
+  // Upright, as they leant by the harbour's door: one tap lays each across, its tip to its own side.
+  { name: 'left ski', rows: ['◢███'], home: { x: 0, y: 8 }, lies: 3 },
+  { name: 'right ski', rows: ['███◣'], home: { x: 4, y: 8 }, lies: 3 },
+  { name: 'line', rows: ['◢◣', '◥◤'], home: { x: 3, y: 0 }, lies: 0 },
   // Neck away from Fox, as it stood on the table: two taps.
-  { name: 'bottle', rows: ['█', '◥'], home: { x: 5, y: 0 }, lies: 2 },
+  { name: 'bottle', rows: ['█', '█', '◥'], home: { x: 4, y: 3 }, lies: 2 },
 ];
 
-export type CrossbowPiece = 'skis' | 'line' | 'bottle';
 /** The pieces in the puzzle's order. */
 export const CROSSBOW_PIECES: readonly CrossbowPiece[] = PIECES.map(({ name }) => name);
 
@@ -46,7 +52,7 @@ const turnsOf = (first: Shape): FitPiece['turned'] => {
 
 /**
  * The puzzle, the same for every castle. It is played as the lock's round 2 whatever the heist's round, so the pieces
- * lie turned as they were carried and a tap turns them, and its par is that round's. Three pieces, each fitting only its
+ * lie turned as they were carried and a tap turns them, and its par is that round's. Four pieces, each fitting only its
  * own place, give one way to fill it.
  */
 export function crossbowPuzzle(seed = 0): Puzzle {
