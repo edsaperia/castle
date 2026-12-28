@@ -13,6 +13,7 @@ import {
   BREATHES_IN, CENTRE, GASPING, HASTE, LINGERS, ROPE, SETTLES, SHOT, SHOULDER, SIZES, STEADIES_IN, STILLEST, SWINGS_IN, SWIPE_SHARE, TURN_RATE, WIDEST, WIND,
 } from './measures';
 import { cameraAt, middleOf, type Range } from './place';
+import { clamp } from '../../sums';
 
 export type ShotKind = 'loosed' | 'hit' | 'centre' | 'missed' | 'wound' | 'gasps' | 'empty';
 
@@ -55,7 +56,6 @@ const MOST_KEPT = 24;
 const ALONG = [-0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45];
 /** Within so much of the line of sight, 6°, a mark is looked at. */
 const LOOKED_AT = 0.105;
-const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 
 /** How long it is meant to take: to look about, and for each to be aimed at and wound for. */
 export const parOf = ({ marks }: Range): number => 4 + marks.length * 3;

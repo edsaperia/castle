@@ -8,14 +8,16 @@ import { metres } from '../scale';
 const m = metres;
 const [STEEL, DARK_STEEL, IRON, GILT, BLUE, WHITE, WAX, WOOD, STONE, COPPER, LEATHER, RED, BRASS] = [0x8d949e, 0x50565e, 0x3b3b3e, 0xc4923a, 0x2f5fae, 0xf0ece0, 0xf3ead0, 0x6d4a2b, 0xd9d3c4, 0xb8693a, 0x54301f, 0x9e2b2b, 0xb98a3c];
 
-function tinted(geometry: THREE.BufferGeometry, colour: number): THREE.BufferGeometry {
+/** A geometry in one colour, kept in its corners, so that many can be joined into one draw. The puzzles use it too (#267). */
+export function tinted(geometry: THREE.BufferGeometry, colour: number): THREE.BufferGeometry {
   const loose = geometry.index ? geometry.toNonIndexed() : geometry;
   for (const name of Object.keys(loose.attributes)) if (name !== 'position' && name !== 'normal') loose.deleteAttribute(name);
   const { r, g, b } = new THREE.Color(colour);
   loose.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: loose.getAttribute('position').count * 3 }, (_, i) => [r, g, b][i % 3]), 3));
   return loose;
 }
-const joined = (parts: THREE.BufferGeometry[]) => {
+/** Tinted parts joined into one geometry, the parts let go. */
+export const joined = (parts: THREE.BufferGeometry[]) => {
   const geometry = mergeGeometries(parts)!;
   for (const part of parts) part.dispose();
   return geometry;

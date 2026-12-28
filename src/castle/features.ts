@@ -36,6 +36,7 @@ import { overChannel } from './features/overChannel';
 import { planting } from './features/planting';
 import { prototypes } from './features/prototypes';
 import { railings } from './features/railings';
+import { ropes } from './features/ropes';
 import { secretPassage } from './features/secretPassage';
 import { stairs } from './features/stairs';
 import { walkways } from './features/walkways';
@@ -77,6 +78,7 @@ export const FEATURES: readonly AnyFeature[] = [
   cloths,
   mouldings,
   openWindow,
+  ropes,
   machines,
   wheelGuard,
   wallParts,

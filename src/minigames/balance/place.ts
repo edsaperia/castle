@@ -35,10 +35,10 @@ const HEAD = metres(1.75);
 const HALF = metres(0.42);
 
 const CHANDELIER = metres(1.5);
-/** Banners that hang so near to a way, at its height, are before the picture or in Fox's face. */
-const BANNER = metres(0.8);
-const isByBanner = (hung: readonly Hung[], from: Vec, to: Vec): boolean => hung.some(({ x, y, z, half: [hx, hz], high }) => y > from.y && y - high < from.y + metres(2)
-  && [-1, 0, 1].some((k) => offLine(x + hx * k, z + hz * k, from, to) < BANNER));
+/** Banners that hang so near to a way, at its height, are before the picture or in Fox's face; and flat on the wall along a ledge, Fox only has to go by. */
+const BANNER = { beam: metres(0.8), ledge: metres(0.24) } as const;
+const isByBanner = (hung: readonly Hung[], from: Vec, to: Vec, near: number): boolean => hung.some(({ x, y, z, half: [hx, hz], high }) => y > from.y && y - high < from.y + metres(2)
+  && [-1, 0, 1].some((k) => offLine(x + hx * k, z + hz * k, from, to) < near));
 function offLine(x: number, z: number, from: Vec, to: Vec): number {
   const [dx, dz] = [to.x - from.x, to.z - from.z];
   const k = Math.min(1, Math.max(0, ((x - from.x) * dx + (z - from.z) * dz) / (dx * dx + dz * dz)));
@@ -79,7 +79,7 @@ export function* beamsIn(storeys: Storeys, level: Level, lamps: readonly Lamp[],
         const to = { x: at.x + way.x * there.distance, y: at.y, z: at.z + way.z * there.distance };
         if (!isBare(level, from, to, HALF)) continue;
         // Clear of the chandeliers, that hang before the picture otherwise.
-        if (lamps.some(({ kind, at: [lx, ly] }) => kind === 'Chandelier' && offLine(lx, -ly, from, to) < CHANDELIER) || isByBanner(hung, from, to)) continue;
+        if (lamps.some(({ kind, at: [lx, ly] }) => kind === 'Chandelier' && offLine(lx, -ly, from, to) < CHANDELIER) || isByBanner(hung, from, to, BANNER.beam)) continue;
         const [ex, ez] = [to.x - way.x * metres(1), to.z - way.z * metres(1)];
         const under = level.surfaceBelow(ex, ez, at.y, floor - metres(1.2));
         if (under === undefined || !fits(level, { x: ex, y: under, z: ez })) continue;
@@ -121,7 +121,7 @@ export function* ledgesOn(storeys: Storeys, level: Level, windows: readonly Cast
       if (!face || face.nx * one.out.x + face.nz * one.out.z < 0.98) continue;
       const off = 1.5 - face.distance + LEDGE.off;
       const [from, to] = [one, other].map(({ middle }): Vec => ({ x: middle.x + one.out.x * off, y: one.foot, z: middle.z + one.out.z * off }));
-      if (!isBare(level, from, to, LEDGE.clear) || isByBanner(hung, from, to)) continue;
+      if (!isBare(level, from, to, LEDGE.clear) || isByBanner(hung, from, to, BANNER.ledge)) continue;
       // Open air before it, for the picture and the drop.
       const half = { x: (from.x + to.x) / 2, y: over, z: (from.z + to.z) / 2 };
       if ([from, half, to].some((at) => cast({ ...at, y: over }, { x: one.out.x, y: 0, z: one.out.z }, metres(3.2)))) continue;

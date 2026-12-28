@@ -9,9 +9,10 @@ import type { View } from '../player/walk';
 import type { Asked, MinigameResult, Round } from './frame';
 import type { HeardAt } from '../sounds/ears';
 import type { ClubKind } from './bonk/view';
+import type { Standing } from './standing';
 import type { MinigameStage } from './stage';
 
-export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'brew' | 'tug' | 'sweep' | 'balance';
+export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'roofs' | 'brew' | 'tug' | 'sweep' | 'balance';
 
 /** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is; `body` is how much of it is, from 0 to 1, for a camera that comes close to it. */
 export type Seen = View & { readonly distance?: number; readonly body?: number };
@@ -114,6 +115,8 @@ export interface Minigame {
   begin(castle: OpenCastle, round: Round, seed: number, room?: string, ask?: MinigameAsk): Playing | undefined;
   /** Begins it just where a heist found a place for it (`src/heist/games/`), so that nothing is looked for as it begins. */
   beginLaid?(castle: OpenCastle, laid: unknown): Playing | undefined;
+  /** Stands what it is played with in the castle, where a heist found a place for it, until it is played there and after. */
+  stand?(laid: unknown): Standing;
 }
 
 /** What a minigame leaves where it was played: things moved, plates held, and what is now so for a later beat. */

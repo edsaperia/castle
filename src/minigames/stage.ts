@@ -11,6 +11,8 @@ export interface MinigameStage {
   readonly carried: CarriedUniforms;
   /** Makes a leaf of one of the castle's doors that can be swung, lit as in a room. */
   leaf(door: DoorPart, room: string): LooseLeaf | undefined;
+  /** Lights a material as the castle's furniture is lit at a place in a room. */
+  litAt?<Own extends THREE.Material>(material: Own, room: string, at: { readonly x: number; readonly y: number; readonly z: number }): Own;
   /** The castle's own materials, for what is to look like its stone. */
   readonly library?: MaterialLibrary;
 }

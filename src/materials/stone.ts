@@ -1,3 +1,4 @@
+import { CHEQUER, CHEQUER_SPAN } from '../grid/chequer';
 import { createRng, type Rng } from '../rng';
 import { USUAL_STONE, type HouseStone } from './houseStone';
 import { metres } from '../scale';
@@ -294,8 +295,9 @@ export function carvedStone(seed: number, { carved: { light, grey, warm } }: Hou
   return surface;
 }
 
-/** Dark and light fired tiles, worn pale along the way people walk. */
-export function chequeredTileFloor(seed: number, { tiles: { across, colours } }: HouseStone = USUAL_STONE): Surface {
+/** Large dark and light tiles, worn pale along the way people walk, as the castle's halls have them (`src/grid/chequer.ts`). */
+export function chequeredTileFloor(seed: number, { tiles: { colours } }: HouseStone = USUAL_STONE): Surface {
+  const across = CHEQUER;
   const side = SIZE / across;
   const slabs = Array.from({ length: across * across }, (_, k) => ({
     // Half a tile in, so that the picture's edge crosses the tiles' middles.
@@ -308,7 +310,7 @@ export function chequeredTileFloor(seed: number, { tiles: { across, colours } }:
     [[58, 74, 66], [204, 194, 162]],
   ];
   const [dark, light] = colours ?? pick(schemes, createRng(deriveSeed(seed, 'scheme'))());
-  const surface = createSurface(SIZE, SIZE, metres(1.6), { roughness: 0.6 });
+  const surface = createSurface(SIZE, SIZE, CHEQUER_SPAN, { roughness: 0.42 });
   const isDarkTile = (id: number) => ((id % across) + Math.floor(id / across)) % 2 === 0;
   surface.pieces = { of: stone, kinds: Uint8Array.from(slabs, (_, id) => Number(isDarkTile(id))) };
   const wear = noiseField(SIZE, SIZE, deriveSeed(seed, 'wear'), { cells: [3, 3], octaves: 6 });

@@ -154,7 +154,7 @@ Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsap
 
 **The skill:** hold the button to lift the ring off the wire, move it with the stick, and let go to hang it on the wire again. **The hook heaves with each of his breaths**: a ring that hangs on it goes with it, and one that is held up is struck by it. So it is brought from dip to dip, a breath to each; the wire reddens for 0.8 s before the breath comes. Let go on a slope, the ring slides back to a dip.
 
-- **By a whisker:** let go on a new dip in the last half second before his breath, time slows for a blink, and a second comes off the clock.
+- **By a whisker:** let go on a new dip in the last half second before his breath, time slows for a blink, and a second comes off the clock. The same for staying up all through one.
 - **A near touch:** the ring itself turns amber.
 - **A clink** rouses him, and so does scraping along. Roused altogether he stirs for 2.4 s, the ring is let go, and after that it is wider. He never wakes, and it is over at four times its par.
 
@@ -194,24 +194,26 @@ Fox's, from *Frogger* ([issue #222](https://github.com/edsaperia/castle/issues/2
 
 The first rough stretch of **Fox's own way through a castle** ([issue #273](https://github.com/edsaperia/castle/issues/273): "fox sneaks and balances and climbs"): along a ledge outside, high up, from one window to another, and over a tall hall by a beam, from wall to wall. **Rough**: plain shapes, and sounds borrowed from the others.
 
-**The skill:** the steady paw's thumb, and *keep from touching*. Hold the button to go, upright, with a pole across the paws; every step rocks Fox, and a lean grows of itself. The stick, left and right, is all that keeps it from growing; pushed up as well, it goes faster and rocks more. Let go, and Fox is down on all fours and nothing moves it. **That is for the gusts:** they are seen coming for 1.1 s, by streaks in the air and by the pole, which reddens as the sleeper's hook does, and throw whoever is up.
+**The skill:** the steady paw's thumb, and *keep from touching*. Hold the button to go, upright, with a pole across the paws; every step rocks Fox, and a lean grows of itself. The stick, left and right, is all that keeps it from growing; pushed up as well, it goes faster and rocks more. Let go, and Fox is down on all fours, where nothing moves it but a lean goes only slowly (in 1.6 s or so), so it is no cure for one. **That is for the gusts:** they are seen coming for 1.1 s, by streaks in the air and by the pole, which reddens as the sleeper's hook does, and push whoever is up. **Or lean into it and stay up,** which is bolder and worth as much.
 
 - **By a whisker:** down in the last 0.4 s before a gust, time slows for a blink, and a second comes off the clock.
-- **Slipped,** Fox hangs by the paws, and is up again after 1.7 s where it was, a little steadier than before. Nobody falls.
+- **Slipped,** Fox hangs by the front paws from its side, and is up again after 1.7 s where it was, a little steadier than before. Nobody falls.
 - **On a ledge** there is a wall to lean on, and the wind is always off it.
+- **From the ledge to the beam** Fox is down for 1.1 s, when no stick is heeded, and no gust comes for 3 s.
+- A small lantern stands at the end of each.
 - It is over at four times its par.
 
-| Round | Calm between two gusts | A lean grows | Steps rock it |
-|---|---|---|---|
-| 1 | 3.2 to 4.2 s | 2 | 1 |
-| 2 | 2.6 to 3.6 s | 2.7 | 1.5 |
-| 3 | 2.1 to 3.1 s | 3.4 | 2 |
-| 4 | 1.7 to 2.7 s | 4.1 | 2.5 |
-| 5 | 1.4 to 2.3 s | 4.8 | 3 |
+| Round | Calm between two gusts | A gust pushes | A lean grows | Steps rock it |
+|---|---|---|---|---|
+| 1 | 4.4 to 5.6 s | 4.2 | 2 | 1 |
+| 2 | 3.9 to 5.2 s | 4.6 | 2.7 | 1.5 |
+| 3 | 3.4 to 4.7 s | 5 | 3.4 | 2 |
+| 4 | 3 to 4.2 s | 5.4 | 4.1 | 2.5 |
+| 5 | 2.6 to 3.8 s | 5.8 | 4.8 | 3 |
 
-**What it needs of a castle:** for a beam, an indoor room two storeys high with two walls 4.5 to 14 m apart, square to the way between them, and no chandelier within 1.5 m of it. For a ledge, two windows on one straight wall and floor, upstairs, as far apart, with open air before them. Of castles 1 to 20 and 100 to 119, 34 have a ledge and 30 a beam, and every one has either. By itself it is a ledge and then a beam, where there are both.
+**What it needs of a castle:** for a beam, an indoor room two storeys high with two walls 4.5 to 14 m apart, square to the way between them, and no chandelier within 1.5 m of it, nor a banner within 0.8 m. For a ledge, two windows on one straight wall and floor, upstairs, as far apart, with open air before them. Of castles 1 to 20 and 100 to 119, 33 have a ledge and 17 a beam, and three (20, 114 and 119) have neither. By itself it is a ledge and then a beam, where there are both.
 
-**It is not yet a way that the castle has.** The beam, its two dark openings and the ledge are put there for it, and gone after. `place.ts` gives each as a line with its two ends, as a `Passage` of the kind `balanced` is to be (docs/WAYS.md, on its own branch): then the castle is built with them, and a heist's way goes by them.
+**It is not yet a way that the castle has.** The beam, its two dark openings and the ledge are put there for it, and gone after. `place.ts` gives each as a line with its two ends, as a `Passage` of the kind `balanced` is to be ([WAYS.md](WAYS.md)): then the castle is built with them, and a heist's way goes by them.
 
 ## The glide (`src/minigames/glide/`)
 
@@ -314,6 +316,18 @@ Bat's fifth, and rough like *One swoop* (#222): a flight from memory, along his 
 - **Where** (`course.ts`): a level stretch of at least 12 m; under an arch lower than 3.1 m there is nothing.
 - **Rough:** plain shapes, borrowed sounds, and in most castles it is short.
 
+## Over the roofs (`src/minigames/roofs/`)
+
+Bat's kit, to find its feel ([#269](https://github.com/edsaperia/castle/issues/269)): no task, no clock, and nothing to win. `?bat` in the castle's address sets him down on a roof, with a seed (`?bat&seed=8`) or a campaign's castle (`?bat&castle=belfry-crag`) if one is wanted. It is in no heist yet.
+
+- **Two thumbs.** The stick is where he goes, and one button is always the next thing. It says what that is (`Kit.next`): *Leap*, *Along* (a wall), *Up* (it), *Hook*, *Wings*, and *Let go* while it is held. A swipe turns the view, which goes back behind him 0.9 s after.
+- **He never has to stop.** What is no higher than 1.2 m he vaults with no press. A wall met in the air is taken while the button is held; a swing that meets a wall goes on up it or along it.
+- **The hook** is thrown at the best thing over him within 18 m, looked for eight times a second in seven directions (`findHold`): something overhead, by the prototype hook's own aim (`src/play/grapple.ts`), or else the top of a wall. A ring shows where it would hold. The rope is a pendulum, and the stick drives it.
+- **Nothing hurts him.** Falling fast near the ground, his wings catch him.
+- ***Rope down*** is offered wherever a drop is just before him, over a battlement too: down while the button is held, and the rope stays hanging. At its foot the button is *Up*, for as long as it is held, and the stick turns him round on it. ***Fox up***, then *Mouse up* and *Dog up*, has another of the crew come up it after him (`comers.ts`). ***Back up*** is offered when he stands 6 m or more under where he began.
+
+Every number is in `measures.ts`. `kit.ts` is plain rules over a `Level`; `view.ts` draws the rope he has out, the hook and the ring. The ropes he leaves are the castle's ([ROPES.md](ROPES.md)).
+
 ## The push (`src/minigames/push/`)
 
 Dog's: crates pushed and pulled over a real room's floor, as in Sokoban, until every plate is held down. Always solvable,
@@ -327,7 +341,7 @@ A walk whose way goes through a room that one or two guards walk their rounds in
 
 **It opens with a look at the way out,** 2.6 s of it, which a push of the stick ends, and the task then says where the doorway is from the way they face. They begin facing the guards. It is over once they are through the doorway.
 
-**What can be seen:** a guard's round is the same every time (`round.ts`): up and down a line, standing at each end for some seconds and looking to both sides. **He sees as far as his lantern's light falls on the floor, and no further,** and what stops the light stops his sight. Crouched they are seen less far, and the light draws in as they crouch, so that it is always true. It begins to go yellow at his first glimpse, and grows brighter as he notices. **It ends in a bright rim just where his sight does,** and is dark a hand's width past it, for players could not see where it ended (#230's); its sides are clear too, and where stone stops it short there is no rim, only the light at the stone's foot. Drawn by `lanternLight.ts` from `src/guards/sightShape.ts`, which says where a guard's sight reaches as plain numbers; the bonk's look back is drawn the same way. The faint pool round his feet, grey and with no rim, is as near as he hears a walk; a run is heard 7 m off. At a yellow **?** he turns to look, his light goes yellow, and all the rounds wait for him, so that they stay as they were learnt. A second or more later comes the red **!**.
+**What can be seen:** a guard's round is the same every time (`round.ts`): up and down a line, standing at each end for some seconds and looking to both sides. **He sees as far as his lantern's light falls on the floor, and no further,** and what stops the light stops his sight. Crouched they are seen less far, and the light draws in as they crouch, so that it is always true. It begins to go yellow at his first glimpse, and grows brighter as he notices. **It ends in a bright rim just where his sight does,** and is dark a hand's width past it, for players could not see where it ended (#230's); its sides are clear too, and where stone stops it short there is no rim, only the light at the stone's foot. Drawn by `lanternLight.ts` from `src/guards/sightShape.ts`, which says where a guard's sight reaches as plain numbers; the bonk's look back is drawn the same way. The faint pool round his feet, grey and with no rim, is as near as he hears a walk; a run is heard 7 m off. At a yellow **?** he turns to look, his light goes yellow, and all the rounds wait for him, so that they stay as they were learnt. A second or more later comes the red **!**. **In a dark part of the room that light, and what he sees, is much smaller** ([GUARDS.md](GUARDS.md), *In the dark*): so putting out the lamps of a room is worth doing before somebody has to cross it. A scene is looked for by the light there is while everything burns, so there is always something to get past. In a room that is dark on the whole it is said once: *It’s dark in there. He’ll hardly see past his nose.*
 
 **Being caught** never ends anything: they are held up by the scarf for two seconds, lose 6 s more, and are put back at the last hiding place they were in. In a heist, where another of the crew can come for them, they are led off instead (*The bonk*). Whoever leaves by some other way has gone round, and the scene is over without a word of blame.
 
@@ -376,6 +390,7 @@ Every number is in `measures.ts`. None has been ruled on by Ed.
 - **It can always be filled**, for the pieces are cut from the hollow itself: squares join their neighbours until there are few enough parts, and then half a square here and there goes over to the part beside it, which gives the slanting sides. A cut is only taken if no two pieces are the same and there are one or two ways to fill the hollow, every way counted.
 - **The door** is one of the castle's own that stands open between two rooms. It is drawn shut, and swings to exactly where the castle has it, so what Mouse opens stays open with nothing to remember. `lockedDoors(dressed, level)` lists them, with the room each opens **into** and the one **before** it, where Mouse stands. Held (`play.hold`), it is drawn shut, nobody can walk through it, and it waits.
 - **A dungeon's cells** come first where a castle has one: `lockedCells(dungeon, level)`. That door is the dungeon's own (`cell.door`), and Mouse's lock opens it. `?minigame=fit&cell` asks for one.
+- **The long shot** is put together on the lock's rules, with its own puzzle and drawing (`src/minigames/fit/crossbow/`, [LONG_SHOT.md](LONG_SHOT.md), *Putting it together*). `?minigame=fit&crossbow` asks for it.
 
 | File | |
 |---|---|

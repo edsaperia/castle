@@ -162,10 +162,9 @@ describe.each([1, 2, 3, 4, 7, 9, 12, 20])('the clock of Belfry Crag, seed %i', (
     const { storeys, bells } = castle;
     for (const { id, kind, what, at, yaw, size } of own.values()) {
       if (kind !== 'shaft' || what) continue;
-      for (let t = -0.48; t < 0.45; t += 0.02) {
+      for (let t = -0.49; t < 0.5; t += 0.02) {
         const [x, y] = [at.x + Math.sin(yaw) * size * t, -at.z - Math.cos(yaw) * size * t];
-        // Its last hand's breadth is in the wall.
-        if (Math.hypot(x - castle.clockFace!.at[0], y - castle.clockFace!.at[1]) > 0.25) expect(storeys.at(castle.clockFace!.floor, storeys.cellAt(x, y)), `${id} at ${t.toFixed(2)}`).toMatchObject({ id: bells!.room });
+        expect(storeys.at(castle.clockFace!.floor, storeys.cellAt(x, y)), `${id} at ${t.toFixed(2)}`).toMatchObject({ id: bells!.room });
       }
     }
   });
