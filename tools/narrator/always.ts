@@ -39,7 +39,7 @@ export const SELDOM: readonly string[] = [
 
 export const ALWAYS: readonly string[] = [
   // And of the great prizes, which the verbs above are not said of: put together from these, as each thing is.
-  ...VERBS, ...['take', 'swipe', 'lift'].flatMap((verb) => [`Will ${verb},`, `I’ll ${verb},`]), 'We take, and, then, here, last of all.',
+  ...VERBS, ...['take', 'swipe', 'lift'].flatMap((verb) => [`Will ${verb},`, `I’ll ${verb},`]), 'We take, for, and, then, here, last of all.',
   // The links between their scenes (#194).
   ...everyLinkLine(), ...everyLiftLine(), FOR_US, HER_OWN_DOOR,
   ...everyWayIn(), ...everyLastLine(),

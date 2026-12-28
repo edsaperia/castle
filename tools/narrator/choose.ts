@@ -54,6 +54,20 @@ function inTwo(seen: Map<string, { phrase: Phrase; castles: number }>): void {
     seen.set(keyOf(leads), { phrase: leads, castles: ALL });
   }
 }
+/** From where a side is told: "the second door on the right" and "as we step off". Whole, there would be one for each way out, side and beginning. */
+const FROM_WHERE = /^(.+) (as we come in|from where we start|as we step off)$/;
+/** And of a thing and what it stands on: "we take", "the silver frog" and "from the long table". */
+const TAKEN = /^we take the .+ from .+$/;
+function fromWhere(seen: Map<string, { phrase: Phrase; castles: number }>): void {
+  for (const [key, { phrase }] of [...seen]) if (TAKEN.test(phrase.words)) seen.delete(key);
+  for (const [key, { phrase, castles }] of [...seen]) {
+    const [, side] = phrase.words.match(FROM_WHERE) ?? [];
+    if (!side) continue;
+    seen.delete(key);
+    const own: Phrase = { words: side, fall: 'goes on', breath: 0 };
+    seen.set(keyOf(own), { phrase: own, castles: Math.max(castles, seen.get(keyOf(own))?.castles ?? 0) });
+  }
+}
 /** Kept, however few castles it was heard in. */
 const ALL = Infinity;
 
@@ -69,6 +83,7 @@ export function choosePhrases(castles: readonly (readonly string[])[], always: r
   add(ATOMS, 0);
   add(seldom, 0);
   inTwo(seen);
+  fromWhere(seen);
   const kept = new Set(seen.keys());
   const atoms = new Set(ATOMS);
   // The longest first: what is left to make it of is shorter.
