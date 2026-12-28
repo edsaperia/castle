@@ -6,7 +6,7 @@ import { createRng } from '../src/rng';
 import { pushing } from '../src/minigames/push/onPage';
 import { saysNow } from '../src/minigames/push/words';
 import type { PushFloor } from '../src/minigames/push/place';
-import { grilleUp, startPush, wayOf, type PushRun } from '../src/minigames/push/run';
+import { grilleRise, grilleUp, startPush, wayOf, type PushRun } from '../src/minigames/push/run';
 
 // Boards drawn by hand, the far row first: '#' stone, '.' floor, '_' a plate, 'C' a crate, 'D' the dog, 'B' a crate on a
 // plate. Columns go right and rows go away from the camera, so the last line drawn is row 0. Moves: 0 away, 1 right,
@@ -384,4 +384,15 @@ describe('the push played', () => {
 
   /** In the lane, the crate is in column 1 of row 1, and the board is 6 wide. */
   const board1Crate = () => 6 + 1;
+});
+
+// The grille went up the whole height of its arch, into the wall over it, and nobody saw it lifted (#466).
+describe('how far the grille goes up', () => {
+  it('as far as a portcullis drawn up, with its foot still under the arch', () => {
+    // Bearbridge's grille: 0.86 wide, 1.56 high. Drawn up it hangs at 0.6 of that, 0.936, but never under 1.95 m, which is
+    // 0.975 grid units; 0.585 of it still shows under the arch.
+    const way = { width: 0.86, springing: 0.82, top: 1.56 };
+    expect(grilleRise(way)).toBeCloseTo(0.975, 6);
+    expect(way.top - grilleRise(way)).toBeCloseTo(0.585, 6);
+  });
 });
