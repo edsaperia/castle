@@ -26,6 +26,7 @@ import { saysNow } from '../src/minigames/evade/words';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { Level } from '../src/player/level';
 import { metres } from '../src/scale';
+import { turnBetween, yawTowards } from '../src/guards/senses';
 import { BODY_RADIUS } from '../src/player/measures';
 import { playEvade } from './helpers/playEvade';
 
@@ -106,6 +107,17 @@ describe.each([1, 4, 5, 7, 9, 10, 13, 14, 15])('the guard who waits for his dinn
     expect(level.nearest(x, z, y + 0.15, y + 0.8, BODY_RADIUS)).toBeUndefined();
     expect(level.surfaceBelow(x, z, y + 0.2, y - 0.2)).toBeCloseTo(hatch.part.at.y, 1);
     expect(Math.hypot(x - hatch.part.at.x, z - hatch.part.at.z)).toBeGreaterThan(0.55);
+  });
+
+  it('is come upon with a view of him, or of the way, and never of a wall', () => {
+    const run = startEvade(plan.beats.find(isHis)!.game!.fed!, level);
+    const { x, y, z, yaw } = run.player;
+    const [dx, dz] = [-Math.sin(yaw), -Math.cos(yaw)];
+    const he = run.guards[0];
+    const isSeen = Math.abs(turnBetween(yaw, yawTowards(run.player, he))) < 0.01;
+    const free = level.cast!(x, y + 0.7, z, dx, 0, dz, 20)?.distance ?? 20;
+    // As far as he is, but for his own width; or else some 2 m of it at the least.
+    expect(free).toBeGreaterThan(isSeen ? Math.hypot(he.x - x, he.z - z) - 0.3 : metres(2));
   });
 
   it('has a napkin on both ways, and eats only once he has it', () => {

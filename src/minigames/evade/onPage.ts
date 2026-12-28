@@ -120,7 +120,8 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
     const near = Math.min(1, run.time / EVADE.looksFor) * 0.12;
     return { x: from.x + (door.x - from.x) * near, y: from.y, z: from.z + (door.z - from.z) * near, yaw: yawTowards(from, door), pitch: Math.atan2(door.y - from.y, far) };
   }
-  const habit = habitOf(watch, sightsIn(castle, watch.room));
+  // One who has his dinner has no round to be told by.
+  const habit = watch.dinner === 'fed' ? undefined : habitOf(watch, sightsIn(castle, watch.room));
   const by = besideOf(watch, sightsIn(castle, watch.room));
   const isEater = houseOf(castle.plan.seed) === 'crumb';
   const underfoot = underfootIn(castle);
