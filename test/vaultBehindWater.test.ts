@@ -8,7 +8,9 @@ import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { withGateWorks } from '../src/castle/machines/gateWorks';
 import { withShutWays, type ShutWay } from '../src/castle/shutWays';
 import { openStrongroom, type Strongroom } from '../src/castle/strongroom';
-import { isDry, STANDING_WATER } from '../src/castle/wetCellar';
+import { isDry, STANDING_WATER, withWetCellar } from '../src/castle/wetCellar';
+import { createFloorPlan } from '../src/floorplan/createFloorPlan';
+import { heistRecipe } from '../src/heist/writeAsk';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
 import { setMachinesInPlay } from '../src/machines/live';
@@ -19,6 +21,20 @@ import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, STAND_STILL, tick, type Player } from '../src/player/movement';
 
 const planOf = (seed: number, strongroom: 'none' | 'mill') => planFor(settle({ ...castleNamed('bearbridge')!.recipe, strongroom }, seed), seed, true).plan;
+
+it.each([1, 3])('is found by a heist that is sent there, seed %i, for it is dug before the ways are answered', (seed) => {
+  const recipe = settle(castleNamed('bearbridge')!.recipe, seed);
+  const asked = heistRecipe(recipe, seed);
+  const route = asked.criticalRoute!;
+  const last = route.stops.at(-1)!.id;
+  const stops = route.stops.map((stop) => (stop.id === last ? { ...stop, purpose: 'strongroom' as const, where: { height: 'ground' as const } } : stop));
+  const plan = createFloorPlan({ ...asked, criticalRoute: { ...route, stops } }, seed, { digLast: withWetCellar });
+  expect(plan.strongroom).toBeDefined();
+  expect(plan.critical!.stops.at(-1)).toMatchObject({ given: true, room: plan.strongroom!.room });
+  const way = plan.critical!.ways.find(({ asked: { to } }) => to === last)!;
+  expect(way).toMatchObject({ given: true });
+  expect((way as { rooms: string[] }).rooms.slice(-2)).toEqual([plan.wetCellar!.room, plan.strongroom!.room]);
+}, 30_000);
 
 describe.each([1, 3, 6])('the vault of Bearbridge, seed %i', (seed) => {
   let [bare, plan, dressed, level, run, strong] = [] as unknown as [FloorPlan, FloorPlan, DressedCastle, Level, MachineRun, Strongroom];

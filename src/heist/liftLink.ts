@@ -20,6 +20,11 @@ import { LIFT_LINES, liftWords } from './liftWords';
 import { HEIST, ROUNDS } from './measures';
 import type { Beat, Plan, PlanRoute } from './plan';
 import { relinked, renumbered } from './renumber';
+import { isVault } from './vault';
+import { isTimber } from '../castle/drawnBridges';
+import { isByRope, withRopeKept, type BatRope } from './batRope';
+import type { BatFlight } from './batFlight';
+import type { OpenCastle } from '../castle/createCastle';
 import { routeTo } from './route';
 
 /** What the lift's going leaves for whoever rides it, and how much longer the stairs take, in seconds. */
@@ -72,8 +77,18 @@ export function comesBefore({ beats }: Pick<Plan, 'beats'>, rider: number): numb
   return rider;
 }
 
-/** The plan with a scene of Mouse's to set the lift going, before the one who rides it; as it was, where there is none to put in. */
-export function withLift(plan: Plan, guide: Guide, dressed: DressedCastle, level: Level): Plan {
+/**
+ * The plan with that scene (`withLift`), which leaves alone the bridge that Bat is to string his rope over: where her shortest way
+ * goes by it, she has another; and with none, it is as it was.
+ */
+export function withLiftKept(plan: Plan, guide: Guide, { dressed, level }: Pick<OpenCastle, 'dressed' | 'level'>, way: BatFlight | BatRope | undefined): Plan {
+  const kept = (bridge?: string) => withRopeKept(plan, withLift(plan, guide, dressed, level, bridge), way, dressed, guide.graph);
+  const own = kept();
+  return own === plan && isByRope(way) && way.bridge !== undefined ? kept(way.bridge) : own;
+}
+
+/** The plan with a scene of Mouse's to set the lift going, before the one who rides it; as it was, where there is none to put in. She keeps off a high bridge, by its name, if she can. */
+export function withLift(plan: Plan, guide: Guide, dressed: DressedCastle, level: Level, bridge?: string): Plan {
   const { graph, storeys } = guide;
   const place = liftPlaceOf(storeys.plan);
   const part = trainIn(dressed.machines);
@@ -94,11 +109,14 @@ export function withLift(plan: Plan, guide: Guide, dressed: DressedCastle, level
   // The topmost landing: the deck beside it, where the clock is, is no place of the graph.
   const isAtHead = (id: number) => graph.room[id] === shaft.id && graph.floor[id] === well.to && graph.kind[id] === 'cell';
   const heads = graph.room.flatMap((_, id) => (isAtHead(id) ? [id] : []));
-  const stairs = new Set(graph.room.flatMap((room, id) => (room === shaft.id && !isAtHead(id) ? [id] : [])));
+  const its = dressed.drawnBridges.filter(({ name }) => name === bridge);
+  const over = graph.cell.flatMap((cell, id) => (graph.kind[id] === 'cell' && isTimber(its, graph.floor[id], cell ?? undefined) ? [id] : []));
+  const off = new Set(over);
+  const stairs = new Set([...over, ...graph.room.flatMap((room, id) => (room === shaft.id && !isAtHead(id) ? [id] : []))]);
   // Walked on from another scene of hers it is the shortest way, whichever stair that is.
   const goesOn = before.who === 'mouse';
   const round = goesOn ? undefined : routeTo(graph, from, heads, stairs, true);
-  const whole = round && round.length <= ROUND ? round : routeTo(graph, from, heads);
+  const whole = round && round.length <= ROUND ? round : routeTo(graph, from, heads, off);
   if (!whole || whole.path.length < 2) return plan;
   const route = goesOn ? whole : endOfWay(graph, whole, LONGEST);
 
@@ -127,8 +145,8 @@ export function withLift(plan: Plan, guide: Guide, dressed: DressedCastle, level
   const next = beats.findIndex(({ who }, i) => i > at && who === 'mouse');
   if (next > 0 && !isGathered({ beats }, next) && !beats[next].route.stretches) {
     const beat = beats[next];
-    const back = routeTo(graph, end, [beat.route.path[0]]);
-    const onward = back && routeTo(graph, end, [beat.route.path.at(-1)!]);
+    const back = routeTo(graph, end, [beat.route.path[0]], off);
+    const onward = back && routeTo(graph, end, [beat.route.path.at(-1)!], off);
     const there = guide.names.get(beat.where.room);
     if (onward && there) {
       // The last steps to a thing are no part of the path.
@@ -145,6 +163,8 @@ export function withLift(plan: Plan, guide: Guide, dressed: DressedCastle, level
   });
   return {
     ...plan, beats, ...(waysOut && { waysOut }), ...renumbered(plan, later),
+    // The clock that she sets going opens the strongroom, too, for whoever goes in there after.
+    ...(plan.doors && { doors: renumbered(plan, later).doors!.map((door) => (isVault(door) && storeys.plan.recipe.strongroom === 'clock' && door.for > at ? { ...door, by: at } : door)) }),
   };
 }
 

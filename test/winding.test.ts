@@ -2,11 +2,15 @@
 import { describe, expect, it } from 'vitest';
 import { spiralsOf } from '../src/castle/pieceLevel';
 import type { Spiral } from '../src/player/level';
-import { createFollowCamera } from '../src/player/followCamera';
+import { createFollowCamera, type FollowView } from '../src/player/followCamera';
 import { placePlayer, STAND_STILL } from '../src/player/movement';
 import { createWalk } from '../src/player/walk';
 import { exitsOf } from '../src/heist/guide';
-import { windingOf } from '../src/player/winding';
+import { steerRound, windingOf, type Going } from '../src/player/winding';
+import { EYE_HEIGHT } from '../src/player/measures';
+import { indoors } from './helpers/cameraIndoors';
+import { bodyHides, isSeenPast } from './helpers/cameraWalk';
+import { isInPicture } from './helpers/spiralWalk';
 import { firstHeistInHooks, type HeistCastle } from './helpers/heistCastles';
 
 const TICK = 1 / 60;
@@ -113,5 +117,66 @@ describe('a spiral stair', () => {
       }
     }
     expect(tried).toBeGreaterThan(1);
+  });
+
+  // Two strangers in Goosemere went back up, or under the steps, twice each: the picture faced the wall.
+  it.each([0, 1, 2])('shows the steps down to whoever stands at the head of one and is to go down, whichever way they came to face: stairs %i of 3', (third) => {
+    let [looks, shown] = [0, 0];
+    for (const { at: [cx, cz], head } of spiralsOf(castle.dressed).filter((_, i) => i % 3 === third).slice(0, 2)) {
+      const tread = (angle: number, near: number) => castle.level.surfaceBelow(cx + 0.62 * Math.cos(angle), cz - 0.62 * Math.sin(angle), near + 0.1, near - 0.9);
+      const isLevel = (angle: number) => Math.abs((tread(angle, head) ?? 0) - head) < 0.03;
+      // The edge of the landing, from which they go down clockwise.
+      const edge = Array.from({ length: 48 }, (_, k) => (k * Math.PI) / 24).find((angle) => isLevel(angle) && !isLevel(angle - Math.PI / 24))!;
+      const stands = edge + 0.35;
+      const [x, z] = [cx + 0.62 * Math.cos(stands), cz - 0.62 * Math.sin(stands)];
+      const eye = { x, y: head + EYE_HEIGHT, z, yaw: 0, pitch: 0 };
+      for (const faces of [-0.8, 0, 0.8, 1.6, 2.4, Math.PI]) {
+        const camera = createFollowCamera(castle.level);
+        camera.on = -1;
+        let seen: FollowView | undefined;
+        // In from the door as well as from a stand, for a stranger who had walked in saw a wall and nobody.
+        const yaw = Math.atan2(cx - x, cz - z) - faces;
+        for (let k = 0; k < 60; k++) seen = camera.follow({ ...eye, x: x + ((x - cx) / 0.62) * (1 - k / 60) * 0.8, z: z + ((z - cz) / 0.62) * (1 - k / 60) * 0.8, yaw }, TICK);
+        for (let k = 0; k < 60; k++) seen = camera.follow({ ...eye, yaw }, TICK);
+        expect(indoors(castle.level, { ...eye, yaw }, seen!).animal, `faces ${faces}`).toBeGreaterThan(0.3);
+        const from = [seen!.x, seen!.y, seen!.z];
+        let near = head;
+        const steps = [0.3, 0.6, 0.9, 1.2, 1.5, 1.8].filter((on) => {
+          near = tread(edge - on, near) ?? near;
+          const step = [cx + 0.62 * Math.cos(edge - on), near + 0.03, cz - 0.62 * Math.sin(edge - on)];
+          return isInPicture(seen!, step) && isSeenPast(castle.level, from, step, [x, eye.y, z]) && !bodyHides(from, step, [x, head, z]);
+        });
+        looks++;
+        if (steps.length >= 3) shown++;
+      }
+    }
+    expect(looks).toBeGreaterThan(3);
+    expect(shown / looks).toBeGreaterThan(0.7);
+  });
+
+  it.each([['up', 1], ['down', -1]] as const)('takes whoever stands on the steps and pushes forward the way they are to go, %s, unless they face right back', (_, way) => {
+    let [tried, right] = [0, 0];
+    for (const stair of spiralsOf(castle.dressed).slice(0, 2)) for (const faces of [-1.1, -0.4, 0, 0.8]) {
+      const start = startOn(stair, way, 0);
+      if (!start) continue;
+      tried++;
+      // Straight out to the wall, or so far to the side of the way on.
+      const walk = createWalk(castle.level, { ...start, yaw: Math.atan2(stair.at[0] - start.x, stair.at[1] - start.z) + faces * way });
+      const camera = createFollowCamera(castle.level);
+      camera.on = way;
+      const offAt = { y: way > 0 ? stair.head : stair.foot, door: [stair.at[0] + 40, stair.at[1]] as const };
+      let going: Going | undefined;
+      for (let k = 0; k < 30; k++) camera.follow(walk.view(), 2 * TICK);
+      for (let k = 0; k < 90; k++) {
+        const round = steerRound(castle.level, walk.player, FORWARD, TICK, camera.turned, offAt, going);
+        going = round.going;
+        walk.look(round.turn, 0);
+        walk.advance(TICK, round.wish);
+        camera.follow(walk.view(), TICK);
+      }
+      if ((walk.player.y - start.y) * way > 0.12) right++;
+    }
+    expect(tried).toBeGreaterThan(5);
+    expect(right / tried).toBeGreaterThan(0.8);
   });
 });

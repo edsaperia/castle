@@ -11,12 +11,13 @@ import type { ThingKind } from '../../src/play/carry';
 import { everyLastLine, oursWords } from '../../src/heist/scenes/words';
 import { CASTLES } from '../../src/campaign/castles';
 import { beginning, WARNINGS } from '../../src/heist/spoken';
-import { CLOCK_LINE, everyWayIn, HER_OWN_DOOR } from '../../src/tavern/briefing';
+import { VAULT_LINE, CLOCK_LINE, everyWayIn, HER_OWN_DOOR } from '../../src/tavern/briefing';
 import { everyTask } from '../../src/minigames/bonk/words';
 import { DINNER, IN_THE_DARK } from '../../src/minigames/evade/words';
 import { LEVER_LINE } from '../../src/heist/dinnerWords';
 import { FOR_US } from '../../src/minigames/wheel/words';
 import { everyLiftLine } from '../../src/heist/liftWords';
+import { everyVaultLine } from '../../src/heist/vaultWords';
 import { everyLinkLine } from '../../src/heist/links';
 import { everyOutAct } from '../../src/heist/rounds';
 import { everyIntro } from './intros';
@@ -39,9 +40,9 @@ export const SELDOM: readonly string[] = [
 
 export const ALWAYS: readonly string[] = [
   // And of the great prizes, which the verbs above are not said of: put together from these, as each thing is.
-  ...VERBS, ...['take', 'swipe', 'lift'].flatMap((verb) => [`Will ${verb},`, `I’ll ${verb},`]), 'We take, and, then, here, last of all.',
+  ...VERBS, ...['take', 'swipe', 'lift'].flatMap((verb) => [`Will ${verb},`, `I’ll ${verb},`]), 'We take, for, and, then, here, last of all.',
   // The links between their scenes (#194).
-  ...everyLinkLine(), ...everyLiftLine(), FOR_US, HER_OWN_DOOR,
+  ...everyLinkLine(), ...everyLiftLine(), ...everyVaultLine(), FOR_US, HER_OWN_DOOR,
   ...everyWayIn(), ...everyLastLine(),
   ...['down in its valley', 'up on its crag', 'on the edge of the sea', 'with a river running through it', 'astride its gorge'].map((stands) => `Tonight, this castle, ${stands}: six floors.`),
   ...['a square wall round it', 'an eight-sided wall round it', 'a crooked wall round it', 'one wall inside another'].map((wall) => `Six floors, and ${wall}.`),
@@ -61,7 +62,7 @@ export const ALWAYS: readonly string[] = [
   beginning(undefined), IN_THE_DARK, ...everyTask(), ...everyIntro(),
   ...Object.values(WARNINGS),
   // Of a castle's machines, at the table.
-  CLOCK_LINE,
+  CLOCK_LINE, VAULT_LINE,
   // Of a dinner sent up to a guard, and of whoever is in the kitchen for it.
   LEVER_LINE, ...Object.values(DINNER),
   // Of the briefing, and home: what is said depends on how hard it is, and on how it went.
@@ -70,7 +71,7 @@ export const ALWAYS: readonly string[] = [
 
 /** What any heist may say in its first minutes, whichever castle it is: at the table, on the way in, on every way, and at its first change. */
 export const SOON: readonly string[] = [
-  ...CREW_NAMES.map((who) => `Meanwhile, ${the(who)}.`), ...everyWayIn(), 'First, I’ll scale the wall.', 'Over the wall. The clock starts at the top.',
+  ...CASTLES.flatMap(({ jobs }) => jobs), ...CREW_NAMES.map((who) => `Meanwhile, ${the(who)}.`), ...everyWayIn(), 'First, I’ll scale the wall.', 'Over the wall. The clock starts at the top.',
   'And, the door on the left.', 'Then, the arch on the right.', beginning(undefined), ...Object.values(WARNINGS), 'We leave now, or we go deeper.', 'We leave now, or we go deeper, and so on.',
   'That’s not the plan.', 'Too far, for the plan.', 'The plan goes up this stair, not down.', 'The plan goes down this stair, not up.', 'Blown! Run!',
 ];

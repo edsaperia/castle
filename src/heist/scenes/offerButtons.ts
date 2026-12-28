@@ -3,8 +3,8 @@
 // keys all do.
 import type { Answer } from '../offering';
 
-/** What leaving keeps, what going deeper is for and puts at stake, and the time in hand. */
-export interface Asks { readonly held: string; readonly next: string; readonly time: string; readonly risk: string }
+/** What leaving keeps, what going on is called (*Go deeper*, or *Try the vault*), what it is for and puts at stake, and the time in hand. */
+export interface Asks { readonly title: string; readonly held: string; readonly next: string; readonly time: string; readonly risk: string }
 
 export interface OfferButtons {
   /** Shows them, *Leave* and then *Go deeper* each so strong, as its way is drawn. */
@@ -47,7 +47,7 @@ export function createOfferButtons(box: HTMLElement, answer: (way: Answer) => vo
       if (said !== asks) {
         said = asks;
         own[0].replaceChildren(line('Leave', 'offer-title'), line(asks.held, 'offer-what'));
-        own[1].replaceChildren(line('Go deeper', 'offer-title'), line(asks.next, 'offer-what'), line(asks.risk, 'offer-risk'));
+        own[1].replaceChildren(line(asks.title, 'offer-title'), line(asks.next, 'offer-what'), line(asks.risk, 'offer-risk'));
         time.replaceChildren(line(asks.time, 'offer-left'), line('The clock waits for you', 'offer-stands'));
       }
       row.hidden = false;

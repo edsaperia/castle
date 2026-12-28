@@ -84,9 +84,9 @@ export const offered = (ways: readonly string[], still: number): ToSay => ({ wor
  * astrolabe."; and at home, "We have the crown. 1:05 to spare." is its first sentence.
  */
 export function aloud(line: string): string {
-  const offer = line.match(/^We leave now .*?, or we go deeper(?: for (.*?))?\. (?=\d)/);
+  const offer = line.match(/^We leave now .*?, or we (go deeper|try the vault)(?: for (.*?))?\. (?=\d)/);
   if (!offer) return line.replace(/ \d+:\d\d to spare\.$/, '');
-  const things = offer[1]?.split(/, | and /) ?? [];
-  if (!things.length) return 'We leave now, or we go deeper.';
-  return `We leave now, or we go deeper, for ${things.map((thing, i) => (i && i === things.length - 1 ? `and ${thing}` : i ? `for ${thing}` : thing)).join(', ')}.`;
+  const things = offer[2]?.split(/, | and /) ?? [];
+  if (!things.length) return `We leave now, or we ${offer[1]}.`;
+  return `We leave now, or we ${offer[1]}, for ${things.map((thing, i) => (i && i === things.length - 1 ? `and ${thing}` : i ? `for ${thing}` : thing)).join(', ')}.`;
 }

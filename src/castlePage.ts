@@ -2,7 +2,7 @@ import { createBlownWord } from './heist/blown';
 import { HEIST_LIGHT, USUAL_LIGHT } from './castle/carriedLight';
 import { labelOf } from './heist/crewNames';
 import { ducksAt, setGreatDoorsInPlay } from './castle/greatDoors';
-import { setStrongroomInPlay } from './castle/strongroom';
+import { setStrongroomInPlay, strongroomEars } from './castle/strongroom';
 import { createHoleEyes, holeEyesInPlay, holeSpots, peepFrom, setHoleEyesInPlay } from './castle/holeEyes';
 import { readAddress, skyOver, wishAfter, writeAddress } from './castle/address';
 import { blueprintOf, type Blueprint } from './castle/blueprint';
@@ -24,6 +24,7 @@ import { asleepIn, gaolerOf, setGaolerInPlay, setGuardsInPlay, stirAll, wakeAll 
 import { houseOf, nameHouse } from './houses';
 import { plantOf } from './materials/housePlants';
 import { stoneOf } from './materials/houseStone';
+import { keptPictures, type Pictures } from './castle/keptPictures';
 import { BUILT_OF, createMaterialLibrary } from './materials/library';
 import { keptVersions, rememberPageVersion } from './offline/keptVersions';
 import { checkForUpdate, type Found } from './offline/updates';
@@ -32,7 +33,7 @@ import { createFollowCamera, type FollowCamera, type FollowView } from './player
 import { animalNamed, fetchCrew, wearOutfit } from './crew/crew';
 import { clearLeaves } from './castle/seeThrough';
 import { FLOOR } from './castle/measures';
-import { windingOf, WINDING, type OffAt } from './player/winding';
+import { steerRound, WINDING, type Going, type OffAt } from './player/winding';
 import { drawnBeside } from './crew/crowding';
 import { createPlayerFigure, type PlayerFigure } from './crew/figure';
 import { createCutView } from './heist/cutView';
@@ -41,6 +42,7 @@ import { createEscapeProps } from './heist/scenes/escapeProps';
 import { findEscapes, type Escapes } from './heist/scenes/escapes';
 import { escapesNow } from './heist/zipLine';
 import { OPENING_GOAL } from './heist/scenes/goals';
+import { aboutThing } from './castle/thingAbout';
 import { createKeyLight } from './heist/scenes/keyLight';
 import { outsideOf } from './heist/scenes/outside';
 import { reachTo } from './crew/reach';
@@ -249,6 +251,8 @@ function ourDoor(): { x: number; y: number; z: number } | undefined {
 }
 /** Seconds until the walk turns with a spiral stair's steps again, after a turn by hand. */
 let windsFrom = 0;
+/** Which way round they are going on it, while the stick is held. */
+let going: Going | undefined;
 /** Whoever is played pushing at something shut, and for how long (castle/shutPush.ts). */
 let pushing: Pushing = { since: 0 };
 let rideShot: RideShot | undefined;
@@ -262,6 +266,7 @@ const scenes = createScenes({
   table: planTableOf(table.at),
   level: () => castle?.level,
   blueprint: () => blueprint,
+  aboutThing: (kind, at, turn) => aboutThing(view, kind, at, turn),
   paws: () => fox.pawsAt(),
   reach(player, facing, at, lean) {
     fox.place(player.x, player.y, player.z, facing);
@@ -408,9 +413,22 @@ const seedAsked = asked.seed ?? anySeed();
 let seedNow = seedAsked;
 nameHouse(seedAsked, wanted.house);
 void workshop.make('glass', { seed: seedAsked, tiles: [] });
-/** Every castle's walls: their pictures, and the drawing, which is made ready while the first castle's stone is not. */
-const painted = Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', { names, house: wanted.house }, { thread: k + 1 })))
-  .then((shares) => new Map(shares.flatMap((share) => [...share])));
+/** A house's walls, kept on the device once painted, for this version of the game (#267). A local build keeps none. */
+const keptWalls = keptPictures(import.meta.env.VITE_COMMIT && import.meta.env.VITE_COMMIT !== 'not deployed' ? String(import.meta.env.VITE_COMMIT) : undefined);
+const wallsOf = wanted.house ?? 'none';
+/** Walls painted on this page, to be kept once the first castle is made, so that keeping them does not slow it. */
+let toBeKept: Pictures | undefined;
+/** Every castle's walls: their pictures, kept or painted, and the drawing, which is made ready while the first castle's stone is not. */
+const painted: Promise<Pictures> = keptWalls.get(wallsOf).then((kept) => (kept ? lendFirst(kept) : Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', { names, house: wanted.house }, { thread: k + 1 })))
+  .then((shares) => (toBeKept = new Map(shares.flatMap((share) => [...share]))))));
+/**
+ * Kept walls are not painted, and so the first crew of furnishers, which paints what they are made with as it paints the
+ * walls, is lent those at once: which starts its thread now, as the painting did, and not when the furnishing begins.
+ */
+function lendFirst(kept: Pictures): Pictures {
+  workshop.make('lend', new Map(FOR_FURNISHINGS.map((name) => [name, kept.get(name)!])), { thread: 1 }).catch(() => {});
+  return kept;
+}
 const materials = Promise.all([painted, workshop.make('plants', null), workshop.make('flowers', null), workshop.make('climbers', { house: wanted.house })])
   .then(([pictures, plants, flowers, climbers]) => createCastleMaterials(createMaterialLibrary(LIBRARY_SEED, pictures), plants, flowers, climbers));
 /** What the castle that is shown is built of. */
@@ -461,6 +479,7 @@ const opening = createOpening({
     keyLight.shine(face ?? from, face ? KEY.bars : 0);
     view?.draw(from, seconds);
   },
+  aboutThing: (kind, at, turn) => aboutThing(view, kind, at, turn),
   isFurnished: () => castle !== undefined && canvas.dataset.furnished === String(castle.plan.seed) && stage.name === 'done',
   home: () => scenes.stop(),
   addFigure: (object, material) => view?.addFigure(object, material),
@@ -620,6 +639,7 @@ async function build(seed: number) {
     guardsPlay.open(castle, sky);
     setGreatDoorsInPlay(castle.dressed, castle.greatDoors);
     setStrongroomInPlay(castle.dressed, castle.strongroom);
+    vaultEars = undefined;
     shutForTheNight();
     // A heist is played as each of them in turn.
     if (isHeist) fetchCrew();
@@ -639,6 +659,7 @@ async function build(seed: number) {
     // Its clock tells the hour that its sky does.
     for (const run of machines) if (run.machine.parts.some(({ kind }) => kind === 'hands')) run.put('hands', skyOver(castle.plan.seed, asked.sky).hour);
     machineEars = machines.length ? createMachineEars(machines) : undefined;
+    vaultEars = castle?.strongroom && strongroomEars(castle.strongroom, castle.plan.recipe.strongroom === 'clock' ? machines.find(({ machine }) => machine.name === 'star clock') : undefined);
     opening.ready(castle, heistPlay.spotOf('fox'));
     // Fox's recordings are fetched only now that the castle can be walked in, so as not to keep anybody from it.
     if (heistPlay.isOn && narrator.telling.voice) narrator.voice.prepare();
@@ -666,6 +687,8 @@ async function build(seed: number) {
     await view!.furnish(castle, store!);
     canvas.dataset.furnished = castle.plan.seed.toString();
     if (own === latest) reach('done');
+    if (toBeKept) void keptWalls.keep(wallsOf, toBeKept);
+    toBeKept = undefined;
   } catch (error) {
     console.error(error);
     if (own !== latest) return;
@@ -843,6 +866,7 @@ function frame(now: number) {
   }
 }
 /** Listens to the castle's machines, if it has any. */
+let vaultEars: ReturnType<typeof strongroomEars> | undefined;
 let machineEars: ReturnType<typeof createMachineEars> | undefined;
 /** A grunt or a gasp of whoever is played, now and then. */
 const smallSounds = createSmallSounds();
@@ -862,6 +886,7 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
     steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0 || isNearGaoler || isNearSleeper, hasMachines: machineEars !== undefined, guardsOf: castle && houseOf(castle.plan.seed), hasClatter: clatter.clatter !== undefined || isInMinigame,
   });
   if (machineEars) sounds.hear(machineEars());
+  if (vaultEars) sounds.hear(vaultEars());
   if (guardEars) sounds.hear(guardEars(seconds, guards, { x, y, z }));
   if (gaolerEars && isNearGaoler) sounds.hear(gaolerEars(seconds, [gaoler], { x, y, z }));
   if (sleeperEars && isNearSleeper) sounds.hear(sleeperEars(seconds, sleepers, { x, y, z }));
@@ -939,10 +964,14 @@ function walkAndDraw(now: number) {
     else if (!isClimbing) {
       // Round a spiral stair the walk turns with the steps, but not against a thumb that turns it.
       windsFrom = left === 0 ? windsFrom - seconds : WINDING.waits;
-      if (castle && windsFrom <= 0) walk.look(windingOf(castle.level, walk.player, wish, seconds, offAt()), 0);
+      const off = offAt();
+      if (follow) follow.on = off && Math.abs(off.y - walk.player.y) > WINDING.landing ? (off.y > walk.player.y ? 1 : -1) : undefined;
+      const round = castle && windsFrom <= 0 ? steerRound(castle.level, walk.player, wish, seconds, settings.view === 'third' ? follow?.turned ?? 0 : 0, off, going) : undefined;
+      going = round?.going;
+      if (round) walk.look(round.turn, 0);
       // Where the camera looks aside for want of room, a push goes the way the picture looks.
       if (settings.view === 'third' && Math.hypot(wish.right, wish.forward) > 0.2) walk.look(follow?.takeAside() ?? 0, 0);
-      abilities.advance(walk, seconds, wish);
+      abilities.advance(walk, seconds, round?.wish ?? wish);
     }
     // Pushing at something shut: it gives a little, with dust and a rattle, and it is said what it wants. One rule for all.
     const isTrying = !isInMinigame && !isClimbing && !scenes.isPlaying && Math.hypot(wish.right, wish.forward) > 0.2;

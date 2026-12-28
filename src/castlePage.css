@@ -1,3 +1,8 @@
+/* A button that goes while a thumb is still on it leaves the tap to the page: a phone's browser then flashed the whole of it blue. */
+body {
+  -webkit-tap-highlight-color: transparent;
+}
+
 #this-castle {
   padding: 12px 8px;
   color: inherit;
@@ -135,20 +140,24 @@ body.drawing #making {
   color: #dbe9f5;
 }
 
+/* The form of free play: the same dark wood and candlelight as the tavern's table, for it is opened there. */
 #chooser {
   box-sizing: border-box;
   width: min(680px, calc(var(--drawn-wide) - 24px));
   max-height: calc(var(--drawn-high) - 24px);
   padding: 16px;
-  border: 0;
-  border-radius: 12px;
-  background: #faf7f0;
-  color: inherit;
+  border: 1px solid rgb(244 230 200 / 28%);
+  border-radius: 8px;
+  background: radial-gradient(ellipse at 50% 0%, #4a2d18 0%, #2a180c 60%, #1c1008 100%) local;
+  color: #f4e6c8;
+  color-scheme: dark;
+  font-family: Georgia, 'Times New Roman', serif;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 60%);
   user-select: auto;
 }
 
 #chooser::backdrop {
-  background: rgb(47 43 38 / 35%);
+  background: rgb(12 7 3 / 55%);
 }
 
 #recipe {
@@ -166,7 +175,9 @@ body.drawing #making {
 }
 
 #recipe h1 {
-  font-size: 20px;
+  color: #ffd98a;
+  font-size: 22px;
+  font-style: italic;
 }
 
 #recipe .field {
@@ -186,9 +197,9 @@ body.drawing #making {
 #recipe button {
   box-sizing: border-box;
   min-height: 44px;
-  border: 1px solid #8b8274;
-  border-radius: 8px;
-  background: #fffdf8;
+  border: 1px solid rgb(244 230 200 / 32%);
+  border-radius: 6px;
+  background: rgb(18 11 6 / 62%);
   color: inherit;
   font: inherit;
 }
@@ -208,6 +219,10 @@ body.drawing #making {
   padding: 0 8px;
 }
 
+#recipe option {
+  background: #2a180c;
+}
+
 #recipe button {
   min-width: 44px;
   padding: 0 14px;
@@ -216,9 +231,15 @@ body.drawing #making {
 }
 
 #recipe #build {
-  border-color: #4d463c;
-  background: #4d463c;
-  color: #fffdf8;
+  border-color: #ffdf9e;
+  background: #e2a240;
+  color: #241203;
+  font-weight: bold;
+}
+
+#recipe :focus-visible {
+  outline: 2px solid #ffd98a;
+  outline-offset: 2px;
 }
 
 #recipe :disabled {
@@ -226,7 +247,7 @@ body.drawing #making {
 }
 
 #refusal {
-  color: #8c2f1f;
+  color: #ffb08a;
 }
 
 #refusal:empty,

@@ -30,7 +30,7 @@ import { spitWallsOf } from './machines/spitPlace';
 import { floorOf } from './floorOf';
 import { FLOOR, HALF_WALL, wayThrough } from './measures';
 import type { Place } from './meshData';
-import { isIndoors, type Side, type Storeys } from './storeys';
+import { isIndoors, isRoom, type Side, type Storeys } from './storeys';
 import { waysLooksOf, type Look } from './waysLooks';
 import { metres } from '../scale';
 import { POT, POTS_IN_ROW, rowOfPots } from '../potsFitting';
@@ -142,6 +142,18 @@ const EYE = 0.8;
 /** What is left by a door is no further from it than this. */
 const BY_DOOR = 3;
 const BEFORE_ROW = 0.7;
+/** The honey put up for the winter: so many rows besides the larder's, each seen from within so far, this near to straight ahead and on a wall this square to them, by whoever goes by. */
+const HONEY = { rows: 4, seen: 5, ahead: 0.75, square: 0.35 } as const;
+interface Step { readonly x: number; readonly y: number; readonly way: number }
+/** How many of those steps have a place of a wall before them, the nearer the more. */
+const aheadOf = (steps: readonly Step[], [u, v]: readonly [number, number], facing: number): number => steps.reduce((sum, { x, y, way }) => {
+  const [dx, dy] = [u - x, v - y];
+  const far = Math.hypot(dx, dy);
+  if (far >= HONEY.seen || dx * Math.cos(way) + dy * Math.sin(way) <= HONEY.ahead * far) return sum;
+  // How squarely the wall faces them: along it a row is hardly seen.
+  const square = -(dx * Math.cos(facing) + dy * Math.sin(facing)) / far;
+  return square < HONEY.square ? sum : sum + square * (1 - far / (2 * HONEY.seen));
+}, 0);
 /** No place to put anything down. */
 const ON_THE_WAY: ReadonlySet<string> = new Set(['straightStair', 'stairwell', 'stairTower', 'bridge']);
 /** What is stored below the ground is of so many sorts. */
@@ -812,7 +824,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const doors = [...plan.gates.filter(({ floor }) => floor === 1), ...plan.openings.filter(({ floor, kind, between }) => floor === 1 && kind !== 'open' && between.some(isOut))].map(({ edge: [[ax, ay], [bx, by]] }) => [(ax + bx) / 2, (ay + by) / 2]);
     standRow({ kind: 'Slippers', width: rowOfSlippers(count), length: metres(SLIPPERS.longest), version: count }, (room, [x, y]) => {
       const far = Math.min(...doors.map(([u, v]) => Math.hypot(x - u, y - v)));
-      return room.floor === 1 && far < BY_DOOR ? far : undefined;
+      // Where most of the crew's ways go by, and of those the nearest.
+      return room.floor === 1 && far < BY_DOOR ? far - passed(room.id) * 100 : undefined;
     });
   }
 
@@ -821,16 +834,33 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     return (plan.critical?.ways ?? []).filter((way) => way.given && way.rooms.includes(room)).length;
   }
 
-  /** Stands a row of small things on the floor along a plain wall, with nothing on them nor before them: where most of the crew's ways go by, and then where `worth` is least. Where that is undefined, never. */
-  function standRow(row: Model, worth: (room: Room, at: readonly [number, number]) => number | undefined): boolean {
+  /** Every step from cell to cell that the crew's ways take in each room: from where, and which way. */
+  function stepsIn(): Map<string, Step[]> {
+    const steps = new Map<string, Step[]>();
+    const middle = (cell: string) => storeys.cells.get(cell)!.centre;
+    for (const route of walksOf(plan)) route.forEach(({ floor, cell }, i) => {
+      const next = route[i + 1];
+      const room = storeys.at(floor, cell);
+      if (!next || next.floor !== floor || !isRoom(room)) return;
+      const [[x, y], [u, v]] = [middle(cell), middle(next.cell)];
+      // On the way in it is the next room that is before one.
+      const into = storeys.at(floor, next.cell);
+      const seen = isRoom(into) ? into : room;
+      steps.set(seen.id, [...(steps.get(seen.id) ?? []), { x, y, way: Math.atan2(v - y, u - x) }]);
+    });
+    return steps;
+  }
+
+  /** Stands a row of small things on the floor along a plain wall, with nothing on them nor before them: where `costs` is least, and where that is undefined, never. */
+  function standRow(row: Model, costs: (room: Room, at: readonly [number, number], facing: number) => number | undefined, block: Furnishing['block'] = null): boolean {
     const [best] = plan.rooms.filter((room) => !room.openToSky && !apart.has(room.id)).flatMap((room) => plainWalls(room).flatMap((wall) => {
       if (wall.floor !== room.floor || wall.length < row.width) return [];
       const before = blockAt(wall.middle, wall.facing, { width: row.width, from: 0, to: BEFORE_ROW });
-      const by = worth(room, wall.middle);
+      const by = costs(room, wall.middle, wall.facing);
       if (by === undefined || pieces.some(({ room: own, block, at: [u, v], facing }) => own === room.id && block && overlaps(before, blockAt([u, v], facing, block)))) return [];
-      return [{ room, wall, by, passed: passed(room.id) }];
-    })).sort((a, b) => b.passed - a.passed || a.by - b.by);
-    if (best) add(row, best.room, [...best.wall.middle, baseOf(best.room.floor)], best.wall.facing);
+      return [{ room, wall, by }];
+    })).sort((a, b) => a.by - b.by);
+    if (best) add(row, best.room, [...best.wall.middle, baseOf(best.room.floor)], best.wall.facing, block);
     return best !== undefined;
   }
 
@@ -847,14 +877,23 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       piece.model = covered.get(piece.model)!;
     }
     const isLarder = (room: Room) => ['store room', 'kitchen'].includes(purposes.get(room.id) ?? room.purpose ?? '');
-    const isPassed = ({ id, kind }: Room) => passed(id) > 0 && !ON_THE_WAY.has(kind);
     const used = new Set<string>();
-    // One in the larder, and as many again where the crew goes by; a shorter row where there is no wall for a long one.
-    for (const isIn of [isLarder, isPassed, isPassed]) {
-      const isThere = (room: Room) => isIn(room) && !used.has(room.id) && room.purpose !== 'strongroom';
-      const stands = POTS_IN_ROW.some((count) => standRow({ kind: 'Honey pots', width: rowOfPots(count), length: metres(POT.high), version: count }, (room) => (isThere(room) ? 0 : undefined)));
-      if (stands) used.add(pieces.at(-1)!.room);
-    }
+    // By a bridge its lever wants the wall (drawnBridges.ts).
+    const byBridge = new Set(plan.openings.flatMap(({ floor, between }) => { const all = between.map((cell) => storeys.at(floor, cell)).filter(isRoom); return all.some(({ kind }) => kind === 'bridge') ? all.map(({ id }) => id) : []; }));
+    const stand = (cost: (room: Room, at: readonly [number, number], facing: number) => number | undefined) => {
+      const costs: typeof cost = (room, at, facing) => (used.has(room.id) || byBridge.has(room.id) || room.purpose === 'strongroom' || ON_THE_WAY.has(room.kind) ? undefined : cost(room, at, facing));
+      if (POTS_IN_ROW.some((count) => standRow({ kind: 'Honey pots', width: rowOfPots(count), length: metres(POT.high), version: count }, costs, { width: rowOfPots(count), from: 0, to: metres(POT.wide + POT.wall), height: metres(POT.high * 1.9) }))) used.add(pieces.at(-1)!.room!);
+    };
+    // One in the larder, and the others where they are before the eyes of whoever comes by.
+    stand((room) => (isLarder(room) ? -passed(room.id) : undefined));
+    const steps = stepsIn();
+    const ways = (plan.critical?.ways ?? []).flatMap((way) => (way.given ? [way.rooms] : []));
+    for (let k = 0; k < HONEY.rows; k++) stand((room, at, facing) => {
+      const seen = aheadOf(steps.get(room.id) ?? [], at, facing);
+      // First where a way goes by that has none yet.
+      const isNew = ways.some((rooms) => rooms.includes(room.id) && !rooms.some((one) => used.has(one)));
+      return seen ? -seen - (isNew ? 1000 : 0) : undefined;
+    });
   }
 
   armsOverDoorways();
