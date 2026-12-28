@@ -137,7 +137,7 @@ export function* placeWatches(plan: Plan, dressed: DressedCastle, level: Level, 
  * way there is none, for its beginning would have to snatch them across the room.
  */
 export function beginsAt({ room, watch, from }: NonNullable<Beat['game']>, here: string | undefined, { x, y, z, yaw = 0 }: Pick<Player, 'x' | 'y' | 'z'> & Partial<Pick<Player, 'yaw'>>): boolean {
-  if (from) return here === room && Math.abs(y - from.y) < metres(0.5) && Math.hypot(x - from.x, z - from.z) < from.within && Math.cos(yaw - from.yaw) > TURNED;
+  if (from) return here === room && Math.abs(y - from.y) < metres(0.5) && Math.hypot(x - from.x, z - from.z) < from.within && (from.isAnyWay === true || Math.cos(yaw - from.yaw) > TURNED);
   if (!watch) return here === room;
   const far = Math.hypot(x - watch.start.x, z - watch.start.z);
   return Math.abs(y - watch.start.y) < metres(0.5) && (far < NEAR || here === room && far < JOINS);

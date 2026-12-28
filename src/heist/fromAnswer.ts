@@ -15,6 +15,7 @@ import { findPathToAny, pathLength, reachable, type NavGraph } from '../guards/n
 import type { CrewName, HeistStop } from './ask';
 import { beatIn, type Walker } from './beatMaker';
 import { kindOf } from './beats';
+import { goesUpLift } from './liftLink';
 import { beginsWhereNew } from './goingOn';
 import { linesAlong } from './guide';
 import type { Friend } from './friend';
@@ -155,7 +156,7 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
       const friend = stop.purpose === 'dungeon' && frees ? friendIn(frees, who, place, walker) : undefined;
       const whole = tryBeat(stop, who, place, { ...walker, hour }, hasThing, friend, isGathered);
       // A scene of a later round begins where its way becomes new to the player, who has walked the rest as somebody else.
-      const from = whole && round > 1 && beats.length && beats.at(-1)!.who !== who && (isGathered || beats.some((other) => other.who === who)) && !whole.beat.route.stretches ? beginsWhereNew(graph, whole.beat.route.path, walked) : undefined;
+      const from = whole && round > 1 && beats.length && beats.at(-1)!.who !== who && (isGathered || beats.some((other) => other.who === who)) && !whole.beat.route.stretches && !goesUpLift(graph, dressed.storeys, whole.beat.route.path) ? beginsWhereNew(graph, whole.beat.route.path, walked) : undefined;
       const beat = (from !== undefined && tryBeat(stop, who, place, { at: from, stepBack: 0, hour }, hasThing, friend, isGathered)) || whole;
       if (!beat) {
         dropped.push(`${stop.who}'s ${stop.purpose}: no way there can be walked`);

@@ -1,5 +1,6 @@
 // Every kind of beat. A new kind is a file in `beats/` and one line here.
 import type { BeatKind } from './beats/kind';
+import { mend } from './beats/mend';
 import { out } from './beats/out';
 import { pickUp } from './beats/pickUp';
 import { spring } from './beats/spring';
@@ -12,6 +13,7 @@ export const BEAT_KINDS: readonly BeatKind[] = [
   spring,
   out,
   unbar,
+  mend,
 ];
 
 export const kindOf = (name: string): BeatKind => {
