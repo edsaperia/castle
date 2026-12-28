@@ -17,6 +17,7 @@ Ed's rule holds for every part: "A game is elegant when features or mechanics ar
 | `rate` | how far it moves in a second: radians, one way or the other |
 | `to` | for a rope, a chain or a pipe: where it comes from. `at` is its end |
 | `ends`, `back` | it moves from 0 to 1 and stays: a bridge, a basin. With `back` it goes back when nothing drives it |
+| `rests` | with `ends`: it goes to and fro between them for as long as it is driven, waiting so many seconds at each: a dumb waiter, a lift |
 | `fault` | why it does not go: *missing*, *broken*, *jammed* or *shut* |
 
 `machineRefusals` says what is wrong with a machine as written; a castle is not made with one that it refuses.
@@ -66,7 +67,10 @@ Shapes in `src/props/waterWorks.ts`: a **water wheel**, a **sluice** with its wi
 
 - **Waterworks** (`waterworks.ts`, Goosemere): tank upstairs → pipe → panel in the cloister's walk → the fountain in the cloister's garden. Of 20 heists' castles 14 have all of it, one a fountain that goes by itself, and in 5 the cloister's garden is under 4 cells and has no space for one. It has no drain: with doors, barrels and wine racks, no cellar has a free wall and floor for a sluice.
 - **The mill** (`mill.ts`, Bearbridge): a sluice lets the river on to a wheel 7 m across against the wall of a room on the bank. Its axle comes in and turns a **pit wheel**, whose 24 pegs turn a lantern pinion of 9 staves on an **upright shaft**; that turns the **millstones** on their frame, and works a **sack hoist** (`src/props/millWorks.ts`). `millPlace.ts` chooses the room from the plan alone, so that nothing is stood where the works are, and it has torches. Of 20 heists' castles 8 have a place for it, and 5 of those have floor for the hoist too; elsewhere the river's walls are under vaults, or the rooms are too shallow.
-- **The mill is heard:** the stones rumble, through walls too, the shoe clacks against the shaft three times a turn, the wheel splashes and its axle groans, and the hoist creaks and sets its sack down. **Shut the sluice** (`run.fail('sluice', 'shut')`) and within two seconds it all stops, part by part, and so does what it hid; `mend('sluice')` starts it again. No puzzle does that yet.
+- **The mill is heard:** the stones rumble, through walls too, the shoe clacks against the shaft three times a turn, the wheel splashes and its axle groans, and the hoist creaks and sets its sack down. **Shut the hand wheel** (`run.fail('hand wheel', 'shut')`) and within two seconds it all stops, part by part, and so does what it hid; `mend` winds it up again. Dog does that in *the sluice* ([MINIGAMES.md](MINIGAMES.md)).
+- **The hand wheel** stands on the floor beside the stones, on the sluice's side where there is floor for it and else on the other. Its chain goes up over a pulley and out through the wall, down to the sluice. In all of the 8 castles that have a mill there is floor for it, and for whoever hauls on it; the mill keeps that clear.
+- **A mill's room has a timber ceiling,** for a vault's pillars would stand in the frame.
+- **The still wheel is a way up:** `wheelHolds(run)` (`src/castle/machines/wheelHolds.ts`) gives its paddles as holds for a climb, the lowest first, from the water to 4.1 m over the floor inside; none while it turns.
 
 **The rooms they want,** to be asked for in the plan: a cloister with a garden of 3 cells by 3; beside its walk, under it, a sluice room of 4 cells by the moat with nothing stored in it; and by a river, a mill of 4 cells on the bank with one wall on the water, and two cells of river before it with nothing built over them.
 
@@ -103,17 +107,32 @@ Owlscar has it, up the open middle of its stairwell: *weight → far wheel → w
 
 At the head of the lift, on the wall that is best seen from it, and it comes with the lift. Any castle with a stairwell can ask for it by itself.
 
-- **It is the tower clock again, small:** *weight → drum → great wheel → second wheel → crown wheel → pendulum*, and from the second wheel the *hands*, with the shapes that the tower's has. New are only the plate of stars in its dial, which goes round once in twelve hours, and the bells' brackets.
-- **It strikes as the tower's does,** by the same rule (`strikes`), on three small bells: so in Owlscar too a stroke hides a noise, and the first scene past the guards has one. `clockAmong(runs)` finds a castle's clock, whichever it is.
-- A blown heist is tolled only by a tower's great bell.
+- **It is the tower clock again, small:** *weight → drum → great wheel → second wheel → crown wheel → pendulum*, and from the second wheel the *hands*, with the shapes that the tower's has. New is only the plate of stars in its dial, which goes round once in twelve hours.
+- **It strikes as the tower's does,** by the same rule (`strikes`), on three small bells like the kitchen's dinner bell: they swing as that does, and hide only a noise made within 10 m.
+- The scenes past the guards and the toll of a blown heist go by a clock that all the castle hears, which is the tower's (`clockAmong`).
 - In 20 of 20 heists' Owlscars.
+
+## The great spit (`spit`)
+
+Mousehold has it (`machine: 'spit'`), in the great kitchen that its heist goes to. It fills a wall, and all it roasts is one small piece of cheese.
+
+*Kitchen fire → flue → fan → small cog → great cog*, and from that two ways: *spit chain → spit wheel → great spit*; and *waiter rope → winder → dumb waiter*, which goes up into the hall over the kitchen, waits there, and comes down again for as long as the fan turns. Each time it is up it rings the *dinner bell* in the hall (`ringsForDinner`), which is a small bell: it is heard a room or two away, and hides only a noise made within 10 m of it. The *lever* on the breast lies over while the flue is open.
+
+- **Where** (`src/castle/machines/spitPlace.ts`): on two walls chosen from the plan alone, before windows, lamps and furniture. Both are clear of every doorway and of the ways between them. The hearth is on the one that whoever comes in sees best, near the waiter; the waiter's is one that the kitchen and the hall both have, one over the other. The wheels are laid the other way round where the waiter is to the left.
+- **Of seeds 1 to 40** all have the spit, and 24 have the waiter. In the others the hall is not over the kitchen, or a doorway is beside each wall that they share.
+- **The hearth** is the kitchen's own piece of furniture in a larger design, *Great spit* (`src/props/kitchen.ts`), so that it is lit, solid and known to the heist as *the big hearth*. It goes up to the ceiling, which is of timber there and not a vault.
+- **Its sizes** are in `src/spitMeasures.ts`: one side of a cell is 3.4 m, and its piers leave 2.6 m.
+- **To find it shut:** `isShut` gives the flue the fault `shut`; `mend('flue')` opens it, and dinner is up in the hall some 10 seconds later. Nothing in the game shuts or opens it yet.
+- **What is heard** (`ears.ts`): a tooth's click for each quarter turn of the spit, the waiter's rope as it goes, its tray set down at each end, and the bell.
+- **Not yet:** no smoke comes out of a chimney, the fire burns on while the flue is shut, and nobody can ride the waiter.
 
 ## Tests
 
 `test/carriers.test.ts`: a floor that carries: ridden up and down, called, its rails, doors and gate, and that it stops over a head.
 
-`test/lift.test.ts`, in four Owlscars: the lift ridden up, off by the deck and down again by whoever walks as the player does; that it meets no stone; what is heard of it; and that the star clock goes, hangs on a clear wall, and hides a noise.
+`test/lift.test.ts`, in four Owlscars: the lift ridden up, off by the deck and down again by whoever walks as the player does; that it meets no stone; what is heard of it; and that the star clock goes, hangs on a clear wall, and hides a noise made near it.
 
+`test/greatSpit.test.ts`: that its teeth meet and its wheels are between the piers; what stops when the flue is shut or a cog is gone; the waiter's way up and down, with one stroke of the bell for each; and in six castles, that nothing else is where it stands.
 
 `test/castleWater.test.ts`: the water's way from part to part, the wheel's place in the river, the mill's gearing, what is heard of it, what it hides, and that shutting the sluice ends all of that.
 

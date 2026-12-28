@@ -39,7 +39,7 @@ const PLAIN = {
 export const CASTLES: readonly CampaignCastle[] = [
   {
     id: 'mousehold', name: 'Mousehold', setting: 'in a meadow in a wood', frees: 'mouse', hardness: 'easy',
-    recipe: { house: 'crumb', watches: 0, ...PLAIN, climbingTower: 'one', grandFeature: 'great kitchen', size: 14, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 1, otherDestinationRooms: 2, curtainWall: 'square', ground: 'green', siteKind: 'valley', entrance: 'gatehouse', frees: 'mouse' },
+    recipe: { house: 'crumb', watches: 0, ...PLAIN, climbingTower: 'one', grandFeature: 'great kitchen', machine: 'spit', size: 14, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 1, otherDestinationRooms: 2, curtainWall: 'square', ground: 'green', siteKind: 'valley', entrance: 'gatehouse', frees: 'mouse' },
     sky: { season: 'summer', weather: 'clear', time: 'night' },
   },
   {

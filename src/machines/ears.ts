@@ -1,7 +1,8 @@
 // What is heard of a castle's machines, from what happens to them: a pendulum's tick in its room, and a bell all over the
 // castle; a treadwheel's creak, the steps of whoever walks in it and the clack of its catch; a chain, a bridge and a grille;
-// a mill's creaks and clack; a lift's rope, and its floor as it comes to an end. All but the bell are sounds that the castle has already, played lower or slower. What goes on
-// without a break, as millstones do, is a loop (`src/castle/toHear.ts`). Plain data, with no browser.
+// a mill's creaks and clack; a lift's rope, and its floor as it comes to an end. All but the bell are sounds that the
+// castle has already, played lower or slower. What goes on without a break, as millstones do, is a loop
+// (`src/castle/toHear.ts`). Plain data, with no browser.
 import { TREADWHEEL_FLOOR } from './wheels';
 import { metres } from '../scale';
 import type { HeardAt } from '../sounds/ears';
@@ -11,6 +12,8 @@ import type { MachineRun } from './run';
 /** As loud as close by up to here, and heard to there. A bell is made to be heard in the fields. */
 const TICK = { near: metres(2.2), far: metres(18) } as const;
 const BELL = { near: metres(26), far: metres(220) } as const;
+/** A small one, in a room: heard there, and through a door or two. */
+const HUNG = { near: metres(4), far: metres(32) } as const;
 /** The bell that the others' notes are told from: a smaller one is higher. */
 const MIDDLE = { radius: metres(0.7), pitch: 0.8 } as const;
 
@@ -78,6 +81,9 @@ function goingEars(run: MachineRun, part: Part): (() => HeardAt[]) | undefined {
   }
   if (kind === 'water wheel') { const groans = counter(); return () => (groans(Math.abs(run.movedOf(id)), Math.PI / 2) ? [{ name: 'rope creaks', loud: 1, pitch: 0.45, ...own, ...MILL.wheel }] : []); }
   if (what === 'millstones') { const knocks = counter(); return () => (knocks(Math.abs(run.movedOf(id)), (2 * Math.PI) / 3) ? [{ name: 'bow is ready', loud: 0.6, pitch: 0.6, ...own, ...MILL.shoe }] : []); }
+  if (what === 'spit') { const clicks = counter(); return () => (clicks(run.movedOf(id), Math.PI / 2) ? [{ name: 'bow is ready', loud: 0.3, pitch: 0.9, ...own, ...TICK }] : []); }
+  // Once for the two rooms it is seen in: the hall's part tells of the rest (`arrivesAs`).
+  if (what === 'dumb waiter') { const creaks = counter(); return () => (creaks(run.movedOf(id), 1 / 4) ? [{ name: 'rope creaks', loud: 0.5, pitch: 1, ...own, ...MILL.hoist }] : []); }
   if (what === 'sack hoist') {
     // Its sack is at the top at each odd one, and down on the floor at each even.
     const ends = counter();
@@ -100,6 +106,8 @@ function arrivesAs({ what, at, room }: Part, kind: 'there' | 'back'): HeardAt[] 
   if (what === 'portcullis') return kind === 'there'
     ? [{ name: 'lid rings', loud: 0.6, pitch: 0.5, ...own }]
     : [{ name: 'armour lands', loud: 1.6, pitch: 0.5, ...own }, { name: 'stone lands', loud: 1, pitch: 0.8, after: 0.02, ...own }];
+  // A tray set down: above in the hall, and below in the kitchen.
+  if (what === (kind === 'there' ? 'hall waiter' : 'dumb waiter')) return [{ name: 'put down', loud: 0.6, pitch: 1.1, at, room, ...MILL.hoist }];
   return [];
 }
 
@@ -121,10 +129,11 @@ export function createMachineEars(runs: readonly MachineRun[]): () => HeardAt[] 
       for (const { kind, part: id, number } of run.happenings) {
         if (number <= told[i]) continue;
         told[i] = number;
-        const { at, size } = run.part(id);
+        const { at, size, what, room } = run.part(id);
         if (kind === 'there' || kind === 'back') heard.push(...arrivesAs(run.part(id), kind));
         // No wall keeps it in.
-        if (kind === 'rings') heard.push({ name: 'bell rings', loud: 0.9, pitch: MIDDLE.pitch * Math.sqrt(MIDDLE.radius / size), at, ...BELL });
+        if (kind === 'rings' && what === 'hung') heard.push({ name: 'bell rings', loud: 0.45, pitch: 1.7, at, room, ...HUNG });
+        else if (kind === 'rings') heard.push({ name: 'bell rings', loud: 0.9, pitch: MIDDLE.pitch * Math.sqrt(MIDDLE.radius / size), at, ...BELL });
       }
     });
     return heard;

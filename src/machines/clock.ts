@@ -16,8 +16,8 @@ export function strokesAt(hour: number, quarter: number): Stroke[] {
   return Array.from({ length: ((hour + 11) % 12) + 1 }, (_, k) => ({ bell: CLOCK_BELLS.hour, after: k * BETWEEN.hours }));
 }
 
-/** The clock among a castle's machines, whichever has one: what has hands, and a bell for the hour. */
-export const clockAmong = (runs: readonly MachineRun[]): MachineRun | undefined => runs.find(({ machine: { parts } }) => parts.some(({ kind }) => kind === 'hands') && parts.some(({ id }) => id === CLOCK_BELLS.hour));
+/** The clock that all the castle hears, if it has one: what has hands, and a bell for the hour that is no small one in a room. */
+export const clockAmong = (runs: readonly MachineRun[]): MachineRun | undefined => runs.find(({ machine: { parts } }) => parts.some(({ kind }) => kind === 'hands') && parts.some(({ id, what }) => id === CLOCK_BELLS.hour && what !== 'hung'));
 
 /** Strikes a clock's bells as its hands come to each quarter. */
 export function strikes(run: MachineRun): (seconds: number) => void {

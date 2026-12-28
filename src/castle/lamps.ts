@@ -1,6 +1,7 @@
 // Where the castle's candles, torches and fires are, as plain data. Each room has at most `MOST_LAMPS`, so that however
 // large the castle, what lights a stone is always a short list.
 import { millLantern } from './machines/millPlace';
+import { isBeforeSpit } from './machines/spitPlace';
 import { isUnderChains } from './machines/wheelPlace';
 import { walksOf } from './askedRooms';
 import { direction, distance, leftOf } from '../architecture/plan';
@@ -181,7 +182,7 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
   }
 
   /** Chandeliers under the middles of some cells, well apart. */
-  function chandeliers(room: Room, most: number, candidates = room.cells.filter((id) => !isUnderChains(storeys, room.id, id))): Lamp[] {
+  function chandeliers(room: Room, most: number, candidates = room.cells.filter((id) => !isUnderChains(storeys, room.id, id) && !isBeforeSpit(storeys, room.id, id))): Lamp[] {
     const chosen: Lamp[] = [];
     for (const id of candidates) {
       const cell = storeys.cells.get(id)!;

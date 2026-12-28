@@ -4,6 +4,7 @@ import { clockAmong, hastenTo, untilItStrikes } from '../../machines/clock';
 import { carriesUnder, underMachines } from '../../machines/cover';
 import { machinesInPlay } from '../../machines/live';
 import type { OpenCastle } from '../../castle/createCastle';
+import { isRoom, type Storeys } from '../../castle/storeys';
 import { underfootIn } from '../../castle/underfoot';
 import type { Feeling } from '../../crew/acts';
 import { facing, yawTowards, type HowLit } from '../../guards/senses';
@@ -73,7 +74,10 @@ const STRIKES_IN = 14;
 const hastened = new WeakSet<object>();
 
 /** Whether the scene's room is dark on the whole, not only some corner that a guard looks into. */
-export const isDark = ({ places }: Pick<Watch, 'places'>, howLit: HowLit): boolean => places.reduce((sum, at) => sum + howLit(at), 0) < DARK.under * places.length;
+export function isDark({ places, room }: Pick<Watch, 'places' | 'room'>, howLit: HowLit, storeys: Storeys): boolean {
+  const own = places.filter(({ x, y, z }) => { const here = storeys.under(x, y, z); return isRoom(here) && here.id === room; });
+  return own.reduce((sum, at) => sum + howLit(at), 0) < DARK.under * own.length;
+}
 
 /** A scene already found, as the page plays it. */
 export function evading(castle: OpenCastle, watch: Watch, company?: Company): Playing & { run: EvadeRun } {
@@ -117,6 +121,11 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   /** Since when it has been said that it is dark. */
   let darkAt: number | undefined;
   let lookedAt = -Infinity;
+  /** Dark already as it begins: then that is what Fox says of it, and it is shown once the look at the way out is over. */
+  const isDarkFrom = !saidIn.has(castle.dressed) && isDark(watch, howLit, castle.dressed.storeys);
+  if (isDarkFrom) saidIn.add(castle.dressed);
+  /** Then what he goes by is told after it, for as long as ever. */
+  const late = isDarkFrom ? DARK.said : 0;
 
   /** Something in the castle goes over with a crash: `heist-noise` on the window, its detail where it is and how far it carries, in grid units (#163). */
   const hearNoise = (event: Event) => {
@@ -134,6 +143,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       walked += Math.hypot(vx, vz) * seconds;
     },
     joins: run.joins,
+    ...(isDarkFrom && { told: IN_THE_DARK }),
     isCutTo: true,
     get body() {
       const { x, y, z, yaw, pitch, vx, vz, vy, standing, crouching = false } = run.player;
@@ -152,17 +162,18 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       return isFirstPerson ? { ...at, distance: 0 } : at;
     },
     get says() {
+      if (isDarkFrom && !run.isLooking) darkAt ??= run.time;
       const bells = clock && { isStriking: isStriking(), until: untilItStrikes(clock) };
       if (!run.isLooking && !saidIn.has(castle.dressed) && run.time - lookedAt > DARK.looked) {
         lookedAt = run.time;
-        if (isDark(watch, howLit)) {
+        if (isDark(watch, howLit, castle.dressed.storeys)) {
           saidIn.add(castle.dressed);
           darkAt = run.time;
         }
       }
       // What the clock does is the more pressing.
       const isCalm = !saysOfBells(bells) && run.heldFor === undefined && run.guards.every(({ state }) => state === 'patrolling');
-      const now = (darkAt !== undefined && isCalm && run.time - darkAt < DARK.said ? IN_THE_DARK : undefined) ?? saysNow(run, company?.who, bells) ?? (run.time < HABIT ? habit : undefined);
+      const now = (darkAt !== undefined && isCalm && run.time - darkAt < DARK.said ? IN_THE_DARK : undefined) ?? saysNow(run, company?.who, bells, late) ?? (run.time < HABIT + late ? habit : undefined);
       if (run.time - where.at > SAID_ANEW) where = { words: wayOutOf(watch, run.player), at: run.time };
       return { task: taskOf(watch, to, where.words, by), ...(now && { now }) };
     },

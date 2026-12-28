@@ -1,9 +1,10 @@
 // The star clock at the head of a stairwell (docs/MACHINES.md, *The star clock*): the tower clock's own parts, small enough
 // to hang on a wall. Its works are in the open under a dial whose stars go round with the hours, and its three bells strike
-// as the tower's do (`src/machines/clock.ts`), so that they hide a noise in just the same way.
+// as the tower's do (`src/machines/clock.ts`), but are small ones, which hide only a noise made near them.
 import { direction, leftOf } from '../../architecture/plan';
 import type { Point } from '../../grid/grid';
 import { CLOCK_BELLS, HOUR, strikes } from '../../machines/clock';
+import { letSwing } from '../../machines/hungBells';
 import type { Machine, Part } from '../../machines/machine';
 import { meshedTurn, teethOf } from '../../props/machineParts';
 import { metres } from '../../scale';
@@ -44,7 +45,10 @@ export function starWallOf({ storeys, hasWindow, made: { lamps, furnishings, doo
 export const starClock: MachineMaker = {
   name: 'star clock',
   goesWith: 'lift',
-  tends: strikes,
+  tends(run) {
+    const strike = strikes(run);
+    return (seconds) => { strike(seconds); for (const [id] of BELLS) letSwing(run, id); };
+  },
 
   make(castle): Machine | undefined {
     const wall = starWallOf(castle);
@@ -69,7 +73,7 @@ export const starClock: MachineMaker = {
       { id: 'crown wheel', kind: 'cog', ...own, at: place(at.crown, works, wheels), size: crown, reach: metres(0.2), rate: (-secondRate * teethOf(second)) / teethOf(crown), starts: turnOf(second, secondTurn, crown), ...driven('second wheel') },
       { id: 'pendulum', kind: 'pendulum', ...own, at: place(at.crown, works, metres(0.24)), size: metres(1), rate: Math.sqrt(9.81), ...driven('crown wheel') },
       { id: 'hands', kind: 'hands', what: 'stars', ...own, at: place(0, dial, 0), size: radius, rate: 1 / HOUR, ...driven('second wheel') },
-      ...BELLS.map(([id, size, right]): Part => ({ id, kind: 'bell', what: 'on a wall', ...own, at: place(right, works + 0.1, metres(0.2)), size, rate: 0, needs: ['turning'], by: ['hands'] })),
+      ...BELLS.map(([id, size, right]): Part => ({ id, kind: 'bell', what: 'hung', ...own, at: place(right, works + 0.17, metres(0.2)), size, reach: metres(0.2), rate: 0, needs: ['turning'], by: ['hands'] })),
     ];
     return { name: 'star clock', parts };
   },

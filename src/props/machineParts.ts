@@ -115,9 +115,3 @@ const PLOUGH = [
   [-0.78, 0.2, 0.09], [-0.6, 0.38, 0.09], [-0.42, 0.42, 0.09], [-0.24, 0.4, 0.08], [-0.16, 0.2, 0.09], [0.12, 0.2, 0.09], [0.16, 0.44, 0.1], [0.3, 0.82, 0.13],
   [0.62, 0.3, 0.06], [0.76, -0.12, 0.07], [0.5, -0.4, 0.06], [-0.66, -0.3, 0.07], [-0.4, -0.16, 0.05], [0.4, 0.02, 0.05],
 ] as const;
-
-/** What a small bell so large hangs by, from the wall behind it: an iron arm over it. */
-export const bellBracket = (radius: number): THREE.BufferGeometry => joined([
-  tinted(box(metres(0.025), metres(0.025), metres(0.2), 0, radius * 1.06 + metres(0.012), -metres(0.1)), METAL.iron),
-  tinted(box(metres(0.05), metres(0.12), metres(0.02), 0, radius * 1.06, -metres(0.19)), METAL.iron),
-]);

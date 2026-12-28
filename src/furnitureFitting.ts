@@ -15,7 +15,7 @@ const HANGINGS = ['Red', 'Blue', 'Green'] as const;
  * back; all in metres. `depth` and `height` are of all there is of it, with the seat drawn up to it. `front` is the floor to
  * keep clear before it, and `sides` beside it, to use it; or all round it, if it stands out on the floor.
  */
-interface Making { designs: readonly string[]; widths: readonly number[]; depth: number; height: number; /** Of the designs that are lower than the rest. */ lower?: Record<string, number>; front: number; sides?: number; /** One side is enough: the other may be to a wall. */ isOneSided?: boolean; /** It stands out on the floor, to be walked round. */ isFree?: boolean; /** It lies flat, and is walked on. */ isFlat?: boolean; /** It hangs on the wall, so high over the floor. */ foot?: number }
+interface Making { designs: readonly string[]; widths: readonly number[]; depth: number; height: number; /** Of the designs that are lower than the rest. */ lower?: Record<string, number>; /** Of those that stand further out. */ deeper?: Record<string, number>; front: number; sides?: number; /** One side is enough: the other may be to a wall. */ isOneSided?: boolean; /** It stands out on the floor, to be walked round. */ isFree?: boolean; /** It lies flat, and is walked on. */ isFlat?: boolean; /** It hangs on the wall, so high over the floor. */ foot?: number }
 const MAKINGS = {
   'Four-poster bed': { designs: HANGINGS, widths: [1.9, 1.5], depth: 2.2, height: 2.3, front: 0.55, sides: 0.5 },
   'Canopy bed': { designs: HANGINGS, widths: [1.6, 1.3], depth: 2.1, height: 2.2, front: 0.55, sides: 0.5 },
@@ -35,7 +35,7 @@ const MAKINGS = {
   'Card table': { designs: ['Round', 'Square'], widths: [1.6], depth: 1.6, height: 1.03, front: 0.35, isFree: true },
   Globe: { designs: ['On a stand'], widths: [0.75], depth: 0.75, height: 1.2, front: 0.45 },
   // A kitchen's.
-  'Kitchen hearth': { designs: ['Spit and cauldron'], widths: [2.6, 2.1], depth: 1.05, height: 2.3, front: 0.75 },
+  'Kitchen hearth': { designs: ['Spit and cauldron', 'Great spit'], widths: [2.6, 2.1], depth: 1.05, height: 3.66, lower: { 'Spit and cauldron': 2.3 }, deeper: { 'Great spit': 1.38 }, front: 0.75 },
   'Bread oven': { designs: ['Domed'], widths: [1.5], depth: 1.2, height: 1.9, front: 0.6 },
   'Work table': { designs: ['Bread and dough', 'Vegetables'], widths: [2.6, 2, 1.5], depth: 0.85, height: 1.14, front: 0.45, isFree: true },
   'Pan rack': { designs: ['Copper pans', 'Onions and herbs'], widths: [1.7, 1.2], depth: 0.5, height: 1.95, front: 0.5 },
@@ -98,8 +98,8 @@ export function heightOf(kind: FurnitureKind, design: string): number {
 
 /** The sizes a piece comes in, the largest first. */
 export function sizesOf(kind: FurnitureKind, design: string): FurnitureFit[] {
-  const { widths, depth, front, sides = 0, isOneSided = false }: Making = MAKINGS[kind];
-  return widths.map((width) => ({ width: metres(width), depth: metres(depth), height: heightOf(kind, design), front: metres(front), sides: metres(sides), isOneSided }));
+  const { widths, depth, deeper, front, sides = 0, isOneSided = false }: Making = MAKINGS[kind];
+  return widths.map((width) => ({ width: metres(width), depth: metres(deeper?.[design] ?? depth), height: heightOf(kind, design), front: metres(front), sides: metres(sides), isOneSided }));
 }
 
 const HAIR = 1e-6;

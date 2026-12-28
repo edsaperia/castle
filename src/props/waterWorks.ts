@@ -5,9 +5,7 @@ import type { MaterialLibrary } from '../materials/library';
 import { addCopper, collar, gooseFoot, gooseHead, pipeBend, pipeRun, rivets, ROUND_EDGE, wetAt, type Wet } from './copperWork';
 import { box, Parts } from './parts';
 import { POOL } from './water';
-
-/** How broad the wheel is across its paddles, where its outer bearing is, and how far its axle goes in through the wall. */
-export const WHEEL = { broad: 0.55, bearing: 0.55, inwards: 1.4, paddles: 18 } as const;
+import { PADDLES, WHEEL } from './waterWheelSizes';
 
 /**
  * An undershot wheel, which the river turns by its paddles. Its axle points along x, out over the water, where it lies on
@@ -26,7 +24,7 @@ export function waterWheel(library: MaterialLibrary, radius: number, down: numbe
     // Its arms go from side to side past the axle, and hold it between them.
     for (let k = 0; k < 4; k++) for (const aside of [-0.09, 0.09]) wheel.add('Rough timber', box(0.05, radius * 1.8, 0.07, x, 0, aside), about((k * Math.PI) / 4));
   }
-  for (let k = 0; k < paddles; k++) wheel.add('Rough timber', box(broad + 0.1, radius * 0.27, 0.03, 0, radius * 0.865, 0), about((k / paddles) * 2 * Math.PI));
+  for (let k = 0; k < paddles; k++) wheel.add('Rough timber', box(broad + PADDLES.wider, radius * PADDLES.long, 0.03, 0, radius * PADDLES.middle, 0), about((k / paddles) * 2 * Math.PI));
   const [inner, outer] = [-WHEEL.inwards, WHEEL.bearing + 0.14];
   wheel.add('Rough timber', new THREE.CylinderGeometry(0.1, 0.1, outer - inner, 10).rotateZ(Math.PI / 2).translate((inner + outer) / 2, 0, 0));
   for (const x of [-0.16, 0.16, WHEEL.bearing - 0.1]) wheel.add('Wrought iron', new THREE.CylinderGeometry(0.112, 0.112, 0.045, 10).rotateZ(Math.PI / 2).translate(x, 0, 0));

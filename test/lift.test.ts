@@ -107,13 +107,14 @@ describe.each([1, 2, 3, 5])('the lift of Owlscar, seed %i', (seed) => {
     expect([heard.filter((name) => name === 'rope creaks').length, heard.filter((name) => name === 'put down').length, heard.at(-1)]).toEqual([7, 1, 'put down']);
   });
 
-  it('has the star clock at its head: on a wall with nothing else on it, going, and its bells hide a noise', () => {
+  it('has the star clock at its head: on a wall with nothing else on it, going, and its bells hide a noise made near them', () => {
     const { well } = placeOf();
     const clock = dressed.machines.find(({ name }) => name === 'star clock')!;
     expect(machineRefusals(clock)).toEqual([]);
     const own = startMachine(clock);
     const tend = MAKERS.find(({ name }) => name === 'star clock')!.tends!(own);
-    expect(clockAmong([run, own])).toBe(own);
+    // Not the one that all the castle hears, which the scenes past the guards and the toll go by.
+    expect(clockAmong([run, own])).toBeUndefined();
     expect(['pendulum', 'hands', 'second wheel'].map((id) => own.stateOf(id))).toEqual(['going', 'going', 'going']);
     // Each wheel turns the other way from the last, as fast as their teeth ask.
     const [great, second, crown] = ['great wheel', 'second wheel', 'crown wheel'].map((id) => own.part(id));
@@ -128,10 +129,14 @@ describe.each([1, 2, 3, 5])('the lift of Owlscar, seed %i', (seed) => {
 
     hastenTo(own, 3);
     expect(untilItStrikes(own)).toBeCloseTo(3, 1);
-    expect(carriesUnder([own])).toBe(1);
+    const { at: bell } = own.part(CLOCK_BELLS.quarters[0]);
+    const [near, far] = [4, 6].map((away) => ({ ...bell, x: bell.x + away }));
+    expect(carriesUnder([own], near)).toBe(1);
     for (let t = 0; t < 3.5; t += 0.1) { own.tick(0.1); tend(0.1); }
     expect(own.rungAgo(CLOCK_BELLS.quarters[0])).toBeLessThan(1);
-    expect(carriesUnder([own])).toBe(COVER.carries);
+    expect(own.movedOf(CLOCK_BELLS.quarters[0])).not.toBe(0);
+    // 8 m from it, and 12.
+    expect([carriesUnder([own], near), carriesUnder([own], far)]).toEqual([COVER.carries, 1]);
   });
 
   it('meets no stone on its way, and nor does its weight', () => {

@@ -3,7 +3,17 @@ import { createRng } from '../../rng';
 import type { HeardAt } from '../../sounds/ears';
 import type { TugKind, TugRun } from './tug';
 
-export function createTugEars(run: TugRun): (animal: string) => HeardAt[] {
+/** What a river is heard doing on the other end, in place of a guard: the sluice in its frame, and then its fall. */
+function riverSounds(add: (name: HeardAt['name'], loud?: number, pitch?: number, after?: number) => void): Readonly<Partial<Record<TugKind, () => void>>> {
+  return {
+    tells: () => add('board creaks', 1.1, 0.6),
+    furious: () => { add('board creaks', 1.4, 0.45); add('hook bites', 1, 0.6); },
+    flies: () => { add('leap', 1, 1.2); for (let i = 0; i < 9; i++) add('armour lands', 0.4, 1.6 - i * 0.07, i * 0.06); },
+    crash: () => { add('stone lands', 1.6, 0.5); add('sack lands', 1.6, 0.4); add('clean spring', 1, 2, 0.5); },
+  };
+}
+
+export function createTugEars(run: TugRun, against: 'guard' | 'river' = 'guard'): (animal: string) => HeardAt[] {
   const rng = createRng(run.round * 31 + 7);
   let told = -1;
   let scraped = 0;
@@ -35,7 +45,8 @@ export function createTugEars(run: TugRun): (animal: string) => HeardAt[] {
         add('clean spring', 1, 2, 0.5);
       },
     };
-    for (const { kind, number } of run.happenings) if (number > told) SOUNDS[kind]?.();
+    const other = against === 'river' ? riverSounds(add) : {};
+    for (const { kind, number } of run.happenings) if (number > told) (other[kind] ?? SOUNDS[kind])?.();
     told = run.happenings.at(-1)?.number ?? told;
     if ((run.phase === 'pulls' || run.phase === 'heaves all') && run.time - scraped > 0.13) { scraped = run.time; add('paws scrabble', 0.8, 1); }
     return heard;

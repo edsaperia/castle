@@ -7,6 +7,7 @@ import type { Building } from '../feature';
 import { clock } from './clock';
 import { lift } from './lift';
 import { mill } from './mill';
+import { spit } from './spit';
 import { starClock } from './starClock';
 import { treadwheel } from './treadwheel';
 import { waterworks } from './waterworks';
@@ -22,6 +23,6 @@ export interface MachineMaker {
   tends?(run: MachineRun): (seconds: number) => void;
 }
 
-export const MAKERS: readonly MachineMaker[] = [clock, treadwheel, waterworks, mill, lift, starClock];
+export const MAKERS: readonly MachineMaker[] = [clock, treadwheel, waterworks, mill, spit, lift, starClock];
 
 export const makersOf = (asked: MachineChoice): readonly MachineMaker[] => MAKERS.filter(({ name, goesWith }) => asked === 'all' || asked === name || asked === goesWith);
