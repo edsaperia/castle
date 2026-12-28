@@ -17,6 +17,8 @@ import { createClimbView, type ClimbView } from './view';
 import { cameraAt, clearanceAt, findWalls, leafKey, placeOn, wallUnder, type ClimbWall, type Cover, type Leaves } from './wall';
 import { resultWords, saysNow, TASK, taskToWindow } from './words';
 
+/** However short the climber, it is lifted by no more than this. */
+const LIFTS_MOST = metres(0.75);
 /** How far out from the wall the body's middle is: holding on, standing on a ledge, in the air, and on the rope. */
 const OUT = { holds: metres(0.3), stands: metres(0.3), flies: metres(0.45), swings: metres(0.8) } as const;
 /** How far out from the wall the guard goes by, and how far off he and a stone that lands are heard as if near: from the top of the wall too. */
@@ -148,10 +150,11 @@ export function climbStart(climb: Climb): { body: Spot; camera: View; above?: Vi
   };
 }
 
-function bodyOf(run: ClimbRun, off: number): Body {
+/** `lift`: how much higher the body is than for paws at `PAWS_UP`, as a shorter climber's must be to have its own on the hold. */
+function bodyOf(run: ClimbRun, off: number, lift: number): Body {
   const { climb, doing, spot, time } = run;
   const { wall, holds } = climb;
-  const at = placeOn(wall, spot.u, spot.v - PAWS_UP, off);
+  const at = placeOn(wall, spot.u, spot.v - PAWS_UP + lift, off);
   const out: readonly [number, number] = [Math.sin(at.yaw), Math.cos(at.yaw)];
   const onWall: Doing = { hold: { on: 'wall', out } };
   switch (doing.kind) {
@@ -202,6 +205,9 @@ function play(castle: OpenCastle, climb: Climb, isUnhurried = false): Playing & 
   const { wall } = climb;
   let view: ClimbView | undefined;
   let off: number = OUT.stands;
+  /** How far the paws of whoever climbs were last seen over their feet, on the wall; and how far it is lifted for that. */
+  let pawsUp: number = PAWS_UP;
+  let lift = 0;
   let seen: { u: number; v: number; out: number; share: number; pitch: number } | undefined;
   let stride = 0;
   /** When the last clean spring's crumbs began to be watched. */
@@ -227,10 +233,12 @@ function play(castle: OpenCastle, climb: Climb, isUnhurried = false): Playing & 
       const isOn = doing.kind === 'holds' && climb.holds[doing.hold].kind === 'ledge';
       const want = (doing.kind === 'swings' ? OUT.swings : isOn || doing.kind === 'lies' ? OUT.stands : ['leaps', 'flies', 'falls'].includes(doing.kind) ? OUT.flies : OUT.holds) + clearanceAt(wall, spot.u, spot.v);
       off += (want - off) * (1 - Math.exp(-9 * seconds));
+      const isAtHold = !isOn && ['holds', 'reaches', 'leaps', 'throws'].includes(doing.kind);
+      lift += ((isAtHold ? PAWS_UP - pawsUp : 0) - lift) * (1 - Math.exp(-9 * seconds));
       if (run.guard && !run.guard.isLooking) stride += seconds * 1.5;
     },
     get body() {
-      const body = bodyOf(run, off);
+      const body = bodyOf(run, off, lift);
       return { ...body, doing: { ...body.doing, feels: feelingOf(run) } };
     },
     camera(seconds) {
@@ -282,7 +290,11 @@ function play(castle: OpenCastle, climb: Climb, isUnhurried = false): Playing & 
       const { x, y, z } = placeOn(wall, on.u, on.v, on.who === 'guard' ? GUARD_OUT : OUT.flies);
       return { ...one, at: { x, y, z }, near: NEAR[on.who] };
     }),
-    draw(stage, seconds, paws) { (view ??= createClimbView(stage, run)).draw(run, seconds, paws); },
+    draw(stage, seconds, paws) {
+      const { doing } = run;
+      if (doing.kind === 'holds' && climb.holds[doing.hold].kind !== 'ledge') pawsUp += (Math.max(PAWS_UP - LIFTS_MOST, Math.min(PAWS_UP, paws.y - bodyOf(run, off, lift).y)) - pawsUp) * (1 - Math.exp(-9 * seconds));
+      (view ??= createClimbView(stage, run)).draw(run, seconds, paws);
+    },
     dispose() {
       view?.dispose();
       view = undefined;

@@ -97,16 +97,27 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
     key.position.z = side * metres(0.008);
     return { key, side };
   });
-  // A paw in grey shapes: a pad, three toes over the ring, and an arm out of the picture.
+  // Fox's paw in plain shapes: a pad, three toes over the ring, and his arm out of the picture, in the leather sleeve and bracer
+  // that he wears (`art/storybook/fox_rogue.py`).
   const paw = add(new THREE.Group(), flat);
   // By the ring, from the side that it has come from: what is ahead on the wire is not to be behind it.
   if (isCrown) paw.rotation.z = -0.8;
-  const fur = lit(0xb5622c, 0x4a2410);
-  const black = lit(0x3a2620, 0x1a100c);
-  add(new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.04), 12, 9).scale(1.1, 0.9, 0.8)), black), paw);
-  for (const k of [-1, 0, 1]) add(new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.016), 8, 6).scale(1, 1.4, 1).translate(k * metres(0.024), metres(0.036), metres(0.004))), black), paw);
-  const arm = metres(isCrown ? 1.6 : 0.6);
-  add(new THREE.Mesh(keep(new THREE.CylinderGeometry(metres(0.034), metres(isCrown ? 0.075 : 0.06), arm, 10).translate(0, -arm / 2 - metres(0.01), 0).rotateX(isCrown ? 0.25 : 0.75)), fur), paw);
+  const [fur, leather, plate, worn] = [lit(0x8a4322, 0x2c140a), lit(0x5a4033, 0x1c120d), lit(0x3d2925, 0x140c0a), lit(0x8d6b4d, 0x2c1f14)];
+  add(new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.04), 12, 9).scale(1.1, 0.9, 0.8)), fur), paw);
+  for (const k of [-1, 0, 1]) add(new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.016), 8, 6).scale(1, 1.4, 1).translate(k * metres(0.024), metres(0.036), metres(0.004))), fur), paw);
+  const [long, wrist, elbow] = [metres(isCrown ? 1.6 : 0.6), metres(0.03), metres(isCrown ? 0.075 : 0.06)];
+  const arm = add(new THREE.Group(), paw);
+  arm.rotation.x = isCrown ? 0.25 : 0.75;
+  /** A piece round it, from so far down it to so far, standing out from it by so much at each end. */
+  const cased = (from: number, to: number, out: readonly [number, number], material: THREE.Material) => {
+    const thick = (at: number) => wrist + (elbow - wrist) * (at / long);
+    add(new THREE.Mesh(keep(new THREE.CylinderGeometry(thick(from) + metres(out[0]), thick(to) + metres(out[1]), to - from, 14).translate(0, -(from + to) / 2, 0)), material), arm);
+  };
+  cased(0, metres(0.05), [0, 0], fur);
+  cased(metres(0.045), long, [0.004, 0.004], leather);
+  cased(metres(0.055), metres(0.24), [0.008, 0.016], plate);
+  for (const [at, out] of [[0.052, 0.01], [0.236, 0.018]] as const) cased(metres(at), metres(at + 0.008), [out, out], worn);
+  for (const at of [0.1, 0.17]) cased(metres(at), metres(at + 0.018), [0.0125, 0.0135], leather);
 
   const halo = add(new THREE.Mesh(keep(new THREE.RingGeometry(0.98, 1.06, 40)), keep(new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }))), flat);
   halo.renderOrder = 6;

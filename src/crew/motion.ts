@@ -260,7 +260,9 @@ export function createMotion(startFacing: number, habits: Habits | (() => Habits
       const performed = performer.own.steps;
       performer.own.advance({
         seconds, speed: hold?.on === 'ceiling' ? Math.min(gone, WALK_SPEED) : speed, rise: riseRate, aside: asideRate, turning,
-        lookLeft: wrap(lookYaw - facing), lookUp: player.pitch, standing: player.standing, crouching: player.crouching === true, fallSpeed: player.vy, doing: act,
+        lookLeft: wrap(lookYaw - facing), lookUp: player.pitch, standing: player.standing, crouching: player.crouching === true, fallSpeed: player.vy,
+        // The rope's way by the way it faces: to its right, up and ahead.
+        doing: hold?.on === 'rope' ? { ...act, hold: { ...hold, up: ropeUp } } : act,
         ...(landed !== undefined && { landed }),
         // How far that was, the way it faces: to its right, up and back.
         ...(isOverLedge && { overLedge: [(goneX * cosF - goneZ * sinF) * METRES_PER_UNIT, rose * METRES_PER_UNIT, (goneX * sinF + goneZ * cosF) * METRES_PER_UNIT] as const }),
