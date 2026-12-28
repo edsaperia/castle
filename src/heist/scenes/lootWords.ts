@@ -6,63 +6,72 @@
 import { CREW_NAMES, type CrewName } from '../ask';
 import { NAMES } from '../crewNames';
 import { LOOT } from '../loot';
-import { called, type NamedRoom } from '../places';
-import type { Beat, Plan } from '../plan';
+import { called, floorName, type NamedRoom } from '../places';
+import type { Friend } from '../friend';
+import type { Beat, Plan, PlanSet } from '../plan';
 
 /**
- * Fox's own words for each thing, one or another by the castle's seed: what it is, and why one would want it, never in a
- * number. The room comes after the first sentence. By the thing's kind: those of each castle's own hoard (#410) are here
- * before the things themselves are; a kind that is not here has its name.
+ * How Fox names each thing: by what makes it worth stealing, which is what it is made of or whose it is, and plainly (Ed,
+ * 2026-12-28: "a jug made from pure silver", "a ruby necklace belonging to the duke's daughter"). Heard once, at speed, by
+ * somebody who is looking at the picture. Never a number, and a dry word for one thing in a heist at the most. Whose they
+ * are is each castle's own, the same few people all through it, the ones in its house's portraits (docs/PAINTINGS.md):
+ * those are in the table on #410. The room comes after the first sentence. By the thing's kind: those of each castle's
+ * own hoard are here before the things themselves are, and a kind that is not here has its name.
  */
 export const WANTED: Readonly<Record<string, readonly string[]>> = {
-  'Silver ewer': ['the good silver jug', 'a silver jug. It never poured anything cheap'],
-  'Salt cellar': ['a golden salt cellar', 'a golden salt cellar, in plain sight', 'a golden salt cellar. It fits in a pocket'],
-  Reliquary: ['a reliquary nobody has opened in years', 'a golden reliquary. We don’t ask what’s in it'],
-  'Jewelled book': ['a jewelled book that nobody reads', 'a jewelled book. We’re not after the story'],
-  'Golden king': ['a golden king, off the chess table', 'a golden chess king. His side was losing'],
-  Astrolabe: ['an astrolabe older than the castle', 'an astrolabe. It finds the stars, and it finds a buyer'],
-  'Scent bottle': ['a scent bottle worth more than the bath', 'a scent bottle. One drop is a week’s wages'],
-  'Jewel casket': ['a jewel casket, heavier than it looks', 'a jewel casket. It’s locked, so it’s good'],
-  // Mousehold's.
-  'Silver thimble': ['a silver thimble, with a pearl in it', 'a silver thimble. Small things add up'],
-  Bracelet: ['a jewelled bracelet', 'a jewelled bracelet. Nobody’s wearing it'],
-  'Golden teapot': ['a tiny gold teapot', 'a tiny gold teapot. It pours one cup'],
-  // Belfry Crag's.
-  'Moonstone earrings': ['a pair of moonstone earrings', 'moonstone earrings. Small enough to lose, so we don’t'],
-  'Silver hand bell': ['a silver hand bell', 'a silver hand bell. We hold it by the clapper'],
-  // Houndsmoor's.
-  'Hunting horn': ['a silver hunting horn', 'a silver hunting horn. Nobody blows it'],
-  'Ruby collar': ['a collar of rubies', 'a collar of rubies. Somebody was a good dog'],
-  // Goosemere's.
-  'Silver frog': ['a silver frog', 'a silver frog. It won’t make a sound'],
-  'Pearl fan': ['a fan of pearl', 'a fan of pearl. It weighs nothing'],
-  // Bearbridge's.
-  'Silver trout': ['a silver trout', 'a silver trout. The one that doesn’t get away'],
-  'Amber necklace': ['an amber necklace', 'an amber necklace. There’s a bee in it'],
-  'Golden beehive': ['a little golden beehive', 'a little golden beehive. Nobody’s home'],
-  'Golden scales': ['the tollkeeper’s golden scales', 'the tollkeeper’s golden scales. They were never fair'],
-  // Owlscar's.
-  'Emerald spectacles': ['a pair of emerald spectacles', 'emerald spectacles. They’ll want those back'],
-  'Jet owl': ['a jet owl', 'a jet owl. That one doesn’t turn its head'],
-  'Star globe': ['a silver star globe', 'a silver star globe. All the sky, and it rolls'],
-  'Diamond hourglass': ['an hourglass of diamond dust', 'an hourglass of diamond dust. That’s time well spent'],
-  // Foxhall's.
+  // Mousehold: the baron, the baroness, and their daughter.
+  'Silver thimble': ['the baroness’s own thimble, made from pure silver'],
+  Bracelet: ['a jewelled bracelet belonging to the baron’s daughter'],
+  'Golden teapot': ['a teapot made from solid gold'],
+  // Belfry Crag: the bishop, his sister, and the old bell-ringer.
+  'Moonstone earrings': ['a pair of moonstone earrings belonging to the bishop’s sister'],
+  'Silver hand bell': ['a hand bell made from pure silver'],
+  Reliquary: ['the bishop’s own reliquary, covered in gold'],
+  // Houndsmoor: the old duke, the young duke, and his favourite hound.
+  'Hunting horn': ['a silver hunting horn that a king gave to the old duke'],
+  'Salt cellar': ['a salt cellar made from solid gold'],
+  'Ruby collar': ['a collar of rubies. Somebody was a good dog'],
+  // Goosemere: the countess, her mother, and her confessor.
+  'Silver ewer': ['a jug made from pure silver'],
+  'Scent bottle': ['a scent bottle belonging to the countess'],
+  'Silver frog': ['a frog made from pure silver'],
+  'Jewelled book': ['a prayer book with jewels all over its cover'],
+  'Pearl fan': ['a fan made from mother-of-pearl, belonging to the countess’s mother'],
+  // Bearbridge: the tollkeeper, his wife, and the judge.
+  'Golden king': ['a chess king made from solid gold'],
+  'Silver trout': ['a trout made from pure silver'],
+  'Amber necklace': ['an amber necklace belonging to the tollkeeper’s wife'],
+  'Golden beehive': ['a tiny beehive made from solid gold'],
+  'Golden scales': ['the tollkeeper’s own scales, made from solid gold'],
+  // Owlscar: the astronomer, his widowed sister, and the night watchman.
+  'Emerald spectacles': ['the astronomer’s spectacles, set with emeralds'],
+  'Jet owl': ['an owl carved from a single piece of jet'],
+  'Star globe': ['a globe of the stars, made from pure silver'],
+  'Diamond hourglass': ['an hourglass filled with diamond dust'],
+  Astrolabe: ['the astronomer’s own astrolabe'],
+  // Foxhall: Fox's grandmother, his uncle, and himself as a cub.
   'Fox cub portrait': ['a portrait of a fox cub. That one’s not for selling'],
-  'Gold candlestick': ['a solid gold candlestick', 'a solid gold candlestick. Mind the wax'],
-  'Ruby goblet': ['a ruby goblet', 'a ruby goblet. My uncle’s'],
-  'Golden hen': ['a golden hen', 'a golden hen. She’s sitting on nothing. I checked'],
+  'Gold candlestick': ['a candlestick made from solid gold'],
+  'Ruby goblet': ['a goblet set with rubies, belonging to my uncle'],
+  'Golden hen': ['a hen made from solid gold'],
+  'Jewel casket': ['a jewel casket belonging to the lady of the house'],
 };
 /** And for what a heist is about, which comes last: the crown, or a castle's own great prize. */
 export const PRIZES: Readonly<Record<string, string>> = {
-  Crown: 'And the crown', 'Golden cheese': 'And the big one, a golden cheese', 'Jewelled bell': 'And the big one, a jewelled bell', 'Hunting cup': 'And the big one, the golden hunting cup',
-  'Golden egg': 'And the big one, a golden egg. Still warm', 'Honey pot': 'And the big one, a golden honey pot the size of a barrel', Orrery: 'And the big one, an orrery, still turning',
+  Crown: 'And the crown', 'Golden cheese': 'And the big one, a cheese made from solid gold', 'Jewelled bell': 'And the big one, a golden bell set with jewels', 'Hunting cup': 'And the big one, the duke’s hunting cup, made from solid gold',
+  'Golden egg': 'And the big one, an egg made from solid gold', 'Honey pot': 'And the big one, a honey pot made from solid gold', Orrery: 'And the big one, the sun and all its planets, in gold and jewels',
 };
 export const COUNTED = ['First up,', 'Second,', 'Third,', 'Then', 'And then'] as const;
 
 /** The most that there is time for, the great prize among them: some 15 s in all. */
 export const MOST = 5;
 
-export interface ToSee { readonly beat: Beat; readonly words: string }
+/** Something that the film shows: where, in which room, and whether it is somebody locked up there, or what the heist is about. */
+export interface Shown { readonly at?: { readonly x: number; readonly y: number; readonly z: number }; readonly room: string; readonly friend?: Friend; readonly isPrize?: true }
+/** A line, and the one thing that is shown with it, or a few of the pieces of a set, one after another. */
+export interface ToSee { readonly words: string; readonly shown: readonly Shown[]; readonly kind?: string }
+/** So many of a set's pieces are shown. */
+const PIECES_SHOWN = 3;
 
 const isPrize = ({ item }: Beat) => item !== undefined && item.kind in PRIZES;
 
@@ -70,7 +79,8 @@ const isPrize = ({ item }: Beat) => item !== undefined && item.kind in PRIZES;
 function placed(words: string, { where }: Beat, names: ReadonlyMap<string, NamedRoom>): string {
   const [thing, after] = words.split('. ');
   const room = names.get(where.room);
-  const at = !room ? '' : room.kind === 'topRoom' ? ', at the very top' : `${/in plain sight$/.test(thing) ? '' : ','} in ${called(room)}`;
+  // Ed's own way for a bedchamber.
+  const at = !room ? '' : room.kind === 'topRoom' ? ', at the very top' : `, ${/bedchamber/.test(room.name) ? 'hidden in' : 'in'} ${called(room)}`;
   return `${thing}${at}${after ? `. ${words.slice(thing.length + 2)}` : ''}.`;
 }
 /** "a golden salt cellar, in plain sight in the great hall.", or "a jewel casket, in the best bedchamber. It's locked, so it's good." */
@@ -86,13 +96,31 @@ function friendIn(who: CrewName, i: number): string {
   return `${i ? `${COUNTED[i]} an old friend.` : 'First, we check in on an old friend.'} They have ${NAMES[who]} in the dungeon.`;
 }
 
-/** What is shown and counted off: all of it if there is time, or else what is deepest in of each round, and whoever is locked up; the shallowest first, and the great prize last. */
-export function toSee({ beats, seed }: Pick<Plan, 'beats' | 'seed'>, names: ReadonlyMap<string, NamedRoom>): ToSee[] {
+/** A set, counted and placed: "six candlesticks made from solid gold, spread throughout the sixth floor". */
+function setTold({ kind, pieces }: Pick<PlanSet, 'kind' | 'pieces'>): string {
+  const floors = [...new Set(pieces.map(({ floor }) => floor))].sort((a, b) => a - b).map((floor) => `the ${floorName(floor)}`);
+  const [one] = WANTED[kind] ?? [`a ${LOOT[kind]?.name ?? kind.toLowerCase()}`];
+  return `${NUMBERS[pieces.length] ?? pieces.length} ${one.replace(/^an? (\S+)/, '$1s')}, spread throughout ${floors.join(' and ')}.`;
+}
+const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
+
+const shownIn = ({ item, friend, where: { room } }: Beat): Shown => ({ ...(item && { at: item.at }), room, ...(friend && { friend }) });
+
+/** What is shown and counted off: all of it if there is time, or else what is deepest in of each round, and whoever is locked up; the shallowest first, then a set, and the great prize last. */
+export function toSee({ beats, seed, set }: Pick<Plan, 'beats' | 'seed' | 'set'>, names: ReadonlyMap<string, NamedRoom>): ToSee[] {
   const all = beats.filter((beat) => (beat.item && !isPrize(beat)) || (beat.friend && !beat.isBackup));
   const prize = beats.find(isPrize);
-  const isShort = all.length + (prize ? 1 : 0) > MOST;
-  const shown = isShort ? all.filter((one) => one.friend || !all.some((other) => other.item && other.round === one.round && all.indexOf(other) > all.indexOf(one))).slice(0, MOST - 1) : all;
-  return [...shown.map((beat, i) => ({ beat, words: beat.friend ? friendIn(beat.friend.who, i) : `${COUNTED[i]} ${told(beat, names, seed)}` })), ...(prize ? [{ beat: prize, words: placed(PRIZES[prize.item!.kind], prize, names) }] : [])];
+  const most = MOST - (prize ? 1 : 0) - (set ? 1 : 0);
+  const isDeepest = (one: Beat) => !all.some((other) => other.item && other.round === one.round && all.indexOf(other) > all.indexOf(one));
+  // With no time for one of each round either, it is the first that goes without.
+  const deepest = all.filter((one) => one.friend || isDeepest(one));
+  const spare = deepest.length - most;
+  const shown = all.length <= most ? all : deepest.filter((one, i) => one.friend || i === 0 || deepest.slice(1, i + 1).filter(({ friend }) => !friend).length > spare);
+  return [
+    ...shown.map((beat, i): ToSee => ({ words: beat.friend ? friendIn(beat.friend.who, i) : `${COUNTED[i]} ${told(beat, names, seed)}`, shown: [shownIn(beat)], ...(beat.item && { kind: beat.item.kind }) })),
+    ...(set ? [{ words: `${COUNTED[shown.length]} ${setTold(set)}`, shown: set.pieces.filter((_, i, { length }) => i % Math.ceil(length / PIECES_SHOWN) === 0).map(({ at, room }) => ({ at, room })), kind: set.kind }] : []),
+    ...(prize ? [{ words: placed(PRIZES[prize.item!.kind], prize, names), shown: [{ ...shownIn(prize), isPrize: true as const }], kind: prize.item!.kind }] : []),
+  ];
 }
 
 /** At the offer to leave or go deeper: what is deepest in of the round that would be next, with its words. */
@@ -102,7 +130,7 @@ export function atStake({ beats, seed }: Pick<Plan, 'beats' | 'seed'>, done: num
   const next = Math.min(...left.map(({ round = 1 }) => round));
   const beat = left.filter(({ round = 1 }) => round === next).at(-1)!;
   const words = isPrize(beat) ? placed(PRIZES[beat.item!.kind].replace(/^And (the big one, )?/, ''), beat, names) : told(beat, names, seed);
-  return { beat, words: `${words[0].toUpperCase()}${words.slice(1)}` };
+  return { words: `${words[0].toUpperCase()}${words.slice(1)}`, shown: [{ ...shownIn(beat), ...(isPrize(beat) && { isPrize: true as const }) }], kind: beat.item!.kind };
 }
 
 /** Every line of these, for whoever records them: each thing counted, and in each place, named as `places` has them. */
@@ -114,5 +142,6 @@ export function everyLootLine(places: readonly string[]): string[] {
     ...Object.entries(WANTED).flatMap(([kind, ways]) => places.flatMap((_, i) => ways.flatMap((_, seed) => [...COUNTED.map((counted) => `${counted} ${told(beatOf(kind, i), names, seed)}`), atStake({ beats: [beatOf(kind, i)], seed }, 0, names)!.words]))),
     ...Object.keys(PRIZES).flatMap((kind) => { const plan = { beats: [beatOf(kind, 0)], seed: 0 }; return [toSee(plan, top)[0].words, atStake(plan, 0, top)!.words]; }),
     ...CREW_NAMES.flatMap((who) => COUNTED.map((_, i) => friendIn(who, i))),
+    ...[3, 4, 5, 6].flatMap((many) => Array.from({ length: 7 }, (_, floor) => [[floor + 1], [floor + 1, floor + 2]]).flat().flatMap((floors) => COUNTED.map((counted) => `${counted} ${setTold({ kind: 'Gold candlestick', pieces: Array.from({ length: many }, (_, i) => ({ floor: floors[i % floors.length] }) as PlanSet['pieces'][number]) })}`))),
   ];
 }

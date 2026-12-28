@@ -56,17 +56,19 @@ export function shotOfThing(level: Level, { at, isIn = () => true, friend }: See
   const { turn, high, far } = MOVES[isLast ? LAST : nth % LAST];
   const about = { x: at.x, y: at.y + (friend ? FACE[friend.who] * 0.8 : OVER), z: at.z };
   const [lower, further] = friend ? [0.35, 1.35] : [1, 1];
-  const from = (round: number, off: number, k: number) => viewOf({ about, round: round + mix(...turn, k), high: mix(...high, k) * lower, far: off * further * mix(...far, k) });
-  let best = { round: 0, off: FAR[FAR.length - 1], worth: -Infinity };
-  for (const byIt of BY_IT) for (let i = 0; i < 32 && (i > 0 || best.worth === -Infinity); i++) {
+  /** `moves`: how much of its own move it makes. Still in the middle of it, it is where the whole move would have it. */
+  const from = (round: number, off: number, k: number, moves: number) => { const on = mix(0.5, k, moves); return viewOf({ about, round: round + mix(...turn, on), high: mix(...high, on) * lower, far: off * further * mix(...far, on) }); };
+  let best = { round: friend?.facing ?? 0, off: FAR[FAR.length - 1], moves: 1, worth: -Infinity };
+  // In a room too tight for that, as a cloister's walk, it moves less.
+  for (const moves of [1, 0.4]) for (const byIt of BY_IT) for (let i = 0; i < 32 && (i > 0 || best.worth === -Infinity); i++) {
     const round = (i / 32) * 2 * Math.PI;
     // As far off as it is seen from all along the move.
-    const off = FAR.find((one) => [0, 0.25, 0.5, 0.75, 1].every((k) => { const view = from(round, one, k); return isIn(view.x, view.z) && sees(level, view, about, byIt); }));
+    const off = FAR.find((one) => [0, 0.25, 0.5, 0.75, 1].every((k) => { const view = from(round, one, k, moves); return isIn(view.x, view.z) && sees(level, view, about, byIt); }));
     if (off === undefined) continue;
     // The more of the room is behind the thing, over what stands on its table, the better it is known.
     const behind = level.cast?.(about.x, about.y + metres(0.35), about.z, Math.sin(round), 0, Math.cos(round), ROOM)?.distance ?? ROOM;
     const worth = off / FAR[0] + (friend ? 2 * Math.cos(round - friend.facing) : (Math.min(ROOM, behind) / ROOM) * 0.7);
-    if (worth > best.worth) best = { round, off, worth };
+    if (worth > best.worth) best = { round, off, moves, worth };
   }
-  return (share) => ({ ...from(best.round, best.off, Math.min(1, Math.max(0, share))), zoom: LENS });
+  return (share) => ({ ...from(best.round, best.off, Math.min(1, Math.max(0, share)), best.moves), zoom: LENS });
 }

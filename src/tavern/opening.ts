@@ -13,11 +13,11 @@ import type { FloorPlan } from '../floorplan/floorPlan';
 import { HARDNESS, HARDNESSES, type HardnessChoice } from '../heist/hardness';
 import type { CrewName } from '../heist/ask';
 import type { HeistPlay } from '../heist/play';
-import { atTheBars, type Friend } from '../heist/friend';
+import { atTheBars } from '../heist/friend';
 import { FACE } from '../heist/scenes/shots';
 import { metres } from '../scale';
 import { seenIn, shotOfThing, type LootShot } from '../heist/scenes/lootShots';
-import { PRIZES, toSee } from '../heist/scenes/lootWords';
+import { toSee } from '../heist/scenes/lootWords';
 import type { Climb } from '../minigames/climb/holds';
 import { climbStart } from '../minigames/climb/onPage';
 import type { Grip } from '../play/climb';
@@ -112,8 +112,8 @@ const BLOWN_AT = 0.86;
 const LINES_FADE = [0.7, 3.2] as const;
 /** Over the last of a flight to the road, and once the fox is over the wall, the camera goes over to the page's own, in seconds. */
 const HAND_OVER = 1.2;
-/** Of the film of what there is to take: the least and the most that one of its lines stays, for its words, and the least for what is told at the table before it is ready; how long a shot's move is, for one whose line is long in the saying; and how long the crew wait for it, once they have nothing else to say, before it is told at the table instead. */
-const FILM = { least: 2.5, most: 3.1, aWord: 0.24, reads: 3, aWordRead: 0.34, move: 5, waits: 6 } as const;
+/** Of the film of what there is to take: the least and the most that one of its lines stays, for its words, the least for each piece of a set, and for what is told at the table before it is ready; how long a shot's move is, for one whose line is long in the saying; and how long the crew wait for it, once they have nothing else to say, before it is told at the table instead. */
+const FILM = { least: 2.5, most: 3.1, aWord: 0.24, aPiece: 1.3, reads: 3, aWordRead: 0.34, move: 5, waits: 6 } as const;
 /** The share of a flight after which it comes in to the wall. */
 const LAST_OF_FLIGHT = 0.76;
 const BACK = 1.1;
@@ -129,6 +129,9 @@ export const overTheWall = (first: CrewName = 'fox') => `Over the wall. ${first 
 const named = (word: string) => word[0].toUpperCase() + word.slice(1);
 const mix = (a: number, b: number, share: number) => a + (b - a) * share;
 const around = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+/** A shot of the film: over which of its lines, and where a little light is, before the face of one who is locked up. */
+interface FilmShot { readonly line: number; readonly at: LootShot; readonly face?: { readonly x: number; readonly y: number; readonly z: number } }
 
 export function createOpening(page: OpeningPage, body: HTMLElement = document.body): Opening {
   let stage: Stage = 'over';
@@ -181,9 +184,9 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   let standing: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
   let lasted = 0;
   /** The film's shots of what there is to take, once the plan is known: a shot for each, and how many have been drawn once behind the table, for the first picture of a room takes the longest. */
-  let film: { readonly shots: readonly LootShot[]; /** Before the face of one who is locked up, for their shot. */ readonly faces: readonly ({ x: number; y: number; z: number } | undefined)[]; drawn: number } | undefined;
-  /** The one that is shown, and since when. */
-  let shot: { readonly which: number; since: number } | undefined;
+  let film: { readonly shots: readonly FilmShot[]; drawn: number } | undefined;
+  /** The shots of the line that is told, how long it stays, and since when. */
+  let shot: { readonly all: readonly FilmShot[]; readonly stays: number; since: number } | undefined;
   const isFilmReady = () => film !== undefined && film.drawn >= film.shots.length;
   /** Seconds into the stage, and pictures drawn behind the table to have the castle ready. */
   let [since, warmed] = [0, 0];
@@ -385,7 +388,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (!castle || !plan || !names) return 'wait';
       // Only whoever is at the table is spoken to.
       const isHere = ({ who }: Line) => !who || (page.table?.() ?? ANY_TABLE).crew.includes(who);
-      left ??= { loot: toSee(plan, names).map(({ words }, film) => ({ words, film, goesOn: goesOn(words) })), rest: [...itsMachines(castle.dressed.machines), ...whoDoesWhat(plan).filter(isHere)] };
+      left ??= { loot: toSee(plan, names).map(({ words, shown }, film) => ({ words, film, goesOn: Math.max(goesOn(words), shown.length * FILM.aPiece) })), rest: [...itsMachines(castle.dressed.machines), ...whoDoesWhat(plan).filter(isHere)] };
       if (!left.loot.length) return left.rest.shift();
       // The film is first. Until its rooms are drawn they talk on, and it comes as soon as they are; but the time there is, is last.
       if (isFilmReady()) return left.loot.shift();
@@ -404,7 +407,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       page.tell(said?.words);
       tavern?.address(said?.who);
       tavern?.look(!said ? 'all' : said.who ?? 'plan');
-      shot = said?.film !== undefined && isFilmReady() ? { which: said.film, since: 0 } : undefined;
+      shot = said?.film !== undefined && isFilmReady() ? { all: film!.shots.filter(({ line }) => line === said.film), stays: said.goesOn ?? FILM.least, since: 0 } : undefined;
       whole?.classList.toggle('is-filming', shot !== undefined);
     }, () => {
       briefing = undefined;
@@ -419,19 +422,18 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     const { plan, names } = page.heist;
     if (!castle || !plan || !names || !page.isFurnished()) return false;
     if (!film) {
-      const { level, dressed } = castle;
-      const things = toSee(plan, names);
-      const barsOf = (friend: Friend | undefined) => (friend && castle!.dungeon ? atTheBars(castle!.dungeon, friend.cell, level) : undefined);
-      const faces = things.map(({ beat: { friend } }) => { const at = barsOf(friend); return at && { x: at.x - Math.sin(at.yaw) * metres(0.75), y: at.y + FACE[friend!.who], z: at.z - Math.cos(at.yaw) * metres(0.75) }; });
-      film = { drawn: 0, faces, shots: things.map(({ beat: { item, friend, where } }, i) => {
-        const at = barsOf(friend);
-        if (!friend || !at) return shotOfThing(level, seenIn(dressed.storeys, item!.at, where.room), i, item!.kind in PRIZES);
-        return shotOfThing(level, { ...seenIn(dressed.storeys, at, where.room), friend: { who: friend.who, facing: at.yaw } }, i);
+      const { level, dressed, dungeon } = castle;
+      const things = toSee(plan, names).flatMap(({ shown }, line) => shown.map((one) => ({ ...one, line })));
+      film = { drawn: 0, shots: things.map(({ at, room, friend, isPrize, line }, i): FilmShot => {
+        const bars = friend && dungeon && atTheBars(dungeon, friend.cell, level);
+        if (!friend || !bars) return { line, at: shotOfThing(level, seenIn(dressed.storeys, at!, room), i, isPrize) };
+        const face = { x: bars.x - Math.sin(bars.yaw) * metres(0.75), y: bars.y + FACE[friend.who], z: bars.z - Math.cos(bars.yaw) * metres(0.75) };
+        return { line, face, at: shotOfThing(level, { ...seenIn(dressed.storeys, bars, room), friend: { who: friend.who, facing: bars.yaw } }, i) };
       }) };
       return true;
     }
     if (isFilmReady()) return false;
-    page.draw(film.shots[film.drawn++](0.5));
+    page.draw(film.shots[film.drawn++].at(0.5));
     return true;
   }
 
@@ -608,7 +610,11 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (shot && film) {
         shot.since += seconds;
         const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        page.draw(film.shots[shot.which](isStill ? 0.5 : shot.since / FILM.move), seconds, film.faces[shot.which]);
+        // Of a set, some of its pieces one after another; the last for as long as the line stays.
+        const each = shot.stays / shot.all.length;
+        const which = Math.min(shot.all.length - 1, Math.floor(shot.since / each));
+        const now = shot.all[which];
+        page.draw(now.at(isStill ? 0.5 : (shot.since - which * each) / (shot.all.length > 1 ? each * 1.5 : FILM.move)), seconds, now.face);
         return true;
       }
       tavern.draw(seconds);

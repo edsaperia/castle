@@ -140,7 +140,7 @@ try {
   if (pictures) await deeper.screenshot({ path: join(pictures, 'stake.jpg'), type: 'jpeg', quality: 85 });
   await deeper.waitForFunction(() => (window as any).castleChecks.scenes.isAsking, null, { timeout: 60_000 });
   const stake = (await deeper.evaluate(() => (window as any).parts) as { words: string }[]).at(-1)!.words;
-  assert.match(stake, /^(An? |The ).+, .+\.$/);
+  assert.match(stake, /^[A-Z].+, .+\.$/);
   step(`before the offer, what is at stake is seen: “${stake}”, and then the plan asks`);
   assert.deepEqual(errors, []);
   step('no errors on any page');
