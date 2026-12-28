@@ -157,6 +157,27 @@ describe('the narrator’s voice', () => {
     await pass(0);
     expect(took[0]).toBeCloseTo(1 + 0.02 + 0.34);
   });
+  it('waits longer for a word at the table, where the page may stand still as the first tap lets sound out, but not past the next line', async () => {
+    const voice = createVoice({ speaker: speakerOf(), fetchPacks: [async () => FILE()] });
+    voice.prepare();
+    await pass(0);
+    let opened = () => {};
+    mixer.decodeAudioData = () => new Promise((done) => { opened = () => done({ duration: 1 }); });
+    const lateBy = async (seconds: number, more: object, next?: string) => {
+      const before = mixer.started.length;
+      const line = ['One.', 'Two.', 'Three.'][said++];
+      voice.say(line, 'now', more);
+      mixer.currentTime += seconds;
+      if (next) voice.hush();
+      opened();
+      await pass(0);
+      return mixer.started.length > before;
+    };
+    let said = 0;
+    expect(await lateBy(6, { isStory: true })).toBe(false);
+    expect(await lateBy(6, { isStory: true, isUnhurried: true })).toBe(true);
+    expect(await lateBy(6, { isStory: true, isUnhurried: true }, 'the briefing')).toBe(false);
+  });
   it('asks again for recordings that did not come', async () => {
     let asked = 0;
     const voice = createVoice({ speaker: speakerOf(), fetchPacks: [async () => { if (++asked === 1) throw new Error('no connection'); return FILE(); }] });

@@ -106,12 +106,23 @@ const countdownClear = await page.evaluate(() => {
 assert.deepEqual(countdownClear, [], 'the countdown clear of the cog, the stick, the buttons and the words');
 step(`the countdown shows as the first scene starts, with what it adds: "${face}"`);
 // A phone locked in the middle of a scene: the one long picture when it is opened again does not spend the countdown.
+// Where a scene begins in those seconds its time is added, which would hide what the picture spent: then it is locked again.
 const locked = await page.evaluate(async () => {
   const { heist } = (window as any).castleChecks;
-  const [left, until] = [heist.left, performance.now() + 6000];
-  while (performance.now() < until);
-  await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
-  return left - heist.left;
+  let isAdded = false;
+  const note = ({ detail }: any) => { isAdded ||= Boolean(detail.added); };
+  addEventListener('heist-countdown', note);
+  for (let tries = 0; tries < 4; tries++) {
+    isAdded = false;
+    const [left, until] = [heist.left, performance.now() + 6000];
+    while (performance.now() < until);
+    await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+    if (!isAdded) {
+      removeEventListener('heist-countdown', note);
+      return left - heist.left;
+    }
+  }
+  return NaN;
 });
 assert.ok(locked > 0 && locked < 4, `6 s with no pictures took ${locked} s off the countdown`);
 step(`6 s with no pictures, as on a locked phone, take ${locked.toFixed(1)} s off the countdown`);
