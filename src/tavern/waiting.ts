@@ -112,7 +112,7 @@ export function createWaiting(castle: OpenCastle, flight: Flight, crew: readonly
   const towards = (one: Spot, other: { x: number; z: number }) => Math.atan2(one.x - other.x, one.z - other.z);
   const isFree = (at: Spot, high: number, wide: number) => !level.nearest(at.x, at.z, at.y + 0.1, at.y + high, wide);
   // The bat, on the battlements or a roof, wrapped in its wings.
-  const perch = crew.includes('bat') && placeSeen(level, flight, seconds * 0.36, seconds * 0.6, (at) => at.y > 3 && isFree(at, 0.7, 0.12));
+  const perch = crew.includes('bat') && placeSeen(level, flight, seconds * 0.36, seconds * 0.6, (at) => at.y > 3 && isFree(at, 0.8, 0.12));
   if (perch) {
     animal('bat', perch, towards(perch, flight.at(seconds * 0.48)), (time) => ({ ...sitting('mouse', animalNamed('bat'), time), lean: 0.1, bob: 0, legs: [{ swing: 0.1, spread: 0.1, bend: 0.2 }, { swing: 0.1, spread: 0.1, bend: 0.2 }], cloak: 0.1 + 0.1 * Math.sin(time * 2) }));
     put(perch, 0, undefined, lit(0.45, 0.45, 0));

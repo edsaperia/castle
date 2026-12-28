@@ -97,7 +97,7 @@ def painted(M, size):
         if x + n * cw + 6 > SIZE:
             x, y, tall = 6, y + tall + 14, 0
         tall = max(tall, (r1 - r0) * ch)
-        if y + tall + 14 >= SIZE:
+        if y + tall + 14 >= SIZE or x + n * cw + 6 > SIZE:
             raise Full
         where[id(s)] = (x, y, cw, ch, r0, r1, n)
         sid = M.S.index(s)

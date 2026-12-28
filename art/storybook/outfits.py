@@ -1,6 +1,5 @@
 """Which of an animal's five outfits it is made in: 1 rags, 2 patched, 3 leather, 4 hard leather, 5 banded mail. Each animal has a wardrobe
-(`fox_rogue.py` and the rest) from one kit of clothes (`rogue.py`), and a head from `painted.py`. The bat has none yet, and is made as he
-was first drawn (`bat_shape.py`) until he is modelled again (issue #165)."""
+(`fox_rogue.py` and the rest) from one kit of clothes (`rogue.py`), and a head from `painted.py`."""
 import importlib
 import importlib.util
 

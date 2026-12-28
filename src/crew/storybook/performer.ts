@@ -83,7 +83,7 @@ export interface Temper {
   readonly isOnFours?: boolean;
 }
 export const VAIN: Temper = { creeps: 'sly', aims: 'sly', threw: 'sly', looks: 'sly', turns: 5, rests: [4.5, 8], eyesLeft: 0.1 };
-export const GRAND: Temper = { creeps: 'sly', aims: 'sly', threw: 'delighted', looks: 'sly', turns: 3.5, rests: [4, 7], falls: 'delighted', leaps: 10 };
+export const GRAND: Temper = { creeps: 'sly', aims: 'sly', threw: 'delighted', looks: 'sly', turns: 3.5, rests: [4, 7], falls: 'delighted', leaps: 8, eyesLeft: 0.3 };
 export const NERVOUS: Temper = { creeps: 'alert', aims: 'straining', threw: 'delighted', looks: 'alert', turns: 14, rests: [2.6, 5], eyesLeft: 0.1 };
 export const WEARY: Temper = { creeps: 'alert', aims: 'alert', threw: 'sly', looks: 'alert', turns: 3, rests: [6, 11], isOnFours: true, swingsUp: 2.3, eyesLeft: 0.1 };
 
