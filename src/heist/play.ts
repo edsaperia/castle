@@ -1999,6 +1999,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       arrived = arrived && arrived.left > seconds ? { ...arrived, left: arrived.left - seconds } : undefined;
       // Only on the picture a beat ends in: once the heist is over, there is no beat to read.
       if (wasRunning && (clock.beat !== beatBefore || clock.state === 'done')) {
+        // A door that was to be unbarred in it is open, however they got on: whoever it was for would be stuck before it.
+        for (const one of doors) if (one.door.by === beatBefore && one.share === 0) {
+          one.share = 1;
+          castle?.shut.delete(one.door);
+        }
         if (plan.beats[beatBefore].game && game?.beat !== beatBefore) {
           missed.add(beatBefore);
           slips.note(beatBefore);

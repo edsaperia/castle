@@ -47,6 +47,8 @@ export interface MinigamePlay {
   readonly facing: number | undefined;
   /** The camera's place, given the page's own: the minigame's while it plays, and for a moment after, on the way back. */
   view<Own extends View>(own: Own, seconds: number): Own;
+  /** A scene has the picture now: what comes after it is nowhere near where the last minigame was seen from. */
+  cutAway(): void;
   /** What is new to be heard in it, with which of the crew plays it: up to its end, that moment too. */
   heard(animal: string): readonly HeardAt[];
   /** Draws the minigame's own things. */
@@ -350,6 +352,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       const k = 1 - back * back * (3 - 2 * back);
       return { ...own, ...between(last, own, k), distance: 10, isFirstPerson: false, body: 1 };
     },
+    cutAway() { back = 0; },
     heard: (animal) => guarded(() => playing?.heard?.(animal), undefined) ?? [],
     draw(seconds, paws) {
       const [own, stage] = [playing, minigameStage.latest];
