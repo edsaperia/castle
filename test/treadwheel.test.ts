@@ -12,6 +12,9 @@ import { entrancesOf, inFrame, outOfFrame } from '../src/castle/entrances';
 import { wheelSpotOf } from '../src/castle/machines/wheelPlace';
 import { settle } from '../src/castle/wish';
 import { machineRefusals } from '../src/machines/machine';
+import { underMachines } from '../src/machines/cover';
+import { createMachineEars } from '../src/machines/ears';
+import { effectsIn } from '../src/sounds/effects';
 import { startMachine } from '../src/machines/run';
 import { TREADWHEEL, TREADWHEEL_HIGH } from '../src/props/treadwheel';
 import { metres } from '../src/scale';
@@ -55,6 +58,46 @@ describe('the treadwheel in the gate hall', () => {
     for (let t = 0; t < 5; t += 0.05) run.tick(0.05);
     expect(run.happenings.slice(began).filter(({ kind }) => kind === 'goes').map(({ part }) => part).slice(0, 3)).toEqual(['wheel', 'drum', 'high pulley']);
     expect(run.stateOf('drawbridge')).toBe('going');
+  });
+
+  it('is heard: the wheel and its steps all along, the chain and the bridge while they go, and the catch once they are there', () => {
+    const { machines: [machine] } = dressed(3);
+    // As one would find it with the gate shut: everything that has ends is at its first.
+    const shut = { ...machine, parts: machine.parts.map((part) => (part.ends ? { ...part, starts: 0 } : part)) };
+    const run = startMachine(shut);
+    const ears = createMachineEars([run]);
+    const during = (seconds: number) => { const heard: string[] = []; for (let t = 0; t < seconds; t += 1 / 60) { run.tick(1 / 60); heard.push(...ears().map(({ name }) => name)); } return heard; };
+    const count = (all: string[], name: string) => all.filter((one) => one === name).length;
+    const winding = during(7.5);
+    expect(run.movedOf('drawbridge')).toBeLessThan(1);
+    // A brisk walk is two steps a second, and nearly.
+    expect(count(winding, 'step on wood')).toBeGreaterThan(11);
+    expect(count(winding, 'step on wood')).toBeLessThan(17);
+    expect(count(winding, 'board creaks')).toBeGreaterThanOrEqual(2);
+    expect(count(winding, 'armour clinks')).toBeGreaterThan(9);
+    expect(count(winding, 'rope creaks')).toBeGreaterThan(3);
+    expect(count(winding, 'sack lands')).toBe(0);
+    const landing = during(2.5);
+    expect(count(landing, 'sack lands')).toBe(1);
+    const after = during(9);
+    expect(run.speedOf('drum')).toBe(0);
+    expect(new Set(after)).toEqual(new Set(['step on wood', 'board creaks', 'bow is ready']));
+    // Every sound of it is made where there are machines, or always.
+    for (const name of [...winding, ...landing, ...after]) expect([...effectsIn('machines'), ...effectsIn('always')], name).toContain(name);
+  });
+
+  it('hides half of a noise near it, while it turns', () => {
+    const castle = dressed(3);
+    const run = startMachine(castle.machines[0]);
+    setMachinesInPlay(castle, [run]);
+    const { at } = run.part('wheel');
+    const near = { at: { ...at, x: at.x + metres(4) }, carries: 8 };
+    const far = { at: { ...at, x: at.x + metres(20) }, carries: 8 };
+    expect([underMachines(castle, near).carries, underMachines(castle, far).carries]).toEqual([4, 8]);
+    run.fail('wheel', 'jammed');
+    for (let t = 0; t < 2; t += 0.05) run.tick(0.05);
+    expect(underMachines(castle, near).carries).toBe(8);
+    setMachinesInPlay(castle, undefined);
   });
 
   it('is in none that does not ask for it', () => {

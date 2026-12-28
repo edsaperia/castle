@@ -55,13 +55,14 @@ import { createOfferChoice, type Answer } from './offering';
 import type { ToSay } from '../narrator/turns';
 import { guided, meanwhile, offered } from './spoken';
 import { createSlips, TOO_LOUD } from './slips';
-import { backupWords, WHY_NOT } from './scenes/wentWrong';
+import { backupWords, NOTHING_LOST, WHY_NOT } from './scenes/wentWrong';
 import { gatePlace, routeTo } from './route';
 import type { ThingKind } from '../play/carry';
 import type { Change } from './scenes/scenes';
 import { isAnother, onSheet, progressOf } from './scenes/progress';
 import { goalOf } from './scenes/goals';
 import { CROWNED, NAMES } from './crewNames';
+import { towerOf } from './scenes/bellTower';
 import { awayWords, caughtWords, doneWords, homeWords, LATER, OVER_THE_WALL } from './scenes/words';
 import type { Blueprint } from '../castle/blueprint';
 
@@ -651,10 +652,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     arrived = undefined;
   }
 
-  /** Where a blown plan fell apart, for whoever makes the next. */
-  function fellApart(): string {
+  /** Where a blown plan ran out of time, for whoever makes the next. */
+  function ranOut(): string {
     const place = leaving?.blownOn === undefined ? undefined : names?.get(plan!.beats[leaving.blownOn].where.room);
-    return place ? `That one fell apart round about ${called(place)}.` : 'That one fell apart on the way out.';
+    return place ? `That one ran out of time round about ${called(place)}.` : 'That one ran out of time on the way out.';
   }
 
   /** At the end, what was got away with and what was left. */
@@ -1232,7 +1233,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // Their pawn goes over to where they begin.
       const came = cameFrom?.who === to ? onSheet(cameFrom.at.x, -cameFrom.at.z) : undefined;
       cameFrom = undefined;
+      // The first time that somebody is on their way to the bells, those are seen first.
+      const tower = !leaving && plan.beats.findIndex(({ where }) => where.room === castle!.dressed.bells?.room) === beat + 1 ? towerOf(castle!.dressed.bells!, plan.beats[beat + 1], graph) : undefined;
       return {
+        ...(tower && { tower }),
         from: playing, to, side: at ? wipeFrom(wayFrom(to, beat + 1) - at.yaw) : 'right', isLate: countdown.left < HURRIED, before: changes,
         // Leaving, straight on to the next who is still inside.
         kind: choice !== 'moment' ? choice : leaving ? 'straight' : chooseCut({ to, isFirstMeeting: !met.has(to), left: countdown.left, isSudden: false }),
@@ -1324,7 +1328,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (!plan || words === undefined) return undefined;
       const rounds = leaving?.rounds ?? new Set(plan.beats.map(roundOf)).size;
       const headline = endingHeadline(held(), leaving?.isBlown ?? false, leaving?.round ?? rounds, rounds, sprung());
-      return { ending: words, headline, ...(plan.friend ? { freed: sprung() !== undefined } : {}), ...(leaving?.isBlown && { isBlown: true }), carried: held(), deeds: leaving?.isBlown ? [fellApart()] : [...crewDeeds(plan, clock.took.length, held(), leaving?.blownOn), ...toldToo()], left: countdown.left };
+      return { ending: words, headline, ...(plan.friend ? { freed: sprung() !== undefined } : {}), ...(leaving?.isBlown && { isBlown: true }), carried: held(), deeds: leaving?.isBlown ? [ranOut(), NOTHING_LOST] : [...crewDeeds(plan, clock.took.length, held(), leaving?.blownOn), ...toldToo()], left: countdown.left };
     },
     get offerWays() {
       if (!offer || !graph) return undefined;
