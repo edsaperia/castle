@@ -1,6 +1,7 @@
 // The heist on the page, while its switch is on (the cog's *Heist*, or `?heist`): a plan for each castle once it can be
 // walked in, the clock from the gate, things picked up by walking up to them, and the one line at a time. Its things
 // are drawn by the `heist` feature (live.ts joins the two).
+import { putTogether, trainIn } from '../castle/machines/clockTrain';
 import { openAgain } from '../machines/live';
 import type { OpenCastle } from '../castle/createCastle';
 import { isRoom } from '../castle/storeys';
@@ -386,7 +387,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [cut, changing, offer, leaving, away, hasOffered, changes] = [undefined, undefined, undefined, undefined, new Set(), false, 0];
     castle?.dungeon?.reset();
     castle?.snuffed.clear();
-    if (castle) openAgain(castle.dressed);
+    if (castle) {
+      openAgain(castle.dressed);
+      const train = trainIn(castle.dressed.machines);
+      if (train) putTogether(train);
+    }
     castle?.ropes.clear();
     [prisoners, freed, lines, lineLeft, seenBy, waved] = [new Map(), undefined, [], 0, new Set(), 0];
     whispered.clear();

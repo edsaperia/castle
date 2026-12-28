@@ -73,7 +73,9 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
   const beats = [...plan.beats];
   const order = games.filter(({ isRough }) => isRough).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
   const wanted = heistGameNamed(wants, games);
-  const had = new Set<number>();
+  // Those that are settled by the castle itself, as the clock's is, count with the rest.
+  const had = new Set(beats.flatMap(({ game, round }) => (game?.isRough && round !== undefined ? [round] : [])));
+  const isPlaced = ({ name }: HeistGame) => beats.some(({ game }) => game?.name === name);
 
   function* put(game: HeistGame, mayReplace: boolean): Generator<void, boolean> {
     const places = bare.beats.flatMap((beat, i) => {
@@ -97,13 +99,13 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
     return false;
   }
 
-  if (wanted) yield* put(wanted, true);
-  for (const game of order) if (game !== wanted) yield* put(game, false);
+  if (wanted && !isPlaced(wanted)) yield* put(wanted, true);
+  for (const game of order) if (game !== wanted && !isPlaced(game)) yield* put(game, false);
   if (had.size === 0) for (const game of order) if (yield* put(game, true)) break;
   return { ...plan, beats };
 }
 
-function withGame(beat: Beat, { name }: HeistGame, room: string, round: Round, seed: number, { par, task, laid }: GamePlace, place: NamedRoom | undefined, isRough?: boolean): Beat {
+export function withGame(beat: Beat, { name }: HeistGame, room: string, round: Round, seed: number, { par, task, laid }: GamePlace, place: NamedRoom | undefined, isRough?: boolean): Beat {
   const where = place ? called(place) : 'a room on the way';
   return {
     ...beat, game: { name, round, seed, room, ...(laid !== undefined && { laid }), ...(isRough && { isRough }) }, target: beat.target + par,

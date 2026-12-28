@@ -2,6 +2,7 @@
 // with room for Mouse on one side of it. Plain data, in the drawing's coordinates.
 import type { OpenCastle } from '../castle/createCastle';
 import { isIndoors } from '../castle/storeys';
+import type { Level } from '../player/level';
 import type { View } from '../player/walk';
 import { createRng } from '../rng';
 import { metres } from '../scale';
@@ -32,6 +33,28 @@ const ROOMS_LOOKED_AT = 24;
 /** The view from one place to another. */
 const looking = (from: Vec, to: Vec): View => ({ ...from, yaw: Math.atan2(from.x - to.x, from.z - to.z), pitch: Math.atan2(to.y - from.y, Math.hypot(to.x - from.x, to.z - from.z)) });
 
+/** The place of one on the floor at `at`, worked on by whoever looks the way `yaw` is; nothing where they could not stand, or not be seen there. `kept` may have what was measured of the room behind them. */
+export function benchAt(level: Level, { top, stands, eye }: Bench, room: string, at: Vec, yaw: number, kept: (measured: () => number | undefined) => number | undefined = (measured) => measured()): BenchPlace | undefined {
+  const { x, y, z } = at;
+  const away = { x: -Math.sin(yaw), z: -Math.cos(yaw) };
+  const right = { x: -away.z, z: away.x };
+  const stand = { x: x - away.x * stands, y, z: z - away.z * stands, yaw };
+  const head = { x: stand.x, y: y + BEHIND.high, z: stand.z };
+  const wanted = { x: -away.x * BEHIND.back + right.x * BEHIND.side, z: -away.z * BEHIND.back + right.z * BEHIND.side };
+  const long = Math.hypot(wanted.x, wanted.z);
+  // How far back there is room behind Mouse, where Mouse can stand there at all; and not where that is hardly any.
+  const free = kept(() => {
+    const floor = level.surfaceBelow(stand.x, stand.z, y + metres(0.4), y - metres(0.4));
+    if (floor === undefined || Math.abs(floor - y) > LEVEL || level.nearest(stand.x, stand.z, y + metres(0.06), y + CLEAR.high, CLEAR.mouse)) return undefined;
+    return Math.max(0, Math.min(long, (level.cast?.(head.x, head.y, head.z, wanted.x / long, 0, wanted.z / long, long + BEHIND.clear)?.distance ?? Infinity) - BEHIND.clear));
+  });
+  if (free === undefined || free < BEHIND.least) return undefined;
+  const [out, up] = [Math.sin(eye.tip) * eye.far - eye.beyond, Math.cos(eye.tip) * eye.far];
+  const over: View = { x: x - away.x * out, y: y + top + up, z: z - away.z * out, yaw, pitch: eye.tip - Math.PI / 2 };
+  const behind = looking({ x: head.x + (wanted.x / long) * free, y: head.y, z: head.z + (wanted.z / long) * free }, { x, y: y + top, z });
+  return { room, at, right, away, stand, over, behind };
+}
+
 export function benchPlaceIn({ dressed: { storeys }, level }: Pick<OpenCastle, 'dressed' | 'level'>, { clear, top, stands, eye }: Bench, seed: number, inRoom?: string): BenchPlace | undefined {
   const rng = createRng((seed * 5557) ^ 0x3b1);
   const rooms = storeys.plan.rooms.filter((room) => (inRoom === undefined ? room.kind === 'chamber' || room.kind === 'destinationRoom' : room.id === inRoom) && isIndoors(room))
@@ -46,30 +69,9 @@ export function benchPlaceIn({ dressed: { storeys }, level }: Pick<OpenCastle, '
       if (y === undefined || !pieceOf(clears, `${x} ${z} ${clear}`, () => !level.nearest(x, z, y + metres(0.06), y + CLEAR.high, clear))) continue;
       const turn = Math.floor(rng() * 4);
       for (let k = 0; k < 4; k++) {
-        const angle = ((turn + k) * Math.PI) / 2;
-        const away = { x: -Math.round(Math.sin(angle)), z: -Math.round(Math.cos(angle)) };
-        const right = { x: -away.z, z: away.x };
-        const stand = { x: x - away.x * stands, y, z: z - away.z * stands, yaw: angle };
-        // How far back there is room behind Mouse, where Mouse can stand there at all.
-        const free = pieceOf(roomBehind, `${x} ${z} ${(turn + k) % 4} ${stands}`, () => {
-          const floor = level.surfaceBelow(stand.x, stand.z, y + metres(0.4), y - metres(0.4));
-          if (floor === undefined || Math.abs(floor - y) > LEVEL || level.nearest(stand.x, stand.z, y + metres(0.06), y + CLEAR.high, CLEAR.mouse)) return undefined;
-          const head = { x: stand.x, y: y + BEHIND.high, z: stand.z };
-          const wanted = { x: -away.x * BEHIND.back + right.x * BEHIND.side, z: -away.z * BEHIND.back + right.z * BEHIND.side };
-          const long = Math.hypot(wanted.x, wanted.z);
-          return Math.max(0, Math.min(long, (level.cast?.(head.x, head.y, head.z, wanted.x / long, 0, wanted.z / long, long + BEHIND.clear)?.distance ?? Infinity) - BEHIND.clear));
-        });
-        if (free === undefined) continue;
-        const at = { x, y, z };
-        const [out, up] = [Math.sin(eye.tip) * eye.far - eye.beyond, Math.cos(eye.tip) * eye.far];
-        const over: View = { x: x - away.x * out, y: y + top + up, z: z - away.z * out, yaw: angle, pitch: eye.tip - Math.PI / 2 };
-        // Behind Mouse as far as the room lets it, and not where that is hardly at all.
-        const head = { x: stand.x, y: y + BEHIND.high, z: stand.z };
-        const wanted = { x: -away.x * BEHIND.back + right.x * BEHIND.side, z: -away.z * BEHIND.back + right.z * BEHIND.side };
-        const long = Math.hypot(wanted.x, wanted.z);
-        if (free < BEHIND.least) continue;
-        const behind = looking({ x: head.x + (wanted.x / long) * free, y: head.y, z: head.z + (wanted.z / long) * free }, { x, y: y + top, z });
-        return { room: room.id, at, right, away, stand, over, behind };
+        const quarter = (turn + k) % 4;
+        const found = benchAt(level, { clear, top, stands, eye }, room.id, { x, y, z }, (quarter * Math.PI) / 2, (measured) => pieceOf(roomBehind, `${x} ${z} ${quarter} ${stands}`, measured));
+        if (found) return found;
       }
     }
   }

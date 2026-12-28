@@ -5,6 +5,7 @@ import type { Works } from './works';
 
 export const INTRO = 'It has stopped, Mouse. So start it.';
 export const INTRO_FOR_GRILLE = 'That grille goes up by clockwork.';
+export const INTRO_FOR_CLOCK = 'Mouse starts the clock: we’ll need it to strike.';
 export const TASK = 'Turn the gold wheel as shown.';
 export const TASK_FOR_TWO = 'Turn both gold wheels as shown.';
 export const taskOf = ({ goals }: Works): string => (goals.length > 1 ? TASK_FOR_TWO : TASK);
@@ -16,7 +17,7 @@ export function saysNow({ happenings, time, since, cursor, held, turning }: Cogs
   const isLatest = (kind: string) => last?.kind === kind && time - last.at < SAID_FOR;
   if (happenings.some(({ kind }) => kind === 'lifts')) return 'And up it goes.';
   if (happenings.some(({ kind }) => kind === 'strikes')) return 'Hear it strike!';
-  if (since !== undefined) return 'It runs!';
+  if (since !== undefined) return happenings.some(({ kind }) => kind === 'goes') ? 'And the clock goes.' : 'It runs!';
   if (turning.isJammed) return 'Jammed. Two that touch can’t turn the same way.';
   if (isLatest('no room')) return 'No room for that one there.';
   if (isLatest('wrong way')) return 'It turns, but the wrong way. One cog more, or one less.';
