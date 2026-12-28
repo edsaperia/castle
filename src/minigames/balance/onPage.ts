@@ -3,7 +3,7 @@
 import type { OpenCastle } from '../../castle/createCastle';
 import { buildNavGraph } from '../../guards/navigation';
 import { castIn } from '../../play/bolts';
-import { lieOf, type CastleRope } from '../../ropes/ropes';
+import { isSameRope, lieOf, type CastleRope } from '../../ropes/ropes';
 import { metres } from '../../scale';
 import type { Minigame, Playing, Seen, Spot } from '../minigame';
 import { startBalance, type BalanceRun } from './balance';
@@ -21,6 +21,18 @@ function play({ level, ropes }: OpenCastle, course: Course): Playing & { run: Ba
     const { from, to } = course.stretches[n];
     return Math.atan2(-(to.x - from.x), -(to.z - from.z));
   };
+  /** How far to one side it is seen from, along what has no wall beside it: to the right, or wherever nothing of the castle's stands before the eye as one sets out. */
+  const asides = new Map<number, number>();
+  function overBeam(on: number): number {
+    const known = asides.get(on);
+    if (known !== undefined) return known;
+    const [{ from }, yaw] = [course.stretches[on], yawOn(on)];
+    const [x, z] = [Math.sin(yaw), Math.cos(yaw)];
+    const isFree = (aside: number) => [0.35, 0.7, 1].every((k) => level.nearest(from.x + x * CAMERA.behind * k + z * aside * k, from.z + z * CAMERA.behind * k - x * aside * k, from.y + metres(0.9), from.y + CAMERA.up + metres(0.2), metres(0.3)) === undefined);
+    const own = [CAMERA.overBeam, -CAMERA.overBeam, 0].find(isFree) ?? CAMERA.overBeam;
+    asides.set(on, own);
+    return own;
+  }
   let ended: Spot | undefined;
   /** Where it comes down, turned the way it went; or, with a wall close behind it there, the least from that for the picture to have room. */
   function ends(): Spot {
@@ -38,7 +50,7 @@ function play({ level, ropes }: OpenCastle, course: Course): Playing & { run: Ba
     const { x, y, z } = run.at;
     const yaw = yawOn(run.on);
     const { out } = course.stretches[run.on];
-    const aside = out ? { x: out.x * CAMERA.aside, z: out.z * CAMERA.aside } : { x: Math.cos(yaw) * CAMERA.overBeam, z: -Math.sin(yaw) * CAMERA.overBeam };
+    const aside = out ? { x: out.x * CAMERA.aside, z: out.z * CAMERA.aside } : { x: Math.cos(yaw) * overBeam(run.on), z: -Math.sin(yaw) * overBeam(run.on) };
     const to = { x: Math.sin(yaw) * CAMERA.behind + aside.x, y: CAMERA.up - metres(1), z: Math.cos(yaw) * CAMERA.behind + aside.z };
     const from = { x, y: y + metres(1), z };
     const far = Math.hypot(to.x, to.y, to.z);
@@ -138,12 +150,10 @@ export const balance: Minigame = {
   },
   beginLaid(castle, laid) {
     const course = laid as Course;
-    // Bat's rope, as he left it; or as he would have, in a heist that is begun after his scene.
-    const stretches = course.stretches.map((one) => {
-      if (!one.strung) return one;
-      const [{ at }] = one.strung.ends;
-      const own = castle.ropes.all.find(({ ends }) => ends.some((end) => Math.hypot(end.at.x - at.x, end.at.y - at.y, end.at.z - at.z) < 0.05)) ?? castle.ropes.leave(one.strung);
-      return { ...one, rope: own.id };
+    // The rope that was left for it; and if it was not, it is there all the same, for one that is tried by itself.
+    const stretches = course.stretches.map((stretch) => {
+      const { strung } = stretch;
+      return strung ? { ...stretch, rope: (castle.ropes.all.find((one) => isSameRope(one, strung)) ?? castle.ropes.leave(strung)).id } : stretch;
     });
     return play(castle, { ...course, stretches });
   },

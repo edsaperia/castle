@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Beat, Plan, PlanLink } from '../src/heist/plan';
 import cells from '../src/heist/scenes/pieces.json';
-import { alongWall, isHidden, ropeFrom, shading } from '../src/heist/scenes/links';
+import { alongWall, isHidden, ropeFrom, ropeTight, shading } from '../src/heist/scenes/links';
 import { justDone, onSheet, progressOf } from '../src/heist/scenes/progress';
 import { createTelling, planAt, timelineOf, TOLD } from '../src/heist/scenes/timeline';
 import { caughtWords, doneWords, everyLastLine, sprungWords } from '../src/heist/scenes/words';
@@ -126,6 +126,13 @@ describe('what is drawn of it', () => {
       if (from[0]) expect(line.at(-1)![1]).toBeLessThan(from[1]);
     }
     for (const place of ropeFrom([1, 1], [1, 1])) expect(place.every(Number.isFinite)).toBe(true);
+  });
+  it('has one that is pulled tight go straight from the end that it was thrown from to the other, and keeps it', () => {
+    const line = ropeTight([1, 2], [5, -2]);
+    expect([line[0], line.at(-1), line[4]]).toEqual([[1, 2], [5, -2], [3, 0]]);
+    const tight = { ...link('rope', 2, 'fox'), till: { x: 6, y: 2, z: -4 } };
+    const plan = planOf([beat('bat', 1, { links: [tight] }), beat('mouse', 1), beat('fox', 2), beat('mouse', 2)]);
+    for (const done of [1, 2, 3]) expect(at(plan, done).links[0]).toMatchObject({ at: onSheet(2, 2), till: onSheet(6, 4), isNew: done === 1 });
   });
   it('has a rope from the left side lie no further out than it may', () => {
     const [free, held] = [-Infinity, -5.5].map((leftmost) => Math.min(...ropeFrom([-4, 0], [0, 0], leftmost).map(([u]) => u)));

@@ -26,6 +26,7 @@ import { barriers, trunks } from '../walk/practiceGround';
 import { chanceOf } from './chance';
 import { LEAST_FLOORS } from './climbWindow';
 import { climbOf, dressCastle, type DressedCastle } from './dressCastle';
+import { askedMachines } from './drawnBridges';
 import { makersOf } from './machines/makers';
 import type { MadeOnLand } from './feature';
 import { FEATURES, madeBy } from './features';
@@ -211,12 +212,12 @@ export function* planSteps(recipe: RecipeRequest, seed: number, isHeist = false)
   yield own;
   const asked = makersOf(recipe.machine!).length;
   const dressed = dressCastle(own.plan);
-  if (dressed.machines.length >= asked) return { ...own, dressed };
+  if (askedMachines(dressed).length >= asked) return { ...own, dressed };
   yield own;
   const without = planOnly({ ...recipe, crossings: 0 }, seed, isHeist);
   yield own;
   const plain = dressCastle(without.plan);
-  return plain.machines.length > dressed.machines.length ? { ...without, dressed: plain } : { ...own, dressed };
+  return askedMachines(plain).length > askedMachines(dressed).length ? { ...without, dressed: plain } : { ...own, dressed };
 }
 
 function planOnly(recipe: RecipeRequest, seed: number, isHeist: boolean): Planned {

@@ -9,6 +9,7 @@ import { FRAME, MILL } from '../../props/millWorks';
 import { metres } from '../../scale';
 import { SPIT } from '../../spitMeasures';
 import { DECK } from '../entranceStone';
+import { DECK as PLANKS, POST } from '../drawnBridges';
 import { entrancesOf } from '../entrances';
 import { wayThrough } from '../measures';
 import { withShutWays, type ShutWay } from '../shutWays';
@@ -22,9 +23,12 @@ export function archOf(plan: FloorPlan, { room }: Pick<Part, 'room'>) {
 }
 export const bridgeOf = (plan: FloorPlan) => { const { bridge, gatehouse } = entrancesOf(plan)[0]; return { ...bridge!, arch: gatehouse!.arch }; };
 
-const isGateWork = ({ kind, what }: Part) => kind === 'works' && (what === 'portcullis' || what === 'drawbridge');
+const isGateWork = ({ kind, what }: Part) => kind === 'works' && (what === 'portcullis' || what === 'drawbridge' || what === 'bridge leaf');
 /** Up, or down, as far as this, one can go by. */
 const CLEAR = 0.97;
+/** What keeps one off a gap is so thick, along the edge of the stone; and a bridge's bay is so wide to each side. */
+const EDGE = 0.1;
+const HALF_BAY = 0.8;
 /** The deck is this thick, for whoever stands on it. */
 const DECK_THICK = 0.12;
 
@@ -35,6 +39,8 @@ function shutWayOf(plan: FloorPlan, part: Part): ShutWay {
   const out = outOf(part.yaw);
   const { x, y, z } = part.at;
   if (part.what === 'portcullis') { const { width, top } = archOf(plan, part); return { at: [x, -z, y], out, half: width / 2, high: top, thick: metres(0.16) }; }
+  // Half of a high bridge: nobody steps off the stone, and whoever is over the gap on a rope is seen over it.
+  if (part.what === 'bridge leaf') return { at: [x + out[0] * EDGE, -z + out[1] * EDGE, y], out, half: HALF_BAY, high: 0.2, thick: EDGE };
   // While it is not down nobody is let on to where it would be.
   const { halfWidth } = bridgeOf(plan);
   const middle = part.size / 2 + 0.1;
@@ -57,6 +63,8 @@ export function machineSolids(machines: readonly Machine[]): THREE.BufferGeometr
     const { kind, what, at, yaw, size } = part;
     const put = (geometry: THREE.BufferGeometry) => [geometry.rotateY(yaw).translate(at.x, at.y, at.z)];
     if (kind === 'works' && what === 'drawbridge') return put(new THREE.BoxGeometry(1.56, DECK_THICK, size).translate(0, DECK - DECK_THICK / 2, -size / 2));
+    if (kind === 'works' && what === 'bridge leaf') return put(new THREE.BoxGeometry(HALF_BAY * 2, DECK_THICK, size).translate(0, -DECK_THICK / 2 - PLANKS.under, -size / 2));
+    if (kind === 'lever' && what === 'on a post') return put(new THREE.BoxGeometry(POST.half * 2, POST.high, POST.half * 2).translate(0, POST.high / 2 - metres(SPIT.lever.up), -POST.half));
     if (kind === 'works' && what === 'millstones') return put(new THREE.BoxGeometry(FRAME.deep * 2 + 0.14, MILL.stones.high, FRAME.aside * 2 + 0.14).translate(0, MILL.stones.high / 2, 0));
     if (kind === 'works' && (what === 'dumb waiter' || what === 'hall waiter')) {
       const { wide, deep, out, high } = SPIT.waiter;

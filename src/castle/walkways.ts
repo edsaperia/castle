@@ -1,6 +1,7 @@
 // The stone of the walkways at height (docs/WALKWAYS.md): decks on brackets along walls, stairs up them, and where the
 // balustrades at their edges stand. All the balusters are copies of one prop, so that however many there are, they are
 // drawn at once.
+import { isTimber, type DrawnBridge } from './drawnBridges';
 import { PARAPET_THICKNESS } from '../architecture/battlements';
 import { direction, leftOf } from '../architecture/plan';
 import type { FloorPlan, Walkway } from '../floorplan/floorPlan';
@@ -255,8 +256,8 @@ export const hasBalustrade = ({ recipe }: FloorPlan, chance: (name: string) => n
   isRoom(here) && here.kind === 'bridge' && recipe.walkways !== 'none' && chance(`balustrade ${here.id}`) < BALUSTRADES;
 
 /** Those balustrades. Their posts are the round ones that stand wherever low walls end or turn. */
-export const bridgeRails = (storeys: Storeys, chance: (name: string) => number): RailBay[] => storeys.plan.rooms.filter((room) => hasBalustrade(storeys.plan, chance, room)).flatMap(({ floor, cells }) =>
-  cells.flatMap((id) => storeys.cells.get(id)!.sides.flatMap((side): RailBay[] => {
+export const bridgeRails = (storeys: Storeys, chance: (name: string) => number, bridges: readonly DrawnBridge[] = []): RailBay[] => storeys.plan.rooms.filter((room) => hasBalustrade(storeys.plan, chance, room)).flatMap(({ floor, cells }) =>
+  cells.filter((id) => !isTimber(bridges, floor, id)).flatMap((id) => storeys.cells.get(id)!.sides.flatMap((side): RailBay[] => {
     if (['clear', 'wall'].includes(storeys.standing(floor, id, side).kind)) return [];
     const { at } = frameOf(side.from, side.to, (floor - 1) * FLOOR);
     return [{ room: OUTDOORS, from: at(0.01, PARAPET_THICKNESS / 2, 0), to: at(side.length - 0.01, PARAPET_THICKNESS / 2, 0) }];
