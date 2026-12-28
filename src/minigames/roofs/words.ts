@@ -55,9 +55,16 @@ function stringing(kit: Kit, base: Says, isBridge: boolean): Says {
   const now = isReaching(kit) ? REACHES : isBridge && time - since < LEVER_SAID && happenings.at(-1)?.kind === 'aims across' ? LEVER : undefined;
   return { task, left: '', ...(now && { now }) };
 }
+/**
+ * In a heist the button has two names on the way, and keeps each for as long as he is on his feet or in the air, held or
+ * not: a stranger could not learn six that changed as walls went by. At a wall either takes him up it.
+ */
+export const wayButton = ({ doing }: Pick<Kit, 'doing'>): string => (doing === 'leaps' || doing === 'glides' ? 'Wings' : 'Leap');
+/** Until his wings have carried him once. */
+const HOW = 'Leap, then hold: his wings carry him.';
 export function overSays(kit: Kit, stage: 'over' | 'strings' | 'done', base: Says, isBridge: boolean, isOverIt: boolean): Says {
   if (stage === 'done') return { ...base, task: 'The rope is tight.', now: 'And Bat leaves the rope. We’ll need it later.' };
   if (stage === 'strings') return stringing(kit, base, isBridge);
-  return { ...base, ...(isOverIt && { now: 'It’s right under him. Let go, and drop.' }), task: isBridge ? 'To the bridge with its lamps lit.' : 'To the open window.' };
+  return { ...base, ...(isOverIt && { now: 'It’s right under him. Let go, and drop.' }), left: kit.happenings.some(({ kind }) => kind === 'opens his wings') ? '' : HOW, task: isBridge ? 'To the bridge with its lamps lit.' : 'To the open window.' };
 }
 export const overVerdict = ({ grade }: Pick<MinigameResult, 'grade'>): string => (grade === 'well' ? 'Over, and the way left behind him.' : 'The long way over, and the rope is there.');

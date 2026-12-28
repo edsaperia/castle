@@ -96,6 +96,22 @@ describe.each([3])('castle %i, with a place for Bat’s rope', (seed) => {
     expect(farFrom(playing.camera(1 / 60))).toBeLessThan(metres(6));
   });
 
+  it('has two names for its button on the way, one on his feet and one in the air, and says how it is done until he has flown', () => {
+    const playing = overRoofs(castle.level, way.over);
+    const tick = playing.tick.bind(playing);
+    const names: string[] = [];
+    const taught: boolean[] = [];
+    rove(Object.defineProperty(playing, 'tick', { value: (seconds: number, asked: Parameters<typeof tick>[1]) => {
+      tick(seconds, asked);
+      if (playing.stage !== 'over') return;
+      if (names.at(-1) !== playing.button) names.push(playing.button);
+      expect(playing.says.left !== '').toBe(!playing.kit.happenings.some(({ kind }) => kind === 'opens his wings'));
+      taught.push(playing.says.left !== '');
+    } }));
+    expect([...new Set(names)].sort()).toEqual(['Leap', 'Wings']);
+    expect([taught[0], taught.at(-1)]).toEqual([true, false]);
+  });
+
   it('can be begun again from the roof, by one who has come down too low', () => {
     const playing = overRoofs(castle.level, way.over);
     const { kit, over: { begins } } = playing;
@@ -104,6 +120,9 @@ describe.each([3])('castle %i, with a place for Bat’s rope', (seed) => {
     expect(playing.actions!.map(({ name }) => name)).toContain('back');
     playing.act!('back');
     expect(kit.at).toEqual({ x: begins.x, y: begins.y, z: begins.z });
+    // And he is shown the place again.
+    const eye = playing.camera(1 / 60);
+    expect(Math.hypot(eye.x - way.over.window.x, eye.z - way.over.window.z)).toBeLessThan(metres(15));
   });
 });
 

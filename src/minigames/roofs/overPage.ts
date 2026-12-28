@@ -12,10 +12,10 @@ import { lookBack, LOOK_BACK } from './lookBack';
 import { roaming } from './onPage';
 import { bridgeEnds, isAtWindow, layOver, parOfOver, windowEnd, type Over } from './over';
 import { createMarksView, type MarksView } from './view';
-import { OVER_INTRO, OVER_TOLD, overSays, overVerdict } from './words';
+import { OVER_INTRO, OVER_TOLD, overSays, overVerdict, wayButton } from './words';
 
 /** It is over so long after the rope is tight; he is offered to be put in at the window after so long; and back up, once he is so far under it. */
-const [LINGERS, HELPS, LOW] = [1.6, 45, metres(5)];
+const [LINGERS, HELPS, LOW] = [1.6, 30, metres(3)];
 /** He looks a little to one side of the rope's line, for it to be found. */
 const ASKEW = 0.32;
 
@@ -84,7 +84,7 @@ export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()
     intro: OVER_INTRO,
     told: OVER_TOLD,
     // With no word on it the page's own buttons would be there for a moment.
-    get button() { return stage === 'done' ? 'Pull' : base.button; },
+    get button() { return stage === 'done' ? 'Pull' : stage === 'over' ? wayButton(kit) : base.button; },
     get actions() {
       return [
         ...(stage === 'over' && kit.doing === 'runs' && kit.at.y < window.y - LOW ? [{ name: 'back', label: 'Back up', key: 'KeyR' }] : []),
@@ -93,7 +93,8 @@ export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()
     },
     act(name) {
       if (stage !== 'over') return;
-      if (name === 'back') base.act!('back');
+      // And the place is shown again.
+      if (name === 'back') { base.act!('back'); looked = 0; }
       if (name === 'in') goesIn();
     },
     get meter() { return base.meter; },

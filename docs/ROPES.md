@@ -46,6 +46,8 @@ Coordinator, 2026-12-28, on #276: the long shot's ride down "is the zip line tha
 
 **Which place is meant** is seen before he sets out: the scene opens close by it and goes back along his own way through the air to behind his shoulder, in 3.4 s, or at once when anything is pressed (`lookBack.ts`). A high bridge that is let down has a lantern burning on each of its posts, as one marks a gap, and none that is up has (`src/props/drawbridge.ts`).
 
+**The button has two names on the way:** *Leap* while he is on his feet or at a wall, *Wings* while he is in the air, held or not, for a stranger could not learn the kit's six as walls went by. Until his wings have carried him once a line says how. Once he is 3 m under the place *Back up* takes him to the roof and shows the place again, and after 30 s *Go in* puts him there.
+
 **The throw can miss.** Held, he whirls the hook, and its reach swells to the far side and sinks back, over and over in 1.8 s; the dashes show how far, and the ring at the end is green while it would catch, for about half a second. Let go of too short, it drops into the gap and he draws it in and throws again: it costs time, and never the heist (`whirled`, `KIT.whirl`).
 
 **The lever beside him** is why there is a rope at all, and it is said, for a stranger's first thought was to pull it: *Bat's too light for the lever. So he brought a rope.* Fox's own is jammed, and the one that works is on the far side.
