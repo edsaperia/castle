@@ -33,7 +33,6 @@ import { overTheWall } from '../src/tavern/opening';
 import { CLOCK_LINE, count, everyWayIn, HER_OWN_DOOR, theJob, whoDoesWhat } from '../src/tavern/briefing';
 import { everyOwnLine, ownKey, quoted } from '../src/narrator/crew';
 import { CREW_NAMES } from '../src/heist/ask';
-import { CREW_NAMES } from '../src/heist/ask';
 import { our, the } from '../src/heist/crewNames';
 import { joinPacks, readPack, recordingsFor } from '../src/narrator/pack';
 import type { Level } from '../src/player/level';
