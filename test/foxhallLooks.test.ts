@@ -1,5 +1,6 @@
 // The rooms of state on Foxhall's ways (#213): each room and corridor that a way goes through, and that is no stop, has a
-// look of its own, the family's portraits, arms, the house's banners or tapestries, and is no spare chamber. The guide
+// look of its own, the family's portraits, arms, the house's banners or tapestries, and is no spare chamber; its kitchen,
+// stables and store rooms are what they are. The guide
 // names none of them as it names the one before it on the same floor, so that nobody needs "the corridor with a torch".
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
@@ -27,7 +28,8 @@ describe.each([2, 5, 8])('Foxhall %i, its ways', (seed) => {
       for (const { room, model } of pieces) kinds.set(room, [...kinds.get(room) ?? [], { kind: models[model].kind, isFurniture: models[model].furniture !== undefined }]);
     }
     const { plan } = dressed;
-    const looks = waysLooks(plan, () => 0);
+    // Which rooms have looks does not hang on the chances, only which look each has.
+    const looks = waysLooks(plan, () => 0, new Set(dressed.workRooms.keys()));
     const cells = new Map(plan.rooms.map(({ id, cells: own }) => [id, own.length]));
     ways = plan.critical!.ways.flatMap((way) => (way.given ? [way.rooms.filter((id) => looks.has(id) && cells.get(id)! >= 2 && names.has(id))] : []));
   });

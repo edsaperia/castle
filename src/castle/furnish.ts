@@ -668,7 +668,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
 
   // Bedchambers come first, for the rooms beside them to go with them.
   const uses = new Map(plan.rooms.filter((room) => !room.openToSky).map((room) => [room.id, useOf(room)]));
-  const looks = waysLooks(plan, chance);
+  const looks = waysLooks(plan, chance, new Set(workRooms.keys()));
   for (const room of plan.rooms) {
     const use = uses.get(room.id)!;
     if (apart.has(room.id) || looks.has(room.id)) continue;
@@ -781,16 +781,16 @@ export const LOOKS: readonly Look[] = ['portraits', 'arms', 'banners', 'tapestri
 /**
  * In a heist's castle of grand rooms (#213), a look for each room and corridor that its ways go through and that is no stop,
  * never the same as the one before it or after it on the same floor of any way. They are its rooms of state, and none is a
- * spare chamber. Any other castle has none.
+ * spare chamber. Its kitchen, stables and store rooms (`workRooms`) are what they are. Any other castle has none.
  */
-export function waysLooks(plan: FloorPlan, chance: (key: string) => number): Map<string, Look> {
+export function waysLooks(plan: FloorPlan, chance: (key: string) => number, workRooms: ReadonlySet<string>): Map<string, Look> {
   const looks = new Map<string, Look>();
   if (plan.recipe.roomSizes !== 'grand' || !plan.critical) return looks;
   const rooms = new Map(plan.rooms.map((room) => [room.id, room]));
   const stops = new Set(plan.critical.stops.flatMap((stop) => (stop.given ? [stop.room] : [])));
   const isDressed = (id: string) => {
     const room = rooms.get(id);
-    return room !== undefined && !stops.has(id) && !room.purpose && !room.openToSky && (room.kind === 'corridor' || room.kind === 'chamber');
+    return room !== undefined && !stops.has(id) && !workRooms.has(id) && !room.purpose && !room.openToSky && (room.kind === 'corridor' || room.kind === 'chamber');
   };
   const beside = new Map<string, Set<string>>();
   const order: string[] = [];
