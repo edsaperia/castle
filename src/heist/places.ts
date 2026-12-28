@@ -1,5 +1,6 @@
 // What each room of a castle is, as a player would know it: by what can be seen in it. A kitchen by its big hearth, a
 // chapel by its altar, a library by its tall bookcases. Read from the castle's own furniture, so the words are true.
+import { isRoom } from '../castle/storeys';
 import type { HeistStop } from './ask';
 import type { DressedCastle } from '../castle/dressCastle';
 import { STAND } from '../castle/crown';
@@ -131,6 +132,8 @@ export interface Mark {
   /** For a sign (signs.ts), which is named wherever it is by the way out: the room beyond the way out it hangs by. */
   isSign?: true;
   to?: string;
+  /** A door that leads nowhere, or out by a gate: nothing to tell a way by, but one that players see, and count. */
+  isNoWay?: true;
   /** And the floor it is on. */
   floor?: number;
 }
@@ -149,6 +152,16 @@ export function marksOf(dressed: DressedCastle, signs: readonly Sign[] = []): Ma
       if (words && !piece.isLoose) marks.set(piece.room, [...marks.get(piece.room) ?? [], { words, x: piece.at[0], y: piece.at[1] }]);
     }
   }
+  const { plan, storeys } = dressed;
+  const noWay = (floor: number, cell: string, [x, y]: readonly [number, number]) => {
+    const room = storeys.at(floor, cell);
+    if (isRoom(room)) marks.set(room.id, [...marks.get(room.id) ?? [], { words: '', x, y, isNoWay: true, floor }]);
+  };
+  for (const { floor, cell, side } of dressed.doors.blind.values()) {
+    const { from, to } = storeys.cells.get(cell)!.sides[side];
+    noWay(floor, cell, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
+  }
+  for (const { floor, cell, edge: [p, q] } of plan.gates) noWay(floor, cell, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]);
   for (const { room, floor, to, colour, door } of signs) marks.set(room, [...marks.get(room) ?? [], { words: `the ${colour} shield`, ...door, isSign: true, to, floor }]);
   return marks;
 }

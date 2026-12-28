@@ -49,7 +49,7 @@ import { setStanding, type Standing } from '../minigames/standing';
 import { HARDNESS, paced, type HardnessChoice } from './hardness';
 import { HEIST, planningShare } from './measures';
 import { called, clearOf, marksOf, nameRooms, type Mark, type NamedRoom } from './places';
-import { bearing, guideOn, sideWords, type Cue, type Guiding, yawAlong } from './guide';
+import { bearing, guideOn, sideFrom, type Cue, type Guiding } from './guide';
 import { chooseCut, CUT_CHOICES, CUT_KINDS, CUT_NAMES, cutFromAddress, HURRIED, wipeFrom, type CutChoice, type CutKind } from './cuts';
 import type { CutPhase } from './cutView';
 import type { Doing } from '../crew/acts';
@@ -550,12 +550,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** Whether a beat's minigame is still to be met: not once it is over, nor once they are in its room by some other way, but for one that begins at a place in it. */
   const isGameToCome = ({ game: own }: Beat, room: string | undefined) => own !== undefined && game?.beat !== clock.beat && (own.from !== undefined || room !== own.room);
 
-  /** With the keys in hand, or for Mouse in the jail with no need of them, where the door is that is left to find, as the player stands: there may be other cells. */
+  /** With the keys in hand, or for Mouse in the jail with no need of them, where the door is that is left to find, from the door they came in by: there may be other cells. */
   function doorFrom({ friend }: Beat, { x, z, yaw }: Player): string | undefined {
     const dungeon = castle?.dungeon;
     if (!friend || !dungeon || !(isPlayed(friend) && friend.by === 'lock' ? here === dungeon.room : dungeon.keys.isTaken)) return undefined;
     const { door } = dungeon.cells[friend.cell];
-    return sideWords(bearing({ x, y: -z }, yaw, { x: door.x, y: -door.z }));
+    return sideFrom(guiding?.room === here && guiding ? guiding.from : { x, y: -z, facing: yaw, as: 'start' }, { x: door.x, y: -door.z });
   }
 
   /** Whether a cell is opened by a minigame; if that cannot be played where it is, the keys do. */
@@ -1906,8 +1906,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         const guide = { graph: graph!, storeys: castle.dressed.storeys, names: names!, marks };
         const isAtEnd = ({ path }: PlanRoute) => Math.hypot(graph!.x[path.at(-1)!] - player.x, graph!.y[path.at(-1)!] + player.z) <= OUT_REACH;
         const end = offer.out.path.at(-1)!;
-        const turn = yawAlong(graph!.x[end] - spot.x, graph!.y[end] - spot.y) - (offer.byOut?.facing ?? spot.yaw);
-        offer.byOut = guideOn(guide, offer.byOut, -1, offer.out, outAct(offer.outBy, sideWords(Math.atan2(Math.sin(turn), Math.cos(turn))), isAtEnd(offer.out)), spot, seconds).state;
+        const wayAt = sideFrom(offer.byOut?.from ?? { x: spot.x, y: spot.y, facing: spot.yaw, as: 'start' }, { x: graph!.x[end], y: graph!.y[end] });
+        offer.byOut = guideOn(guide, offer.byOut, -1, offer.out, outAct(offer.outBy, wayAt, isAtEnd(offer.out)), spot, seconds).state;
         offer.byDeeper = guideOn(guide, offer.byDeeper, -2, offer.deeper, 'on', spot, seconds).state;
         const isOutside = room === undefined && !castle.dressed.storeys.isInside(castle.dressed.storeys.cellAt(player.x, -player.z));
         const taken = offerTaken({ ...offer.byOut, isAtEnd: isAtEnd(offer.out), isOutside }, { ...offer.byDeeper, isAtEnd: isAtEnd(offer.deeper) });
