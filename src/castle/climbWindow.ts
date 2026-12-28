@@ -182,7 +182,12 @@ function wallBelow(storeys: Storeys, roofs: ReadonlyMap<string, RoofCell>, floor
   };
   const [near, end] = [reach(-1) + ENDS, reach(1) - ENDS];
   if (end - near < WIDE.least || Math.min(middle - near, end - middle) < BESIDE) return undefined;
-  return { clear, air, view, wall: { from: place(near, 0), to: place(end, 0), low: (floor - 1 - clear) * FLOOR, high: floor * FLOOR } };
+  const isStanding = (there: ReturnType<Storeys['at']>) => there === 'solid' || isRoom(there) && !there.openToSky;
+  // Down to whatever stands against a part of it lower down, such as a bridge at one end.
+  let bare: number = CLEAR.least;
+  const isBare = (one: number) => { for (let s = near; s <= end; s += WIDE.step) if ([0.35, 0.8].some((out) => isStanding(storeys.at(one, storeys.cellAt(...place(s, out)))))) return false; return true; };
+  while (bare < clear && isBare(floor - bare - 1)) bare++;
+  return { clear, air, view, wall: { from: place(near, 0), to: place(end, 0), low: (floor - 1 - bare) * FLOOR, high: floor * FLOOR } };
 }
 
 /** Whether a side of a cell is right under the window that is climbed to: there is no other window in that part of the wall. */
