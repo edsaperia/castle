@@ -29,12 +29,12 @@ export const everyShiftLine = (): string[] => WORKS_FOR.map(shiftWords);
 /** The link is told only where the other comes to it within 80 m of where their scene begins: a promise is kept soon, or not made. */
 export const SHIFT = { soon: metres(80) } as const;
 
-/** Where the other comes to the board, the first of its cells on their way, if they come to it soon. */
-function whereTheyCome({ board: { cells } }: DogsWork, { route: { path } }: Beat, graph: NavGraph): { x: number; y: number; z: number } | undefined {
-  const near = (id: number) => cells.find(({ x, y, z }) => Math.hypot(graph.x[id] - x, graph.y[id] + z) < 0.1 && Math.abs((graph.floor[id] - 1) * 2 - y) < 1);
-  const k = path.findIndex((id) => near(id));
+/** Where the other comes to what she has shifted: where the first of the sacks on their way stood, if they come to it soon. */
+function whereTheyCome({ board: { cells }, start: { sacks } }: DogsWork, { route: { path } }: Beat, graph: NavGraph): { x: number; y: number; z: number } | undefined {
+  const stood = (id: number) => sacks.map((sack) => cells[sack]).find(({ x, y, z }) => Math.hypot(graph.x[id] - x, graph.y[id] + z) < 0.1 && Math.abs((graph.floor[id] - 1) * 2 - y) < 1);
+  const k = path.findIndex((id) => stood(id));
   if (k < 0 || pathLength(graph, path.slice(0, k + 1)) > SHIFT.soon) return undefined;
-  const { x, y, z } = near(path[k])!;
+  const { x, y, z } = stood(path[k])!;
   return { x, y, z };
 }
 

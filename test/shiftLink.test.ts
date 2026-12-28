@@ -20,7 +20,7 @@ import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { Player } from '../src/player/movement';
 
-describe.each([['bearbridge', 6], ['owlscar', 7]] as const)('the sacks that Dog shifts in %s %i', (id, seed) => {
+describe.each([['bearbridge', 6], ['owlscar', 2]] as const)('the sacks that Dog shifts in %s %i', (id, seed) => {
   let [dressed, level, graph, bare] = [] as unknown as [DressedCastle, Level, NavGraph, Plan];
   beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); }, 60_000);
   beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); }, 60_000);
@@ -37,7 +37,9 @@ describe.each([['bearbridge', 6], ['owlscar', 7]] as const)('the sacks that Dog 
     expect(link.beat).toBeGreaterThan(by);
     expect(link.words).toMatch(/^Dog shifts the sacks, so that (Mouse|Bat) can come through\.$/);
     expect(goalOf(plan, by, names).words).toContain(link.words.slice(4, -1));
-    // It is on their way, on her board: and there they are told whose work it is, in that scene and in none before.
+    // It is on their way, where a sack of hers stood: and there they are told whose work it is, in that scene and in none before.
+    const { work } = plan.beats[by].game!.laid as LaidCells;
+    expect(work.start.sacks.some((sack) => Math.hypot(work.board.cells[sack].x - link.at.x, work.board.cells[sack].z - link.at.z) < 0.1)).toBe(true);
     const room = after.route.through.find((one) => (plan.beats[by].game!.laid as LaidCells).rooms.includes(one)) ?? after.where.room;
     const said = (beat: number) => beenHere({ plan, clock: { beat } as Clock } as LinksNow, { ...link.at } as Player, room);
     expect(after.route.path.some((node) => Math.hypot(graph.x[node] - link.at.x, graph.y[node] + link.at.z) < 0.1)).toBe(true);
