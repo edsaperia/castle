@@ -14,7 +14,7 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 | `forced` | Dog | "Break through the cracked wall straight ahead" |
 | `over` | Bat | "Go over by the hall's roof behind you" |
 
-**Two kinds have a maker:** `balanced` (`src/floorplan/balanced.ts`), beams over tall halls and ledges along outside walls, and `crawled` (`src/castle/crawled.ts`), below. A heist asks for Mouse's alone, and only with the recipe's `ownWays` (`&ownways=1`), which no campaign castle has yet: Fox's has no minigame that is played along a passage (`goesBy`). Asked for on each of Fox's ways, 9 castles of 20 in Goosemere, 15 in Bearbridge, 14 in Owlscar and 9 in Foxhall have a way by a beam or a ledge, but it is seldom where he is going, and mostly longer.
+**Three kinds have a maker:** `balanced` (`src/floorplan/balanced.ts`), beams over tall halls and ledges along outside walls; `crawled` (`src/castle/crawled.ts`) and `forced` (`src/floorplan/forced.ts`), below. A heist asks for Mouse's alone, and only with the recipe's `ownWays` (`&ownways=1`), which no campaign castle has yet: Fox's has no minigame that is played along a passage (`goesBy`). Asked for on each of Fox's ways, 9 castles of 20 in Goosemere, 15 in Bearbridge, 14 in Owlscar and 9 in Foxhall have a way by a beam or a ledge, but it is seldom where he is going, and mostly longer.
 
 ## Inside the walls (`crawled`)
 
@@ -24,6 +24,18 @@ The hollow walls are the castle's own ([WALLS.md](WALLS.md)). The maker gives th
 - **The minigame** *Inside the walls* is played along it, from the one hole to the other.
 
 Mouse has one in 16 of 20 castles in Goosemere, 16 in Bearbridge, 18 in Owlscar and 15 in Foxhall, 10 to 28 m long. The crew's walks are 2 to 9% longer for it.
+
+## The weak wall (`forced`)
+
+Two rooms side by side on a floor, indoors, with a wall between them and no door in it. The maker gives one wall for each such two, the widest, where:
+
+- the wall is 2 m wide or more, and there is 2.5 m of floor straight before it on either side, to run up in and to come through to;
+- by doors, stairs and galleries it is 30 m or more from the one side to the other;
+- neither room is a stair, out of doors, the crown's or a cell of the dungeon.
+
+`line` is the run: it begins 2.5 m before the wall and ends 2.5 m past it, with the wall in its middle.
+
+**No heist asks for it yet**, and nothing draws or plays it. Whoever does that also keeps the dressing off it, as `crawlsOf` does for Mouse's walls: no blind door, picture or furniture on the wall or in the run, on both sides. A wall that Mouse crawls inside (`crawlsOf(storeys).walls`) must not be broken.
 
 ## From the ask to the words
 
