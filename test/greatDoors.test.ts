@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { dressCastle } from '../src/castle/dressCastle';
-import { createGreatDoors, greatDoorsOf, type GreatDoor } from '../src/castle/greatDoors';
+import { createGreatDoors, ducksAt, greatDoorsOf, type GreatDoor } from '../src/castle/greatDoors';
 import { withShutWays, type ShutWay } from '../src/castle/shutWays';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -56,6 +56,30 @@ describe.each(['gatehouse', 'porch'] as const)('the great doors of a castle with
       expect(walkOn(all[0], 1.6, aside), `in, ${aside} aside`).toBeLessThan(-0.5);
       expect(walkOn(all[0], -1.3, aside), `out, ${aside} aside`).toBeGreaterThan(0.5);
     }
+  });
+
+  it('let a guard see through the small door alone', () => {
+    createGreatDoors(all, shut).put(true);
+    const { doorway: { at: [x, y, z], out }, along, small } = all[0];
+    const sees = (aside: number) => {
+      const from = [x + along[0] * aside - out[0] * 0.8, y + along[1] * aside - out[1] * 0.8];
+      return !level.cast!(from[0], z + 0.7, -from[1], out[0], 0, -out[1], 1.6);
+    };
+    expect([-0.5, -0.25, 0, (small[0] + small[1]) / 2, 0.55].map(sees)).toEqual([false, false, false, true, false]);
+    shut.clear();
+    expect([-0.5, -0.25, 0].map(sees)).toEqual([true, true, true]);
+  });
+
+  it('have the fox duck under the small door, and nobody else, and not when they are open', () => {
+    const doors = createGreatDoors(all, shut);
+    doors.put(true);
+    const { doorway: { at: [x, y, z], out }, along, small } = all[0];
+    const u = (small[0] + small[1]) / 2;
+    const there = (far: number) => ({ x: x + along[0] * u + out[0] * far, y: z, z: -(y + along[1] * u + out[1] * far) });
+    expect([1, 0.3, 0, -0.3, -1].map((far) => ducksAt(doors, 'fox', there(far)))).toEqual([false, true, true, true, false]);
+    expect(['mouse', 'bat', 'dachshund'].map((who) => ducksAt(doors, who, there(0)))).toEqual([false, false, false]);
+    doors.open(true);
+    expect(ducksAt(doors, 'fox', there(0))).toBe(false);
   });
 
   it('are thrown open over a moment, and shut again as they were', () => {

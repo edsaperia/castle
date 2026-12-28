@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import { archedWay, DOOR, heightIn, type WicketFit } from '../doorFitting';
 import { metres } from '../scale';
 
-/** The light round the edge of such a door, and on the floor before it: `side` is 1 for its front. In the hole's own coordinates, over the floor. */
-export function glowRound({ width, height, step }: WicketFit, side: 1 | -1): THREE.BufferGeometry {
+/** The light round the edge of such a door, and on the floor before it: `side` is 1 for its front, `wide` the line's width. In the hole's own coordinates, over the floor. */
+export function glowRound({ width, height, step }: WicketFit, side: 1 | -1, wide = metres(0.022)): THREE.BufferGeometry {
   const head = archedWay({ width, height });
-  const ring = metres(0.022);
+  const ring = wide;
   const edge = Array.from({ length: 13 }, (_, i) => (i / 12) * width).map((x) => [x, step + heightIn(head, x)] as const);
   const line = [[0, step], ...edge, [width, step]] as const;
   const at = side > 0 ? DOOR.thick + metres(0.03) : -metres(0.05);

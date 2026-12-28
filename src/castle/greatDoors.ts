@@ -5,6 +5,7 @@
 import type { Point } from '../grid/grid';
 import { DOOR, fitLeaves, fitWicket } from '../doorFitting';
 import { distance } from '../architecture/plan';
+import { BODY_RADIUS } from '../player/measures';
 import type { DressedCastle } from './dressCastle';
 import { entrancesOf } from './entrances';
 import { OUTDOORS } from './doors';
@@ -106,6 +107,18 @@ export function createGreatDoors(all: readonly GreatDoor[], shut: Set<ShutWay>):
     },
   };
 }
+
+/** Fox stands 1.88 m to his ears, and the small door's top is 1.82 m up: he ducks. The others are 1.58 m at the most. */
+const TALLER_THAN_IT: ReadonlySet<string> = new Set(['fox']);
+/** They are down for this far each side of the doors, and a little aside of the small one. */
+const DUCKS = 0.4;
+/** Whether whoever stands there, in the drawing's coordinates, is going through a small door that is too low for them. */
+export const ducksAt = ({ all, share }: GreatDoors, who: string, { x, y, z }: { readonly x: number; readonly y: number; readonly z: number }): boolean =>
+  share === 0 && TALLER_THAN_IT.has(who) && all.some(({ doorway: { at, out }, along, small: [from, to] }) => {
+    const [dx, dy] = [x - at[0], -z - at[1]];
+    const u = dx * along[0] + dy * along[1];
+    return Math.abs(dx * out[0] + dy * out[1]) < DUCKS && u > from - BODY_RADIUS && u < to + BODY_RADIUS && Math.abs(y - at[2]) < 0.5;
+  });
 
 let current: { castle: object; doors: GreatDoors } | undefined;
 /** Those of the castle that the page has, for their drawing to find. */

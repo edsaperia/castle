@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { fitLeaves, fitWicket } from '../../doorFitting';
 import { glowRound } from '../../props/doorGlow';
 import { doorLeaf, wicketLeaf } from '../../props/doors';
+import { metres } from '../../scale';
 import { lightInRoom } from '../castleLight';
 import { feature } from '../feature';
 import { greatDoorsInPlay, type GreatDoors } from '../greatDoors';
@@ -20,7 +21,7 @@ export const greatDoors = feature({
   view: ({ materials: { library, light } }) => ({ castle: { dressed } }) => {
     const outside = new THREE.Group();
     outside.name = 'Great doors';
-    const warm = new THREE.MeshBasicMaterial({ color: 0xffb45e, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const warm = new THREE.MeshBasicMaterial({ color: 0xffb45e, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     let made: { hinge: THREE.Group; shut: Pose; open: Pose; glow?: THREE.Mesh }[] | undefined;
     let shown = 1;
 
@@ -47,7 +48,7 @@ export const greatDoors = feature({
             small.rotation.y = -side * AJAR;
             hinge.add(small);
           }
-          glow = new THREE.Mesh(glowRound(wicket, 1), warm);
+          glow = new THREE.Mesh(glowRound(wicket, 1, metres(0.012)), warm);
           glow.position.x = other === 'left' ? wicket.from : -(wicket.from + wicket.width);
           outer.add(glow);
         }

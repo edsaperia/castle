@@ -19,25 +19,26 @@ for (const time of ['night', 'noon']) {
   const errors: string[] = [];
   page.on('pageerror', (error: Error) => errors.push(error.message));
   await page.goto(`http://localhost:4396/castle/?free&seed=${seed}&time=${time}&weather=clear`);
-  await page.waitForFunction(() => (window as any).castleChecks?.castle && document.querySelector<HTMLElement>('#view')!.dataset.player, null, { timeout: 120_000 });
+  await page.waitForFunction(() => (window as any).castleChecks?.castle() && document.querySelector<HTMLElement>('#view')!.dataset.player, null, { timeout: 120_000 });
   // How far out of the gate the player is.
   const far = () => page.evaluate(() => {
-    const { doorway: { at, out } } = (window as any).castleChecks.castle.greatDoors.all[0];
+    const { doorway: { at, out } } = (window as any).castleChecks.castle().greatDoors.all[0];
     const [x, , z] = document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ').map(Number);
     return (x - at[0]) * out[0] + (-z - at[1]) * out[1];
   }) as Promise<number>;
   await page.evaluate(() => {
-    const { castle, placePlayer } = (window as any).castleChecks;
+    const { castle: having, placePlayer } = (window as any).castleChecks;
+    const castle = having();
     const { at, out } = castle.greatDoors.all[0].doorway;
     placePlayer(at[0] + out[0] * 1.7, at[2] + 0.1, -(at[1] + out[1] * 1.7), Math.atan2(out[0], -out[1]));
   });
   await page.waitForTimeout(1200);
-  assert.equal(await page.evaluate(() => (window as any).castleChecks.castle.greatDoors.share), time === 'night' ? 0 : 1);
+  assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().greatDoors.share), time === 'night' ? 0 : 1);
   if (pictures !== '-') await page.screenshot({ path: join(pictures, `great-doors-${time}.jpg`), type: 'jpeg', quality: 86 });
   assert.ok(await far() > 1);
   await page.keyboard.down('KeyW');
   await page.waitForFunction(() => {
-    const { doorway: { at, out } } = (window as any).castleChecks.castle.greatDoors.all[0];
+    const { doorway: { at, out } } = (window as any).castleChecks.castle().greatDoors.all[0];
     const [x, , z] = document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ').map(Number);
     return (x - at[0]) * out[0] + (-z - at[1]) * out[1] < -0.6;
   }, null, { timeout: 60_000 });
