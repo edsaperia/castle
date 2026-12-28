@@ -9,7 +9,7 @@ import { ease } from '../crane';
 import type { Body, Minigame, Playing, Seen, Spot } from '../minigame';
 import { findMaze, type Beside, type Maze } from './maze';
 import { ducksAt, guardAt, placeOf, whoIsOutside } from './inside';
-import { BEAM, BORE, HEARS, TAKES, WALLS } from './measures';
+import { BEAM, BORE, GLIMPSE, HEARS, TAKES, WALLS } from './measures';
 import { createWallsEars } from './sounds';
 import { createWallsView, type WallsView } from './view';
 import { startWalls, type WallsRun } from './walls';
@@ -36,6 +36,8 @@ export function throughWalls(maze: Maze, level: OpenCastle['level']): Playing & 
   /** How far round she looks after him, and how much of a look it is. */
   let [after, looks] = [0, 0];
   let peep: { x: number; z: number; yaw: number } | undefined;
+  /** The same, by the crack that something gold is seen by: how much of a look it is. */
+  let gold = 0;
   let [goingIn, comingOut]: (Seen | undefined)[] = [];
   const isIn = () => run.doing !== 'goes in' && run.doing !== 'comes out';
 
@@ -111,6 +113,20 @@ export function throughWalls(maze: Maze, level: OpenCastle['level']): Playing & 
         const [hx, hy] = placeOf(him.boots, him.outside.share);
         after += (Math.max(-AFTER_HIM.most, Math.min(AFTER_HIM.most, turnBy(peep.yaw, Math.atan2(-(hx - peep.x), hy + peep.z)))) - after) * eases;
       }
+      // Stood still by the light of something gold, she puts her eye to that, and sees nothing else.
+      const { glimpse } = maze;
+      gold += ((run.isLooking ? 1 : 0) - gold) * (1 - Math.exp(-(run.isLooking ? 3.5 : 7) * seconds));
+      if (glimpse && looks < 0.05 && gold > 0.001) {
+        const { at: [cx, cy], into: [ix, iy], thing: { at } } = glimpse;
+        const [px, pz] = [cx + ix * GLIMPSE.back, -(cy + iy * GLIMPSE.back)];
+        const [dx, dy, dz] = [at.x - px, at.y + metres(0.1) - eye.y, at.z - pz];
+        const far = Math.hypot(dx, dz);
+        const k = ease(gold);
+        return {
+          x: eye.x + (px - eye.x) * k, y: eye.y, z: eye.z + (pz - eye.z) * k, yaw: eye.yaw + turnBy(eye.yaw, Math.atan2(-dx, -dz)) * k, pitch: eye.pitch + (Math.atan2(dy, far) - eye.pitch) * k,
+          zoom: 1 + (Math.max(1, Math.min(GLIMPSE.most, far / GLIMPSE.as)) - 1) * k, distance: 0, ...sees(),
+        };
+      }
       if (peep && looks > 0.001) {
         const k = ease(looks);
         return { x: eye.x + (peep.x - eye.x) * k, y: eye.y, z: eye.z + (peep.z - eye.z) * k, yaw: eye.yaw + turnBy(eye.yaw, peep.yaw + after) * k, pitch: eye.pitch + AFTER_HIM.up * k, distance: 0, ...sees() };
@@ -142,6 +158,12 @@ export function throughWalls(maze: Maze, level: OpenCastle['level']): Playing & 
     // A light on whoever she is keeping still for: his boots are black.
     get shines() {
       const him = run.beside;
+      if (maze.glimpse && gold > 0.1 && !him) {
+        const { thing: { at }, at: [cx, cy] } = maze.glimpse;
+        const far = Math.hypot(cx - at.x, cy + at.z);
+        // Before it, on her side, and over it.
+        return { x: at.x + ((cx - at.x) / far) * metres(0.7), y: at.y + metres(0.7), z: at.z + ((-cy - at.z) / far) * metres(0.7), strength: 0.5 * gold };
+      }
       if (!him || looks < 0.2) return undefined;
       const [x, y] = placeOf(him.boots, him.outside.share);
       const [ix, iy] = him.boots.into;

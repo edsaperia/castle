@@ -1,6 +1,6 @@
 // What there is to take in a heist: a prize for each sort of room, worth more the deeper the round that asks for it, and
 // where on a piece of furniture it stands. The worths and weights are for the offer between rounds, and to be tuned.
-import type { Model } from '../castle/furnish';
+import type { Furnishing, Model } from '../castle/furnish';
 import type { ThingKind } from '../play/carry';
 
 export interface Loot {
@@ -58,5 +58,12 @@ const SPOTS: Record<string, Spot | ((width: number) => Spot)> = {
 export function spotOn({ kind, width, furniture }: Pick<Model, 'kind' | 'width' | 'furniture'>): Spot | undefined {
   const spot = SPOTS[furniture ? `${kind} ${furniture.design}` : kind];
   return typeof spot === 'function' ? spot(width) : spot;
+}
+/** Where a thing can stand on a piece, in the drawing's coordinates. */
+export function placeOn({ piece: { at: [x, y, z], facing }, model }: { piece: Furnishing; model: Model }): { x: number; y: number; z: number } | undefined {
+  const spot = spotOn(model);
+  if (!spot) return undefined;
+  const [px, py] = [x + Math.cos(facing) * spot.out - Math.sin(facing) * spot.left, y + Math.sin(facing) * spot.out + Math.cos(facing) * spot.left];
+  return { x: px, y: z + spot.height, z: -py };
 }
 export const PLACES_FOR_LOOT = Object.keys(SPOTS);

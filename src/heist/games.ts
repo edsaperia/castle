@@ -91,22 +91,28 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
       const others = new Set(beats.flatMap((one, j) => (one.game && j !== i ? [one.game.room] : [])));
       return [...new Set(roomsOf(beat))].filter((room) => !others.has(room) && !(game.isInTheWay && isUsedBefore(bare.beats, i, room))).map((room) => ({ beat, i, room, round: beat.round! }));
     });
+    let kept: (() => void) | undefined;
     for (const { beat, i, room, round } of places) for (const own of roundsFor(game, round)) {
       const seed = plan.seed * 31 + i;
       try {
         const found = yield* game.place({ dressed, level, graph }, { room, round: own, seed, beat, beats });
         if (!found) continue;
-        // What the beat does for another's is kept.
-        const { dinner, water, links } = beats[i];
-        beats[i] = withGame({ ...beat, ...(dinner && { dinner }), ...(water && { water }), ...(links && { links }) }, game, room, own, seed, found, names.get(room), game.isRough, plan.beats);
-        had.add(round);
-        return true;
+        const puts = () => {
+          // What the beat does for another's is kept.
+          const { dinner, water, links } = beats[i];
+          beats[i] = withGame({ ...beat, ...(dinner && { dinner }), ...(water && { water }), ...(links && { links }) }, game, room, own, seed, found, names.get(room), game.isRough, plan.beats);
+          had.add(round);
+        };
+        if (!game.hasBetter || found.isWorthMore) { puts(); return true; }
+        kept ??= puts;
+        break;
       } catch (error) {
         console.warn(`The minigame “${game.name}” could not be placed:`, error);
         return false;
       }
     }
-    return false;
+    kept?.();
+    return kept !== undefined;
   }
 
   if (wanted && !there.has(wanted.name)) yield* put(wanted, true);
