@@ -313,7 +313,7 @@ export const DAY_INDOORS = 2.6;
 /** And of a house shut up for the winter, whose lamps are out: the snow outside throws the evening in at the windows. */
 export const SNOW_INDOORS = 2;
 type Household = CastleRecipe['household'];
-const dayIndoors = (sky: Pick<Sky, 'direct' | 'hasSnow'>, household: Household): number => (household === 'asleep by day' && sky.direct.source === 'sun' ? DAY_INDOORS : household === 'asleep until spring' && sky.hasSnow ? SNOW_INDOORS : 1);
+const dayIndoors = (sky: Pick<Sky, 'direct' | 'hasSnow'>, household: Household): number => (['asleep by day', 'out hunting'].includes(household) && sky.direct.source === 'sun' ? DAY_INDOORS : household === 'asleep until spring' && sky.hasSnow ? SNOW_INDOORS : 1);
 
 /** The stained glass from inside: as bright as the sky behind it, and the sun or moon if it shines through. */
 export function glassMaterials(sheet: THREE.Texture): { inside: THREE.ShaderMaterial; outside: THREE.ShaderMaterial; setSky(sky: Sky, sunWay: THREE.Vector3, household?: Household): void } {

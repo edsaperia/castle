@@ -76,6 +76,9 @@ describe.each([4, 7])('Foxhall %i', (seed) => {
     expect(plan.beats[last - 3].route.path.some((id) => graph.room[id] === key.room)).toBe(true);
     expect(vaultOf(plan)).toMatchObject({ opener: 'family', by: last - 1, for: last });
     expect(plan.doors![key.door]).toBe(vaultOf(plan));
+    // On the face of the wall, and not inside a doorpost that stands out from it: seen from 1 m before it, all down its length.
+    const [fx, fz] = [key.facing[0], -key.facing[1]];
+    for (const down of [0, 0.1, 0.18]) expect(level.cast!(key.at.x + fx * 0.5, key.at.y - down, key.at.z + fz * 0.5, -fx, 0, -fz, 0.49), `${down}`).toBeUndefined();
   });
 
   it('has the steady paw on keys before, in one of Fox’s scenes', () => {

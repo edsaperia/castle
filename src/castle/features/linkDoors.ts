@@ -28,8 +28,20 @@ const SHUTTER = { thick: metres(0.05), swing: Math.PI * 0.96 };
 const LOCK = { wide: metres(0.13), high: metres(0.2), thick: metres(0.015), at: metres(1.0), in: metres(0.13) };
 const KEY = { long: metres(0.3), ring: metres(0.05), colour: 0xd9a83a, board: { wide: metres(0.26), high: metres(0.5), thick: metres(0.025) } };
 
-/** A key hanging from its nail: the ring at the top, at the foot of the group, the shaft and its bit below, flat in x and y. */
-function keyMesh(brass: THREE.Material, iron: THREE.Material): THREE.Group {
+/** In the paws or at a belt it is so much smaller, for the shortest of them has her hips 33 cm up; and it gives so much light of its own, wherever it is taken. */
+const HELD = { size: 0.72, shines: 0.45 };
+/** On its nail it glints, once in so many seconds, for this share of them. */
+const GLINT = { every: 3.2, lasts: 0.16, across: metres(0.26), colour: 0xffe9a8 };
+
+/** The glint: a star of four thin points, flat in x and y. */
+function glintShape(): THREE.BufferGeometry {
+  const [long, thin] = [GLINT.across / 2, GLINT.across / 30];
+  const points = [[long, 0], [thin, thin], [0, long], [-thin, thin], [-long, 0], [-thin, -thin], [0, -long], [thin, -thin]];
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points.flatMap(([x, y], i) => [0, 0, 0, x, y, 0, ...points[(i + 1) % points.length], 0]), 3));
+}
+
+/** A key hanging from its nail, or without one: the ring at the top, at the foot of the group, the shaft and its bit below, flat in x and y. */
+function keyMesh(brass: THREE.Material, iron?: THREE.Material): THREE.Group {
   const key = new THREE.Group();
   const ring = new THREE.Mesh(new THREE.TorusGeometry(KEY.ring, KEY.ring * 0.3, 6, 14), brass);
   ring.position.y = -KEY.ring;
@@ -37,9 +49,11 @@ function keyMesh(brass: THREE.Material, iron: THREE.Material): THREE.Group {
   shaft.position.y = -KEY.ring * 2 - KEY.long / 2;
   const bit = new THREE.Mesh(new THREE.BoxGeometry(KEY.ring * 1.1, KEY.ring * 0.9, KEY.ring * 0.4), brass);
   bit.position.set(KEY.ring * 0.55, -KEY.ring * 2 - KEY.long + KEY.ring * 0.5, 0);
+  key.add(ring, shaft, bit);
+  if (!iron) return key;
   const nail = new THREE.Mesh(new THREE.CylinderGeometry(metres(0.008), metres(0.008), metres(0.06), 5).rotateX(Math.PI / 2), iron);
   nail.position.set(0, -KEY.ring * 0.3, -metres(0.02));
-  key.add(ring, shaft, bit, nail);
+  key.add(nail);
   return key;
 }
 
@@ -58,7 +72,11 @@ export const linkDoors = feature({
     const brass = new THREE.MeshStandardMaterial({ color: KEY.colour, roughness: 0.35, metalness: 0.8, emissive: KEY.colour, emissiveIntensity: 0.15 });
     const keyhole = new THREE.MeshBasicMaterial({ color: 0x050403 });
     const board = new THREE.MeshStandardMaterial({ map: library.get('Rough timber').map, color: 0x4a3322, roughness: 0.9 });
-    let hung: { keys: readonly KeyInPlay[]; parts: { one: KeyInPlay; mesh: THREE.Group; board: THREE.Mesh }[] } | undefined;
+    let hung: { keys: readonly KeyInPlay[]; parts: { one: KeyInPlay; mesh: THREE.Group; glint: THREE.Mesh; held: THREE.Group; board: THREE.Mesh }[] } | undefined;
+    // The same brass, but lit by itself, for it goes from room to room.
+    const carried = new THREE.MeshLambertMaterial({ color: KEY.colour, emissive: KEY.colour, emissiveIntensity: HELD.shines });
+    const shine = new THREE.MeshBasicMaterial({ color: GLINT.colour, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+    const startedAt = performance.now();
     let shuttered: { windows: readonly WindowInPlay[]; parts: { one: WindowInPlay; hinges: { hinge: THREE.Group; shut: number; open: number }[]; share: number }[] } | undefined;
     let inSight: ReadonlySet<string> = new Set();
 
@@ -149,16 +167,25 @@ export const linkDoors = feature({
         plank.position.set(at.x, at.y - KEY.board.high / 2 + KEY.ring * 0.6, at.z).addScaledVector(wall, -KEY.board.thick / 2 - metres(0.01));
         const number = dressed.roomNumbers.get(room);
         if (number !== undefined) for (const own of [mesh, plank]) lightInRoom(own, light, number, 0.1);
-        object.add(mesh, plank);
-        hung.parts.push({ one, mesh, board: plank });
+        // Off the face of the ring, where it is seen from the room.
+        const glint = new THREE.Mesh(glintShape(), shine);
+        glint.position.set(KEY.ring * 0.7, -KEY.ring * 0.6, KEY.ring * 0.5);
+        glint.matrixAutoUpdate = true;
+        mesh.add(glint);
+        const held = keyMesh(carried);
+        held.visible = false;
+        held.traverse((part) => { part.frustumCulled = false; });
+        held.matrixAutoUpdate = true;
+        object.add(mesh, plank, held);
+        hung.parts.push({ one, mesh, glint, held, board: plank });
       }
       show();
     }
 
     function unhang() {
       for (const part of hung?.parts ?? []) {
-        object.remove(part.mesh, part.board);
-        part.mesh.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
+        object.remove(part.mesh, part.board, part.held);
+        for (const own of [part.mesh, part.held]) own.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
         part.board.geometry.dispose();
       }
       hung = undefined;
@@ -244,7 +271,22 @@ export const linkDoors = feature({
         if (doors !== made?.doors) build(doors);
         const keys = heistInPlay(dressed)?.keys ?? [];
         if (keys !== hung?.keys) hang(keys);
-        for (const part of hung?.parts ?? []) if (part.mesh.visible && part.one.handed > 0) part.mesh.visible = false;
+        const glints = Math.max(0, 1 - Math.abs((((performance.now() - startedAt) / 1000) % GLINT.every) / (GLINT.every * GLINT.lasts) * 2 - 1));
+        for (const { one, mesh, glint, held } of hung?.parts ?? []) {
+          if (mesh.visible && one.handed > 0) mesh.visible = false;
+          glint.visible = glints > 0;
+          glint.scale.setScalar(Math.max(0.01, glints));
+          glint.rotation.z = glints * 0.5;
+          if (mesh.visible) glint.updateMatrixWorld(true);
+          held.visible = one.carried !== undefined;
+          if (!one.carried) continue;
+          const { x, y, z, turn, size } = one.carried;
+          held.scale.setScalar(HELD.size * size);
+          held.position.set(x, y, z);
+          // Its flat side is to whoever stands before the one who has it.
+          held.rotation.y = turn;
+          held.updateMatrixWorld(true);
+        }
         const windows = heistInPlay(dressed)?.windows ?? [];
         if (windows !== shuttered?.windows) shutter(windows);
         for (const part of shuttered?.parts ?? []) {
@@ -282,7 +324,7 @@ export const linkDoors = feature({
         clear();
         unhang();
         unshutter();
-        for (const own of [brass, keyhole, board]) own.dispose();
+        for (const own of [brass, keyhole, board, carried, shine]) own.dispose();
         timber.dispose();
         iron.dispose();
         pale.dispose();

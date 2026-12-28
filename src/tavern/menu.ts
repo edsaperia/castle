@@ -24,6 +24,8 @@ export interface Menu {
   wait(isWaiting: boolean): void;
   /** Something the player must be told, in place of the start. */
   tell(words: string): void;
+  /** Whether *The whole plan* is offered beside the start: after a try that was blown, when the start tells only one line. */
+  offerWhole(isOffered: boolean): void;
   remove(): void;
 }
 
@@ -34,12 +36,16 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
   return one;
 };
 
-export function createMenu(into: HTMLElement, settings: readonly Setting[], spot: (thing: Thing) => { x: number; y: number }, start: () => void): Menu {
+/** `whole`: what a press on *The whole plan* does, where it is offered (`offerWhole`). */
+export function createMenu(into: HTMLElement, settings: readonly Setting[], spot: (thing: Thing) => { x: number; y: number }, start: () => void, whole?: () => void): Menu {
   const menu = make('div', 'tavern-menu');
   const card = make('div', 'tavern-card');
   card.setAttribute('role', 'dialog');
   card.hidden = true;
   const go = make('button', 'tavern-go', 'Let’s go');
+  const more = make('button', 'tavern-whole', 'The whole plan');
+  more.type = 'button';
+  more.hidden = true;
   const note = make('p', 'tavern-note');
   note.setAttribute('role', 'status');
   let opened: Setting | undefined;
@@ -57,6 +63,11 @@ export function createMenu(into: HTMLElement, settings: readonly Setting[], spot
       } else show(opened === setting ? undefined : setting);
     });
     return { setting, button, now };
+  });
+  more.addEventListener('click', () => {
+    more.blur();
+    show(undefined);
+    whole?.();
   });
   go.type = 'button';
   go.addEventListener('click', () => {
@@ -110,7 +121,7 @@ export function createMenu(into: HTMLElement, settings: readonly Setting[], spot
   menu.addEventListener('keydown', key);
   menu.addEventListener('keyup', key);
   document.addEventListener('pointerdown', beside, { capture: true });
-  menu.append(...words.map(({ button }) => button), note, go, card);
+  menu.append(...words.map(({ button }) => button), note, more, go, card);
   into.append(menu);
   refresh();
 
@@ -122,6 +133,7 @@ export function createMenu(into: HTMLElement, settings: readonly Setting[], spot
       go.textContent = isWaiting ? 'Nearly ready…' : 'Let’s go';
     },
     tell(said) { note.textContent = said; },
+    offerWhole(isOffered) { more.hidden = !isOffered || !whole; },
     remove() {
       document.removeEventListener('pointerdown', beside, { capture: true });
       menu.remove();
