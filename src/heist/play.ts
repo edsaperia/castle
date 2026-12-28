@@ -784,7 +784,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const here = seen && isCounting ? roomOf(seen) : undefined;
     plan?.beats.forEach(({ game: asked }, i) => {
       if (!asked?.laid || (clock.state !== 'waiting' && i < clock.beat) || asked.room === here) return;
-      const own = minigameNamed(asked.name)?.stand?.(asked.laid);
+      const own = minigameNamed(asked.name)?.stand?.(asked.laid, castle!);
       if (own) standing.set(i, own);
     });
     if (castle) setStanding(castle.dressed, [...standing.values()]);

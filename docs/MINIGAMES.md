@@ -462,6 +462,10 @@ Ed, 2026-12-27: "If someone is caught by a guard, another character can knock th
 
 In a heist it is played only once somebody is caught ([HEIST.md](HEIST.md), *Caught*). `?minigame=bonk&round=1` opens it by itself, with a guard who goes from one place in the castle to another. Its numbers are in `measures.ts`, and none has been ruled on by Ed.
 
+## The great wheel (`src/minigames/wheel/`)
+
+Dog walks a drawbridge down in the treadwheel by the gate: [MACHINES.md](MACHINES.md), *The gate found shut*.
+
 ## Tuning by playing
 
 `test/helpers/climbers.ts` has players that are scripts, each as quick, steady and careful as its kind: *master*, *practised*, *careful*, *poor*, *masher* (presses as fast as it can) and *random*. `test/helpers/shooters.ts` has the same for the shot, `test/helpers/droppers.ts` for the drop, and `test/helpers/gliders.ts` for the glide: *master*, *practised*, *middling*, *poor*, *wild*, and *idle*, which does nothing.

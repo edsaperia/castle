@@ -23,6 +23,8 @@ export interface MachineRun {
   /** Puts a part right, and all that waits on it begins, one after another. */
   mend(id: string): void;
   fail(id: string, fault: Fault): void;
+  /** Everything at rest, as one would find it with this part out of order all along: whatever has ends is at its near one. */
+  standWith(id: string, fault: Fault): void;
   /** Puts what a part has moved to so much: a clock's hands to an hour. */
   put(id: string, moved: number): void;
   /** Strikes a bell, whoever does it: its clock, or somebody who swings from it. */
@@ -96,6 +98,16 @@ export function startMachine(machine: Machine): MachineRun {
       const own = of(id);
       if (!own.fault) tell('fails', id);
       own.fault = fault;
+    },
+    standWith(id, fault) {
+      of(id).fault = fault;
+      for (const own of all.values()) {
+        const { part } = own;
+        own.isGoing = !own.fault && (part.by ?? []).every((one) => all.get(one)!.isGoing);
+        if (own.isGoing) continue;
+        [own.waits, own.speed] = [0, 0];
+        if (part.ends) own.moved = part.starts ?? 0;
+      }
     },
     put(id, moved) { of(id).moved = moved; },
     ring(id) { of(id).rung = 0; tell('rings', id); },

@@ -74,6 +74,7 @@ When this file describes the code differently from how it is, follow the code, s
   - Dog's topple (armour, bookcases and columns turned to fall one on another, and one ram; a minigame, rough): `src/minigames/topple/`, on the same tiles with the barge's set ([docs/TOPPLE.md](docs/TOPPLE.md)).
   - Dog's tray (down through the castle on a shield, a minigame, rough): `src/minigames/tray/`, and for a heist, on her way out, `src/heist/ride.ts` ([docs/TRAY.md](docs/TRAY.md)).
   - Dog's tug (she and a guard on the chain of the portcullis in the doorway her way goes on by, a minigame, rough): `src/minigames/tug/` ([docs/TUG.md](docs/TUG.md)).
+  - The great wheel (Dog walks the gate's drawbridge down in its treadwheel, a minigame): `src/minigames/wheel/`; it is Houndsmoor's gate, shut until she has ([docs/MACHINES.md](docs/MACHINES.md), *The gate found shut*).
   - The narrator's voice, which is Fox's: `src/narrator/` says the heist's lines from recordings joined together (`recordings.pack`), told what to say by `src/heist/spoken.ts`; `tools/narrator/` chooses the phrases and makes the recordings ([docs/NARRATOR.md](docs/NARRATOR.md)).
   - The castle's working machines (the clock, the mill and the rest): `src/machines/` is what they are and how they go, as plain data; `src/castle/machines/` lays them in a castle and says how each part is drawn, through `src/castle/features/machines.ts` ([docs/MACHINES.md](docs/MACHINES.md)).
   - `src/lighting/`: the shafts and pools of light from the windows ([docs/LIGHT.md](docs/LIGHT.md)).
@@ -217,5 +218,6 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 - **kit** (Bat's): all that he can do over the roofs, to be tried with no task. **hook** (his): three prongs on a rope, thrown by hand. **hold** (for it): where it would catch.
 - **the tray**: Dog's minigame down through the castle on a shield. **course**: the line she rides. **dig in**: her paws, held in, to turn sharper and be wound up round a bend.
 - **the tug**: Dog's minigame of tug of war. **pull** / **heave**: his turn at the chain / hers. **the gold line**: what he is to be pulled over, after which he pulls with all he has and she lets go of the chain.
+- **the great wheel**: Dog's minigame of walking in the gate's treadwheel, which lets the drawbridge down.
 - **the shot**: the minigame with the crossbow. **mark**: what there is to hit: a **lantern**, a **rope** (with a sack on it) or a **bell**.
 - **brush** / **lean** / **crash** (of things that can fall): touched at a walk, which rocks them / pushed at for most of a second, or run into, which has them over. **pair**: two of them with the way between. **room left**: what there is between one and a body on the middle of a way.

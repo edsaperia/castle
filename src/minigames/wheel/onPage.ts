@@ -1,0 +1,141 @@
+// The great wheel as the page plays it: Dog in the castle's own treadwheel, seen from its open side, then from behind with the
+// gate beyond her, and then past the drum as the bridge comes down. Nothing is drawn for it: the wheel, the chains and the bridge are the castle's (docs/MACHINES.md).
+import type { DressedCastle } from '../../castle/dressCastle';
+import type { OpenCastle } from '../../castle/createCastle';
+import type { Vec } from '../../clatter/clatter';
+import { setWheelLeft } from '../../guards/live';
+import { machinesInPlay } from '../../machines/live';
+import type { MachineRun } from '../../machines/run';
+import { byWheel, GETS_IN, TREADWHEEL_FLOOR } from '../../machines/wheels';
+import { metres } from '../../scale';
+import type { Minigame, Playing, Seen, Spot } from '../minigame';
+import { standFor, type Standing } from '../standing';
+import { PAR, startWheelWalk } from './wheel';
+import { INTRO, saysNow, TASK, VERDICTS } from './words';
+
+export interface LaidWheel { readonly machine: string; readonly wheel: string; readonly room: string; readonly gate: Vec }
+
+/** The castle's treadwheel, if it has one in that room, or in any. */
+export function wheelIn({ machines }: Pick<DressedCastle, 'machines'>, room?: string): LaidWheel | undefined {
+  for (const { name, parts } of machines) {
+    const wheel = parts.find((part) => part.kind === 'treadwheel' && part.room !== null && (room === undefined || part.room === room));
+    const gate = parts.find(({ what }) => what === 'portcullis');
+    if (wheel && gate) return { machine: name, wheel: wheel.id, room: wheel.room!, gate: gate.at };
+  }
+  return undefined;
+}
+
+const runOf = (dressed: object, laid: LaidWheel): MachineRun | undefined => machinesInPlay(dressed).find(({ machine }) => machine.name === laid.machine);
+/** Wound up for the night, with nobody in the wheel; or as it is by day. */
+export function setGate(dressed: object, laid: LaidWheel, isShut: boolean): void {
+  setWheelLeft(dressed, isShut);
+  const run = runOf(dressed, laid);
+  if (isShut) run?.standWith(laid.wheel, 'missing');
+  else run?.mend(laid.wheel);
+}
+
+/** The eye, in metres along the axle, ahead of her and up; and what it looks at. */
+const EYES = {
+  side: { from: [-3.1, -1, 1.5], to: [0.3, 0.2, 1] },
+  behind: { from: [2.1, -3.4, 2], to: [2.9, 4, 1.9] },
+  drum: { from: [2.6, -1.6, 1.8], to: [2, 4, 1.5] },
+} as const;
+/** The picture cuts to her with the gate beyond, and then to the drum with the bridge coming down, once that has come so far. */
+const CUTS_AT = { behind: 0.03, drum: 0.45 } as const;
+
+export function wheeling(run: MachineRun, laid: LaidWheel): Playing {
+  const wheel = run.part(laid.wheel);
+  const { by, faces, inside } = byWheel(wheel);
+  const side = by(GETS_IN, 0);
+  const walk = startWheelWalk(run, laid.wheel);
+  const inYaw = Math.atan2(side.x - inside.x, side.z - inside.z);
+  const pace = metres(TREADWHEEL_FLOOR) * Math.abs(wheel.rate);
+  const look = ({ from, to }: (typeof EYES)[keyof typeof EYES]): Seen => {
+    const [a, b] = [by(from[0], from[1], from[2]), by(to[0], to[1], to[2])];
+    const [dx, dy, dz] = [b.x - a.x, b.y - a.y, b.z - a.z];
+    return { ...a, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) };
+  };
+  const [aside, behind, drum] = [look(EYES.side), look(EYES.behind), look(EYES.drum)];
+  const spot = (): Spot => {
+    const { phase, through } = walk;
+    if (phase === 'over') return { ...side, yaw: inYaw + Math.PI };
+    const k = phase === 'in' ? through : phase === 'out' ? 1 - through : 1;
+    const yaw = phase === 'in' ? inYaw : phase === 'out' ? inYaw + Math.PI : faces;
+    return { x: side.x + (inside.x - side.x) * k, y: side.y + (inside.y - side.y) * Math.min(1, k * 2.5), z: side.z + (inside.z - side.z) * k, yaw };
+  };
+  return {
+    round: 1,
+    who: 'dachshund',
+    isCutTo: true,
+    tick: (seconds, asked) => walk.tick(seconds, asked),
+    get body() {
+      const own = spot();
+      const { phase } = walk;
+      const speed = phase === 'in' || phase === 'out' ? metres(1.1) : pace * run.speedOf(laid.wheel);
+      return {
+        ...own, standing: true, vy: 0, doing: { feels: phase === 'there' || phase === 'out' ? 'delighted' as const : 'straining' as const },
+        walks: { vx: -Math.sin(own.yaw) * speed, vz: -Math.cos(own.yaw) * speed, pitch: 0, crouching: false }, faces: own.yaw,
+      };
+    },
+    camera: () => (walk.phase === 'in' || walk.phase === 'out' || walk.share < CUTS_AT.behind ? aside : walk.share < CUTS_AT.drum ? behind : drum),
+    get says() { const now = saysNow(walk); return { task: TASK, ...(now && { now }) }; },
+    intro: INTRO,
+    told: INTRO,
+    button: 'Walk',
+    meter: undefined,
+    meterName: '',
+    get seconds() { return walk.seconds; },
+    par: PAR,
+    another: 'Again',
+    counts: { clean: ['', ''], mistakes: ['', ''] },
+    get result() { return walk.result; },
+    get verdict() { return walk.result && VERDICTS[walk.result.grade]; },
+    get ends() { return spot(); },
+    get leaves() { return walk.result && { room: laid.room, crates: [], plates: [], fact: 'way clear' as const }; },
+    others: [],
+    draw() {},
+    dispose() {},
+  };
+}
+
+/** Whoever has shut a castle's gate last: one stood there before has no more say in it. */
+const keeps = new WeakMap<object, LaidWheel>();
+
+/** The gate as she finds it, from when the heist's plan is made: shut, and nobody in the wheel. The castle draws it, and lets nobody through. */
+export function stand(laid: LaidWheel, { dressed }: Pick<OpenCastle, 'dressed'>): Standing {
+  setGate(dressed, laid, true);
+  const own = { ...laid };
+  keeps.set(dressed, own);
+  let isDone = false;
+  const open = () => {
+    if (isDone || keeps.get(dressed) !== own) return;
+    isDone = true;
+    const run = runOf(dressed, laid);
+    // Walked down already, it stays so, and nobody comes back to it tonight.
+    if (!run || run.machine.parts.some(({ id, kind, ends }) => kind === 'works' && ends && run.movedOf(id) < 1)) setGate(dressed, laid, false);
+  };
+  return standFor(laid, {
+    rooms: [laid.room],
+    around: { ...laid.gate, radius: metres(3) },
+    shut: () => [],
+    open,
+    show: () => ({ idle() {}, dispose: open }),
+    isPlayed: false,
+    version: 0,
+  });
+}
+
+const begun = ({ dressed }: OpenCastle, laid: LaidWheel): Playing | undefined => { const run = runOf(dressed, laid); return run && wheeling(run, laid); };
+
+export const wheel: Minigame = {
+  name: 'wheel',
+  label: 'The great wheel',
+  begin(castle, _round, _seed, room) {
+    const laid = wheelIn(castle.dressed, room);
+    if (!laid || !runOf(castle.dressed, laid)) return undefined;
+    setGate(castle.dressed, laid, true);
+    return begun(castle, laid);
+  },
+  beginLaid: (castle, laid) => begun(castle, laid as LaidWheel),
+  stand: (laid, castle) => stand(laid as LaidWheel, castle),
+};
