@@ -23,6 +23,15 @@ for (const castle of asked.length ? asked : Object.keys(AT_HOME)) {
   const { word, heard: { name: heard }, at: { times: [time], season } } = AT_HOME[castle];
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: folder === '-' ? 1 : 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
   await context.addInitScript(() => localStorage.setItem('castle sounds', '{"isOn":true,"volume":0.5}'));
+  // The page is held still from the moment that the word is there, for a picture takes longer than the 3 s before they are caught.
+  await context.addInitScript(() => {
+    const own = window as any;
+    const next = window.requestAnimationFrame.bind(window);
+    own.kept = [];
+    own.requestAnimationFrame = (then: FrameRequestCallback) => (own.isHeld ? own.kept.push(then) : next((now) => (own.isHeld ? own.kept.push(then) : then(now))));
+    own.letGo = () => { own.isHeld = false; for (const then of own.kept.splice(0)) next(then); };
+    new MutationObserver(() => { if (!own.wasHeld && document.querySelector('#heist-blown')?.textContent) own.isHeld = own.wasHeld = true; }).observe(document, { subtree: true, childList: true });
+  });
   const page = await context.newPage();
   page.on('pageerror', (error: Error) => errors.push(`${castle}: ${error.message}`));
   await page.goto(`http://localhost:4436/castle/?castle=${castle}&heist&tavern=no&seed=9&time=${time}${season ? `&season=${season}` : ''}`);
@@ -52,11 +61,11 @@ for (const castle of asked.length ? asked : Object.keys(AT_HOME)) {
   await page.waitForFunction(([name, was]: [string, number]) => ((window as any).castleChecks.sounds.heard as string[]).filter((one) => one === name).length > was, [heard, before], { timeout: 10_000 });
   const far = await count();
   await runTo(0);
-  await page.waitForFunction((word: string) => document.querySelector('#heist-blown')!.textContent === word, word, { timeout: 15_000 });
-  // It slams on at three times its size and is gone in 1.8 s: a still copy of it is measured, and stays for the picture.
+  await page.waitForFunction((word: string) => document.querySelector('#heist-blown')!.textContent === word, word, { timeout: 15_000, polling: 100 });
+  // It slams on at three times its size and is gone in 1.8 s: a still copy of it is measured, and is in the picture.
   const across = await page.evaluate((word: string) => {
     const stays = document.querySelector('#heist-blown')!.cloneNode() as HTMLElement;
-    [stays.hidden, stays.textContent, stays.className, stays.style.animation, stays.style.transform] = [false, word, 'stays', 'none', 'rotate(-7deg)'];
+    [(document.querySelector('#heist-blown') as HTMLElement).style.visibility, stays.hidden, stays.textContent, stays.className, stays.style.visibility, stays.style.animation, stays.style.transform] = ['hidden', false, word, 'stays', 'visible', 'none', 'rotate(-7deg)'];
     document.body.append(stays);
     const range = document.createRange();
     range.selectNodeContents(stays);
@@ -64,7 +73,7 @@ for (const castle of asked.length ? asked : Object.keys(AT_HOME)) {
   }, word) as number;
   assert.ok(across > 0.4 && across < 0.95, `“${word}” is ${across.toFixed(2)} of the picture across`);
   if (folder !== '-') await page.screenshot({ path: join(folder, `ends-${castle}.jpg`), type: 'jpeg', quality: 85 });
-  await page.evaluate(() => document.querySelector('.stays')!.remove());
+  await page.evaluate(() => { document.querySelector('.stays')!.remove(); (window as any).letGo(); });
   await page.waitForTimeout(6000);
   const own = await count();
   if (castle !== 'belfry-crag') assert.ok(own >= far + 2, `${heard} ${before}, ${far}, ${own} times, of ${silent} before`);
