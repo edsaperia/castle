@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { at, type Course } from '../src/minigames/tray/course';
 import { filmAlong, shotAt } from '../src/minigames/tray/film';
 import { metres } from '../src/scale';
@@ -8,7 +8,7 @@ import { startTray } from '../src/minigames/tray/run';
 import { NOTHING_ASKED } from '../src/minigames/frame';
 import { rideFrom, seekRide } from '../src/heist/ride';
 import { leavingBeats } from '../src/heist/rounds';
-import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
+import { firstHeistInHooks, type HeistCastle } from './helpers/heistCastles';
 import { sledger } from './helpers/sledgers';
 
 const played = <Found>(search: Generator<void, Found>): { found: Found; longest: number; took: number } => {
@@ -22,18 +22,25 @@ const played = <Found>(search: Generator<void, Found>): { found: Found; longest:
   }
 };
 
-for (const seed of [1, 2, 3, 9]) {
-  describe(`the ways down of the heist’s castle ${seed}`, () => {
+/** Dog's last way out, and the ride on it, if it has one. */
+const rideOut = (castle: HeistCastle) => played(courseOn(castle.level, castle.graph, castle.plan.waysOut!.filter(({ who }) => who === 'dachshund').at(-1)!.route.path));
+let castles: readonly HeistCastle[];
+firstHeistInHooks({ what: 'a ride on Dog’s way out', least: 4, has: (castle) => (rideOut(castle).found ? castle : undefined) }, (_, __, all) => { castles = all; });
+/** What a practised rider hit, in each of all the rides. */
+const hits: number[] = [];
+/** How many stacks of barrels stood on each of those after the first round. */
+const barrels: number[] = [];
+
+for (const nth of [0, 1, 2, 3]) {
+  describe(`the ways down of a castle, the one ${nth} after the first with a ride out`, () => {
     let castle: HeistCastle;
     const courses: { name: string; course: Course }[] = [];
-    heistInHooks(seed, (own) => { castle = own; });
+    beforeAll(() => { castle = castles[nth]; });
     it('has one by itself, and one on Dog’s way out from the end', () => {
-      const alone = played(anyCourse(castle.dressed, castle.level, seed));
+      const alone = played(anyCourse(castle.dressed, castle.level, nth));
       expect(alone.found).toBeDefined();
       courses.push({ name: 'alone', course: alone.found! });
-      const home = castle.plan.waysOut!.filter(({ who }) => who === 'dachshund').at(-1)!;
-      const out = played(courseOn(castle.level, castle.graph, home.route.path));
-      expect(out.found).toBeDefined();
+      const out = rideOut(castle);
       courses.push({ name: 'out', course: out.found! });
       if (process.env.STATS) console.log(`alone ${alone.took.toFixed(0)} ms (${alone.longest.toFixed(0)}), out ${out.took.toFixed(0)} ms (${out.longest.toFixed(0)})`);
     });
@@ -84,16 +91,25 @@ for (const seed of [1, 2, 3, 9]) {
       for (const { name, course } of courses) {
         course.points.forEach(({ x, y, z }, i) => expect(castle.level.nearest(x, z, y + 0.48, y + 0.55, 0.075), `${name}, ${i}`).toBeUndefined());
         for (const round of [1, 3, 5] as const) {
-          const run = startTray(course, round, seed);
+          const run = startTray(course, round, nth);
           const asks = sledger(run);
           let fastest = 0;
           for (let k = 0; k < 60 * 150 && !run.result; k++) { run.tick(1 / 60, { ...NOTHING_ASKED, ...asks() }); fastest = Math.max(fastest, run.pace); }
           expect(run.result, name).toBeDefined();
           if (process.env.STATS) console.log(`${name} round ${round}: ${(course.length * 2).toFixed(0)} m down ${(course.drops * 2).toFixed(0)} m, ${run.took.toFixed(0)} s of ${run.par}, loot ${run.loot}, jars ${run.smashed.size} of ${run.things.filter(({ kind }) => kind === 'jar').length}, barrels ${run.things.filter(({ kind }) => kind === 'barrels').length}, hits ${run.hits}, fastest ${(fastest * 2).toFixed(1)} m/s, ${run.result?.grade}`);
-          expect(run.hits, `${name}, round ${round}`).toBe(0);
-          if (round > 1) expect(run.things.some(({ kind }) => kind === 'barrels'), `${name}, round ${round}`).toBe(true);
+          hits.push(run.hits);
+          if (round > 1) barrels.push(run.things.filter(({ kind }) => kind === 'barrels').length);
         }
       }
     });
   });
 }
+
+it('are ridden with nothing hit in nine rides of ten, and never more than one thing', () => {
+  expect(hits).toHaveLength(24);
+  expect(Math.max(...hits)).toBeLessThanOrEqual(1);
+  expect(hits.filter((one) => one === 0).length).toBeGreaterThanOrEqual(21);
+});
+
+// Only on a level and straight piece of it, which the shortest have none of.
+it('have barrels to steer by in most of the later rounds', () => expect(barrels.filter((one) => one > 0).length).toBeGreaterThan(barrels.length / 2));

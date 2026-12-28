@@ -71,7 +71,7 @@ const IDS = HOW_MANY.map(([id]) => id);
 
 describe('the climbing tower', () => {
   it.each(IDS)('stands in the castles of %s: outside its wall, away from the gate, over nothing but ground', (id) => {
-    // Goosemere's wall has no place for one in a few, which are climbed to by another window.
+    // In a few of Goosemere's the wall has no place for one, as in its 23, and the fox goes in over the battlements.
     inMost(plans[id], id === 'goosemere' ? 9 : plans[id].length, (plan) => expect(faults(plan)).toEqual([]));
   });
 
