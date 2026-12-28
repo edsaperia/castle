@@ -82,11 +82,13 @@ export function createLightSleeper(): LightSleeper {
       const { state } = gaoler;
       const [before] = [was];
       was = state;
-      if (state === 'stirring' && before !== 'stirring') return 'stirs';
+      // Far from him nothing is said of it: nobody is there to have done it, or to see it.
+      const isNear = isOnHisFloor && far < SLEEPER.run.heard;
+      if (state === 'stirring' && before !== 'stirring') return isNear ? 'stirs' : undefined;
       if (state !== 'awake') return void (hasSeen = false);
       if (before !== 'awake') {
         seenFor = 0;
-        return 'wakes';
+        return isNear ? 'wakes' : undefined;
       }
       if (hasSeen || !isOnHisFloor || far > SLEEPER.sees || !isClear()) return void (seenFor = Math.max(0, seenFor - seconds));
       seenFor += seconds;

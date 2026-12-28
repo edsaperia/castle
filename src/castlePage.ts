@@ -20,7 +20,7 @@ import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './cast
 import { settle } from './castle/wish';
 import { createWorkshop } from './castle/workshop';
 import type { Gaoler } from './guards/gaoler';
-import { asleepIn, gaolerOf, setGaolerInPlay, setGuardsInPlay, wakeAll } from './guards/live';
+import { asleepIn, gaolerOf, setGaolerInPlay, setGuardsInPlay, stirAll, wakeAll } from './guards/live';
 import { houseOf, nameHouse } from './houses';
 import { plantOf } from './materials/housePlants';
 import { stoneOf } from './materials/houseStone';
@@ -209,6 +209,9 @@ addEventListener('heist-countdown', (event) => {
     narrator.warn(WARNINGS[warning]);
     // What ends it is on its way.
     if (atHome) theyComeHome(FAR_OFF[warning]);
+    if (castle) stirAll(castle.dressed);
+    // Shown and not said: he is saying how long there is. In a minigame there is no room for it.
+    if (warning === 30 && atHome?.soon && !scenes.isPlaying && !minigames.isPlaying) scenes.tell(atHome.soon, fox.animal.name as CrewName, 4, false);
   }
 });
 /** What ends the time here is heard, over the player: the horns, the geese, or else the bell. */

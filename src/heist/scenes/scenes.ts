@@ -143,7 +143,7 @@ export interface Scenes {
   readonly isAsking: boolean;
   answer(way: Answer): void;
   /** Says a line over the castle's picture for so long, outside a change: the first goal, in the air. */
-  tell(words: string, who: CrewName, seconds: number): void;
+  tell(words: string, who: CrewName, seconds: number, isAloud?: boolean): void;
   stop(): void;
   /** For the checks: puts it on to a time, and never back, for whoever is next is played by then. */
   seek(time: number): void;
@@ -678,11 +678,11 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     skip,
     get isAsking() { return isReady(); },
     answer(way) { if (isReady()) answered = way; },
-    tell(words, who, seconds) {
+    tell(words, who, seconds, isAloud = true) {
       says.textContent = words;
       says.hidden = false;
-      globalThis.dispatchEvent?.(new CustomEvent<Says>('heist-says', { detail: { words, to: who, hold() {} } }));
-      setTimeout(() => { if (!change && !says.hidden && says.textContent === words) hush(); }, seconds * 1000);
+      if (isAloud) globalThis.dispatchEvent?.(new CustomEvent<Says>('heist-says', { detail: { words, to: who, hold() {} } }));
+      setTimeout(() => { if (change || says.hidden || says.textContent !== words) return; if (isAloud) hush(); else says.hidden = true; }, seconds * 1000);
     },
     stop,
     seek(to) { time = Math.max(time, to); },

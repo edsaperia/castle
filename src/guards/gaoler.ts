@@ -18,6 +18,8 @@ export interface Gaoler {
   readonly body: GuardBody;
   /** A noise, as loud as he has it at his table, 0 to 1. Noises add up, and are forgotten in a while. */
   hears(loud: number): void;
+  /** Turns over of himself, with nothing heard, and is no nearer to waking. */
+  stirs(): void;
   /** By hand from behind, or by something dropped: he sleeps on, and nothing wakes him. */
   knockDown(): void;
   takeKeys(): void;
@@ -99,6 +101,7 @@ export function createGaoler({ at, soundness, hasKeys: carries = false, how = HO
       if (roused >= 1) go('awake', how.wakes);
       else if (roused >= STIRS_AT && state === 'asleep') go('stirring', how.stirs);
     },
+    stirs() { if (state === 'asleep') go('stirring', how.stirs); },
     knockDown() { if (state !== 'down') go('down', state === 'awake' ? 'slumps' : state === 'up' ? 'fall' : how.asleep); },
     takeKeys() { hasKeys = false; },
     rise() { if (state === 'awake') go('up', 'rises'); },
