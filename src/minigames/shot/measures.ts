@@ -31,7 +31,7 @@ export const BREATHES_IN = 1.3;
  * glass; let go before it is so far there, it was a tap or a swipe to look round, and nothing is loosed. At the sight the
  * stick and a swipe turn the bow by this share of what they do at the shoulder, and the eye is so far ahead of it.
  */
-export const SIGHT = { takes: 0.4, ready: 0.7, fine: 0.3, ahead: metres(0.35) } as const;
+export const SIGHT = { takes: 0.4, ready: 0.7, fine: 0.5, ahead: metres(0.35) } as const;
 /** Let go this soon after the ring was gold, and the bolt goes where it was gold: a hand is no quicker than that. */
 export const GRACE = 0.25;
 /** The camera: behind the shoulder, to its right and over it. */
