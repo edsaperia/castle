@@ -25,7 +25,7 @@ He is drawn as the castle's guards are. A house's guard holds the chain in an ou
 
 ## A stranger in a heist
 
-They won it in 55 s, and the best of it was his flight through the gateway. What was mended for them: the gate was edge on, a dark sliver, and no heave was seen to raise it, so the camera stands further round behind her, for as much of the gate's face as can be had with the two of them clear of each other; what is said is at the foot of the picture; the button says *Let go* and not *Heave* where letting go is what heaves; and a good heave is worth a sixth more in the first three rounds, for eight of them were too many.
+They won it in 55 s, and the best of it was his flight through the gateway. What was mended for them: the gate was edge on, a dark sliver, and no heave was seen to raise it, so the camera stands further round behind her, for as much of the gate's face as can be had with the two of them clear of each other; what is said is at the foot of the picture; the button says *Let go* and not *Heave* where letting go is what heaves; and a good heave is worth a sixth, a seventh and a ninth more in the first three rounds, for eight of them were too many.
 
 ## Not yet
 
