@@ -129,7 +129,9 @@ A bolt wasted costs twice, as a mistake and a noise. A mark left when the bolts 
 
 ## The bank shot (`src/minigames/bank/`)
 
-Fox's, from billiards ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and sounds borrowed from the others. Ropes with sacks on them hang round a corner or behind a pillar, where no straight shot goes, and shields hang on the walls. Each rope is shown for a moment, and after that it is seen through the stone as a gold line.
+Fox's, from billiards ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: sounds borrowed from the others. Ropes with sacks on them hang round a corner or behind a pillar, where no straight shot goes, and shields hang on the walls, on iron brackets that turn them. Each rope is shown for a moment, and after that it is seen through the stone as a gold line.
+
+**What it is played with was there already** ([#263](https://github.com/edsaperia/castle/issues/263)). The shields are the castle's own round ones, with its house's arms on them, drawn as those of its furnishings are ([ARMS.md](ARMS.md)). None hangs over a window, a painting, a tapestry, a shelf or a torch (`takenIn`, `hung.ts`). In a heist they and the sacks hang there from when the plan is made (`stand`), for anybody who walks by, and stay as they were left: a sack that was cut lies on the floor. If it is passed without being played, all of them are down. **The castle's shields that hang flat on its walls, and its armour, are not used:** they face straight out, and of some 1,200 tries with one of them, from places to stand in Mousehold and Bearbridge, 2 led on to a rope out of sight.
 
 **The skill:** point at a shield, and a dotted line shows the way in and only some of the way out, through the stone as well. Hold the button and the bow turns finely while it is on a shield; let go and the bolt flies. It leaves a shield as a ball leaves a cushion, with no fall. The picture rides behind it, off the shield and on to the rope. Let go with no shield before it, nothing is shot.
 

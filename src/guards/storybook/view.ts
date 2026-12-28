@@ -24,6 +24,7 @@ const HANDS_OVER = 0.16;
 const LANTERN_LIGHTS = 0.5;
 /** The middle of the flame, under the bone that his hand has the ring by, in metres. */
 const FLAME = -0.2;
+const UPRIGHT = new THREE.Vector3(0, 1, 0);
 const GONE = 1e-4;
 /** How long his treat takes to come out. */
 const COMES_OUT = 0.22;
@@ -48,6 +49,15 @@ export interface HouseGuard {
   /** Where a thing of his is now, in the drawing's coordinates, or his head. */
   at(bone: Thing | 'head', into: THREE.Vector3): THREE.Vector3;
   dispose(): void;
+}
+
+/** Swank's fur as his model file has it (`art/guards/houses.py`), and one of the family in the red that Fox has. */
+const [SILVER, RED] = [[0x3b, 0x38, 0x46], [0xc8, 0x66, 0x2c]] as const;
+/** A house's guard as one of its foxes with red fur: a cousin of ours, and no guard. */
+export function inRed(model: Model): Model {
+  const faces = model.faces.slice();
+  for (let i = 0; i < faces.length; i += 4) if (SILVER.every((one, k) => Math.abs(faces[i + k] - one) < 12)) for (const k of [0, 1, 2]) faces[i + k] = RED[k];
+  return { ...model, faces };
 }
 
 export function createHouseGuard(model: Model, nth = 0): HouseGuard {
@@ -126,6 +136,7 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
       figure.place(body.x, body.y, body.z, body.yaw);
       figure.apply({ performance: { ...acting.performance, of: {} } } as unknown as Pose);
       carry(seconds, body.yaw);
+      if (body.tailAside && bones.tail0) bones.tail0.quaternion.premultiply(q.setFromAxisAngle(UPRIGHT, body.tailAside));
       if (body.isBareheaded) bones.helmet.scale.setScalar(GONE);
       if (body.isUnarmed) bones.halberd.scale.setScalar(GONE);
       if (!body.hasKeys) bones.keys.scale.setScalar(GONE);
