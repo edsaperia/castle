@@ -92,7 +92,8 @@ export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, fr
       }
       return { ...seat, distance: 10 };
     },
-    get says() { return { task: MOUSE_DOOR_WORDS.task, ...(doing === 'bar' ? { now: MOUSE_DOOR_WORDS.heave } : doing === 'back' ? { now: MOUSE_DOOR_WORDS.off } : {}) }; },
+    // Where the hint would be is the bar's own meter.
+    get says() { return { task: doing === 'bar' ? MOUSE_DOOR_WORDS.heave : MOUSE_DOOR_WORDS.task, ...(doing === 'back' ? { now: MOUSE_DOOR_WORDS.off } : {}) }; },
     get button() { return doing === 'bar' ? 'Lift' : ''; },
     get isReady() { return doing === 'bar'; },
     get meter() { return doing === 'bar' ? lifted : undefined; },

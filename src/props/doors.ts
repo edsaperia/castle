@@ -230,6 +230,8 @@ export function doorLeaf(library: MaterialLibrary, way: ArchedWay, { leaves, han
     // Shod with iron round the inside, which marks it out from the big leaf.
     leaf.add('Wrought iron', slab(round(metres(0.022)), FLAT, [reversed(round(0.0005))]).translate(0, 0, z1));
     if (isMouses) {
+      // And on its back, for whoever comes to it from there is to see whose door it is.
+      leaf.add('Wrought iron', slab(round(metres(0.03)), FLAT, [reversed(round(0.0005))]).translate(0, 0, z0 - FLAT));
       if (mouseDoor === 'shut') flapOn(leaf, near, wicket.step);
       return leaf.build('Door leaf');
     }
