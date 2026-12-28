@@ -46,6 +46,15 @@ describe('what there is to take, counted off', () => {
     expect(all.at(-1)!.words).toBe(THE_CROWN);
   });
 
+  it('is told of before anything else where the castle opens with it', () => {
+    const set = { kind: 'Gold candlestick' as const, round: 3, pieces: Array.from({ length: 6 }, (_, i) => ({ at: { x: i, y: 0, z: 0 }, turn: 0, room: `room ${i}`, floor: 7 })) };
+    const [last, first] = [toSee({ beats: MANY, seed: 0, set }, names), toSee({ beats: MANY, seed: 0, set }, names, CASTLES.find(({ id }) => id === 'foxhall')!.opensWithSet)];
+    expect(first[0].words).toBe('First up, six candlesticks made from solid gold, spread throughout the sixth floor.');
+    expect(first[1].words).toMatch(/^Second, /);
+    expect(first.map(({ kind }) => kind)).toEqual([last.at(-2)!.kind, ...last.slice(0, -2).map(({ kind }) => kind), last.at(-1)!.kind]);
+    expect(CASTLES.filter(({ opensWithSet }) => opensWithSet).map(({ id }) => id)).toEqual(['foxhall']);
+  });
+
   it('is at the offer what is deepest in of the round that would be next', () => {
     expect(atStake({ beats: MANY, seed: 0 }, 2, names)?.words).toBe('The bishop’s own reliquary, covered in gold, in the chapel.');
     expect(atStake({ beats: FEW, seed: 0 }, 2, names)?.words).toBe('The crown, at the very top.');

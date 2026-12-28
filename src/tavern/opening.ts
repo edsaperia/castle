@@ -71,7 +71,7 @@ export interface OpeningPage {
   /** Whose table it is, asked each time they sit down. Without it, it is the smoky corner, with all four. */
   table?(): Table;
   /** In the campaign: the castle chosen on the map. Its hour, weather and hardness are its own, and home adds its stars. */
-  readonly campaign?: { readonly name: string; readonly castle: { readonly jobs: readonly string[] }; toMap(): void; isWon(): boolean; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
+  readonly campaign?: { readonly name: string; readonly castle: { readonly jobs: readonly string[]; readonly opensWithSet?: true }; toMap(): void; isWon(): boolean; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
   /** The heist being played, or to be. */
   readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isChanging' | 'isLastLooking' | 'story'>;
 }
@@ -388,7 +388,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (!castle || !plan || !names) return 'wait';
       // Only whoever is at the table is spoken to.
       const isHere = ({ who }: Line) => !who || (page.table?.() ?? ANY_TABLE).crew.includes(who);
-      left ??= { loot: toSee(plan, names).map(({ words, shown }, film) => ({ words, film, goesOn: Math.max(goesOn(words), shown.length * FILM.aPiece) })), rest: [...itsMachines(castle.dressed.machines), ...whoDoesWhat(plan).filter(isHere)] };
+      left ??= { loot: toSee(plan, names, campaign?.castle.opensWithSet).map(({ words, shown }, film) => ({ words, film, goesOn: Math.max(goesOn(words), shown.length * FILM.aPiece) })), rest: [...itsMachines(castle.dressed.machines), ...whoDoesWhat(plan).filter(isHere)] };
       if (!left.loot.length) return left.rest.shift();
       // The film is first. Until its rooms are drawn they talk on, and it comes as soon as they are; but the time there is, is last.
       if (isFilmReady()) return left.loot.shift();
@@ -423,7 +423,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     if (!castle || !plan || !names || !page.isFurnished()) return false;
     if (!film) {
       const { level, dressed, dungeon } = castle;
-      const things = toSee(plan, names).flatMap(({ shown }, line) => shown.map((one) => ({ ...one, line })));
+      const things = toSee(plan, names, campaign?.castle.opensWithSet).flatMap(({ shown }, line) => shown.map((one) => ({ ...one, line })));
       film = { drawn: 0, shots: things.map(({ at, room, friend, isPrize, line }, i): FilmShot => {
         const bars = friend && dungeon && atTheBars(dungeon, friend.cell, level);
         if (!friend || !bars) return { line, at: shotOfThing(level, seenIn(dressed.storeys, at!, room), i, isPrize) };
