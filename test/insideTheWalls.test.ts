@@ -152,7 +152,11 @@ describe('somebody going by', () => {
     const toFork = (own: WallsRun) => { for (let i = 0; i < 900 && own.doing !== 'chooses'; i++) own.tick(TICK, { ...NOTHING_ASKED, up: 1 }); };
     toFork(run);
     expect(run.isHeldOn).toBe(false);
-    go(run, STICK.held + 0.1, 1);
+    // Half way there it can be seen coming, and nothing is chosen yet.
+    go(run, STICK.held / 2, 1);
+    expect(run.heldOn).toBeCloseTo(0.5, 1);
+    expect(run.doing).toBe('chooses');
+    go(run, STICK.held / 2 + 0.1, 1);
     expect(run.doing).toBe('goes');
     // And at the next, left or right.
     toFork(run);

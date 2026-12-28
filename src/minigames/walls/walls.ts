@@ -41,6 +41,8 @@ export interface WallsRun {
   readonly beside: Passer | undefined;
   /** At a fork with the stick still held from the way there: it has to be let go. */
   readonly isHeldOn: boolean;
+  /** How near a stick held on is to meaning straight on, from 0 to 1. */
+  readonly heldOn: number;
   /** The right way on, once it is shown to somebody who is long about it. */
   readonly shown: number | undefined;
   readonly happenings: readonly WallsHappening[];
@@ -175,6 +177,7 @@ export function startWalls(maze: Maze, isKept: boolean, boots: readonly Boots[] 
     get isBehind() { return isBehind(maze, from, to); },
     passers,
     get beside() { return passers.find(({ isNear }) => isNear); },
+    get heldOn() { return doing === 'chooses' && !isRested && optionsHere().some(({ name }) => name === 'straight on') ? Math.min(1, since / STICK.held) : 0; },
     get isHeldOn() { return doing === 'chooses' && !isRested && !optionsHere().some(({ name }) => name === 'straight on'); },
     // Back from rubble she faces another way, and it is told anew.
     get isTold() { return isKept || !hasChosen || time - toldAt < TOLD_FOR; },

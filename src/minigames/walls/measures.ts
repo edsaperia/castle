@@ -35,7 +35,7 @@ export const PACE = { goes: metres(2.1), /** The share of it so near a bend that
 /** She stops so far before a corner where she has to choose, and before what blocks a way. */
 export const STOPS = { choice: metres(0.62), blocked: metres(0.55) } as const;
 /** How far the stick is pushed for it to count, how near its middle it is let go, and how long it is held on at a corner to mean straight on. */
-export const STICK = { counts: 0.45, rests: 0.3, held: 0.7 } as const;
+export const STICK = { counts: 0.45, rests: 0.3, held: 1.3 } as const;
 /** Seconds that she takes to turn about, to go in at the hole, and to come out of the other. */
 export const TAKES = { turn: 0.45, in: 1.5, out: 1.7 } as const;
 /** After so much of the par, and so many seconds stood still, the right way shines. */

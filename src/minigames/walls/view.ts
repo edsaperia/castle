@@ -23,6 +23,7 @@ export interface WallsView { /** `isIn` while the eye is inside. */ draw(run: Wa
 const CRACK = { half: metres(0.055), low: metres(0.03), high: metres(0.46), each: metres(1.5), end: metres(0.6) } as const;
 /** Motes in the light of each crack. */
 const DUST = 16;
+const GOLD = new THREE.Color(0xffc23d);
 const [FAR_ORDER, OWN_ORDER] = [20, 21];
 /** Ways are drawn as far as this many corners on. */
 const DRAWN = 3;
@@ -278,13 +279,16 @@ export function createWallsView({ group, carried, library }: MinigameStage, maze
         const l = Math.hypot(to[0] - cx, to[1] - cy);
         const [dx, dy] = [(to[0] - cx) / l, (to[1] - cy) / l];
         const isShown = shown === option.node;
+        // Held on to, the one straight ahead swells until it is taken.
+        const held = option.name === 'straight on' ? run.heldOn : 0;
         const off = metres(0.15);
         // Upright before her, and pointing the way that the stick goes for it.
         mark.position.set(cx + dx * off, base + metres(0.12 + (isShown ? 0.02 * Math.sin(time * 5) : 0)), -(cy + dy * off));
         mark.rotation.set(0, Math.atan2(-hx, hy), option.turn, 'YXZ');
-        mark.scale.setScalar(metres(isShown ? 0.16 : 0.11));
+        mark.scale.setScalar(metres(isShown ? 0.16 : 0.11 + 0.07 * held));
         const material = mark.material as THREE.MeshBasicMaterial;
         material.color.set(isShown ? 0xffc23d : 0xfff3da);
+        if (held) material.color.lerp(GOLD, held);
         material.opacity += ((isShown ? 1 : 0.75) - material.opacity) * Math.min(1, seconds * 8);
       });
     },
