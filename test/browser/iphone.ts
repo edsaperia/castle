@@ -322,7 +322,7 @@ async function prototypes() {
 
 /** The crown, in the prototypes: Use on it puts it on the head; Use with nothing to pick up takes it off; it goes home at a new start. */
 async function wearsCrown() {
-  const phone = await openPhone(true, '&play');
+  const phone = await openPhone(true, '&play&hoard=foxhall');
   const { page, place, context } = phone;
   await phone.open();
   await phone.made();

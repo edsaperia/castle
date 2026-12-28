@@ -16,6 +16,8 @@ export const buttonOf = (kit: Kit): string => (kit.doing === 'draws in' || (kit.
 /** Whether the hook would catch if he let go of it now. */
 export const isReaching = ({ doing, across }: Kit): boolean => doing === 'aims across' && (across?.reach ?? 0) >= KIT.whirl.catches;
 const TOO_SHORT = 'Too short. He draws it in.';
+/** How far the line is drawn, of the way: it touches the ring only when the hook would catch, for a stranger saw it touch and was told *Too short*. */
+export const drawnReach = (reach: number): number => (reach >= KIT.whirl.catches ? 1 : Math.min(reach, KIT.whirl.catches) * 0.86);
 const TOO_HARD = 'Too hard: the hook came off.';
 const REACHES = 'It reaches. Let go!';
 
