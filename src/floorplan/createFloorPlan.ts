@@ -376,7 +376,7 @@ class Writer {
     const rooms: Room[] = [];
     const purposes = new Map(this.topology.places.flatMap((one) => (one.stop ? [[one.id, one.stop.purpose] as const] : [])));
     /** Each draft room's id. */
-    const halls = new Set(this.topology.places.flatMap(({ id, stop }) => (stop?.is === 'great hall' ? [id] : [])));
+    const halls = new Set(this.topology.places.flatMap(({ id, stop }) => (stop?.is === 'great hall' || stop?.is === 'hall over water' ? [id] : [])));
     const towers = new Set(this.topology.places.flatMap(({ id, stop }) => (stop?.is === 'great tower' ? [id] : [])));
     const names = building.rooms.map(({ kind: drafted, floor, floorsHigh, cells, place, connection }): string => {
       if (cells.length === 0) return '';

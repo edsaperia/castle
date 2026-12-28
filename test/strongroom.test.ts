@@ -15,6 +15,7 @@ import { startMachine, type MachineRun } from '../src/machines/run';
 import type { Level } from '../src/player/level';
 import { placePlayer, STAND_STILL, tick, type Player } from '../src/player/movement';
 import { STRONGROOM_OPENERS } from '../src/recipe/recipe';
+import { firstCastleInHooks } from './helpers/firstCastle';
 import { pagePlan, standOn, waysIn, type WaysIn } from './helpers/pagePlan';
 
 const planOf = (id: string, seed: number, strongroom: 'clock'): FloorPlan => planFor(settle({ ...castleNamed(id)!.recipe, strongroom }, seed), seed, true).plan;
@@ -46,37 +47,48 @@ describe.each([['bearbridge', 1], ['bearbridge', 2], ['bearbridge', 3], ['owlsca
   });
 });
 
+function isWalkedTo(dressed: DressedCastle, own: ReturnType<typeof standOn>) {
+  const { graph, level } = own;
+  const { door, stand: [sx, sy, foot] } = strongroomIn(dressed)!;
+  const gate = dressed.plan.rooms.find(({ kind }) => kind === 'gateHall')!.id;
+  const seen = new Set(graph.room.flatMap((room, i) => (room === gate && graph.next[i].length ? [i] : [])));
+  for (const here of seen) for (const next of graph.next[here]) seen.add(next);
+  expect(seen.has(graph.strong!)).toBe(true);
+  // From the doorway on by the floor itself, to the stand and to a step before the door, for one a little wider than any of the crew.
+  const at = (i: number, j: number) => [door.at[0] + i * 0.1, door.at[1] + j * 0.1] as const;
+  const reached = new Set(['0 0']);
+  let [nearest, before] = [Infinity, 0];
+  for (const spot of reached) {
+    const [i, j] = spot.split(' ').map(Number);
+    for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+      const [x, y] = at(a, b);
+      const [far, out] = [Math.hypot(x - door.at[0], y - door.at[1]), (x - door.at[0]) * door.out[0] + (y - door.at[1]) * door.out[1]];
+      if (reached.has(`${a} ${b}`) || far > 9 || (far < 1.3 && out > 0.9)) continue;
+      if (level.nearest(x, -y, foot + 0.21, foot + 0.85, 0.17) || level.surfaceBelow(x, -y, foot + 0.3, foot - 0.3) === undefined) continue;
+      reached.add(`${a} ${b}`);
+      if (far < 1.3) before = Math.max(before, out);
+      nearest = Math.min(nearest, Math.hypot(x - sx, y - sy));
+    }
+  }
+  expect(nearest).toBeLessThan(0.5);
+  expect(before).toBeGreaterThan(0.7);
+}
+
 // With all that stands in its rooms (`clearJoins`), and the doorway by itself, whose door is shut when the way is looked for.
-describe.each([['bearbridge', 3], ['bearbridge', 4], ['bearbridge', 9], ['bearbridge', 21], ['foxhall', 3], ['foxhall', 4], ['foxhall', 18], ['foxhall', 23], ['owlscar', 1], ['owlscar', 2]] as const)('the way to the strongroom of %s %i', (id, seed) => {
+describe.each([['foxhall', 3], ['foxhall', 4], ['foxhall', 18], ['foxhall', 23], ['owlscar', 1], ['owlscar', 2]] as const)('the way to the strongroom of %s %i', (id, seed) => {
   let [dressed, own] = [] as unknown as [DressedCastle, ReturnType<typeof standOn>];
   beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); }, 60_000);
   beforeAll(() => { own = standOn(dressed); }, 60_000);
 
+  it('can be walked from the gate, through its door and right up to its stand', () => isWalkedTo(dressed, own));
+});
+
+describe('the way to the strongroom of the first Bearbridges that have one', () => {
+  let four: readonly { dressed: DressedCastle; own: ReturnType<typeof standOn> }[] = [];
+  firstCastleInHooks({ what: 'a strongroom', id: 'bearbridge', least: 4, has: ({ plan, dressed = dressCastle(plan) }) => (plan.strongroom ? { dressed, own: standOn(dressed) } : undefined) }, (_, __, all) => { four = all; });
+
   it('can be walked from the gate, through its door and right up to its stand', () => {
-    const { graph, level } = own;
-    const { door, stand: [sx, sy, foot] } = strongroomIn(dressed)!;
-    const gate = dressed.plan.rooms.find(({ kind }) => kind === 'gateHall')!.id;
-    const seen = new Set(graph.room.flatMap((room, i) => (room === gate && graph.next[i].length ? [i] : [])));
-    for (const here of seen) for (const next of graph.next[here]) seen.add(next);
-    expect(seen.has(graph.strong!)).toBe(true);
-    // From the doorway on by the floor itself, to the stand and to a step before the door, for one a little wider than any of the crew.
-    const at = (i: number, j: number) => [door.at[0] + i * 0.1, door.at[1] + j * 0.1] as const;
-    const reached = new Set(['0 0']);
-    let [nearest, before] = [Infinity, 0];
-    for (const spot of reached) {
-      const [i, j] = spot.split(' ').map(Number);
-      for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
-        const [x, y] = at(a, b);
-        const [far, out] = [Math.hypot(x - door.at[0], y - door.at[1]), (x - door.at[0]) * door.out[0] + (y - door.at[1]) * door.out[1]];
-        if (reached.has(`${a} ${b}`) || far > 9 || (far < 1.3 && out > 0.9)) continue;
-        if (level.nearest(x, -y, foot + 0.21, foot + 0.85, 0.17) || level.surfaceBelow(x, -y, foot + 0.3, foot - 0.3) === undefined) continue;
-        reached.add(`${a} ${b}`);
-        if (far < 1.3) before = Math.max(before, out);
-        nearest = Math.min(nearest, Math.hypot(x - sx, y - sy));
-      }
-    }
-    expect(nearest).toBeLessThan(0.5);
-    expect(before).toBeGreaterThan(0.7);
+    for (const { dressed, own } of four) isWalkedTo(dressed, own);
   });
 });
 
