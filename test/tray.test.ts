@@ -3,7 +3,7 @@ import { NOTHING_ASKED, ROUNDS, type Asked } from '../src/minigames/frame';
 import { at, STEP, type Course, type CoursePoint } from '../src/minigames/tray/course';
 import { fallen, laden } from '../src/heist/ride';
 import { worth } from '../src/heist/rounds';
-import type { LaidTray } from '../src/minigames/tray/onPage';
+import { riding, type LaidTray } from '../src/minigames/tray/onPage';
 import type { ThingKind } from '../src/play/carry';
 import { LOOT } from '../src/minigames/tray/measures';
 import { startTray, type TrayRun } from '../src/minigames/tray/run';
@@ -50,6 +50,18 @@ describe('the tray', () => {
     });
     expect([...paces].sort((a, b) => a - b)).toEqual(paces);
     expect(new Set(paces).size).toBe(4);
+  });
+
+  it('is seen in a wider picture the faster it goes, and the page is told to draw it so', () => {
+    const run = startTray(course, 1, 1);
+    const film = { every: 1, shots: course.points.filter((_, i) => i % Math.round(1 / STEP) === 0).map(({ x, y, z, dx, dz }) => ({ x: x - dx, y: y + 1, z: z - dz })) };
+    const playing = riding(course, film, run);
+    const seen = [playing.camera(1 / 60)];
+    const asks = sledger(run);
+    for (let k = 0; k < 6000 && !run.result; k++) { playing.tick(1 / 60, { ...NOTHING_ASKED, ...asks() }); seen.push(playing.camera(1 / 60)); }
+    expect(seen[0].zoom).toBe(1);
+    expect(Math.min(...seen.map(({ zoom }) => zoom!))).toBeLessThan(0.8);
+    expect(seen.every(({ isWide }) => isWide)).toBe(true);
   });
 
   it('is thrown out of a bend by it, turns sharper with her paws dug in, and shoots out as they are let go', () => {

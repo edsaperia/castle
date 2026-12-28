@@ -84,6 +84,15 @@ body.minigame-flies:has(#heist-countdown:not([hidden])) #minigame-now {
   font-size: 15px;
 }
 
+/* Its marks are where the words would be: they are at the foot of the picture, between the stick and the button. */
+body.minigame-low #minigame-now {
+  top: auto;
+  bottom: calc(10px + var(--safe-bottom));
+  left: 50%;
+  max-width: calc(var(--drawn-wide) - 340px - var(--safe-left) - var(--safe-right));
+  transform: translateX(-50%);
+}
+
 /* Said over the heist's own box, once it goes on: under that, which can be four lines high. */
 /* One of the crew is named, and the words are at the top, one line or two: the breath that is left is at the foot of
    the picture, between the stick and the button, where no words are. */
@@ -244,6 +253,11 @@ body.minigame #crosshair,
 body.minigame #play-status,
 body.minigame #help {
   display: none;
+}
+
+/* It would do nothing now. */
+body.minigame-idle #jump {
+  opacity: 0.45;
 }
 
 /* It would do what it is for now. */

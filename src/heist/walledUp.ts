@@ -5,7 +5,9 @@ import type { ShutWay } from '../castle/shutWays';
 import { placeAt, type NavGraph } from '../guards/navigation';
 import type { Level } from '../player/level';
 import type { HeistGame } from './games/game';
+import type { LaidRam } from '../minigames/ram/onPage';
 import { withGame } from './games';
+import { withBroken } from './links';
 import { HEIST_GAMES } from './games/list';
 import type { NamedRoom } from './places';
 import type { Plan } from './plan';
@@ -34,7 +36,15 @@ export function* placeAtWall(plan: Plan, dressed: DressedCastle, level: Level, n
   const seed = plan.seed * 31 + i;
   for (const round of game.harder[Math.min(beat.round ?? 1, game.harder.length) - 1]) {
     const found = yield* game.place({ dressed, level, graph }, { room, round, seed, beat, onInto });
-    if (found) return { ...plan, beats: plan.beats.map((one, k) => (k === i ? withGame(beat, game, room, round, seed, found, names.get(room), game.isRough, plan.beats) : one)) };
+    if (!found) continue;
+    const broken = { ...plan, beats: plan.beats.map((one, k) => (k === i ? withGame(beat, game, room, round, seed, found, names.get(room), game.isRough, plan.beats) : one)) };
+    // The first of the others who comes by it after her is told whose doing it is.
+    const need = plan.beats.findIndex((one, k) => k > i && one.who !== beat.who && one.kind !== 'out' && one.route.path.includes(place!));
+    if (need < 0) return broken;
+    const theirs = plan.beats[need].route.path;
+    const comes = theirs.indexOf(place!);
+    const [from, to] = [graph.room[theirs[comes - 1]], graph.room[theirs[comes + 1]]];
+    return from && to ? withBroken(broken, { graph, storeys: dressed.storeys }, { by: i, need, way: place!, from, to, laid: found.laid as LaidRam }) : broken;
   }
   return plan;
 }

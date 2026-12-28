@@ -74,18 +74,22 @@ describe('the heist of a castle with a feasting hall', () => {
 });
 
 describe('the heist of a castle with a bell tower, or a cloister', () => {
-  it.each([['belfry-crag', 'bell tower'], ['goosemere', 'cloister']] as const)('has one stop there, and still something to take in every round, and its crown: %s', (id, purpose) => {
+  // In the cloister Mouse has the water to turn, and somebody comes there after her for what there is to take (#263).
+  it.each([['belfry-crag', 'bell tower', 1], ['goosemere', 'cloister', 2]] as const)('has its stops there, and still something to take in every round, and its crown: %s', (id, purpose, many) => {
     const { recipe } = castleNamed(id)!;
     for (let seed = 1; seed <= 200; seed++) {
       const ask = heistRecipe(settle(recipe, seed), seed).criticalRoute!;
       const stops = ask.stops as readonly HeistStop[];
       expect(criticalRefusals(ask), `seed ${seed}`).toEqual([]);
       // With crossings, the feature may be a stop of two of the crew, one after the other (docs/CRITICAL_ROUTE.md).
-      const most = { [purpose]: (recipe.crossings ?? 0) > 0 ? 2 : 1, 'crown room': 1 };
+      const most = { [purpose]: (recipe.crossings ?? 0) > 0 ? 2 : many, 'crown room': 1 };
       for (const one of [purpose, 'crown room']) {
         const there = stops.filter((stop) => stop.purpose === one).length;
         expect(there >= 1 && there <= most[one], `seed ${seed}, ${one}: ${there}`).toBe(true);
       }
+      // Mouse turns the water in the cloister, and another comes after her for what there is to take (#263).
+      const there = stops.filter((stop) => stop.purpose === purpose);
+      if (many === 2) expect([there.length, there[0].who, there[0].thing, there[1].who === 'mouse'], `seed ${seed}`).toEqual([2, 'mouse', undefined, false]);
       if (recipe.frees) expect(stops.some((stop) => stop.purpose === 'dungeon'), `seed ${seed}`).toBe(true);
       for (let round = 1; round <= recipe.rounds!; round++) expect(stops.some((stop) => stop.round === round && stop.thing), `seed ${seed}, round ${round}`).toBe(true);
       // Something in the feature itself, and never what is in another room as well.
@@ -156,7 +160,8 @@ describe('the heist of a castle with a bell tower, or a cloister', () => {
     let dressed: DressedCastle;
     planInHooks(recipeOf(id, seed), seed, true, (planned) => { dressed = planned.dressed ?? dressCastle(planned.plan); });
     it('has what the heist asked for on a table there', () => {
-    const stop = dressed.storeys.plan.critical!.stops.find(({ asked }) => asked.purpose === purpose)!;
+    const stop = dressed.storeys.plan.critical!.stops.filter(({ asked }) => asked.purpose === purpose).at(-1)!;
+    expect((stop.asked as HeistStop).thing).toBeDefined();
     expect(stop.given && nameRooms(dressed).get(stop.room)!.source?.kind).toBe((stop.asked as HeistStop).thing);
     });
   });

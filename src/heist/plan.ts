@@ -65,8 +65,8 @@ export interface PlanLink {
   /** One short sentence: "Mouse has the key to the store room, for Dog." */
   words: string;
   for: CrewMember;
-  /** What is drawn: a door unbarred, a key handed on, a room gone dark, a rope let down. A dinner sent up, or a lift set going, is only said. */
-  kind: 'door' | 'key' | 'dark' | 'rope' | 'dinner' | 'lift' | 'window';
+  /** What is drawn: a door unbarred, a key handed on, a room gone dark, a rope let down. A dinner sent up, a lift set going, or a fountain stopped, is only said. */
+  kind: 'door' | 'key' | 'dark' | 'rope' | 'dinner' | 'lift' | 'window' | 'water';
   /** The beat that needs it, by its place in `beats`. */
   beat: number;
   /** Where it works, in the drawing's coordinates: the door, the middle of the dark room, the window. */
@@ -94,7 +94,7 @@ export interface Beat {
   game?: { name: Name; round: GameRound; seed: number; room: string;
     /** For a scene past the guards, the whole of it, as it was found: it begins a little before its room. */
     watch?: Watch;
-    /** The same with the guard at his dinner, his back to them, for when that has been sent up to him (dinner.ts). */
+    /** The same with the guard at his dinner, his back to them, for when that has been sent up to him (dinner.ts); or at his fountain, once it has stopped (fountain.ts). */
     fed?: Watch;
     /** The place as it was found, for one that begins just so (`Minigame.beginLaid`). */
     laid?: unknown;
@@ -115,6 +115,8 @@ export interface Beat {
   links?: PlanLink[];
   /** In the kitchen, there is a dinner to get going, for whoever slips by the one who waits for it (dinner.ts). */
   dinner?: { for: CrewMember; /** And Mouse goes up with it, once it goes (waiterScene.ts). */ rides?: true };
+  /** At the pipes, whom the water is turned off for (fountain.ts). */
+  water?: { for: CrewMember };
   /** For each fact it needs: how much longer it takes without it. */
   slower: Record<Fact, number>;
   /** For a beat in which a link's key comes to somebody (links.ts): how many of its hands it must have reached for the beat to be done. */
@@ -238,6 +240,15 @@ export interface Plan {
   darks?: LinkDark[];
   /** The windows that links keep shut until they are opened from inside (links.ts). */
   windows?: LinkWindow[];
+  /** One prize in several pieces over the rooms of a floor or two, in the last round of a larger castle (sets.ts). */
+  set?: PlanSet;
+}
+
+/** A set (Ed: "Six solid gold candlesticks spread throughout the sixth floor"): pieces of one kind, each on furniture in a room that somebody's way in the round goes through. Whoever passes one takes it. */
+export interface PlanSet {
+  kind: ThingKind;
+  round: number;
+  pieces: { at: { x: number; y: number; z: number }; turn: number; room: string; floor: number }[];
 }
 
 /**

@@ -79,6 +79,7 @@ When this file describes the code differently from how it is, follow the code, s
   - Dog's barge (wind up, let go, and slide through whatever is in the way, a minigame; rough): `src/minigames/barge/`, on a hall's own chequered tiles (`src/grid/chequer.ts`) and under the push's lid ([docs/BARGE.md](docs/BARGE.md)).
   - What a minigame is played with, standing in the castle before it is played and left as it was after: `src/minigames/standing.ts`, set by the heist, or by `atRest.ts` where none is on ([docs/BARGE.md](docs/BARGE.md), *It stands in the hall*).
   - Dog's topple (armour, bookcases and columns turned to fall one on another, and one ram; a minigame, rough): `src/minigames/topple/`, on the same tiles with the barge's set ([docs/TOPPLE.md](docs/TOPPLE.md)).
+  - The pipes (Mouse turns the water from Goosemere's fountain, a minigame, rough): `src/minigames/pipes/`, on the castle's own wall (`src/castle/machines/pipeWall.ts`); the guard who looks after that fountain, `src/heist/fountain.ts` ([docs/HEIST.md](docs/HEIST.md), *The fountain stopped*).
   - The sluice (Dog stops the mill, by the tug's rules with the river on the other end; a minigame, rough): `src/minigames/sluice/`; the still wheel's paddles as holds, `src/castle/machines/wheelHolds.ts` ([docs/MINIGAMES.md](docs/MINIGAMES.md), *The sluice*).
   - Dog's tray (down through the castle on a shield, a minigame, rough): `src/minigames/tray/`, and for a heist, on her way out, `src/heist/ride.ts` ([docs/TRAY.md](docs/TRAY.md)).
   - Dog's tug (she and a guard on the chain of the portcullis in the doorway her way goes on by, a minigame, rough): `src/minigames/tug/` ([docs/TUG.md](docs/TUG.md)).
@@ -205,6 +206,7 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 - **machine** / **part**: something in a castle that works, such as its clock / one piece of it, which drives the next. **fault**: why a part does not go: missing, broken, jammed or shut.
 - **minigame**: a short piece of play that a heist's plan can place as a beat. **round**: how far into the heist it is, 1 to 5, and so how hard. **par**: the seconds it is meant to take.
 - **weak wall** / **walled up**: a wall between two rooms that Dog could break, where going round is long / the one of them in a heist's castle that is a doorway shut with loose stones until she does.
+- **set**: one prize in several pieces over the rooms of a floor or two in a larger castle's last round, such as gold candlesticks, each taken by whoever passes it (`src/heist/sets.ts`).
 - **sign**: a small shield of one plain colour by a way out, which a heist's words can name; wrong ways out have them too.
 - **the bank shot**: Fox's minigame of cutting ropes round a corner with a bolt off shields. **by a whisker**: past a bell so nearly that time slows and a second comes back.
 - **the steady paw**: Fox's minigame of a sleeping guard's keys, brought along a crooked **hook** from **dip** to dip between his breaths.

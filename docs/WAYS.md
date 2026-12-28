@@ -14,7 +14,7 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 | `forced` | Dog | "We break through the cracked wall straight ahead" |
 | `over` | Bat | "We go over by the hall's roof behind us" |
 
-**Every heist asks for `balanced` on Fox's ways** (`OWN_WAYS`, `src/heist/writeAsk.ts`), and the rest of a way is walked. It is only a wish: no castle is passed over for want of it. Mouse's way inside the walls (`crawled`) is asked for with the recipe's `ownWays` (`&ownways=1`), which Goosemere has. So is Dog's weak wall (`forced`). Nobody asks for the other kinds yet.
+**Every heist asks for `balanced` on Fox's ways** (`OWN_WAYS`, `src/heist/writeAsk.ts`), and the rest of a way is walked. It is only a wish: no castle is passed over for want of it. Mouse's way inside the walls (`crawled`) is asked for with the recipe's `ownWays` (`&ownways=1`), which Goosemere has. So is Dog's weak wall (`forced`). Neither is asked for on a way to Goosemere's cloister, where one has the pipes to turn and the other the fountain's guard to pass, for a beat has one minigame. Nobody asks for the other kinds yet.
 
 ## Fox's ledge
 
@@ -35,7 +35,7 @@ The hollow walls are the castle's own ([WALLS.md](WALLS.md)). The maker gives th
 - **The dressing** leaves their walls whole: no grille and no blind door is set into them. The mouseholes of the two rooms are in the walls that the way begins and ends in, as near their middle as can be, and furniture keeps off the floor before them.
 - **The minigame** *Inside the walls* is played along it, from the one hole to the other.
 
-Mouse has one in 16 of 20 castles in Goosemere, 16 in Bearbridge, 18 in Owlscar and 15 in Foxhall, 10 to 28 m long. The crew's walks are 2 to 9% longer for it.
+Mouse has one in 10 of 20 heists in Goosemere (all of them with the fountain's guard as well), 16 in Bearbridge, 18 in Owlscar and 15 in Foxhall, 10 to 28 m long. The crew's walks are 2 to 9% longer for it.
 
 ## The weak wall (`forced`)
 
@@ -52,7 +52,7 @@ There are 31 to 187 in a castle, found in 8 to 19 ms. Asked for on each of Dog's
 **In a heist** they are asked for with the recipe's `ownWays`, on each of Dog's ways, and one wall in a castle is broken: the first that a way of hers would go by, and never one that Mouse crawls inside.
 
 - **It becomes a doorway** (`src/floorplan/walledUp.ts`): one more of the plan's `openings`, which `plan.walledUp` names. The castle is dressed for it like for any other, so no picture, blind door or furniture is in the way, but no door is hung in it. The ways are answered again, and Dog's way by it is then simply walked.
-- **Her ram shuts it** with loose stones from the heist's start (`placeAtWall`, `src/heist/walledUp.ts`; [RAM.md](RAM.md)), and once she is through it is a way for everybody.
+- **Her ram shuts it** with loose stones from the heist's start (`placeAtWall`, `src/heist/walledUp.ts`; [RAM.md](RAM.md)), and once she is through it is a way for everybody. The first of the others whose way goes through it after her is told so as where she is sent to open one (`withBroken`, `links.ts`): on the plan, *Dog breaks through a wall, so that Mouse can come through*, and there, *Dog has been here*.
 - **Until then nobody is sent through it:** the plan's ways before hers go round (`setWalled`, `src/heist/fromAnswer.ts`), and so do the directions after a wrong turn (`roundShut`), as past anything that another's minigame shuts. No guard walks through it at all.
 - **If her ram finds no place there,** or in *Only walk*, it is an open doorway from the start.
 

@@ -2,6 +2,7 @@
 // on them. What turns, and which way, comes from which touch. No drawing, no browser.
 import { createRng, type Rng } from '../../rng';
 import type { Round } from '../frame';
+import { reachFrom } from '../reach';
 import { BOARD, CLASH, COGS, SIZES, TEETH, TOUCH, TRAY } from './measures';
 
 export interface Peg { readonly x: number; readonly y: number }
@@ -46,20 +47,11 @@ export interface Turning {
 
 export function turningOf(works: Works, placed: Placed): Turning {
   const wheels = wheelsOf(works, placed);
+  const { order, from } = reachFrom(wheels.length, 0, (one, other) => meshes(wheels[one], wheels[other]));
   const ways: Way[] = wheels.map(() => 0);
-  const from = wheels.map((): number | undefined => undefined);
-  ways[0] = 1;
-  const queue = [0];
-  let isJammed = false;
-  for (const one of queue) wheels.forEach((other, k) => {
-    if (k === one || !meshes(wheels[one], other)) return;
-    if (ways[k] === 0) {
-      ways[k] = -ways[one] as Way;
-      from[k] = one;
-      queue.push(k);
-    } else if (ways[k] === ways[one]) isJammed = true;
-  });
-  return { ways: isJammed ? ways.map(() => 0) : ways, from, order: queue, isJammed };
+  for (const k of order) { const by = from[k]; ways[k] = by === undefined ? 1 : -ways[by] as Way; }
+  const isJammed = order.some((one) => order.some((other) => one !== other && ways[one] === ways[other] && meshes(wheels[one], wheels[other])));
+  return { ways: isJammed ? ways.map(() => 0) : ways, from, order, isJammed };
 }
 
 /** How far round each wheel is, in radians, with the driving one at `angle`: so that every tooth goes in a gap. Those that are still stay as they are in `were`. */
