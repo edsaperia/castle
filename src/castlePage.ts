@@ -24,6 +24,7 @@ import { asleepIn, gaolerOf, setGaolerInPlay, setGuardsInPlay, stirAll, wakeAll 
 import { houseOf, nameHouse } from './houses';
 import { plantOf } from './materials/housePlants';
 import { stoneOf } from './materials/houseStone';
+import { keptPictures, type Pictures } from './castle/keptPictures';
 import { BUILT_OF, createMaterialLibrary } from './materials/library';
 import { keptVersions, rememberPageVersion } from './offline/keptVersions';
 import { checkForUpdate, type Found } from './offline/updates';
@@ -413,9 +414,22 @@ const seedAsked = asked.seed ?? anySeed();
 let seedNow = seedAsked;
 nameHouse(seedAsked, wanted.house);
 void workshop.make('glass', { seed: seedAsked, tiles: [] });
-/** Every castle's walls: their pictures, and the drawing, which is made ready while the first castle's stone is not. */
-const painted = Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', { names, house: wanted.house }, { thread: k + 1 })))
-  .then((shares) => new Map(shares.flatMap((share) => [...share])));
+/** A house's walls, kept on the device once painted, for this version of the game (#267). A local build keeps none. */
+const keptWalls = keptPictures(import.meta.env.VITE_COMMIT && import.meta.env.VITE_COMMIT !== 'not deployed' ? String(import.meta.env.VITE_COMMIT) : undefined);
+const wallsOf = wanted.house ?? 'none';
+/** Walls painted on this page, to be kept once the first castle is made, so that keeping them does not slow it. */
+let toBeKept: Pictures | undefined;
+/** Every castle's walls: their pictures, kept or painted, and the drawing, which is made ready while the first castle's stone is not. */
+const painted: Promise<Pictures> = keptWalls.get(wallsOf).then((kept) => (kept ? lendFirst(kept) : Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', { names, house: wanted.house }, { thread: k + 1 })))
+  .then((shares) => (toBeKept = new Map(shares.flatMap((share) => [...share]))))));
+/**
+ * Kept walls are not painted, and so the first crew of furnishers, which paints what they are made with as it paints the
+ * walls, is lent those at once: which starts its thread now, as the painting did, and not when the furnishing begins.
+ */
+function lendFirst(kept: Pictures): Pictures {
+  workshop.make('lend', new Map(FOR_FURNISHINGS.map((name) => [name, kept.get(name)!])), { thread: 1 }).catch(() => {});
+  return kept;
+}
 const materials = Promise.all([painted, workshop.make('plants', null), workshop.make('flowers', null), workshop.make('climbers', { house: wanted.house })])
   .then(([pictures, plants, flowers, climbers]) => createCastleMaterials(createMaterialLibrary(LIBRARY_SEED, pictures), plants, flowers, climbers));
 /** What the castle that is shown is built of. */
@@ -674,6 +688,8 @@ async function build(seed: number) {
     await view!.furnish(castle, store!);
     canvas.dataset.furnished = castle.plan.seed.toString();
     if (own === latest) reach('done');
+    if (toBeKept) void keptWalls.keep(wallsOf, toBeKept);
+    toBeKept = undefined;
   } catch (error) {
     console.error(error);
     if (own !== latest) return;

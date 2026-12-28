@@ -58,7 +58,8 @@ describe('the sacks that Dog shifts', () => {
     expect(farToThem(own)).toBeLessThanOrEqual(SHIFT.soon);
     // It is on their way, where a sack of hers stood: and there they are told whose work it is, in that scene and in none before.
     const { rooms } = plan.beats[by].game!.laid as LaidCells;
-    const room = [...after.route.through, after.where.room].find((one) => rooms.includes(one));
+    // They may set out from the room that it is in.
+    const room = [graph.room[after.route.path[0]], ...after.route.through, after.where.room].find((one) => rooms.includes(one));
     const said = (beat: number) => beenHere({ plan, clock: { beat } as Clock } as LinksNow, { ...link.at } as Player, room);
     expect(after.route.path.some((node) => Math.hypot(graph.x[node] - link.at.x, graph.y[node] + link.at.z) < 0.1)).toBe(true);
     expect([said(link.beat), said(by)]).toEqual(['The dog has been here.', undefined]);
