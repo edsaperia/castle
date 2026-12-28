@@ -14,6 +14,7 @@ import { HEIST, ROUNDS } from './measures';
 import { called } from './places';
 import type { Beat, LinkDoor, Plan, PlanLink, PlanRoute } from './plan';
 import { routeTo } from './route';
+import { isGathered } from './goingOn';
 
 /** Rooms that are walked only on their steps: no door of theirs is kept shut. */
 const STAIRS: ReadonlySet<string> = new Set(['stairTower', 'straightStair', 'stairwell']);
@@ -117,7 +118,8 @@ export function findUnbarLink(plan: Plan, graph: NavGraph, floorPlan: Pick<Floor
   const passes = plan.beats.map((beat) => crossings(graph, doorways, beat.route.path));
   for (let need = 1; need < plan.beats.length; need++) {
     const other = plan.beats[need];
-    if (other.kind === 'out') continue;
+    // Not before the first scene of a round, which begins where the crew gathered (goingOn.ts).
+    if (other.kind === 'out' || isGathered(plan, need)) continue;
     let best: { door: LinkDoor; route: PlanRoute; who: Beat['who']; to: number } | undefined;
     for (const who of plan.crew) {
       if (who === other.who) continue;
