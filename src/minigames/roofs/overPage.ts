@@ -4,13 +4,14 @@ import type { OpenCastle } from '../../castle/createCastle';
 import { ropeOver } from '../../castle/drawnBridges';
 import type { Level } from '../../player/level';
 import { createRopes, type Ropes } from '../../ropes/ropes';
-import type { MinigameResult } from '../frame';
+import type { Asked, MinigameResult } from '../frame';
 import type { Minigame, Playing } from '../minigame';
 import type { Kit } from './kit';
 import { metres } from '../../scale';
 import { lookBack, LOOK_BACK } from './lookBack';
 import { roaming } from './onPage';
 import { bridgeEnds, isAtWindow, layOver, parOfOver, windowEnd, type Over } from './over';
+import { rover } from './pilot';
 import { createMarksView, type MarksView } from './view';
 import { OVER_INTRO, OVER_TOLD, overSays, overVerdict, wayButton } from './words';
 
@@ -20,7 +21,7 @@ const [LINGERS, HELPS, LOW] = [1.6, 30, metres(3)];
 const ASKEW = 0.32;
 
 export type OverStage = 'over' | 'strings' | 'done';
-export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()): Playing & { readonly kit: Kit; faces(yaw: number): void; readonly over: Over; readonly stage: OverStage } {
+export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()): Playing & { readonly kit: Kit; faces(yaw: number): void; readonly over: Over; readonly stage: OverStage; /** For the checks: what somebody practised asks for now. */ practised(): Asked } {
   // His one rope is for the far end.
   const base = roaming(level, over.begins, ropes, true);
   const { kit } = base;
@@ -36,6 +37,7 @@ export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()
   let isInSight = !over.by;
   let marks: MarksView | undefined;
   let result: MinigameResult | undefined;
+  let practised: (() => Asked) | undefined;
 
   function goesIn() {
     stage = 'strings';
@@ -119,6 +121,7 @@ export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()
     },
     get friends() { return []; },
     kit, over,
+    practised: () => (practised ??= rover({ kit, over, stageOf: () => stage, faces: base.faces }))(),
     get stage() { return stage; },
   };
 }

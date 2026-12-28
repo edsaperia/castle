@@ -141,9 +141,9 @@ The seats ask only for what any animal in `src/crew/` can do: the shared pose, t
 
 - `test/tavern.test.ts`: each tavern's pictures were made from where things are; the four are on their seats, the plain ones and the storybook ones, with their paws on the table and the fox's on the plan, the bat on its beam, and nobody in anybody; where they look, planning, spoken to and home with nothing; the fox's face; the loot, each thing apart and on the sheet; the flicker; the size of it all; and a table with empty places.
 - `test/tavernBriefing.test.ts`: the narrator's lines for a plan written by hand and for a real castle's heist, and how a heist is said to have gone.
-- `node test/browser/tavern.ts [folder]`: the built page at a phone's size both ways up and a computer's, each view, the candle out, no errors, and what a picture takes. CI does not run it.
+- `node test/browser/tavern.ts [folder]`: the built page at a phone's size both ways up and a computer's, each view, the candle out, no errors, and what a picture takes.
 - `test/tavernOpening.test.ts`: the sheet and the castle from above are of one size; the flight never jumps, goes round the outside and through no stone, and there is none where every way is barred; the wall can be climbed, and nobody falls off it; how hard; the outline in the window.
-- `node test/browser/tavernStart.ts [folder] [seed] [castle]`: the whole of it by touch: the table, the briefing, the flight, the wall, a heist won and home, *Again*, a heist blown and home, *What did we do instead?*; and the graphics memory held on the way. CI does not run it.
+- `node test/browser/tavernStart.ts [folder] [seed] [castle]`: the whole of it by touch: the table, the briefing, the flight, the wall, a heist won and home, *Again*, a heist blown and home, *What did we do instead?*; and the graphics memory held on the way.
 
 ## The page's address
 

@@ -20,7 +20,7 @@ import { gatePlace, routeTo } from './route';
 import type { Slips } from './slips';
 
 /** How lit a guard who sleeps on the floor is: his lantern is by him. */
-const SLEEPS_IN = 0.8;
+export const SLEEPS_IN = 0.8;
 
 /** What being caught needs of the rest of the heist's play, besides the heist itself. */
 export interface CaughtTools {

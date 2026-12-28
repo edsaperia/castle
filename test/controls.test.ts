@@ -32,6 +32,31 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+describe('where the walking stick is', () => {
+  /** Its ring as the page has it, resting on (88, 306), 112 wide. */
+  const onPage = () => createControls(surface as unknown as HTMLElement, Object.assign(ring(), { offsetLeft: 32, offsetTop: 250, offsetWidth: 112 }) as unknown as HTMLElement, settings, () => { looks++; });
+
+  // A stranger's swipe there "hardly turned" (#419): it walked sideways.
+  it('is about its ring, and a finger elsewhere on that half looks round', () => {
+    surface = new Element();
+    controls = onPage();
+    for (const [x, y] of [[330, 200], [300, 320], [100, 120]]) {
+      touch('pointerdown', 5, x, y);
+      touch('pointermove', 5, x + 56, y);
+      expect(controls.wish(), `${x}, ${y}`).toMatchObject({ right: 0, forward: 0 });
+      expect(controls.takeLook().left, `${x}, ${y}`).toBeCloseTo((-56 / 422) * Math.PI, 6);
+      touch('pointerup', 5, x + 56, y);
+    }
+    for (const [x, y] of [[88, 306], [20, 380], [200, 200], [210, 380]]) {
+      touch('pointerdown', 6, x, y);
+      touch('pointermove', 6, x, y - 56);
+      expect(controls.wish().forward, `${x}, ${y}`).toBe(1);
+      expect(controls.takeLook().left).toBeCloseTo(0, 9);
+      touch('pointerup', 6, x, y - 56);
+    }
+  });
+});
+
 // Safari on an iPhone numbers touches with big whole numbers that overflow, so they are often below 0.
 describe.each([['as Chrome numbers touches', 2, 3], ['as an iPhone numbers touches', -1_438_265_983, -1_438_265_982], ['with 0 and -1', 0, -1]])('the sticks, %s', (_, first, second) => {
   it('walk while the left thumb pushes up, and stop when it lifts', () => {

@@ -2,7 +2,7 @@
 //   node test/browser/campaign.ts [folder for pictures, or -] [castle…]
 // The bare address opens on the map; Mousehold's tavern, with nothing to choose but its own controls; the fox leaves after
 // the first round, wins a star, and walks on to Belfry Crag, which is then open; a heist blown there wins nothing and is
-// tried again at another seed; and free play is as it was. Then each castle that is named, such as `mousehold owlscar:12`, with its seed or without, is played to its crown. CI does not run it: it takes some two minutes and a global Playwright.
+// tried again at another seed; and free play is as it was. Then each castle that is named, such as `mousehold owlscar:12`, with its seed or without, is played to its crown. GitHub runs it (docs/CHECKS.md): it takes some two minutes and a global Playwright.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';

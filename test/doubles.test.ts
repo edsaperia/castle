@@ -25,7 +25,7 @@ const LOOKS: Record<string, Look> = {
   oak: 'brown wood', walnut: 'brown wood', carved: 'brown wood', 'Rough timber': 'brown wood', 'blue velvet': 'blue', glass: 'glass',
 };
 const PRIZES: Partial<Record<ThingKind, Look>> = {
-  'Silver ewer': 'silver', 'Salt cellar': 'gold', Reliquary: 'gold', 'Jewelled book': 'blue', 'Golden king': 'gold', Astrolabe: 'gold', 'Scent bottle': 'glass', 'Jewel casket': 'brown wood',
+  'Silver ewer': 'silver', 'Salt cellar': 'gold', Reliquary: 'gold', 'Jewelled book': 'blue', 'Golden king': 'gold', Astrolabe: 'gold', 'Scent bottle': 'glass', 'Jewel casket': 'brown wood', 'Jewelled bracelet': 'gold',
 };
 /** Pots, cups and jugs are made of these, and look alike by their shape. */
 const WARE: ReadonlySet<Look> = new Set<Look>(['silver', 'gold', 'white', 'dark metal']);

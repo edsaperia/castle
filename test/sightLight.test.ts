@@ -93,4 +93,31 @@ describe("a guard's lantern light on the floor", () => {
     expect(show(lit, 1).halfAngle).toBeCloseTo(0.6, 2);
     light.dispose();
   });
+
+  it('on a landing lies on the steps that he sees under it, and never hangs in the air past the edge', () => {
+    // The landing ends 1 before him. Steps 0.5 further down begin 0.4 past its edge and end 1.4 past it; then nothing at all.
+    const landing = box(-10, -0.1, -1, 10, 0, 10);
+    const steps = box(-10, -0.6, -2.4, 10, -0.5, -1.4);
+    // The stone is asked for to the nearest 5 cm, so its edges are told to within half of that.
+    const drawn = (isOnStair: boolean, under = steps) => {
+      const group = new THREE.Group();
+      const light = createLanternLight({ group } as unknown as MinigameStage, createMeshLevel([landing, under]), 1, 0.5, isOnStair);
+      light.draw({ guards: [guard()], time: 0, cones: [{ reach: 3, halfAngle: 0.6 }] }, 1 / 60);
+      const { geometry } = group.children[0] as THREE.Mesh;
+      const [position, index] = [geometry.getAttribute('position'), geometry.getIndex()!];
+      const { count } = geometry.drawRange;
+      return Array.from({ length: Math.min(index.count, count) / 3 }, (_, i) => [0, 1, 2].map((k) => { const at = index.getX(i * 3 + k); return { y: position.getY(at), out: -position.getZ(at) }; }));
+    };
+    const all = drawn(true).flat();
+    expect(all.length).toBeGreaterThan(0);
+    for (const { y, out } of all) {
+      if (out <= 1.001) expect(y).toBeCloseTo(0.0175, 3);
+      else expect([out > 1.385, out < 2.415, Math.abs(y + 0.4825) < 0.001]).toEqual([true, true, true]);
+    }
+    expect(all.some(({ y }) => y < 0)).toBe(true);
+    // A floor 2 further down, close under the edge, is hidden from him by it.
+    expect(drawn(true, box(-10, -2.1, -1.6, 10, -2, -1)).flat().every(({ y }) => y > 0)).toBe(true);
+    // In a room it is as it was, all the way.
+    expect(Math.max(...drawn(false).flat().map(({ out }) => out))).toBeGreaterThan(2.9);
+  });
 });

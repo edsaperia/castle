@@ -2,7 +2,7 @@
 //   node test/browser/sounds.ts [folder for pictures]
 // Steps are heard on what the player walks on, louder running than creeping; a fire is heard
 // by it and not far off; birds sing by day; the cog turns it down and off, and it is
-// kept; and it takes next to nothing of the picture's time. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// kept; and it takes next to nothing of the picture's time. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';

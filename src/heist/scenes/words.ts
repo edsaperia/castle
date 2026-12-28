@@ -3,6 +3,7 @@ import type { CrewName } from '../ask';
 import { CROWNED, NAMES } from '../crewNames';
 import { called, type NamedRoom } from '../places';
 import { SLEEPER_SAYS } from '../lightSleeper';
+import type { ThingKind } from '../../play/carry';
 import { LOOT } from '../loot';
 import type { Plan } from '../plan';
 import { justDone } from './progress';
@@ -17,6 +18,9 @@ export const caughtWords = (who: CrewName): string => `They have ${who === 'fox'
 /** Of a place got to with the scene on the way there gone round. It is what is said as a scene past the guards is left, too. */
 export const ANOTHER_WAY = 'Another way, then.';
 
+/** Of a thing as it is taken: "The silver jug is ours." */
+export const oursWords = (kind: ThingKind): string => `The ${LOOT[kind]?.name ?? kind.toLowerCase()} is ours.`;
+
 /** Of the scene just done: what it has made so for another, before what it was itself. `isMissed`, that its guard or its shot was never met; `backup`, what is said where it did not go by the plan. */
 export function doneWords(plan: Plan, beat: number, names: ReadonlyMap<string, NamedRoom>, isMissed = false, backup?: string): string {
   const { item, where } = plan.beats[beat];
@@ -26,7 +30,7 @@ export function doneWords(plan: Plan, beat: number, names: ReadonlyMap<string, N
   const link = just.flatMap(({ links = [] }) => links).at(-1);
   if (link) return link.words;
   if (backup) return backup;
-  if (item) return `The ${LOOT[item.kind]?.name ?? item.kind.toLowerCase()} is ours.`;
+  if (item) return oursWords(item.kind);
   if (isMissed) return ANOTHER_WAY;
   const place = names.get(where.room);
   return place ? `${capital(called(place))}, as planned.` : 'As planned.';
