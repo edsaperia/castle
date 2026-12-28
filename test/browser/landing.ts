@@ -13,7 +13,7 @@ import { playEvadeOut } from '../helpers/playEvade.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
-const seed = Number(process.argv[3] ?? 14);
+const seed = Number(process.argv[3] ?? 10);
 const outDir = mkdtempSync(join(tmpdir(), 'castle-landing-'));
 const step = (text: string) => console.log(`ok  ${text}`);
 

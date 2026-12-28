@@ -67,7 +67,7 @@ To add one: its script in `art/tavern/taverns/`, its line in `taverns.ts`, its c
 
 ## What is seen
 
-A corner of a tavern at night, by the light of one candle, a fire out of the picture to the right, and the moon. Through the window is the plan's own castle on its hill. All four begin bent over the plan, and then look about, at each other or at whoever speaks. The fox leans in from its chair with a paw on the plan, the mouse is up on a cask to see over the table, the bat hangs from the beam, and the dachshund has a stool, and nods off now and then. An empty stool stands on the viewer's side. The plan on the table is a real castle's, drawn in line by line. Nobody smokes: the smoke is the fire's.
+A corner of a tavern at night, by the light of one candle, a fire out of the picture to the right, and the moon. Through the window is the plan's own castle on its hill. All four begin bent over the plan, and then look about, at each other or at whoever speaks. The fox leans in from its chair with a paw on the plan, the mouse is up on a cask to see over the table, the bat sits astride a chair turned round with his arms along its back (`chair.ts`; Ed, 2026-12-28: "maybe with the chair backwards leaning on the chair back?"), and the dachshund has a stool, and nods off now and then. An empty stool stands on the viewer's side. The plan on the table is a real castle's, drawn in line by line. Nobody smokes: the smoke is the fire's.
 
 ## How the picture is made
 
@@ -109,7 +109,7 @@ The theme as a band in the corner plays it, the fire, and a murmur from the next
 
 The scripts are `room.py` (the camera, the lights and the pictures), `kit.py` (what any tavern is made of, with the plan and the candle) and one for each tavern in `taverns/`. A tavern's script may change or add lamps (`lights`), and a thing marked `lit by` is seen only by that light, as a lantern's flame is.
 
-Run them after a change to any of these, or to where anything is in `places.json`, or to the crew's looks (for the fire's shadows of them). It takes some eight minutes a tavern on four cores. For a castle of the campaign, `castle=mousehold` at the end of the second line has only those who sit there throw a shadow.
+Run them after a change to any of these, or to where anything is in `places.json`, or to the crew's looks (for the fire's shadows of them). It takes some six minutes a tavern on four cores, and `--quality 87` was used for the harbour, the lodge and the hotel. For a castle of the campaign, `castle=mousehold` at the end of the second line has only those who sit there throw a shadow.
 
 ```
 python -m venv blender && blender/bin/pip install bpy numpy opencv-python-headless Pillow OpenEXR   # Python 3.13
@@ -128,7 +128,7 @@ To try things out, `--wide 900 --samples 16` takes under a minute. `test/tavern.
 
 ## Other animals at the table
 
-The seats ask only for what any animal in `src/crew/` can do: the shared pose, the bones `head`, `hips`, `handL` and `handR`, and to hang from a ceiling. The arms are worked out by trying, so that the paws rest where they should whatever the arms' length. New models of the plain kind take the seats without a change here; run the scripts again for the fire's shadows. One from a model file, as the storybook ones are, is fetched with the room's pictures and keeps its own shading, painted cloth and face (`faceOf` in `crewAtTable.ts`: a little sly over the plan, alert when it is spoken to, delighted or afraid at the end). It sits nearer the edge of its chair, for its arms are shorter. The bat hangs by its own clip, *hang*, wrapped in its wings, and turns only its head. If its file cannot be had, its plain figure sits there.
+The seats ask only for what any animal in `src/crew/` can do: the shared pose, the bones `head`, `hips`, `handL` and `handR`. The arms are worked out by trying, so that the paws rest where they should whatever the arms' length. New models of the plain kind take the seats without a change here; run the scripts again for the fire's shadows. One from a model file, as the storybook ones are, is fetched with the room's pictures and keeps its own shading, painted cloth and face (`faceOf` in `crewAtTable.ts`: a little sly over the plan, alert when it is spoken to, delighted or afraid at the end). It sits nearer the edge of its chair, for its arms are shorter. The bat hangs by its own clip, *hang*, wrapped in its wings, and turns only its head. If its file cannot be had, its plain figure sits there. The bat is the one who sits by a clip of his own, *astride*, which his chair goes with: he lifts a finger over the plan, tips the chair up on two legs, and yawns, once each in 14 s.
 
 ## What it takes
 
@@ -139,7 +139,7 @@ The seats ask only for what any animal in `src/crew/` can do: the shared pose, t
 
 ## Checks
 
-- `test/tavern.test.ts`: each tavern's pictures were made from where things are; the four are on their seats, the plain ones and the storybook ones, with their paws on the table and the fox's on the plan, the bat on its beam, and nobody in anybody; where they look, planning, spoken to and home with nothing; the fox's face; the loot, each thing apart and on the sheet; the flicker; the size of it all; and a table with empty places.
+- `test/tavern.test.ts`: each tavern's pictures were made from where things are; the four are on their seats, the plain ones and the storybook ones, with their paws on the table and the fox's on the plan, the bat astride his chair, and nobody in anybody; where they look, planning, spoken to and home with nothing; the fox's face; the loot, each thing apart and on the sheet; the flicker; the size of it all; and a table with empty places.
 - `test/tavernBriefing.test.ts`: the narrator's lines for a plan written by hand and for a real castle's heist, and how a heist is said to have gone.
 - `node test/browser/tavern.ts [folder]`: the built page at a phone's size both ways up and a computer's, each view, the candle out, no errors, and what a picture takes.
 - `test/tavernOpening.test.ts`: the sheet and the castle from above are of one size; the flight never jumps, goes round the outside and through no stone, and there is none where every way is barred; the wall can be climbed, and nobody falls off it; how hard; the outline in the window.

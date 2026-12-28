@@ -1,0 +1,92 @@
+// The last scene of a castle that has a strongroom (#407, docs/STRONGROOM.md; a player reads *vault*): whoever goes in is to be
+// at its great door as it opens. In Owlscar that is as the star clock strikes twelve, which Mouse has set going: it is put
+// on so that it strikes about as they get there, and the door stands open for as long as it does. Too late, it strikes
+// again soon after, though not for so long. The door itself is the castle's (`src/castle/strongroom.ts`).
+import { putTogether, trainIn, trainOf } from '../castle/machines/clockTrain';
+import { OPENS, strongroomIn } from '../castle/strongroom';
+import type { DressedCastle } from '../castle/dressCastle';
+import { hastenOn, strikeTwelveIn, untilItStrikes } from '../machines/clock';
+import { machinesInPlay } from '../machines/live';
+import { pathLength } from '../guards/navigation';
+import { isVaultInHeists } from '../recipe/recipe';
+import type { LinkKind } from './linksInPlay';
+import type { HeistNow } from './play';
+import { HEIST } from './measures';
+import type { Beat, LinkDoor, Plan } from './plan';
+import { VAULT_LINES, type VaultLines } from './vaultWords';
+
+/** By this name an address asks for a heist that begins at its last scene, all the way of it: `?heist&try=vault`. */
+export const VAULT_TRY = 'vault';
+
+/** The strongroom's door in a plan's own terms, for the beat that goes in: opened by that beat itself, until a scene is put in that sets going what opens it. */
+export function vaultDoor(dressed: DressedCastle, beats: readonly Beat[]): LinkDoor[] {
+  const place = strongroomIn(dressed);
+  const goesIn = place ? beats.findIndex(({ where, kind }) => kind !== 'out' && where.room === place.room) : -1;
+  const opener = dressed.storeys.plan.recipe.strongroom;
+  if (!place || goesIn < 0 || !isVaultInHeists(opener)) return [];
+  const { at: [x, y, z], out: [ox, oy], half, high, thick, room, other } = place.door;
+  return [{ at: [x, y, z], out: [ox, oy], half, high, thick, room, other, by: goesIn, for: goesIn, lock: 'strongroom', opener }];
+}
+export const isVault = ({ lock }: Pick<LinkDoor, 'lock'>): boolean => lock === 'strongroom';
+export const vaultOf = (plan: Pick<Plan, 'doors'> | undefined): LinkDoor | undefined => plan?.doors?.find(isVault);
+
+/** It strikes so many seconds after they would be there at a walk; and again so soon, for whoever missed it. */
+export const STRIKES = { spare: 7, least: 9, again: 18 } as const;
+/** What is said of it as the scene begins, before the way's own line, for so long. */
+const TOLD = 5;
+
+/** The scene as it goes: for how long, how soon it was last put on to strike, if it has been, and whether the first has been missed. */
+let now: { heist: object; beat: number; seconds: number; within: number | undefined; isMissed: boolean } | undefined;
+
+/** How far whoever is played still has to go on the way of a beat, in grid units: from the place of it that they are nearest to. */
+function toGo({ plan, graph, seen }: Pick<HeistNow, 'plan' | 'graph' | 'seen'>, beat: number): number {
+  const { path, length } = plan!.beats[beat].route;
+  if (!graph || !seen) return length;
+  const away = path.map((id) => Math.hypot(graph.x[id] - seen.x, graph.y[id] + seen.z) + (Math.abs((graph.floor[id] - 1) * 2 - seen.y) > 1.2 ? 100 : 0));
+  return pathLength(graph, path.slice(away.indexOf(Math.min(...away))));
+}
+
+const linesOf = ({ plan }: Pick<HeistNow, 'plan'>): VaultLines => VAULT_LINES[vaultOf(plan)?.opener ?? 'clock'];
+
+/** The strongroom's door, as a link of the plan's: what opens it, and what is said there. */
+export const VAULT: LinkKind = {
+  begin() { now = undefined; },
+  clear() { now = undefined; },
+  backTo(heist, i) {
+    const door = vaultOf(heist.plan);
+    if (door && i <= door.for) heist.castle?.strongroom?.put(false);
+    now = undefined;
+  },
+  toBegin(heist, seconds) {
+    const [door, strong] = [vaultOf(heist.plan), heist.castle?.strongroom];
+    if (!door || !strong || heist.clock.beat !== door.for || heist.clock.state !== 'running') return;
+    const { dressed } = heist.castle!;
+    const clock = machinesInPlay(dressed).find(({ machine }) => machine.name === 'star clock');
+    if (now?.heist !== heist || now.beat !== door.for) now = { heist, beat: door.for, seconds: 0, within: undefined, isMissed: false };
+    now.seconds += seconds;
+    if (dressed.storeys.plan.recipe.strongroom !== 'clock' || !clock || strong.isEntered) return;
+    if (now.within === undefined) {
+      // Not while there is something to be played on the way, whose end nobody knows: but at the door it is time.
+      const { game } = heist.plan!.beats[door.for];
+      if (game && heist.game?.beat !== door.for && (heist.here !== door.room || game.room === door.room)) return;
+      // Left standing still, somebody has seen to it since: the plan always had that in it.
+      const train = trainIn(dressed.machines);
+      if (train && trainOf(train).isMissing) putTogether(train);
+      now.within = Math.max(STRIKES.least, toGo(heist, door.for) / HEIST.pace + STRIKES.spare);
+      strikeTwelveIn(clock, now.within);
+      return;
+    }
+    if (strong.share > 0 || OPENS.clock(heist.castle!) || (untilItStrikes(clock) ?? 0) <= now.within + 1) return;
+    [now.isMissed, now.within] = [true, STRIKES.again];
+    hastenOn(clock, STRIKES.again);
+  },
+  first(heist) {
+    return now && now.heist === heist && heist.clock.beat === now.beat && now.seconds < TOLD && !heist.leaving ? linesOf(heist).told : undefined;
+  },
+  near(heist, _links, _player, room) {
+    const [door, strong] = [vaultOf(heist.plan), heist.castle?.strongroom];
+    if (!door || !strong || heist.clock.state !== 'running' || heist.leaving || heist.clock.beat !== door.for || room !== door.room || strong.isEntered) return undefined;
+    const lines = linesOf(heist);
+    return strong.share > 0 ? lines.open : now?.isMissed ? lines.missed : lines.waits;
+  },
+};

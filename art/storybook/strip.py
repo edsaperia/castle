@@ -61,6 +61,8 @@ def sets(name):
         return [slab((-.5, WALL - .03, -.1), (.5, WALL, 1.9), '#cfc7b6')]
     if name.startswith('hang'):
         return [slab((-.45, -.8, CEILING), (.45, .7, CEILING + .03), '#cfc7b6')]
+    if name == 'astride':
+        return [slab((-.17, -.24, .37), (.17, .17, .395), '#6b4a2e'), slab((-.17, -.242, .70), (.17, -.215, .745), '#6b4a2e'), slab((-.5, -1.0, .60), (.5, -.29, .64), '#8d6a44')]
     if name.startswith('take'):
         h = (.9 if 'high' in name else .6) / F.SCALE
         near = {'fox': .34, 'mouse': .20, 'bat': .24, 'dachshund': .32}[sys.argv[1]] / F.SCALE

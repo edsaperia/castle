@@ -17,6 +17,7 @@ import { atTheBars } from '../heist/friend';
 import { FACE } from '../heist/scenes/shots';
 import { metres } from '../scale';
 import { shotOfLake } from '../castle/geese';
+import { goesBehindWater } from '../heist/behindWater';
 import { faceOf } from '../castle/sleepers';
 import { seenIn, shotOfSleeper, shotOfThing, type LootShot } from '../heist/scenes/lootShots';
 import { toSee } from '../heist/scenes/lootWords';
@@ -406,7 +407,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       const isHere = ({ who }: Line) => !who || (page.table?.() ?? ANY_TABLE).crew.includes(who);
       // The time there is, which is the last, is told over a shot of those whose castle it is, where they are out and to be seen, or of one of them asleep till spring.
       const inSight = (lines: Line[]) => (whereTheyAre(castle!) ? lines.map((one, i) => (i === lines.length - 1 ? { ...one, film: WHERE_THEY_ARE } : one)) : lines);
-      left ??= { loot: toSee(plan, names, campaign?.castle.opensWithSet).map(({ words, shown }, film) => ({ words, film, goesOn: Math.max(goesOn(words), shown.length * FILM.aPiece) })), rest: [...itsMachines(castle.dressed.machines), ...inSight(whoDoesWhat(plan, page.why).filter(isHere))] };
+      left ??= { loot: toSee(plan, names, campaign?.castle.opensWithSet).map(({ words, shown }, film) => ({ words, film, goesOn: Math.max(goesOn(words), shown.length * FILM.aPiece) })), rest: [...itsMachines(castle.dressed.machines, goesBehindWater(plan.beats, castle.dressed.plan)), ...inSight(whoDoesWhat(plan, page.why).filter(isHere))] };
       if (!left.loot.length) return left.rest.shift();
       // The film is first. Until its rooms are drawn they talk on, and it comes as soon as they are; but the time there is, is last.
       if (isFilmReady()) return left.loot.shift();

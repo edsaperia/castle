@@ -47,6 +47,12 @@ export function hastenOn(run: MachineRun, seconds: number): void {
   run.put('hands', (next % 4 ? next : next + 1) / 4 - seconds / HOUR);
 }
 
+/** Puts a clock on so that it strikes twelve in so many seconds: twelve strokes, for some 21 s. */
+export function strikeTwelveIn(run: MachineRun, seconds: number): void {
+  const now = run.movedOf('hands');
+  run.put('hands', (Math.floor(now / 12) + 1) * 12 - seconds / HOUR);
+}
+
 /** Seconds until a clock begins to strike, or undefined while it stands still. */
 export function untilItStrikes(run: MachineRun): number | undefined {
   if (run.stateOf('hands') !== 'going') return undefined;

@@ -15,8 +15,8 @@ import type { PlanRoute } from './plan';
 import { areUnlike, signColoursFor, type SignColour } from './signColours';
 import { houseOf } from '../houses';
 
-/** How large a sign is, in grid units: 48 by 60 cm. */
-export const SIGN = { width: 0.24, height: 0.3 } as const;
+/** How large a sign is, in grid units: 68 by 84 cm, to be read from across a room. */
+export const SIGN = { width: 0.34, height: 0.42 } as const;
 
 export interface Sign {
   /** The room and the floor it hangs on, and the room beyond the way out it hangs by. */
@@ -29,7 +29,12 @@ export interface Sign {
   /** Its own middle, in the drawing's coordinates, and how far round it is turned from facing +z. */
   at: { x: number; y: number; z: number };
   turn: number;
+  /** Its share of the full size, where the wall has no room for that. */
+  share?: number;
 }
+
+/** The share of its size that one is of on a narrow wall: 48 by 60 cm. */
+const SMALL = 0.71;
 
 /** How high over the floor its middle may be, the likeliest first: at the eyes, or over a low door. */
 const HEIGHTS = [0.92, 1.05, 0.8, 1.3, 1.45, 1.75, 2.1];
@@ -37,9 +42,11 @@ const HEIGHTS = [0.92, 1.05, 0.8, 1.3, 1.45, 1.75, 2.1];
  * For one that the words name: how far from the middle of its way out it may hang, and how much nearer to that than to
  * any other way out, so that nobody can take it for another's.
  */
-const NAMED = { furthest: 1.7, nearer: 0.5 };
+const NAMED = { furthest: 2.2, nearer: 0.5 };
 /** For one by a wrong way out, which the words never name: nearest to its own is enough. */
 const UNNAMED = { furthest: 2.4, nearer: 0.05 };
+/** Where no wrong way out has a place, the other shield hangs on any wall of the room so far from the right one: there to be read, and by nothing. */
+const ELSEWHERE = { furthest: 6, nearer: 0, off: 2.8 };
 /** Signs hang this far apart. */
 const APART = 0.6;
 /** It hangs this far clear of what else is on the walls, and further from the castle's own arms, which have shields too. */
@@ -74,16 +81,17 @@ type Rays = Required<Pick<Level, 'cast'>>;
 interface Hung { x: number; y: number; z: number; clear: number }
 
 /** Where a sign can hang by a way out so that the player sees it, coming in or before the way out itself. */
-function placeBy(guide: Guide, rays: Rays, hung: readonly Hung[], signs: readonly Sign[], room: string, floor: number, exit: Exit, others: readonly Exit[], from: Spot, within: typeof NAMED): Pick<Sign, 'at' | 'turn'> | undefined {
+function placeBy(guide: Guide, rays: Rays, hung: readonly Hung[], signs: readonly Sign[], room: string, floor: number, exit: Exit, others: readonly Exit[], from: Spot, within: { furthest: number; nearer: number; off?: number }, share: number): Pick<Sign, 'at' | 'turn'> | undefined {
+  const size = { width: SIGN.width * share, height: SIGN.height * share };
   const { storeys } = guide;
   const ground = (floor - 1) * 2;
   const near = hung.filter(({ x, y, z }) => y > ground && y < ground + 2.6 && Math.hypot(x - exit.x, z + exit.y) < within.furthest + 1.5);
   const places: { at: Sign['at']; turn: number; score: number }[] = [];
   const own = storeys.plan.rooms.find(({ id }) => id === room)!;
-  // Best seen on coming in; or a step inside; or else, for a way out round a corner, from the floor before it.
+  // Best seen on coming in; or a step inside; or else, for a way out round a corner, from the floor before it, or a cell or two before that.
   const eyeAt = (x: number, y: number) => ({ x, y: ground + EYE_HEIGHT, z: -y });
-  const [before] = own.cells.map((id) => storeys.cells.get(id)!.centre).sort((a, b) => Math.hypot(a[0] - exit.x, a[1] - exit.y) - Math.hypot(b[0] - exit.x, b[1] - exit.y));
-  const eyes = [eyeAt(from.x, from.y), eyeAt(from.x - Math.sin(from.yaw) * A_STEP, from.y + Math.cos(from.yaw) * A_STEP), eyeAt(before[0], before[1])];
+  const [before, ...rest] = own.cells.map((id) => storeys.cells.get(id)!.centre).sort((a, b) => Math.hypot(a[0] - exit.x, a[1] - exit.y) - Math.hypot(b[0] - exit.x, b[1] - exit.y));
+  const eyes = [eyeAt(from.x, from.y), eyeAt(from.x - Math.sin(from.yaw) * A_STEP, from.y + Math.cos(from.yaw) * A_STEP), eyeAt(before[0], before[1]), ...rest.slice(0, 2).map(([x, y]) => eyeAt(x, y))];
   for (const id of own.cells) {
     const cell = storeys.cells.get(id)!;
     if (Math.hypot(cell.centre[0] - exit.x, cell.centre[1] - exit.y) > within.furthest + 1.5) continue;
@@ -91,16 +99,16 @@ function placeBy(guide: Guide, rays: Rays, hung: readonly Hung[], signs: readonl
       const stand = storeys.standing(floor, id, side);
       if (stand.kind !== 'wall') return;
       // Not across a doorway, though what shuts it is as flat as a wall.
-      const open = stand.opening ? wayThrough(stand.opening, side.length).width / 2 + SIGN.width / 2 : -1;
+      const open = stand.opening ? wayThrough(stand.opening, side.length).width / 2 + size.width / 2 : -1;
       const run: Point = [(side.to[0] - side.from[0]) / side.length, (side.to[1] - side.from[1]) / side.length];
       const inward: Point = [-run[1], run[0]];
-      for (let along = SIGN.width / 2 + 0.06; along <= side.length - SIGN.width / 2 - 0.06; along += STEP) {
+      for (let along = size.width / 2 + 0.06; along <= side.length - size.width / 2 - 0.06; along += STEP) {
         if (Math.abs(along - side.length / 2) < open) continue;
         const [x, y] = [side.from[0] + run[0] * along, side.from[1] + run[1] * along];
         const far = Math.hypot(x - exit.x, y - exit.y);
         // Nearer to it than to any other from where it hangs, on the wall's face.
         const [fx, fy] = [x + inward[0] * HALF_WALL, y + inward[1] * HALF_WALL];
-        if (far > within.furthest || others.some((other) => Math.hypot(fx - other.x, fy - other.y) < Math.hypot(fx - exit.x, fy - exit.y) + within.nearer) || signs.some(({ at }) => Math.hypot(at.x - x, at.z + y) < APART)) continue;
+        if (within.off !== undefined ? far > within.furthest || far < within.off || signs.some(({ at }) => Math.hypot(at.x - x, at.z + y) < APART) : far > within.furthest || others.some((other) => Math.hypot(fx - other.x, fy - other.y) < Math.hypot(fx - exit.x, fy - exit.y) + within.nearer) || signs.some(({ at }) => Math.hypot(at.x - x, at.z + y) < APART)) continue;
         HEIGHTS.forEach((height, k) => {
           const score = far + k * 0.12;
           places.push({ at: { x: x + inward[0] * BEFORE, y: ground + height, z: -(y + inward[1] * BEFORE) }, turn: Math.atan2(inward[0], -inward[1]), score });
@@ -118,7 +126,7 @@ function placeBy(guide: Guide, rays: Rays, hung: readonly Hung[], signs: readonl
     // Flat wall behind all of it, and nothing before it.
     let deep: number | undefined;
     const isFlat = CORNERS.every(([across, up]) => {
-      const [side, lift] = [across * (SIGN.width / 2 + MARGIN), up * SIGN.height / 2];
+      const [side, lift] = [across * (size.width / 2 + MARGIN), up * size.height / 2];
       const hit = rays.cast(at.x + nz * side, at.y + lift, at.z - nx * side, -nx, 0, -nz, BEFORE + 0.1);
       // The wall itself, and not a door that stands open against it or a bookcase, which are flat too.
       if (!hit || Math.abs(hit.distance - (BEFORE - HALF_WALL)) > FLAT * 2 || Math.abs(hit.nx * nx + hit.nz * nz) < 0.99) return false;
@@ -129,7 +137,7 @@ function placeBy(guide: Guide, rays: Rays, hung: readonly Hung[], signs: readonl
     const place = { at: { x: at.x - nx * deep!, y: at.y, z: at.z - nz * deep! }, turn };
     // In plain view of its door: not round a corner from it, where the shield is seen and the door is not.
     const eye = { x: place.at.x + nx * BEFORE, z: place.at.z + nz * BEFORE };
-    const isByDoor = JAMBS.some((aside) => {
+    const isByDoor = within.off !== undefined || JAMBS.some((aside) => {
       const [dx, dz] = [exit.x - eye.x, -exit.y - eye.z];
       const off = Math.hypot(dx, dz) || 1;
       // To its middle, and to a little on either side.
@@ -140,7 +148,7 @@ function placeBy(guide: Guide, rays: Rays, hung: readonly Hung[], signs: readonl
     if (!isByDoor) continue;
     // Seen whole, past the pillars, and not only edge on.
     const isSeen = (eye: Sign['at']) => CORNERS.every(([across, up]) => {
-      const [side, lift] = [across * SIGN.width * 0.42, up * SIGN.height * 0.42];
+      const [side, lift] = [across * size.width * 0.42, up * size.height * 0.42];
       const [dx, dy, dz] = [place.at.x + nx * 0.08 + nz * side - eye.x, at.y + lift - eye.y, place.at.z + nz * 0.08 - nx * side - eye.z];
       const away = Math.hypot(dx, dy, dz) || 1;
       return (-dx * nx - dz * nz) / away > 0.17 && Math.abs(dy) / away < OFF_LEVEL && !rays.cast(eye.x, eye.y, eye.z, dx / away, dy / away, dz / away, away);
@@ -170,16 +178,19 @@ export function signsAt(dressed: DressedCastle, guide: Guide, level: Partial<Ray
   ];
   const forks = turnings.filter(({ room }) => isRoom(guide.storeys.plan.rooms.find(({ id }) => id === room)));
   const isSame = (a: Pick<Exit, 'x' | 'y' | 'to'>, b: Exit) => a.to === b.to && Math.hypot(a.x - b.x, a.y - b.y) < 0.1;
-  const hang = ({ room, floor, spot }: Turning, exit: Exit, isNamed: boolean) => {
+  const hang = ({ room, floor, spot }: Turning, exit: Exit, isNamed: boolean, isElsewhere = false) => {
     const here = signs.filter((sign) => sign.room === room && sign.floor === floor);
-    if (here.some(({ to, door }) => isSame({ to, ...door }, exit))) return;
+    if (!isElsewhere && here.some(({ to, door }) => isSame({ to, ...door }, exit))) return;
     const rng = createRng([...`${seed} ${room} ${floor}`].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) | 0, 7));
     const colour = signColoursFor(houseOf(dressed.plan.seed)).map((one) => ({ one, by: rng() })).sort((a, b) => a.by - b.by).map(({ one }) => one).find((one) => here.every((sign) => areUnlike(sign.colour, one)));
     const others = exitsOf(guide.storeys, room, floor, guide.graph).filter((other) => !isSame(other, exit));
-    const place = colour && placeBy(guide, rays, hung, here, room, floor, exit, others, spot, isNamed ? NAMED : UNNAMED);
+    const by = (share: number) => placeBy(guide, rays, hung, here, room, floor, exit, others, spot, isElsewhere ? ELSEWHERE : isNamed ? NAMED : UNNAMED, share);
+    const large = colour && by(1);
+    const place = colour && (large ?? by(SMALL));
     if (!place) return;
     hung.push({ ...place.at, clear: CLEAR });
-    signs.push({ room, floor, to: exit.to, colour, door: { x: exit.x, y: exit.y }, ...place });
+    // By nothing: no way out is told by it.
+    signs.push({ room, floor, to: isElsewhere ? '' : exit.to, colour, door: isElsewhere ? { x: place.at.x, y: -place.at.z } : { x: exit.x, y: exit.y }, ...place, ...(!large && { share: SMALL }) });
   };
   // The right ways out of every fork first, for the words will name those; then the wrong ones of the forks that have one.
   for (const fork of forks) hang(fork, fork.way, true);
@@ -187,9 +198,14 @@ export function signsAt(dressed: DressedCastle, guide: Guide, level: Partial<Ray
     const isHere = ({ room, floor }: { room: string; floor: number }) => room === fork.room && floor === fork.floor;
     if (!signs.some(isHere)) continue;
     for (const exit of exitsOf(guide.storeys, fork.room, fork.floor, guide.graph)) {
-      if (exit.to !== fork.cameFrom && !forks.some((one) => isHere(one) && isSame(one.way, exit))) hang(fork, exit, false);
+      // The way they came in by too: that is the one most often taken for the way on, once they have turned round.
+      if (!forks.some((one) => isHere(one) && isSame(one.way, exit))) hang(fork, exit, false);
     }
   }
-  // One alone would be an arrow: by the only door with a shield, nobody need read which colour.
+  // One alone would be an arrow: by the only door with a shield, nobody need read which colour. So another hangs elsewhere, if it can.
+  for (const fork of forks) {
+    const here = signs.filter((sign) => sign.room === fork.room && sign.floor === fork.floor);
+    if (here.length === 1 && isSame({ to: here[0].to, ...here[0].door }, fork.way)) hang(fork, fork.way, false, true);
+  }
   return signs.filter((sign) => signs.some((other) => other !== sign && other.room === sign.room && other.floor === sign.floor));
 }
