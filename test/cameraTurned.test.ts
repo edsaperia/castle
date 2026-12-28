@@ -2,7 +2,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createFollowCamera, type FollowView } from '../src/player/followCamera';
 import { EYE_HEIGHT } from '../src/player/measures';
+import { indoors } from './helpers/cameraIndoors';
 import { pointsOf } from './helpers/cameraWalk';
+import { doorwaysOf } from './helpers/doorwayWalks';
 import { heistsInHooks, type HeistCastle } from './helpers/heistCastles';
 
 const TICK = 1 / 60;
@@ -29,6 +31,28 @@ describe.each([0, 1])('the camera behind one who stops along the ways of the hei
     console.log(`camera turned, castle ${nth}: ${tried} stops, the animal missing or faint in ${((missing / tried) * 100).toFixed(1)}%`);
     expect(tried).toBeGreaterThan(50);
     expect(missing / tried).toBeLessThan(0.15);
+  });
+
+  it('has the animal in the picture of one who stands in a doorway and turns to its side, and not only a wall', () => {
+    const { dressed, level } = castle;
+    let [tried, gone] = [0, 0];
+    for (const { at: [x, y], through: [tx, ty], base } of doorwaysOf(dressed, (_, length) => length).filter((_, i) => i % 6 === 0).slice(0, 7)) for (const turn of [Math.PI / 2, -Math.PI / 2]) {
+      const floor = level.surfaceBelow(x, -y, base + 0.2, base - 0.2);
+      const camera = createFollowCamera(level);
+      const eye = { x, y: (floor ?? base) + EYE_HEIGHT, z: -y, yaw: 0, pitch: 0 };
+      const facing = Math.atan2(-tx, ty);
+      let seen: FollowView | undefined;
+      for (let k = 0; k < 120; k++) seen = camera.follow({ ...eye, yaw: facing + turn * Math.min(1, k / 30) }, TICK);
+      // An arch as wide as a room has no side to stand before.
+      const side = facing + turn;
+      if (floor === undefined || !level.cast!(x, eye.y, -y, -Math.sin(side), 0, -Math.cos(side), 0.75)) continue;
+      tried++;
+      if (indoors(level, { ...eye, yaw: side }, seen!).animal < 0.1) gone++;
+    }
+    console.log(`camera turned, castle ${nth}: ${tried} times in a doorway, nobody in the picture in ${gone}`);
+    // Before it looked far round, there was nobody in the picture in half of them.
+    expect(tried).toBeGreaterThan(7);
+    expect(gone / tried).toBeLessThan(0.15);
   });
 
   it('gives the way it looks to whoever pushes the stick, and the picture stays as it was', () => {
