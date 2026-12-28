@@ -2,10 +2,11 @@
 // one may hop up onto from their floor, and the doors that stand open, with the corner behind each. Plain numbers, by a grid.
 import { HOP_HEIGHT, STEP_HEIGHT } from '../player/measures';
 import { createMeshLevel } from '../player/meshLevel';
-import type { HopBox, Level, OpenLeaf, Pieces } from '../player/level';
+import type { HopBox, Level, OpenLeaf, Pieces, Spiral } from '../player/level';
 import type { DressedCastle } from './dressCastle';
 import { bothLevels } from './bothLevels';
 import { propsOf } from './features';
+import { FLOOR } from './measures';
 import { leafSolids } from './solids';
 
 /** The grid's squares are so wide: wider than anything that is looked for in one. */
@@ -27,6 +28,19 @@ function grid<T>(things: readonly T[], spots: (thing: T) => readonly (readonly [
 
 /** Whose pieces are hopped onto: the furniture of rooms, and never railings, walkways or the stone of light wells. */
 const HOPPED: ReadonlySet<string> = new Set(['furnishings', 'chapel', 'crypts', 'dungeon']);
+
+/** Its spiral stairs, each from its lowest floor to its highest. */
+export function spiralsOf({ storeys: { plan, cells } }: Pick<DressedCastle, 'storeys'>): Spiral[] {
+  const found = new Map<string, Spiral>();
+  for (const { kind, bottom, top } of plan.stairs) {
+    if (kind !== 'spiral') continue;
+    const { centre: [x, y] } = cells.get(bottom.cell)!;
+    const [foot, head] = [(bottom.floor - 1) * FLOOR, (top.floor - 1) * FLOOR];
+    const known = found.get(bottom.cell);
+    found.set(bottom.cell, { at: [x, -y], foot: Math.min(foot, known?.foot ?? foot), head: Math.max(head, known?.head ?? head), floor: FLOOR });
+  }
+  return [...found.values()];
+}
 
 /** The pieces of a dressed castle, in the drawing's coordinates (plan y is drawing -z). Nothing that can be knocked over is hopped onto. */
 export function piecesOf(castle: DressedCastle): Pieces {
@@ -53,7 +67,7 @@ export function piecesOf(castle: DressedCastle): Pieces {
   }
   const hopsNear = grid(hops, ({ at }) => [at]);
   const leavesNear = grid(leaves, ({ hinge, run, length }) => [hinge, [hinge[0] + run[0] * length, hinge[1] + run[1] * length]]);
-  return { hopsNear, leavesNear };
+  return { hopsNear, leavesNear, spirals: spiralsOf(castle) };
 }
 
 /** A level that has none of the door leaves that stand open, with them; it can still be asked without. */

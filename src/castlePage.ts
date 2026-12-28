@@ -27,7 +27,8 @@ import { checkForUpdate, type Found } from './offline/updates';
 import { setUpControls } from './player/controlsOnPage';
 import { createFollowCamera, type FollowCamera, type FollowView } from './player/followCamera';
 import { animalNamed, fetchCrew, wearOutfit } from './crew/crew';
-import { thinFor } from './castle/seeThrough';
+import { clearLeaves } from './castle/seeThrough';
+import { windingOf, WINDING } from './player/winding';
 import { createFigure, createPlayerFigure, type Figure } from './crew/figure';
 import { createCutView } from './heist/cutView';
 import { createScenes } from './heist/scenes/scenes';
@@ -206,6 +207,8 @@ const fox = createPlayerFigure(animalNamed(settings.playAs));
 setUpPlayAs(element('#play-as'), settings, set, fox);
 let motion: Motion | undefined;
 let follow: FollowCamera | undefined;
+/** Seconds until the walk turns with a spiral stair's steps again, after a turn by hand. */
+let windsFrom = 0;
 /** The cuts between the crew in a heist, over the picture; and whether the last copy of the picture had anything in it. */
 const cutView = createCutView(canvas);
 let cutCopied: boolean | undefined;
@@ -839,7 +842,12 @@ function walkAndDraw(now: number) {
     if (castle) moveCarriers(castle.dressed, walk.player, seconds);
     if (isInMinigame) minigames.advance(walk, seconds, wish, wish.jump, { left, up });
     else if (scenes.isPlaying) scenes.advance(shown, () => walk!);
-    else if (!isClimbing) abilities.advance(walk, seconds, wish);
+    else if (!isClimbing) {
+      // Round a spiral stair the walk turns with the steps, but not against a thumb that turns it.
+      windsFrom = left === 0 ? windsFrom - seconds : WINDING.waits;
+      if (castle && windsFrom <= 0) walk.look(windingOf(castle.level, walk.player, wish, seconds), 0);
+      abilities.advance(walk, seconds, wish);
+    }
     // Caught by a guard: back to the start.
     if (!isInMinigame && !isClimbing && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
     const hadTaken = heistPlay.taken.length;
@@ -923,7 +931,7 @@ function walkAndDraw(now: number) {
     if (isLeaving || sceneCut) view.redrawNext();
     // The dark is to be seen into while a heist is played; the scenes between have a light of their own.
     view.hold(heistPlay.isOn && !scenes.isPlaying ? HEIST_LIGHT : USUAL_LIGHT);
-    thinFor.value.set(own.x, own.y, own.z, !eye && fox.object.visible && !scenes.isPlaying ? 1 : 0);
+    clearLeaves(castle?.level, eye ?? seen, !eye && fox.object.visible && !scenes.isPlaying ? own : undefined, shown);
     view.draw(eye ?? seen, seconds, isThird && !eye ? bodyEye : undefined, zoom);
     if (cut && !cut.isPlaying) {
       cutCopied = cutView.capture(canvas);

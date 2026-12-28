@@ -1,7 +1,7 @@
 // A scripted walk along the ways of heists, which measures, picture by picture, what the third-person camera shows: how
 // far down it looks, how much of what is straight ahead it hides, and how fast it turns and slides (#201). Plain numbers,
 // for the tests and for the figures in the pull request.
-import { thinOf } from '../../src/castle/seeThrough';
+import { leavesBetween } from '../../src/castle/seeThrough';
 import type { NavGraph } from '../../src/guards/navigation';
 import type { FollowCamera, FollowView } from '../../src/player/followCamera';
 import type { Level } from '../../src/player/level';
@@ -66,22 +66,14 @@ export function isClear(level: Level, from: readonly number[], to: readonly numb
   return level.cast!(from[0], from[1], from[2], dx / length, dy / length, dz / length, length - 0.01) === undefined;
 }
 
-/** Whether nothing is in the way from the camera to a point but door leaves that are drawn thin there, near the line to the player. */
+/** Whether nothing is in the way from the camera to a point but door leaves that are not drawn, being between it and the player. */
 export function isSeenPast(level: Level, from: readonly number[], to: readonly number[], eye: readonly number[]): boolean {
-  if (!isClear(level.pastLeaves ?? level, from, to)) return false;
-  if (!level.pastLeaves) return true;
-  const way = to.map((one, k) => one - from[k]);
-  const length = Math.hypot(...way);
-  const [dx, dy, dz] = way.map((one) => one / length);
-  for (let gone = 0; ;) {
-    const [x, y, z] = [from[0] + dx * gone, from[1] + dy * gone, from[2] + dz * gone];
-    const hit = level.cast!(x, y, z, dx, dy, dz, length - gone - 0.01);
-    if (!hit) return true;
-    gone += hit.distance;
-    const at = [from[0] + dx * gone, from[1] + dy * gone, from[2] + dz * gone];
-    if (thinOf(at, from, eye) < 0.5) return false;
-    gone += 0.005;
-  }
+  if (isClear(level, from, to)) return true;
+  if (!level.pastLeaves || !isClear(level.pastLeaves, from, to)) return false;
+  const at = ([x, y, z]: readonly number[]) => ({ x, y, z });
+  const gone = new Set(leavesBetween(level, at(from), at(eye)));
+  // Whatever leaf the line goes through is one of those.
+  return leavesBetween(level, at(from), at(to)).every((leaf) => gone.has(leaf));
 }
 
 /** Whether the line from `from` to `to` passes through the animal standing with its feet at `feet`. */

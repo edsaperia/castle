@@ -48,7 +48,7 @@ export const FOLLOW = {
    * just now, as rise over run, from the first of these on and wholly from the second, but not where it is steeper than any stair (`fall`), which is a fall; so far down at the most; and
    * learnt and forgotten by a factor of e for each so much walked. `eases`: the share of the way there still to go after a second. `body`: how much of the animal is drawn at least.
    */
-  downhill: { from: 0.2, whole: 0.4, fall: 1.7, most: (36 * Math.PI) / 180, over: metres(0.8), eases: Math.exp(-3), body: 0.5 },
+  downhill: { from: 0.2, whole: 0.4, fall: 1.7, most: (32 * Math.PI) / 180, over: metres(0.8), eases: Math.exp(-3), body: 0.5 },
   /** The next steps are looked for so far on. */
   nextSteps: [metres(0.9), metres(1.3), metres(1.7)],
   /** Crossing to the other side of the player must be so much better again, for a doorway must not swing it to and fro. */
@@ -451,7 +451,10 @@ export function createFollowCamera(whole: Level): FollowCamera {
       eyeShare = isFirst ? want : want - (want - eyeShare) * FOLLOW.toEye ** seconds;
       if (Math.abs(eyeShare - want) < 1e-4) eyeShare = want;
       // Never steeply down unless the player looks down.
-      const falls = Math.sin(yaw) * rises.x + Math.cos(yaw) * rises.z;
+      // Turned aside on the steps, to the wall or to the newel, they go down as steeply; only looking back up them do they not.
+      const steepness = Math.hypot(rises.x, rises.z);
+      const along = steepness > 0 ? (Math.sin(yaw) * rises.x + Math.cos(yaw) * rises.z) / steepness : 0;
+      const falls = steepness * Math.min(1, Math.max(0, (along + 0.3) / 0.6));
       const share = Math.min(1, Math.max(0, (falls - FOLLOW.downhill.from) / (FOLLOW.downhill.whole - FOLLOW.downhill.from)));
       const steep = Math.min(FOLLOW.downhill.most, Math.atan(Math.max(0, falls))) * share * share * (3 - 2 * share) * Math.min(1, Math.max(0, (FOLLOW.downhill.fall - falls) / 0.5));
       downhill = steep - (steep - downhill) * FOLLOW.downhill.eases ** seconds;

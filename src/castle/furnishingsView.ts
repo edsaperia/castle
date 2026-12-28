@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { MaterialName } from '../materials/library';
 import { contactShadows, type Contact } from '../props/contactShadow';
 import { lightByCorner } from './castleLight';
-import { thinBetween } from './seeThrough';
+import { goingLeaf } from './seeThrough';
 import type { CastleMaterials } from './castleMaterials';
 import { createCopies, createFlames, flameMaterial, GLOW, type Copies, type CornerLight, type Flame, type Piece } from './copies';
 import type { DressedCastle } from './dressCastle';
@@ -22,7 +22,7 @@ const AFAR = 8;
 
 interface OpenModel { always: Piece[]; small: Piece[]; far: Piece[]; contact?: Contact; flames: { at: THREE.Vector3; height: number }[] }
 
-/** What stands open between the camera and the player, and is drawn thin there. */
+/** What stands open, and goes where it is between the camera and the player. */
 const LEAVES: ReadonlySet<string> = new Set(['Door leaf', 'Iron gate leaf']);
 /** Another material that shows the same, with nothing done to its shader yet. */
 const plainOf = ({ map, normalMap, side, vertexColors }: THREE.MeshLambertMaterial) => new THREE.MeshLambertMaterial({ map, normalMap, side, vertexColors });
@@ -68,7 +68,7 @@ export function createModelStore({ library, light }: CastleMaterials): ModelStor
       }
       made.models.forEach(({ pieces, flames, contact }, i) => {
         const open: OpenModel = { contact, always: [], small: [], far: [], flames: flames.map(({ at, height }) => ({ at: new THREE.Vector3(...at), height })) };
-        // A door's leaf is drawn thin between the camera and the player, in materials of its own.
+        // A door's leaf goes where it is between the camera and the player, in materials of its own.
         const isLeaf = LEAVES.has(wanted[i].kind);
         for (const { material: called, geometry: packed, isSmall, isFar } of pieces) {
           const name = called && own(called);
@@ -81,7 +81,7 @@ export function createModelStore({ library, light }: CastleMaterials): ModelStor
           let material = name === null ? small : materials.get(name)!;
           if (isLeaf) {
             const key = `${name}, of a leaf`;
-            if (!materials.has(key)) materials.set(key, thinBetween(lightByCorner(plainOf(material as THREE.MeshLambertMaterial), light)));
+            if (!materials.has(key)) materials.set(key, goingLeaf(lightByCorner(plainOf(material as THREE.MeshLambertMaterial), light)));
             material = materials.get(key)!;
           }
           if (name !== null && isTinted) (material as THREE.MeshLambertMaterial).vertexColors = true;

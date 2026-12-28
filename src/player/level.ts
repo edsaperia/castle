@@ -24,10 +24,15 @@ export interface HopBox { readonly at: readonly [x: number, z: number]; readonly
 /** A door's leaf standing open: its hinge, the way it runs from there, how long it is, the side the wall is on, and its foot. */
 export interface OpenLeaf { readonly hinge: readonly [x: number, z: number]; readonly run: readonly [x: number, z: number]; readonly length: number; readonly wall: readonly [x: number, z: number]; readonly base: number }
 
+/** A spiral stair: its middle, the height of its foot and of its head, and how far apart its landings are. Its steps wind up to the left of one who goes up them. */
+export interface Spiral { readonly at: readonly [x: number, z: number]; readonly foot: number; readonly head: number; readonly floor: number }
+
 /** What the movement knows of the things that stand in rooms, besides their being solid: near a place, by a grid. */
 export interface Pieces {
   hopsNear(x: number, z: number): readonly HopBox[];
   leavesNear(x: number, z: number): readonly OpenLeaf[];
+  /** The spiral stairs of the castle. */
+  readonly spirals?: readonly Spiral[];
 }
 
 /** Places are in the drawing's coordinates, in grid units: x and z are level and y is up. */
