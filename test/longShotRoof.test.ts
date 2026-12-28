@@ -56,7 +56,7 @@ describe.each([1, 2, 3])('the roof of the long shot at Bearbridge %i', (seed) =>
     }
   });
 
-  it('lays the putting together on level, clear floor, with Mouse behind it, no further from the edge than 12 m', () => {
+  it('lays the putting together on level, clear floor, with Mouse behind it, no further from the edge than 25 m', () => {
     const { place, shoots } = roof!;
     const { at, stand, away } = place;
     for (const one of [at, stand]) expect(castle.level.surfaceBelow(one.x, one.z, at.y + metres(0.4), at.y - metres(0.4))).toBeCloseTo(at.y, 1);
