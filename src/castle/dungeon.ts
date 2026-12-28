@@ -1,7 +1,7 @@
 // The castle's dungeon as whoever plays in it meets it (docs/UNDERGROUND.md): where a captive sits, the barred doors, which
 // open and shut, the gaoler's place, the keys and the table, and the wall of loose stones that can be broken through from
 // the other side. The places are plain data, made with the castle's stone; what is open is kept here, on the page.
-import { distance } from '../architecture/plan';
+import { direction, distance } from '../architecture/plan';
 import type { Dungeon as DungeonPlan } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import type { Level } from '../player/level';
@@ -9,6 +9,7 @@ import { CELL_DOOR, GAOLER_TABLE, KEYS_AT } from '../props/dungeon';
 import type { CastleRecipe } from '../recipe/recipe';
 import { metres } from '../scale';
 import type { RoomFurnishings } from './furnish';
+import { overlaps, strip, type Footprint } from './footprint';
 import { FLOOR, wayThrough } from './measures';
 import type { Place } from './meshData';
 import { withShutWays, type ShutWay } from './shutWays';
@@ -71,11 +72,22 @@ export function dungeonGrilles({ dungeon }: { dungeon?: DungeonPlan }): Grille[]
 /** Whether it is Bat who springs somebody from the jail, on the wing: a heist has a path for each of its crew, and he is the third of them. */
 export const isSprungByBat = ({ frees, pathsToTopRoom }: Pick<CastleRecipe, 'frees' | 'pathsToTopRoom'>): boolean => frees !== null && pathsToTopRoom >= 3;
 
-/** The cells whose doors Bat has the most air before, by number: where the most of the gaoler's own cells meet. */
-export function airyDoors({ room, cells }: DungeonPlan, storeys: Storeys): number[] {
+/** Clear floor before a cell's door, as far from it as one stands to open it, and half as wide again as one is. */
+const BEFORE_DOOR = { from: 0.12, to: 0.75, half: 0.24 };
+/** The cells whose doors Bat has the most air before, by number: where the most of the gaoler's own cells meet, and with none of the jail's own doors (`leaves`) standing open before them, if there is one. */
+export function airyDoors({ room, cells }: DungeonPlan, storeys: Storeys, leaves: readonly Footprint[]): number[] {
   const own = new Set(storeys.plan.rooms.find(({ id }) => id === room)!.cells);
   const airs = cells.map(({ from }) => new Set(storeys.cells.get(from)!.sides.flatMap(({ beyond }) => (beyond !== undefined && own.has(beyond) ? [beyond] : []))).size);
-  return airs.flatMap((air, i) => (air === Math.max(...airs) ? [i] : []));
+  const isFree = cells.map(({ from, edge: [a, b] }) => {
+    const [middle, to] = [[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const, storeys.cells.get(from)!.centre];
+    const out = direction(middle as Point, [...to]);
+    const [near, far] = [BEFORE_DOOR.from, BEFORE_DOOR.to].map((by): Point => [middle[0] + out[0] * by, middle[1] + out[1] * by]);
+    return !leaves.some((leaf) => overlaps(leaf, strip(near, far, BEFORE_DOOR.half)));
+  });
+  const all = cells.flatMap((_, i) => (isFree[i] ? [i] : []));
+  const able = all.length ? all : cells.map((_, i) => i);
+  const most = Math.max(...able.map((i) => airs[i]));
+  return able.filter((i) => airs[i] === most);
 }
 
 /** Beside a door, on the side of its lock, a little out from the bars. */
@@ -93,7 +105,7 @@ function through(storeys: Storeys, from: string, edge: readonly [Point, Point]):
   return ((ax + bx) / 2 - cx) * out[0] + ((ay + by) / 2 - cy) * out[1] > 0 ? out : [-out[0], -out[1]];
 }
 
-export function placeDungeon({ plan }: { plan: { dungeon?: DungeonPlan } }, storeys: Storeys, { models, pieces }: RoomFurnishings): DungeonPlaces | null {
+export function placeDungeon({ plan }: { plan: { dungeon?: DungeonPlan } }, storeys: Storeys, { models, pieces }: RoomFurnishings, leaves: readonly Footprint[] = []): DungeonPlaces | null {
   const { dungeon } = plan;
   if (!dungeon) return null;
   const base = baseOf(dungeon.floor);
@@ -114,7 +126,7 @@ export function placeDungeon({ plan }: { plan: { dungeon?: DungeonPlan } }, stor
       door: { at, out, half: CELL_DOOR.width / 2, high: CELL_DOOR.height, thick: metres(0.06) },
     };
   });
-  const hangs = isSprungByBat(storeys.plan.recipe) ? airyDoors(dungeon, storeys)[0] : 0;
+  const hangs = isSprungByBat(storeys.plan.recipe) ? airyDoors(dungeon, storeys, leaves)[0] : 0;
   const table = standing('Gaoler table', dungeon.room);
   const board = standing('Key board', dungeon.room);
   // Without a table all of it is on the floor, in the middle of the gaoler's room.
