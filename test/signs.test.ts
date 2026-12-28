@@ -69,10 +69,10 @@ describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed
   });
 
   it('hang flat on a bare wall, facing into the room, and apart from each other', () => {
-    for (const { at, turn, room } of signs) {
+    for (const { at, turn, room, share = 1 } of signs) {
       const [nx, nz] = [Math.sin(turn), Math.cos(turn)];
       for (const [across, up] of [[0, 0], [-1, 1], [1, 1], [0, -1]]) {
-        const [side, lift] = [across * SIGN.width / 2, up * SIGN.height / 2];
+        const [side, lift] = [across * SIGN.width * share / 2, up * SIGN.height * share / 2];
         const hit = level.cast!(at.x + nx * 0.4 + nz * side, at.y + lift, at.z + nz * 0.4 - nx * side, -nx, 0, -nz, 1);
         expect(hit?.distance, room).toBeCloseTo(0.4, 1);
       }
@@ -118,6 +118,8 @@ describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed
     let named = 0;
     for (const { route } of plan.beats) {
       for (const { room, floor, next, way, cameFrom, from } of turningsOf(signed, route)) {
+        // The near end of a passage has a sign of its own, and words of its own.
+        if (way.to !== next) continue;
         const sign = signs.find((one) => isAt(one, room, floor, way));
         const { words, isPlain } = wayOut(signed, { room, floor }, from, next, way, cameFrom);
         const colours = words.match(/by the (\w+) shield/g) ?? [];
@@ -130,6 +132,15 @@ describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed
       }
     }
     expect(named).toBeGreaterThan(0);
+  });
+
+  it('are named for the near end of a passage, where one hangs there', () => {
+    for (const { route } of plan.beats) for (const { room, floor, way, next } of turningsOf(plain, route)) {
+      if (way.to === next) continue;
+      const sign = signs.find((one) => isAt(one, room, floor, way));
+      const words = linesAlong(signed, route, 'x').map((one) => one.words).find((one) => /We |open window/.test(one)) ?? '';
+      expect(/ by the \w+ shield/.test(words), words).toBe(sign !== undefined);
+    }
   });
 
   it('are in the plan’s own words, and change no line that has none', () => {

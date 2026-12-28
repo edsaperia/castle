@@ -17,7 +17,9 @@ import { CROWN } from '../crown';
 import { feature } from '../feature';
 
 const MOST = 8;
-const MOST_SIGNS = 64;
+const MOST_SIGNS = 256;
+/** How much of its own colour a sign gives, where no light falls on it. */
+const SHINES = 0.35;
 const NONE: readonly Sign[] = [];
 
 export const heist = feature({
@@ -51,7 +53,10 @@ export const heist = feature({
     // The signs hang still, so they are placed once for each plan.
     const { face, steel } = signShield();
     const painted = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
-    const rim = new THREE.MeshLambertMaterial({ color: 0x8a8d92 });
+    // Its paint shines a little of itself, so that its colour is read from across a dark room.
+    painted.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * ${SHINES.toFixed(2)};`); };
+    // And so does its steel, by which a black one is seen at all.
+    const rim = new THREE.MeshLambertMaterial({ color: 0xa4a8ae, emissive: 0xa4a8ae, emissiveIntensity: SHINES / 2 });
     const shields = [new THREE.InstancedMesh(face, painted, MOST_SIGNS), new THREE.InstancedMesh(steel, rim, MOST_SIGNS)];
     for (const mesh of shields) {
       mesh.frustumCulled = false;
@@ -63,8 +68,9 @@ export const heist = feature({
       hung = signs;
       const turned = new THREE.Matrix4();
       const colour = new THREE.Color();
+      const size = new THREE.Vector3();
       signs.slice(0, MOST_SIGNS).forEach((sign, i) => {
-        turned.makeRotationY(sign.turn).setPosition(sign.at.x, sign.at.y, sign.at.z);
+        turned.makeRotationY(sign.turn).scale(size.setScalar(sign.share ?? 1)).setPosition(sign.at.x, sign.at.y, sign.at.z);
         for (const mesh of shields) mesh.setMatrixAt(i, turned);
         shields[0].setColorAt(i, colour.set(SIGN_PAINTS[sign.colour]));
       });

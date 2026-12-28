@@ -35,11 +35,12 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
   let saidAtClock: string | undefined;
   /** The first line, told before they set out: it stays so while they look round, and as they go. */
   let waiting: { of: Plan; state: Guiding } | undefined;
-  function read({ words, still, at, mood }: Guiding, seconds: number): string {
-    const whole = still >= READS.after;
-    const now = whole ? words : forTheEye(words);
-    // Another room, a wrong turn or a stop to read: at once.
-    const of = `${heist.clock.beat} ${at} ${mood} ${whole}`;
+  function read({ words, at, mood }: Guiding, seconds: number): string {
+    // The whole of it, moving or not: it flickered between a short one and a long one as two players turned (#477). But on a
+    // stair one line for each floor, for there it would change with every turn of the steps.
+    const now = mood === 'climb' ? forTheEye(words) : words;
+    // Another room, or a wrong turn: at once.
+    const of = `${heist.clock.beat} ${at} ${mood}`;
     const ago = (heist.reading?.ago ?? 0) + seconds;
     if (!heist.reading || heist.reading.of !== of || (now !== heist.reading.words && ago >= READS.stays)) heist.reading = { words: now, of, ago: 0 };
     else heist.reading = { ...heist.reading, ago };
