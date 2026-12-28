@@ -369,7 +369,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
       const leaf: Footprint = { at: [middle[0] + front[0] * shift - (run[0] * LEAF.pin) / 2, middle[1] + front[1] * shift - (run[1] * LEAF.pin) / 2], run, long, wide };
       // Which side of it the wall beside the way is, where the corner behind an open door is (`src/castle/pieceLevel.ts`).
       const wallOnFront = along[0] * way1 * front[0] + along[1] * way1 * front[1] > 0;
-      return { hand, middle, front, leaf, open: { hingeOnLeft: hand === 'right', wallOnFront } };
+      return { hand, middle, front, leaf, open: { hingeOnLeft: hand === 'right', wallOnFront, shuts: [-along[0] * way1, -along[1] * way1] as const } };
     };
     /** Places along a leaf and its height there, where that is over the lowest that a vault comes down to. */
     const tops = Array.from({ length: 15 }, (_, k) => (k / 14) * fit.width).map((from) => [from, heightIn(way, from + DOOR.gap)] as const).filter(([, top]) => top > LOWEST_VAULT);
