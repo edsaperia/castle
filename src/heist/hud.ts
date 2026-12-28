@@ -118,7 +118,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         const place = names()?.get(plan.beats[clock.beat].where.room);
         const climb = told?.floors ? `, ${['', 'one', 'two', 'three', 'four', 'five', 'six'][Math.abs(told.floors)] ?? Math.abs(told.floors)} floor${Math.abs(told.floors) === 1 ? '' : 's'} ${told.floors > 0 ? 'up' : 'down'}` : '';
         const beat = plan.beats[clock.beat];
-        const goal = beat.kind === 'out' ? beat.words.slice(0, -1) : place ? `To ${called(place)}${climb}` : '';
+        const goal = beat.kind === 'out' ? beat.words.slice(0, -1) : place ? `To ${called(place)}${climb}${beat.friend ? `, to let ${beat.friend.who === 'fox' ? 'me' : NAMES[beat.friend.who]} out` : ''}` : '';
         // Above the line: a beat's place just reached, or the step just done, ticked, for a moment.
         const above = told?.arrived ? line(`✓ ${told.arrived}`, 'heist-arrived') : told?.ticked ? line(`✓ ${told.ticked}`, 'heist-done') : undefined;
         return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words}`, () => [

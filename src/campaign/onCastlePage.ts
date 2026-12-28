@@ -5,19 +5,10 @@ import { createHardness, type HardnessChoice } from '../heist/hardness';
 import type { HeistPlay } from '../heist/play';
 import type { Outcome } from '../tavern/narration';
 import { castleNamed, type CampaignCastle } from './castles';
+import { asksFirst, type UnderWay } from './leaveAsk';
 import { mapFrom } from './links';
 import { createRecord } from './record';
 import { setOutOf, verdictOn, type SetOut } from './verdict';
-
-/** What is lost by leaving the page now, if anything, and the way back to it from the cog's panel. */
-export interface UnderWay {
-  isRunning(): boolean;
-  /** Closes the panel. */
-  stay(): void;
-}
-
-/** Told to the cog's panel as it closes. */
-export const PANEL_CLOSED = 'panel closed';
 
 export interface CampaignPage {
   /** The cog's panel, which loses what would make another castle or the same one again, and gains the way to the map. */
@@ -38,32 +29,14 @@ export interface CampaignHeist {
   home(told: Outcome, another: () => void): { told: Outcome; choices: { label: string; note?: string; choose(): void }[] };
 }
 
-/** The way back to the map in the cog's panel, before *New castle*. While a heist is under way it asks first, for nothing of it is kept. */
-export function offerMap(panel: HTMLElement, { isRunning, stay }: UnderWay, go: (address: string) => void = (address) => location.assign(address)): void {
+/** The way back to the map in the cog's panel, before *New castle*. While a heist is under way it asks first (leaveAsk.ts). */
+export function offerMap(panel: HTMLElement, underWay: UnderWay, go: (address: string) => void = (address) => location.assign(address)): void {
   const map = document.createElement('button');
   map.type = 'button';
   map.id = 'to-map';
   map.textContent = 'Back to the map';
-  const [ask, says, leave, back] = [document.createElement('div'), document.createElement('p'), document.createElement('button'), document.createElement('button')];
-  ask.id = 'to-map-ask';
-  says.textContent = 'The heist is not over. Leave now, and nothing is kept of it.';
-  [leave.type, back.type] = ['button', 'button'];
-  [leave.textContent, back.textContent] = ['Leave the heist', 'Stay'];
-  const askFirst = (isAsked: boolean) => { [map.hidden, ask.hidden] = [isAsked, !isAsked]; };
-  askFirst(false);
-  map.addEventListener('click', () => {
-    if (!isRunning()) return go(mapFrom());
-    askFirst(true);
-    back.focus();
-  });
-  leave.addEventListener('click', () => go(mapFrom()));
-  back.addEventListener('click', () => {
-    back.blur();
-    stay();
-  });
-  panel.addEventListener(PANEL_CLOSED, () => askFirst(false));
-  ask.append(says, back, leave);
-  panel.querySelector('#new-castle')?.before(map, ask);
+  panel.querySelector('#new-castle')?.before(map);
+  asksFirst(panel, map, underWay, () => go(mapFrom()));
 }
 
 export function campaignHeist(search: string, store: Pick<Storage, 'getItem' | 'setItem'>, page: CampaignPage, go: (address: string) => void = (address) => location.assign(address)): CampaignHeist | undefined {
