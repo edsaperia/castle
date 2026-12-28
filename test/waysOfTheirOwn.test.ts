@@ -57,7 +57,9 @@ describe('the kinds of ways', () => {
 
   it('are looked for only where they are asked for', () => {
     const maker = { kind: 'crawled' as const, find: () => { throw new Error('looked'); } };
-    expect(findPassages(made, [maker])).toBe(made);
+    const { criticalRoute } = made.recipe;
+    const unasked = { ...made, passages: undefined, recipe: { ...made.recipe, criticalRoute: { ...criticalRoute!, ways: criticalRoute!.ways.map((way) => ({ ...way, kinds: undefined })) } } };
+    expect(findPassages(unasked, [maker])).toBe(unasked);
     const { plan } = withOne('mouse', 'crawled');
     expect(() => findPassages(plan, [maker])).toThrow('looked');
     expect(findPassages(plan, [{ ...maker, kind: 'over' as unknown as 'crawled' }]).passages).toEqual([]);

@@ -39,7 +39,7 @@ describe('the open window of a heist’s castle', () => {
   beforeAll(() => { climb = climbToWindow({ dressed, level }, 1, SEED)!; });
 
   it('is one, high up, over two storeys or more of wall with open air before them', () => {
-    const open = dressed.windows.filter(({ isOpen }) => isOpen);
+    const open = dressed.windows.filter(({ isOpen }) => isOpen === 'climb');
     const { room, cell, side, floor, wall } = dressed.climbTo!;
     expect(open).toHaveLength(1);
     expect(open[0]).toMatchObject({ room, cell, side, floor });
@@ -53,7 +53,7 @@ describe('the open window of a heist’s castle', () => {
 
   it('is seen through both ways, where another window is not', () => {
     const { climbTo, storeys, windows } = dressed;
-    const open = windows.filter(({ isOpen }) => isOpen);
+    const open = windows.filter(({ isOpen }) => isOpen === 'climb');
     const outside = [...before(dressed, 2), open[0].foot, open[0].foot + 0.5] as const;
     const [x, y] = storeys.cells.get(climbTo!.cell)!.centre;
     const inside = [x, y, (climbTo!.floor - 1) * 2] as const;
@@ -65,7 +65,7 @@ describe('the open window of a heist’s castle', () => {
   it('lets nobody who walks in its room fall out of it', () => {
     const [x, y] = before(dressed, -0.6);
     const [ox, oy] = before(dressed, 0.4);
-    const { foot } = dressed.windows.find(({ isOpen }) => isOpen)!;
+    const { foot } = dressed.windows.find(({ isOpen }) => isOpen === 'climb')!;
     expect(level.cast!(x, foot + 0.4, -y, ox - x, 0, y - oy, 1)).toBeDefined();
   });
 
@@ -152,6 +152,6 @@ describe('a castle with no heist', () => {
   it('has no open window', () => {
     const { climbTo, windows } = dressed;
     expect(climbTo).toBeUndefined();
-    expect(windows.some(({ isOpen }) => isOpen)).toBe(false);
+    expect(windows.some(({ isOpen }) => isOpen === 'climb')).toBe(false);
   });
 });
