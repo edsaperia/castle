@@ -8,7 +8,7 @@ import { KIT } from './measures';
 const TASK = 'Go where you like. Hold, and let go.';
 /** What he is about, in the corner. */
 export const taskNow = ({ doing, across }: Kit) => (doing !== 'pulls tight' ? TASK : across!.tight >= KIT.across.tight ? 'Tight. Let go!' : 'Hold, and pull it tight.');
-export const INTRO = 'All of the roof is Bat’s.';
+export const INTRO = 'All of the roof is the bat’s.';
 const BUTTONS: Readonly<Record<Next, string>> = { leap: 'Leap', 'run along': 'Along', climb: 'Up', hook: 'Hook', glide: 'Wings', 'let go': 'Let go', slide: 'Down', throw: 'Throw', pull: 'Pull' };
 
 /** It says to let go of the hook only while it would catch. */
@@ -30,8 +30,8 @@ export function saysNow(kit: Kit): string | undefined {
   if (doing === 'pulls tight') return undefined;
   const last = happenings.at(-1);
   if (!last) return undefined;
-  if (last.kind === 'is tight, level' && time - last.at < 3) return 'And Bat ties a rope across. It isn’t for Bat.';
-  if (last.kind === 'is tight, sloping' && time - last.at < 3) return 'And Bat ties a rope, going down. That’s for somebody in a hurry.';
+  if (last.kind === 'is tight, level' && time - last.at < 3) return 'And the bat ties a rope across. He won’t need it.';
+  if (last.kind === 'is tight, sloping' && time - last.at < 3) return 'And the bat ties a rope, going down. That’s for somebody in a hurry.';
   if (time - last.at > 1.2) return undefined;
   if (last.kind === 'is caught') return 'His wings have him.';
   if (last.kind === 'over the top') return 'And over.';
@@ -43,10 +43,10 @@ export function saysNow(kit: Kit): string | undefined {
 }
 
 // In a heist: the plan told, and he goes by it.
-export const OVER_INTRO = 'And Bat goes over the roofs.';
-export const OVER_TOLD = 'And Bat goes over the roofs.';
+export const OVER_INTRO = 'And the bat goes over the roofs.';
+export const OVER_TOLD = 'And the bat goes over the roofs.';
 /** Why he does not throw the lever that he lands beside, said for so long: it is why there is a rope at all. */
-const LEVER = 'Bat’s too light for the lever. So he brought a rope.';
+const LEVER = 'Our bat’s too light for the lever. So he brought a rope.';
 const LEVER_SAID = 3;
 /** A step at a time: he turns to it, whirls the hook, lets go of it as it reaches, and pulls. */
 function stringing(kit: Kit, base: Says, isBridge: boolean): Says {
@@ -67,7 +67,7 @@ export const wayButton = ({ doing }: Pick<Kit, 'doing'>): string => (doing === '
 /** Until his wings have carried him once. */
 const HOW = 'Hold: he leaps, and his wings carry him.';
 export function overSays(kit: Kit, stage: 'over' | 'strings' | 'done', base: Says, isBridge: boolean, isOverIt: boolean): Says {
-  if (stage === 'done') return { ...base, task: 'The rope is tight.', now: 'And Bat leaves the rope. We’ll need it later.' };
+  if (stage === 'done') return { ...base, task: 'The rope is tight.', now: 'And the bat leaves the rope. We’ll need it later.' };
   if (stage === 'strings') return stringing(kit, base, isBridge);
   return { ...base, ...(isOverIt && { now: 'It’s right under him. Let go, and drop.' }), left: kit.happenings.some(({ kind }) => kind === 'opens his wings') ? '' : HOW, task: isBridge ? 'To the lamps, at the gap in the bridge.' : 'To the open window.' };
 }

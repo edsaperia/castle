@@ -5,7 +5,7 @@ import { setAsleep } from '../../guards/live';
 import { GUARD_MODELS } from '../../guards/storybook/houses';
 import { createHouseGuard, type HouseGuard } from '../../guards/storybook/view';
 import { houseOf } from '../../houses';
-import { CURTAIN, GOOSE_SAYS, SLEEPER } from '../../heist/lightSleeper';
+import { BEAR_SAYS, CURTAIN, GOOSE_SAYS, SLEEPER } from '../../heist/lightSleeper';
 import { underMachines } from '../../machines/cover';
 import { hangingBar } from '../../props/hangingBar';
 import { leavesOf } from '../doors';
@@ -16,7 +16,8 @@ import { metres, METRES_PER_UNIT } from '../../scale';
 import { createSittingGoose } from '../sittingGoose';
 import { airSeenFrom, lineOfSun, sunBetween } from '../sleepersInTheSun';
 import { stayedBehind } from '../stayedBehind';
-import { curtainsOver, sleepersIn, type Sleepers } from '../sleepers';
+import { POT } from '../../potsFitting';
+import { curtainsOver, potBy, sleepersIn, type Sleepers } from '../sleepers';
 
 declare module '../feature' {
   interface Made { sleepers: Sleepers }
@@ -44,15 +45,24 @@ export const sleepers = feature({
   make({ storeys, plan, windows, chance, made: { furnishings, lamps, doors } }) {
     // The one who didn't go out on the lake with the rest.
     if (plan.recipe.household === 'on the lake') return stayedBehind({ storeys, furnishings, lamps, leavesIn: leavesOf(doors) });
-    // The bats, so far: the others have no pose for a bed's curtains yet.
-    if (plan.recipe.household !== 'asleep by day' || plan.recipe.house !== 'dangle') return { models: [], pieces: [], asleep: [] };
+    // By day the bats, so far: the others have no pose for a bed's curtains yet. Till spring they are on their beds.
+    const isInBed = plan.recipe.household === 'asleep until spring';
+    if (!isInBed && (plan.recipe.household !== 'asleep by day' || plan.recipe.house !== 'dangle')) return { models: [], pieces: [], asleep: [] };
     const visited = new Set(plan.critical?.stops.flatMap((one) => (one.given ? [one.room] : [])) ?? []);
     const bedside = plan.critical?.stops.flatMap((one) => (one.given && 'purpose' in one.asked && one.asked.purpose === 'best bedchamber' ? [one.room] : []))[0];
-    const asleep = sleepersIn({ storeys, windows, furnishings, lamps, leavesIn: leavesOf(doors), chance, visited, bedside });
+    const asleep = sleepersIn({ storeys, windows, furnishings, lamps, leavesIn: leavesOf(doors), chance, visited, bedside, isInBed });
     const rooms = new Set(asleep.map(({ room }) => room));
     const drawn = windows.filter(({ room }) => rooms.has(room));
     for (const window of drawn) window.isCurtained = true;
-    return { ...curtainsOver(drawn, storeys), asleep };
+    const curtains = curtainsOver(drawn, storeys);
+    if (!isInBed) return { ...curtains, asleep };
+    // And what each of them had last, by the bed.
+    const pot = curtains.models.length;
+    return {
+      models: [...curtains.models, { kind: 'Honey pots', width: metres(POT.wide), length: metres(POT.high), version: 1, isEmpty: true }],
+      pieces: [...curtains.pieces, ...asleep.map((one) => ({ model: pot, room: one.room, at: potBy(one, furnishings), facing: one.facing, block: null }))],
+      asleep,
+    };
   },
   props: (own) => own,
 
@@ -76,7 +86,8 @@ export const sleepers = feature({
         object.add(bar);
       }
       // Each of the room's curtains, and the day behind it, which is seen as it swings.
-      const curtains = dressed.windows.filter((window) => window.isCurtained && window.room === room).map((window) => {
+      const isWokenByDay = dressed.plan.recipe.household === 'asleep by day';
+      const curtains = !isWokenByDay ? [] : dressed.windows.filter((window) => window.isCurtained && window.room === room).map((window) => {
         const { cell, side: i, width, foot, top } = window;
         const side = dressed.storeys.cells.get(cell)!.sides[i];
         const { at: on, length } = frameOf(side.from, side.to, 0);
@@ -103,7 +114,7 @@ export const sleepers = feature({
         }
         return { from, to, floor: z, swings: 0, sun, isIn: false, line, flickers, glare, width };
       });
-      return { room, at, bar, own, how, curtains, guard: undefined as HouseGuard | undefined, ...(how === 'curled' && { says: GOOSE_SAYS }) };
+      return { room, at, bar, own, how, curtains, guard: undefined as HouseGuard | undefined, ...(how === 'curled' && { says: GOOSE_SAYS }), ...(dressed.plan.recipe.household === 'asleep until spring' && { says: BEAR_SAYS }) };
     });
     setAsleep(dressed, all);
     // A crash near by disturbs them, as it does the gaoler.

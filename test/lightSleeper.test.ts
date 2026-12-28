@@ -65,6 +65,20 @@ describe('the gaoler who sleeps lightly', () => {
     expect(told(20, metres(2), FAST_SPEED, { isClear: false }).what).toEqual([]);
   });
 
+  it('is told of from the far end of his own room, for light wakes him from there, but not from as far off elsewhere', () => {
+    for (const [isInHisRoom, says] of [[true, ['stirs', 'wakes']], [false, []]] as const) {
+      const [gaoler, sleeper] = [createGaoler({ at: AT, soundness: SLEEPER.soundness }), createLightSleeper()];
+      const heard: SleeperTells[] = [];
+      for (let t = 0; t < 4; t += 1 / 60) {
+        if (gaoler.state !== 'awake') gaoler.hears(0.8 / 60);
+        const tells = sleeper.tick(1 / 60, gaoler, someone(metres(11)), () => true, isInHisRoom);
+        if (tells) heard.push(tells);
+        gaoler.tick(1 / 60);
+      }
+      expect(heard).toEqual(says);
+    }
+  });
+
   it('is not to be woken where the jail is met first, nor by anybody on another floor', () => {
     expect(told(20, metres(1), FAST_SPEED, { soundness: 1 }).what).not.toContain('wakes');
     expect(CASTLES.map(({ isGaolerLight = false }) => isGaolerLight)).toEqual([false, true, true, true, true, true, true]);

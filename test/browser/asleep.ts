@@ -100,7 +100,7 @@ await page.keyboard.up('KeyW');
 await page.evaluate(() => (window as any).castleChecks.placePlayer(...(window as any).before));
 await page.waitForTimeout(150);
 await picture('curtain');
-await page.waitForFunction(() => (window as any).told.some((words: string) => words.startsWith('Mind the curtains')) && (window as any).told.includes('He stirs. We go softly.'), null, { timeout: 20_000 });
+await page.waitForFunction(() => (window as any).told.some((words: string) => words.startsWith('Mind the curtains')) && (window as any).told.includes('He stirs. That was the light on him. We keep out of it.'), null, { timeout: 20_000 });
 console.log('ok  a curtain brushed past swings, and the day that comes in has him stir');
 
 const crouches = async (wanted: boolean) => { if (await page.evaluate(() => (window as any).castleChecks.fox().crouching) !== wanted) await page.keyboard.press('KeyC'); };
@@ -114,6 +114,7 @@ await page.evaluate(() => {
     const [x, z] = [sun.x + sun.dx * far - sun.dz * aside, sun.z + sun.dz * far + sun.dx * aside];
     if (sun.high - sun.falls * far < floor + 0.3 || level.nearest(x, z, floor + 0.1, floor + 0.8, 0.2) || level.nearest(x + sun.dz * aside * 2, z - sun.dx * aside * 2, floor + 0.1, floor + 0.8, 0.2)) continue;
     // Facing across it.
+    (window as any).sideOf = (one: { x: number; z: number }) => ((one.z - sun.z) * sun.dx - (one.x - sun.x) * sun.dz) * Math.sign(aside);
     const [ax, az] = [sun.dz * Math.sign(aside), -sun.dx * Math.sign(aside)];
     return placePlayer(x, floor + 0.02, z, Math.atan2(-ax, -az));
   }
@@ -122,12 +123,16 @@ await page.evaluate(() => {
 await page.waitForTimeout(1500);
 await picture('sun');
 await crouches(true);
-for (const key of ['KeyW', 'KeyS', 'KeyW', 'KeyS']) {
+const isStirred = () => page.evaluate(() => (window as any).told.includes('He stirs. That was the light on him. We keep out of it.'));
+for (let k = 0; k < 14 && !(await isStirred()); k++) {
+  // To the other side of it, whichever this is, and no further than there: something may stand there.
+  const side = await page.evaluate(() => (window as any).sideOf((window as any).castleChecks.player())) as number;
+  const key = side > 0 ? 'KeyW' : 'KeyS';
   await page.keyboard.down(key);
-  await page.waitForTimeout(1300);
+  await page.waitForFunction((side: number) => (window as any).sideOf((window as any).castleChecks.player()) * Math.sign(side) < -0.18, side, { timeout: 8000 });
   await page.keyboard.up(key);
 }
-await page.waitForFunction(() => (window as any).told.includes('Not through the line of sun. This one feels it flicker.') && (window as any).told.includes('He stirs. We go softly.'), null, { timeout: 20_000 });
+await page.waitForFunction(() => (window as any).told.includes('Not through the line of sun. This one feels it flicker.') && (window as any).told.includes('He stirs. That was the light on him. We keep out of it.'), null, { timeout: 20_000 });
 await crouches(false);
 console.log('ok  the line of sun, gone through again and again, has him stir');
 // Asleep again, and back beside one.
@@ -142,6 +147,34 @@ assert.deepEqual(await heard(), ['This one sleeps lightly. So nobody runs.', 'He
 assert.equal(await page.evaluate(() => (window as any).castleChecks.heist.countdown.lost?.seconds), 12);
 await picture('awake');
 console.log('ok  whoever runs there wakes him, and 12 s are gone');
+
+// Awake, one sees whoever stands in their room, whatever furniture is in between; of whoever crouches behind it, nothing.
+await page.waitForTimeout(12_000);
+const behind = (isCrouched: boolean) => page.evaluate(async (isCrouched: boolean) => {
+  const { castle, placePlayer, sleepers, fox } = (window as any).castleChecks;
+  const { level, dressed } = castle();
+  for (const { room, own } of sleepers()) for (const id of dressed.storeys.plan.rooms.find((one: any) => one.id === room).cells) for (const [ax, ay] of [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]]) {
+    const { x, y, z } = own.body;
+    const [cx, cy] = dressed.storeys.cells.get(id).centre;
+    const [px, pz] = [cx + ax, -(cy + ay)];
+    const far = Math.hypot(px - x, pz - z);
+    if (far > 3 || level.nearest(px, pz, y + 0.1, y + 0.8, 0.2)) continue;
+    // Behind something for whoever stands, and for whoever crouches too.
+    if (![0.55, 0.3].every((up) => { const [dx, dy, dz] = [px - x, up - 0.65, pz - z]; const long = Math.hypot(dx, dy, dz); return level.cast(x, y + 0.65, z, dx / long, dy / long, dz / long, long - 0.1) !== undefined; })) continue;
+    placePlayer(px, y + 0.02, pz);
+    if (isCrouched) dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC', key: 'c' }));
+    await new Promise((done) => setTimeout(done, 1200));
+    (window as any).told = [];
+    own.reset();
+    for (let k = 0; k < 3; k++) own.hears(1);
+    await new Promise((done) => setTimeout(done, 4000));
+    return { isCrouching: fox().crouching, isAwake: own.state === 'awake', isSeen: (window as any).told.some((words: string) => words.startsWith('He has seen us')) };
+  }
+  throw new Error('nothing to be behind');
+}, isCrouched);
+assert.deepEqual(await behind(false), { isCrouching: false, isAwake: true, isSeen: true });
+assert.deepEqual(await behind(true), { isCrouching: true, isAwake: true, isSeen: false });
+console.log('ok  awake, he sees whoever stands behind his bed, and nobody who crouches there');
 assert.deepEqual(errors, []);
 await browser.close();
 await server.close();

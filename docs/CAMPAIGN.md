@@ -39,7 +39,7 @@ Seven castles on a road, from small to large. Winning one opens the next, and th
 
 ### Why each is empty
 
-Every castle has one reason for being mostly empty, and it is the countdown's reason too: they wake, or they come home (`atHome.ts`; [#429](https://github.com/edsaperia/castle/issues/429)). Fox says it last in the briefing, with the time that it gives: *"They're all out hunting, until the horns come home. That gives us about ten minutes."* What ends it is heard far off at half a minute left and nearer at ten seconds; and as the time runs out it is the word over the picture, in place of *Blown!*, and what is heard for as long as they run. A castle of free play has no such reason, and has *Blown!* and the bell.
+Every castle has one reason for being mostly empty, and it is the countdown's reason too: they wake, or they come home (`atHome.ts`; [#429](https://github.com/edsaperia/castle/issues/429)). Fox says it last in the briefing, with the time that it gives: *"They're all out hunting, until the horns come home. That gives us about ten minutes."* What ends it is heard far off at half a minute left and nearer at ten seconds, and each time whoever is asleep in the castle stirs (`stirAll`, `src/guards/live.ts`); a castle can have a word shown at half a minute as well (`soon`), as *One of them is turning over.*; and as the time runs out it is the word over the picture, in place of *Blown!*, and what is heard for as long as they run. A castle of free play has no such reason, and has *Blown!* and the bell.
 
 | Castle | Where they are, and until when | The word | Heard |
 |---|---|---|---|

@@ -1,4 +1,5 @@
 // The doorway that is walled up until Dog breaks it (docs/WAYS.md, *The weak wall*): in the plan, in the heist, and in play.
+import { anyTurn } from './helpers/anyTurn';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -113,7 +114,7 @@ describe('whoever comes through after her', () => {
     const need = next(heist);
     const { beats, doors = [] } = heist.plan;
     const { who, route: { path } } = beats[need];
-    expect(beats[heist.hers].links).toContainEqual(expect.objectContaining({ kind: 'door', for: who, beat: need, words: breakWords(who, 'stones') }));
+    expect(beats[heist.hers].links).toContainEqual(expect.objectContaining({ kind: 'door', for: who, beat: need, words: anyTurn((turn) => breakWords(who, 'stones', turn)) }));
     const door = doors.find(({ lock, by }) => lock === 'ram' && by === heist.hers)!;
     expect(door.for).toBe(need);
     // Before it, in the room that they come from.

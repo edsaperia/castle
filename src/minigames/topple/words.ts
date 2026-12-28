@@ -22,7 +22,7 @@ export function saysNow(run: ToppleRun): string | undefined {
   if (just('face')) return 'Struck in the face, it only rocks: it has to fall away.';
   if (just('rocks') && rocked) return `Not hard enough for ${CALLED[pieces[rocked.piece].kind]}. Hold a little longer.`;
   if (run.isRamming && run.isFaced) return 'It faces her: it would only rock. Ram it from behind, or a side.';
-  if (just('barricade')) return 'Too much for Dog alone. Bring something down on it.';
+  if (just('barricade')) return 'Too much for the dog alone. Bring something down on it.';
   if (just('again')) return 'From the start.';
   if (just('undo')) return 'Up they stand again.';
   if (just('nothing to turn')) return 'Nothing beside her to turn.';
