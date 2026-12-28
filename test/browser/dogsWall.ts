@@ -74,8 +74,10 @@ await page.evaluate(() => {
   (window as any).ramming = setInterval(() => {
     const run = (window as any).castleChecks.minigames.playing?.run;
     if (!run) return;
+    // The button is let go while she is dizzy from a blow that was too loud, and not pressed before the last blow is over: held through that, it would not wind her up again.
+    const isReady = run.wound === undefined && run.runs === undefined && run.back === undefined && !run.isDown && run.throughAt === undefined;
     const isEnough = run.wound !== undefined && run.force >= (run.need ?? 1);
-    if (isDown && isEnough) { press('keyup'); isDown = false; } else if (!isDown && run.wound === undefined && run.throughAt === undefined) { press('keydown'); isDown = true; }
+    if (isDown && (isEnough || run.isDown)) { press('keyup'); isDown = false; } else if (!isDown && isReady) { press('keydown'); isDown = true; }
   }, 30);
 });
 await page.waitForFunction(() => ((window as any).castleChecks.minigames.playing?.run.given ?? 9) >= 1, null, limit);
@@ -85,6 +87,7 @@ await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlayi
 await page.evaluate(() => clearInterval((window as any).ramming));
 await page.waitForTimeout(600);
 await shoot('through');
+assert.equal(await checks('checks.heist.leaving'), undefined, 'it is broken before the time is out');
 step('it is broken by the button alone');
 // Once it is broken she comes through it, and with nothing more to do there her scene may be over, and somebody else's begun.
 const line = await checks<string>('checks.heist.stage');
