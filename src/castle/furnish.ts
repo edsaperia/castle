@@ -42,7 +42,7 @@ export type FurnishingKind =
   | FurnitureKind
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
   | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay' | 'Baluster'
-  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars' | 'Drawn curtains';
+  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars' | 'Drawn curtains' | 'Cushion';
 
 /** What stands against a wall or hangs on it, facing out from it. */
 export const AGAINST_WALLS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>([

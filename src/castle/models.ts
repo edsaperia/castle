@@ -18,6 +18,7 @@ import { drawnCurtains } from '../props/curtains';
 import { furniture } from '../props/furniture';
 import { railingPost, railings, stoneBay } from '../props/railings';
 import { FINE_WORK } from '../props/sheetWork';
+import { cushion } from '../props/cushion';
 import { slippers } from '../props/slippers';
 import { banquetTable, chair } from '../props/tables';
 import { wallTapestry } from '../props/wallTapestry';
@@ -98,6 +99,7 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
     case 'Tomb': return tomb(library);
     // Every way with bars springs from the same height.
     case 'Cell bars': return cellBars(library, { ...wayThrough(width > 1 ? 'greatGrille' : 'grille', 1), width, top: length });
+    case 'Cushion': return cushion(library, width, length);
     case 'Slippers': return slippers(library, version);
     case 'Drawn curtains': return drawnCurtains(library, { width: w / metres(1), height: l / metres(1) });
     case 'Oak chair': case 'High-backed chair': return chair(library, { isHigh: kind === 'High-backed chair' });

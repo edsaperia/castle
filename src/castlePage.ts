@@ -434,6 +434,8 @@ const opening = createOpening({
     view?.hold(HEIST_LIGHT);
     // Whoever is locked up is there, at their bars.
     if (castle && heistPlay.plan) drawOthers(seconds, false);
+    // Nobody walks yet, and those out on the lake swim on.
+    if (castle && seconds) geeseInPlay(castle.dressed)?.advance(seconds, false);
     keyLight.shine(face ?? from, face ? KEY.bars : 0);
     view?.draw(from, seconds);
   },
