@@ -11,8 +11,8 @@ import type { DressedCastle } from './dressCastle';
 export interface LooseLeaf { readonly object: THREE.Group; dispose(): void }
 
 /** `room` is the one that it is lit in, and `share` how much of the sky it sees there, from 0 to 1. */
-export function looseLeaf({ library, light }: CastleMaterials, { roomNumbers }: Pick<DressedCastle, 'roomNumbers'>, { way, leaves, hand, isGrand, hasWicket }: DoorPart, room: string, share = 0.5): LooseLeaf | undefined {
-  const made = doorLeaf(library, way, { leaves, hand, isGrand, hasWicket });
+export function looseLeaf({ library, light }: CastleMaterials, { roomNumbers }: Pick<DressedCastle, 'roomNumbers'>, { way, leaves, hand, isGrand, hasWicket, mouseDoor }: DoorPart, room: string, share = 0.5): LooseLeaf | undefined {
+  const made = doorLeaf(library, way, { leaves, hand, isGrand, hasWicket, mouseDoor });
   if (!made) return undefined;
   made.updateMatrixWorld(true);
   const pieces: Piece[] = [];
