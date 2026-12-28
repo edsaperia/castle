@@ -1,7 +1,7 @@
 // The slow parts of making a castle, each with only plain data going in and coming out, so that they can be done on
 // other threads (`workshop.ts`) while the page goes on.
 import { createMaterialLibrary, MATERIAL_NAMES, surfacePicture, tilingSurface, type MaterialLibrary, type MaterialName, type SurfacePicture } from '../materials/library';
-import type { HouseChoice } from '../houses';
+import { carryHouse, type HouseChoice } from '../houses';
 import { stoneOf } from '../materials/houseStone';
 import { climbersOf } from '../materials/housePlants';
 import { paintFlowers } from '../materials/flowers';
@@ -50,18 +50,24 @@ const terrainKey = (recipe: RecipeRequest, seed: number) => `${recipe.siteKind} 
 /** The castle to make, and whether it is built round its seed's heist. */
 export interface Wanted { recipe: RecipeRequest; seed: number; isHeist?: boolean }
 
+/** How many seeds after the one asked for a castle's plan may be of (`SEEDS_TRIED` in createCastle.ts, and a heist's search past it). */
+const PLANS_ONWARD = 64;
+
 /** The last plan made, for the stone that is asked for next. It is used once, for then it is given away. */
 let planned: { key: string; planned: Planned } | undefined;
 
 export const TASKS = {
   /** The castle's plan, to show while the rest is made, and for the threads that need it. */
   plan: ({ recipe, seed, isHeist }: Wanted): FloorPlan => {
+    carryHouse(seed, PLANS_ONWARD);
     planned = { key: JSON.stringify([recipe, seed, isHeist]), planned: planFor(recipe, seed, isHeist) };
     return planned.planned.plan;
   },
 
   /** The castle's plan, its stone and what is in it, and all that is solid of it, for `level`, but the door leaves that stand open (`withLeaves`). */
   stone: ({ recipe, seed, isHeist }: Wanted): PackedShape & { solids: Solids } => {
+    // Whose castle it is, for its livery and its stone animals, whatever seed its plan moves on to.
+    carryHouse(seed, PLANS_ONWARD);
     const ready = planned?.key === JSON.stringify([recipe, seed, isHeist]) ? planned.planned : planFor(recipe, seed, isHeist);
     planned = undefined;
     const dressed = ready.dressed ?? dressCastle(ready.plan);
