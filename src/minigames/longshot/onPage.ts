@@ -4,11 +4,12 @@ import { metres } from '../../scale';
 import type { Minigame, Playing } from '../minigame';
 import { startLongShot, type LongRun } from './longshot';
 import { findRange, type Range } from './place';
+import { longShotSceneIn } from './scene';
 import { createLongShotEars } from './sounds';
 import { createLongShotView, type LongShotView } from './view';
 import { resultWords, saysNow, TASK } from './words';
 
-function play(range: Range): Playing & { run: LongRun } {
+export function play(range: Range): Playing & { run: LongRun } {
   const run = startLongShot(range);
   let view: LongShotView | undefined;
   const { feet } = range;
@@ -55,6 +56,10 @@ export const longshot: Minigame = {
   name: 'longshot',
   label: 'The long shot',
   begin(castle, round, seed, room) {
+    // On a roof over a river, the whole scene: put together, shot, and the rope across. Elsewhere, the shot alone, from
+    // the battlements at a post beyond the castle.
+    const scene = room === undefined ? longShotSceneIn(castle, round, seed) : undefined;
+    if (scene) return scene;
     const search = findRange(castle.dressed.storeys, castle.level, round, seed, room);
     for (;;) {
       const { done, value } = search.next();
