@@ -3,7 +3,7 @@
 // A piece stands on height 0 round the origin, and its front faces z.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BENCH, HEDGE, type GardenModel, type PillarState, type StatueFigure } from '../gardenFitting';
+import { BENCH, HEDGE, OF_THE_HOUSE, PLINTH_SHARE, type GardenModel, type PillarState, type StatueFigure } from '../gardenFitting';
 import type { MaterialLibrary, MaterialName } from '../materials/library';
 import { hash01 } from '../materials/noise';
 import type { Season } from '../sky/settings';
@@ -207,7 +207,7 @@ function mirrored(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 /** A square plinth in steps, `width` across its foot. Returns the height of its top. */
-export function plinth(shapes: Shapes, width: number, height: number): number {
+function plinth(shapes: Shapes, width: number, height: number): number {
   const [foot, cap] = [height * 0.16, height * 0.16];
   const die = height - foot * 1.6 - cap;
   shapes.stone(block(width, foot, 0), block(width * 0.88, foot * 0.6, foot), block(width * 0.76, die, foot * 1.6));
@@ -224,12 +224,16 @@ export function plinth(shapes: Shapes, width: number, height: number): number {
 
 function statue({ width, height, design = 'Queen', isWorn = false }: GardenModel): GardenShapes {
   const shapes = new Shapes();
-  const top = plinth(shapes, width, height * 0.34);
+  const top = plinth(shapes, width, height * PLINTH_SHARE);
+  if (design === OF_THE_HOUSE) return shapes.finish();
   const own = new Shapes();
   figure(own, design as StatueFigure, isWorn);
   for (const [material, geometry] of own.finish(height - top)) shapes.add(material, geometry.translate(0, top, 0));
   return shapes.finish();
 }
+
+/** Those that a castle of no house has as its small statues, and any castle until its house's animal is there. */
+export const SMALL_FIGURES = ['Queen', 'Pilgrim', 'Angel'] as const;
 
 /** A figure 1 high with its head apart, to fall by itself (src/clatter/). The knight's helmet is of one piece with him. */
 export function figureInTwo(kind: Exclude<StatueFigure, 'Knight'>): { body: THREE.BufferGeometry; head: THREE.BufferGeometry } {

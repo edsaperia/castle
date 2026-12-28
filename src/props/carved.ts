@@ -1,8 +1,12 @@
 // A house's own animal in stone (docs/CLATTER.md, *Under the sky*): its guard, as his model file has him, in one pose of
 // one of his clips, without what he carries. Nothing more is fetched for it, for the castle has that file for its guards.
+// Weathered, with moss by the season.
 import * as THREE from 'three';
 import { newStance, sampleClip, type Model } from '../crew/storybook/readModel';
+import type { HouseName } from '../houses';
+import { hash01 } from '../materials/noise';
 import { metres } from '../scale';
+import type { Season } from '../sky/settings';
 
 /** What he has in his paws and on his belt: thin things, that stone could not have. */
 const CARRIED = ['halberd', 'lantern', 'treat', 'keys'];
@@ -10,6 +14,16 @@ const CARRIED = ['halberd', 'lantern', 'treat', 'keys'];
 const HEAD = ['head', 'helmet', 'earL', 'earR', 'tipL', 'tipR'];
 
 export interface Pose { readonly clip: string; readonly at: number; /** Where a limb points in place of what the clip has, by its bone: his right, up and behind him. */ readonly aims?: Readonly<Record<string, readonly [number, number, number]>>; /** What he keeps of what he carries. */ readonly keeps?: readonly string[] }
+
+/** Whose bellies are so round that a paw on the breast has to reach out for it. */
+const STOUT: ReadonlySet<HouseName> = new Set(['crumb', 'dangle', 'honk', 'hoot']);
+/** As statues of the great stand: one paw on the hip, and the other in his doublet. */
+export const proud = (house: HouseName): Pose => ({
+  clip: 'stand', at: 0,
+  aims: { armL: [-0.75, -0.6, 0.25], foreL: [0.7, -0.55, -0.45], ...(STOUT.has(house) ? { armR: [0.6, -0.65, -0.55], foreR: [-0.85, 0.2, -0.5] } : { armR: [0.45, -0.85, -0.2], foreR: [-0.75, 0.35, -0.5] }) },
+});
+/** At what he can't leave off: the biscuit, the nap upside down, the scent on the floor. */
+export const atHisHabit: Pose = { clip: 'habit', at: 0.5, keeps: ['treat'] };
 
 /** Him standing on the ground at the origin, facing -z, in grid units: his body, and his head by itself. */
 export function carvedGuard(model: Model, { clip, at, aims = {}, keeps = [] }: Pose): { body: THREE.BufferGeometry; head: THREE.BufferGeometry } {
@@ -73,4 +87,34 @@ export function carvedGuard(model: Model, { clip, at, aims = {}, keeps = [] }: P
     return new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(position, 3)).setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   };
   return { body: shapeOf(parts.body), head: shapeOf(parts.head) };
+}
+
+/** Marble that has stood outside, and what grows on it: more in spring and autumn, less in summer, and dark in winter. */
+const [MARBLE, STREAK] = [new THREE.Color(0xd3cdc0), new THREE.Color(0x77736a)];
+const MOSS: Readonly<Record<Season, readonly [colour: number, much: number]>> = { spring: [0x8fa052, 0.5], summer: [0x8c9560, 0.3], autumn: [0x8a8a45, 0.55], winter: [0x6f7752, 0.35] };
+
+/** Colours a shape's corners as weathered stone: dark where rain doesn't wash it, and mossy in patches on what faces up, in the lower part most. `high` is how high the whole of it is. */
+export function weathered(shape: THREE.BufferGeometry, season: Season, high: number): THREE.BufferGeometry {
+  const [place, normal] = [shape.getAttribute('position'), shape.getAttribute('normal')];
+  const [colours, colour, moss] = [new Float32Array(place.count * 3), new THREE.Color(), new THREE.Color(MOSS[season][0])];
+  /** Patches a few centimetres across, the same for all corners at one place. */
+  const patch = (x: number, y: number, z: number, size: number) => {
+    const at = [x, y, z].map((one) => one / size);
+    const [i, j, k] = at.map(Math.floor);
+    const [u, v, w] = at.map((one) => { const t = one - Math.floor(one); return t * t * (3 - 2 * t); });
+    let sum = 0;
+    for (let corner = 0; corner < 8; corner++) {
+      const [a, b, c] = [corner & 1, (corner >> 1) & 1, corner >> 2];
+      sum += hash01((i + a) * 73 + (j + b) * 157 + (k + c) * 311, 17) * (a ? u : 1 - u) * (b ? v : 1 - v) * (c ? w : 1 - w);
+    }
+    return sum;
+  };
+  for (let i = 0; i < place.count; i++) {
+    const [x, y, z, up] = [place.getX(i), place.getY(i), place.getZ(i), normal.getY(i)];
+    const size = high * 0.12;
+    colour.copy(MARBLE).lerp(STREAK, Math.min(1, Math.max(0, 0.18 - up * 0.5) + 1.3 * Math.max(0, patch(x, y * 0.35, z, size) - 0.45)));
+    const grows = MOSS[season][1] * Math.max(0, up + 0.25) * Math.max(0, patch(x + 5, y, z + 9, size * 1.4) - 0.35) * 5 * (1.15 - 0.6 * Math.min(1, Math.max(0, y / high)));
+    colour.lerp(moss, Math.min(0.8, grows)).toArray(colours, i * 3);
+  }
+  return shape.setAttribute('color', new THREE.BufferAttribute(colours, 3));
 }
