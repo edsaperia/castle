@@ -552,8 +552,8 @@ async function build(seed: number) {
     atRest.open(isHeist || new URLSearchParams(location.search).has('minigame') ? undefined : castle);
     underfoot = underfootIn(castle);
     [guardEars, gaolerEars] = [castle.plan.seed, castle.plan.seed + 1].map((seed) => createGuardEars(underfoot!, seed, houseOf(castle!.plan.seed)));
-    sounds.open(toHear(castle, skyOver(castle.plan.seed, asked.sky)));
     const machines = machinesInPlay(castle.dressed);
+    sounds.open(toHear(castle, skyOver(castle.plan.seed, asked.sky), machines));
     // Its clock tells the hour that its sky does.
     for (const run of machines) if (run.machine.name === 'clock') run.put('hands', skyOver(castle.plan.seed, asked.sky).hour);
     machineEars = machines.length ? createMachineEars(machines) : undefined;
@@ -1073,6 +1073,8 @@ Object.assign(window, {
     guards: guardsPlay,
     /** Has the gaoler do as a check says, by whatever has a guard's body. */
     playGaoler: (one: Gaoler | undefined) => { if (castle) setGaolerInPlay(castle.dressed, one); },
+    /** The castle's machines as they go, for a check to stop one. */
+    machines: () => (castle ? machinesInPlay(castle.dressed) : []),
     clatter,
     heist: heistPlay,
     opening,
