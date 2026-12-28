@@ -93,7 +93,7 @@ describe('the climbing tower', () => {
 
   describe('in Goosemere, seed 3, whose own castle has none near enough', () => {
     let plan: FloorPlan;
-    planInHooks(smallerRecipe(3), 3, true, (planned) => { plan = planned.plan; });
+    planInHooks({ ...smallerRecipe(3), highBridges: 0 }, 3, true, (planned) => { plan = planned.plan; });
     it('is no long walk from the fox’s first room', () => {
       expect(plan.seed).not.toBe(3);
       expect(climbWindowOf(plan)!.way.length).toBeLessThan(42);

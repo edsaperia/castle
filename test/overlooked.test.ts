@@ -54,7 +54,7 @@ describe.each(['goosemere', 'bearbridge', 'owlscar'])('a room that Fox looks dow
   let made: FloorPlan, dressed: DressedCastle, graph: NavGraph, plan: Plan;
   beforeAll(() => {
     // Without its mill, which has a stop of Dog's of its own.
-    made = firstCastle(id, { crossings: 1, overlooks: 1, machine: 'none' }, isOverlooked);
+    made = firstCastle(id, { crossings: 1, overlooks: 1, highBridges: 0, machine: 'none' }, isOverlooked);
   }, 60_000);
   beforeAll(() => { dressed = dressCastle(made); }, 60_000);
   beforeAll(() => {
