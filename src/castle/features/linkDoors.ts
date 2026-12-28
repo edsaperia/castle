@@ -5,7 +5,7 @@
 // castle's shut ways (shutWays.ts); this only draws it.
 import * as THREE from 'three';
 import { fitLeaves, fitMouseDoor } from '../../doorFitting';
-import { heistInPlay, type DoorInPlay, type KeyInPlay } from '../../heist/live';
+import { heistInPlay, type DoorInPlay, type KeyInPlay, type WindowInPlay } from '../../heist/live';
 import { doorLeaf, mouseFlap } from '../../props/doors';
 import { metres } from '../../scale';
 import { glowRound } from '../../props/doorGlow';
@@ -20,6 +20,9 @@ const FLAP = (100 * Math.PI) / 180;
 const BAR = { high: metres(0.16), deep: metres(0.12), lift: metres(0.5), at: 0.42, colour: 0xc89a62 };
 
 interface SwingingLeaf { readonly hinge: THREE.Group; readonly shut: Pose; readonly open: Pose }
+
+/** How thick a window's shutters are, and how far they swing back into the room, opened. */
+const SHUTTER = { thick: metres(0.05), swing: Math.PI * 0.6 };
 
 /** A lock plate, how high it is on the door and how far in from its edge; a key, big as castle keys are, in bright brass to be seen. */
 const LOCK = { wide: metres(0.13), high: metres(0.2), thick: metres(0.015), at: metres(1.0), in: metres(0.13) };
@@ -56,6 +59,7 @@ export const linkDoors = feature({
     const keyhole = new THREE.MeshBasicMaterial({ color: 0x050403 });
     const board = new THREE.MeshStandardMaterial({ map: library.get('Rough timber').map, color: 0x4a3322, roughness: 0.9 });
     let hung: { keys: readonly KeyInPlay[]; parts: { one: KeyInPlay; mesh: THREE.Group; board: THREE.Mesh }[] } | undefined;
+    let shuttered: { windows: readonly WindowInPlay[]; parts: { one: WindowInPlay; hinges: { hinge: THREE.Group; shut: number; open: number }[]; share: number }[] } | undefined;
     let inSight: ReadonlySet<string> = new Set();
 
     /** Builds the doors anew whenever the heist in play has other doors: a new plan, or none. */
@@ -160,7 +164,51 @@ export const linkDoors = feature({
       hung = undefined;
     }
 
+    /**
+     * A link's window (links.ts) has two planked shutters inside it, on the room's face of the wall, shut across it until it
+     * is opened, then swung back into the room. Made anew whenever the heist in play has other windows.
+     */
+    function shutter(windows: readonly WindowInPlay[]) {
+      unshutter();
+      shuttered = { windows, parts: [] };
+      for (const one of windows) {
+        const { at, out: [ox, oz], width, foot, top, room } = one.window;
+        const high = top - foot;
+        // Along the wall, and the face of the wall in the room, a hair in from it.
+        const [ax, az] = [oz, -ox];
+        const face = HALF_WALL + SHUTTER.thick / 2 + metres(0.01);
+        const hinges = [1, -1].map((side) => {
+          const hinge = new THREE.Group();
+          hinge.position.set(at.x - ox * face + ax * side * width / 2, foot, at.z - oz * face + az * side * width / 2);
+          // Its leaf reaches from the hinge to the middle of the window.
+          const [vx, vz] = [-ax * side, -az * side];
+          const shut = Math.atan2(-vz, vx);
+          // Opened, the leaf turns into the room: towards the way in from the window.
+          const sign = Math.sign(-Math.sin(shut) * -ox + -Math.cos(shut) * -oz) || 1;
+          const leaf = new THREE.Mesh(new THREE.BoxGeometry(width / 2 - metres(0.01), high, SHUTTER.thick).translate(width / 4, high / 2, 0), timber);
+          const bands = [0.2, 0.8].map((share) => new THREE.Mesh(new THREE.BoxGeometry(width / 2 * 0.8, metres(0.04), SHUTTER.thick * 1.3).translate(width / 5, high * share, 0), iron));
+          hinge.add(leaf, ...bands);
+          hinge.rotation.y = shut;
+          const number = dressed.roomNumbers.get(room);
+          if (number !== undefined) lightInRoom(hinge, light, number, 0.1);
+          object.add(hinge);
+          return { hinge, shut, open: shut + sign * SHUTTER.swing };
+        });
+        shuttered.parts.push({ one, hinges, share: -1 });
+      }
+      show();
+    }
+
+    function unshutter() {
+      for (const part of shuttered?.parts ?? []) for (const { hinge } of part.hinges) {
+        object.remove(hinge);
+        hinge.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
+      }
+      shuttered = undefined;
+    }
+
     function show() {
+      for (const part of shuttered?.parts ?? []) for (const { hinge } of part.hinges) hinge.visible = inSight.has(part.one.window.room);
       for (const part of made?.parts ?? []) {
         const isSeen = part.rooms.some((room) => inSight.has(room));
         const isBarred = part.one.door.lock !== 'key';
@@ -197,6 +245,16 @@ export const linkDoors = feature({
         const keys = heistInPlay(dressed)?.keys ?? [];
         if (keys !== hung?.keys) hang(keys);
         for (const part of hung?.parts ?? []) if (part.mesh.visible && part.one.handed > 0) part.mesh.visible = false;
+        const windows = heistInPlay(dressed)?.windows ?? [];
+        if (windows !== shuttered?.windows) shutter(windows);
+        for (const part of shuttered?.parts ?? []) {
+          if (part.share === part.one.share) continue;
+          part.share = part.one.share;
+          for (const { hinge, shut, open } of part.hinges) {
+            hinge.rotation.y = shut + (open - shut) * part.share;
+            hinge.updateMatrixWorld(true);
+          }
+        }
         for (const part of made?.parts ?? []) {
           if (part.flap) {
             // Pushed away from the side she comes from.
@@ -223,6 +281,7 @@ export const linkDoors = feature({
       dispose() {
         clear();
         unhang();
+        unshutter();
         for (const own of [brass, keyhole, board]) own.dispose();
         timber.dispose();
         iron.dispose();

@@ -161,6 +161,7 @@ Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsap
 - **By a whisker:** let go on a new dip in the last half second before his breath, time slows for a blink, and a second comes off the clock. The same for staying up all through one by leaning into it.
 - **A near touch:** the ring itself turns amber.
 - **A clink** rouses him, and so does scraping along. Roused altogether he stirs for 2.4 s, the ring is let go, and after that it is wider. He never wakes, and it is over at four times its par.
+- **Once it is over** the hook, the ring and Fox’s paw are put away, and he sleeps on at his table (`stays`) until the next minigame begins.
 
 | Round | Dips to stop on | A bend rises | The ring clears the wire by | Still between two breaths | A breath heaves it |
 |---|---|---|---|---|---|

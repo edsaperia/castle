@@ -15,6 +15,7 @@ import { heldIn } from './jail';
 import { HEIST } from './measures';
 import type { Mark, NamedRoom } from './places';
 import type { Beat, Plan, PlanRoute } from './plan';
+import { relinked, renumbered } from './renumber';
 import { gatePlace, placesIn, routeTo } from './route';
 
 export const LOCKED = {
@@ -93,15 +94,12 @@ export function* seekLockedUp({ graph, dressed, level, names, marks, caught, fro
 /** The plan with the backup in it: before beat `i`, which goes on from the jail by the way `on`, and whose minigame is behind them. Whatever tells of later beats by their number still means the same ones. */
 export function withBackup(plan: Plan, i: number, backup: Beat, on: PlanRoute): Plan {
   const moved = (beat: number) => (beat >= i ? beat + 1 : beat);
-  const beats = plan.beats.map((beat) => (beat.links ? { ...beat, links: beat.links.map((link) => ({ ...link, beat: moved(link.beat) })) } : beat));
+  const beats = plan.beats.map((beat) => (beat.links ? { ...beat, links: relinked(beat.links, moved) } : beat));
   const { game: _, ...broken } = beats[i];
   return {
     ...plan,
     beats: [...beats.slice(0, i), backup, { ...broken, route: on }, ...beats.slice(i + 1)],
-    ...(plan.doors && { doors: plan.doors.map((door) => ({ ...door, by: moved(door.by), for: moved(door.for) })) }),
-    ...(plan.keys && { keys: plan.keys.map((key) => ({ ...key, hands: key.hands.map((one) => ({ ...one, beat: moved(one.beat) })) })) }),
-    ...(plan.darks && { darks: plan.darks.map((one) => ({ ...one, by: moved(one.by), for: moved(one.for) })) }),
-    ...(plan.places && { places: plan.places.map((place) => ({ ...place, by: place.by.map((one) => ({ ...one, beat: moved(one.beat) })), ...(place.overlooked && { overlooked: { ...place.overlooked, beat: moved(place.overlooked.beat) } }) })) }),
+    ...renumbered(plan, moved),
   };
 }
 
