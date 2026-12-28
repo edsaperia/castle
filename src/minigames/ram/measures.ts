@@ -40,9 +40,9 @@ export const STANDS = metres(2.1);
 export const STRIKES = metres(0.62);
 /** The floor that takes, in from the doorway. */
 export const LANE = metres(3);
-/** A way is walled up, or a door hung, no narrower than this. */
-export const WIDE = { least: metres(0.95), most: metres(2.2) } as const;
-/** A jammed door gives so far in all before the last blow, and then swings wide, in radians. */
-export const DOOR = { gives: 0.6, opens: (88 * Math.PI) / 180, swings: 0.5, thick: metres(0.12) } as const;
+/** A way that is shut is no narrower than this, and no wider. */
+export const WIDE = { least: metres(0.95), most: metres(2.8) } as const;
+/** A jammed door gives so far in all before the last blow, in radians, and then swings wide, in so many seconds. */
+export const DOOR = { gives: 0.6, swings: 0.5, thick: metres(0.12) } as const;
 /** The stones of a blow are down so long after it. */
 export const FALLS = 0.7;
