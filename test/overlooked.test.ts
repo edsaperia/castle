@@ -39,7 +39,7 @@ describe('a heist that asks for Fox to look down into Dog’s room', () => {
   });
 });
 
-describe.each([['goosemere', 10], ['bearbridge', 9], ['owlscar', 4]] as const)('a room that Fox looks down into, in %s, seed %i', (id, seed) => {
+describe.each([['goosemere', 10], ['bearbridge', 9], ['owlscar', 6]] as const)('a room that Fox looks down into, in %s, seed %i', (id, seed) => {
   let made: FloorPlan, dressed: DressedCastle, graph: NavGraph, plan: Plan;
   beforeAll(() => { made = planFor(recipeOf(id, seed, 1), seed, true).plan; }, 60_000);
   beforeAll(() => { dressed = dressCastle(made); }, 60_000);

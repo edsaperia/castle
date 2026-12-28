@@ -68,7 +68,7 @@ In 60 castles of each: Goosemere had its crossing in 60, Bearbridge in 53, Owlsc
 
 In 20 castles of each with its grand feature, two of the crew stop in the feature in 10 of Belfry Crag's, 8 of Houndsmoor's and 5 of Goosemere's, and Goosemere has a room for a crossing besides in all 20. The walks are 361 m before and 337 after, 446 and 445, 664 and 618. Belfry Crag is small and pays for it: it loses three beats in its 20 castles, and in two of them a round has nothing to take.
 
-Fox looks down into Dog's room in 6 of 20 castles in Goosemere, 12 in Bearbridge, 7 in Owlscar and none in Foxhall, whose stops for Fox are floors above Dog's. It takes a tenth to a fifth longer to plan in the first two.
+Fox looks down into Dog's room in 6 of 20 castles in Goosemere, 12 in Bearbridge, 12 in Owlscar (7 before its stairwell and its climbing tower) and none in Foxhall, whose stops for Fox are floors above Dog's. It takes a tenth to a fifth longer to plan in the first two.
 
 ## Known limits
 
