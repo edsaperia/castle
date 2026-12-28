@@ -3,6 +3,7 @@
 import { frameOf } from './halfWall';
 import { FLOOR, wayThrough } from './measures';
 import { EYE_HEIGHT } from '../player/measures';
+import type { View } from '../player/walk';
 import type { CastleWindow, Peep } from './dressCastle';
 import { springingOf } from './openWindow';
 import { isBuilt, isIndoors, type Storeys } from './storeys';
@@ -321,3 +322,9 @@ export class Sightlines {
     };
   }
 }
+
+/**
+ * The height of the feet of somebody whose eye is where a picture is drawn from: which floor they are on goes by it. A camera
+ * low over a floor, as where one looks up, is on that floor, and not on the one below, where nothing of the castle was drawn.
+ */
+export const standsAt = ({ y, over = -Infinity }: Pick<View, 'y' | 'over'>): number => Math.max(y - EYE_HEIGHT, over);
