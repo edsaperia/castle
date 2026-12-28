@@ -70,7 +70,7 @@ export interface OpeningPage {
   readonly isSpeaking: boolean;
   /** Whose table it is, asked each time they sit down. Without it, it is the smoky corner, with all four. */
   table?(): Table;
-  /** In the campaign: the castle chosen on the map. Its hour, weather and hardness are its own, and home adds its stars. */
+  /** In the campaign: the castle chosen on the map. Its hour, weather and hardness are its own. */
   readonly campaign?: { readonly name: string; readonly castle: { readonly jobs: readonly string[]; readonly opensWithSet?: true }; toMap(): void; isWon(): boolean; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
   /** The heist being played, or to be. */
   readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isChanging' | 'isLastLooking' | 'story'>;

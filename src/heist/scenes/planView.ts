@@ -119,8 +119,14 @@ function head(pen: CanvasRenderingContext2D, who: CrewName) {
   pen.closePath();
 }
 
-function crown(pen: CanvasRenderingContext2D) {
+/** What it is all for: a crown where that is what it is, and else a great cut stone. */
+function prize(pen: CanvasRenderingContext2D, isCrown: boolean) {
   pen.beginPath();
+  if (!isCrown) {
+    pen.moveTo(-0.26, -0.36); pen.lineTo(0.26, -0.36); pen.lineTo(0.5, -0.06); pen.lineTo(0, 0.46); pen.lineTo(-0.5, -0.06);
+    pen.closePath();
+    return;
+  }
   pen.moveTo(-0.45, 0.32); pen.lineTo(-0.5, -0.3); pen.lineTo(-0.22, 0); pen.lineTo(0, -0.42); pen.lineTo(0.22, 0); pen.lineTo(0.5, -0.3); pen.lineTo(0.45, 0.32);
   pen.closePath();
 }
@@ -227,7 +233,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     pencil(at, floors.get(floor)!, thick * 0.75);
     pencil(at, outer, thick * 1.35);
     drawBend(at, thick, rubs, draws);
-    progress!.ways.forEach(({ who, thing, isCrown }, i) => {
+    progress!.ways.forEach(({ who, thing, isPrize }, i) => {
       const isLast = i === ways.length - 1;
       const part = [partOf(ways[i], isLast ? way : 1)];
       // Coloured pencil: dark under it, so that ways that cross are told apart, and gone over twice.
@@ -242,8 +248,8 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       pen.translate(...end.at);
       pen.scale(size, size);
       pen.globalAlpha = 1;
-      if (isCrown) {
-        crown(pen);
+      if (isPrize) {
+        prize(pen, thing === 'Crown');
         pen.fillStyle = GOLD;
         pen.globalAlpha = done;
         pen.fill();
@@ -553,7 +559,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     pen.restore();
   }
 
-  /** Every scene there is, up the sheet's left side to the crown: done, or to come, with a line between the rounds. */
+  /** Every scene there is, up the sheet's left side to the great prize: done, or to come, with a line between the rounds. */
   function column(at: At, marks: Progress['marks'], tick: number, on: number, time: number) {
     const [foot, top] = [-sheet.high / 2 + 0.075, sheet.high / 2 - 0.085];
     // A heist of two scenes is a short column, and not one that is stretched up the whole sheet.
@@ -563,7 +569,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       const { at: own, unit } = at([middle[0] - (sheet.wide / 2 - COLUMN) / scale, middle[1] + (foot + step * i) / scale])!;
       return { own, size: (Math.min(step * 0.44, 0.042) * unit) / scale };
     };
-    marks.forEach(({ who, round, state, isCrown }, i) => {
+    marks.forEach(({ who, round, state, isPrize, isCrown }, i) => {
       const { own: [x, y], size } = place(i);
       if (i > 0) {
         const isWalked = state === 'done' || state === 'now' || (state === 'next' && on > 0.9);
@@ -587,9 +593,9 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       const grown = size * (isNext ? 1.35 + 0.1 * Math.sin(time * 4) : state === 'now' ? 1 + 0.5 * Math.sin(Math.PI * Math.min(1, fresh)) : 1);
       pen.scale(grown, grown);
       pen.globalAlpha = isDone || isNext ? 1 : 0.5;
-      if (isCrown) crown(pen);
+      if (isPrize) prize(pen, isCrown);
       else head(pen, who);
-      [pen.fillStyle, pen.strokeStyle, pen.lineWidth] = [isCrown ? GOLD : INKS[who], isCrown ? GOLD : LINE, 0.1];
+      [pen.fillStyle, pen.strokeStyle, pen.lineWidth] = [isPrize ? GOLD : INKS[who], isPrize ? GOLD : LINE, 0.1];
       if (isDone || isNext) pen.fill('nonzero');
       else pen.stroke();
       if (isDone) {

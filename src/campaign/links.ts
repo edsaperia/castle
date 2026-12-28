@@ -14,5 +14,5 @@ export const tavernOf = ({ id }: Pick<CampaignCastle, 'id'>, site: Pick<Site, 'i
 export const freePlay = (site: Pick<Site, 'isHeist'>): string => (site.isHeist ? `./?${FREE_PLAY}` : './?heist');
 /** To a castle only to walk in, which the heist's site has none of. */
 export const onlyWalk = (site: Pick<Site, 'isHeist'>): string | undefined => (site.isHeist ? undefined : `./?${FREE_PLAY}`);
-/** Back to the map; from a castle that has just opened the next, the crew walk on there. */
-export const mapFrom = (castle?: Pick<CampaignCastle, 'id'>): string => (castle ? `${MAP_PAGE}?from=${castle.id}` : MAP_PAGE);
+/** Back to the map; from a castle just won, with the stars it had before: any more arrive there, and if it has opened the next, the crew walk on. */
+export const mapFrom = (castle?: Pick<CampaignCastle, 'id'>, had = 0): string => (castle ? `${MAP_PAGE}?from=${castle.id}&had=${had}` : MAP_PAGE);

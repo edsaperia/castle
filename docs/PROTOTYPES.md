@@ -104,7 +104,7 @@ that undoes them.
 
 Ed (2026-12-26): "You can pick up the crown, which puts it on your head."
 
-- The crown on its stand in the top room is one of the things to carry. **Use** on it puts it on the head, which leaves
+- What is on the stand in the top room, the castle's great prize, is one of the things to carry. Only Foxhall's is a crown (`?castle=foxhall`, or `hoard=foxhall` in the address of any other; [HEIST.md](HEIST.md)): the others are held as anything else is, and go back to the stand as it does. **Use** on the crown puts it on the head, which leaves
   the hands free: the crossbow still shoots, and other things can be carried. It can be reached inside the block that
   its stand is met as.
 - It stays on while climbing, hanging, running and being chased.
