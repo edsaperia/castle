@@ -1,5 +1,5 @@
 // What is said while Dog walks in the great wheel.
-import type { Landing, WheelWalk } from './wheel';
+import { NEARLY, type Landing, type WheelWalk } from './wheel';
 
 export const TASK = 'The bridge is up. Walk it down, and set it down softly.';
 export const INTRO = 'And Dog gets the gate. It’s a big gate.';
@@ -14,6 +14,7 @@ export function saysNow({ phase, share, isTreading, pace, awayFor, landed }: Whe
   if (awayFor !== undefined) return 'It’s running away with her!';
   if (pace > FAST) return isTreading ? 'Let go! The bridge is pulling.' : 'She digs in…';
   if (share < 0.02 && !isTreading) return 'Hold to walk.';
+  if (share > NEARLY) return 'Nearly down. Softly now.';
   if (share > 0.25 && share < 0.45) return 'It pulls now. A little at a time.';
   return isTreading || pace > 0 ? undefined : 'It stays where she leaves it. Walk on.';
 }

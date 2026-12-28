@@ -1,5 +1,5 @@
-// The great wheel as the page plays it: Dog in the castle's own treadwheel, seen from its open side, then from behind with the
-// gate beyond her, and then past the drum as the bridge comes down. Nothing is drawn for it: the wheel, the chains and the bridge are the castle's (docs/MACHINES.md).
+// The great wheel as the page plays it: Dog in the castle's own treadwheel, seen from its open side, from behind with the
+// gate beyond her, and then the bridge as it lands. Nothing is drawn for it: the wheel, the chains and the bridge are the castle's (docs/MACHINES.md).
 import type { DressedCastle } from '../../castle/dressCastle';
 import type { OpenCastle } from '../../castle/createCastle';
 import type { Vec } from '../../clatter/clatter';
@@ -10,7 +10,7 @@ import { byWheel, GETS_IN, TREADWHEEL_FLOOR, TREADWHEEL_LIP } from '../../machin
 import { metres } from '../../scale';
 import type { Round } from '../frame';
 import type { HeardAt } from '../../sounds/ears';
-import type { Minigame, Playing, Seen, Spot } from '../minigame';
+import type { Body, Minigame, Playing, Seen, Spot } from '../minigame';
 import { standFor, type Standing } from '../standing';
 import { PAR, RUNS, startWheelWalk } from './wheel';
 import { INTRO, saysNow, TASK, VERDICTS } from './words';
@@ -40,13 +40,14 @@ export function setGate(dressed: object, laid: LaidWheel, isShut: boolean): void
 const EYES = {
   side: { from: [-3.1, -1, 1.5], to: [0.3, 0.2, 1] },
   behind: { from: [2.1, -3.4, 2], to: [2.9, 4, 1.9] },
-  drum: { from: [2.6, -1.6, 1.8], to: [2, 4, 1.5] },
+  bridge: { from: [3.41, 2.4, 1.7], to: [3.41, 9, 0.9] },
 } as const;
-/** The picture cuts to her with the gate beyond, and then to the drum with the bridge coming down, once that has come so far. */
-const CUTS_AT = { behind: 0.03, drum: 0.45 } as const;
+/** The picture cuts to her with the gate beyond, once the bridge has come so far; just before it lands, to the bridge; and to her face after this share of what there is to see then. */
+const CUTS_AT = { behind: 0.03, lands: 0.94, face: 0.4 } as const;
 
 /** Off her feet, she is carried up the side behind her, and slides down again: so far round, in radians, and how long each time. */
 const TUMBLES = { round: 1.25, seconds: 0.75 } as const;
+const SEAT = metres(0.28);
 /** The picture shakes for so long, as it lands with a bang. */
 const SHAKES = { seconds: 0.6, by: metres(0.1) } as const;
 
@@ -57,13 +58,17 @@ export function wheeling(run: MachineRun, laid: LaidWheel, round: Round = 1): Pl
   const walk = startWheelWalk(run, laid.wheel, round);
   let isHeardLanding = false;
   const inYaw = Math.atan2(side.x - inside.x, side.z - inside.z);
+  /** On her tail, on the boards: the movement is made for a seat so high. */
+  const sits = (at: Spot): Body => ({ ...at, y: at.y - SEAT, standing: true, vy: 0, doing: { feels: 'afraid', play: 'sit' } });
+  const outYaw = inYaw + Math.PI;
+  const spotAt = ({ x, y, z }: Vec) => ({ x, y, z });
   const pace = metres(TREADWHEEL_FLOOR) * Math.abs(wheel.rate);
   const look = ({ from, to }: (typeof EYES)[keyof typeof EYES]): Seen => {
     const [a, b] = [by(from[0], from[1], from[2]), by(to[0], to[1], to[2])];
     const [dx, dy, dz] = [b.x - a.x, b.y - a.y, b.z - a.z];
     return { ...a, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) };
   };
-  const [aside, behind, drum] = [look(EYES.side), look(EYES.behind), look(EYES.drum)];
+  const [aside, behind, bridge] = [look(EYES.side), look(EYES.behind), look(EYES.bridge)];
   const spot = (): Spot => {
     const { phase, through, awayFor } = walk;
     if (awayFor !== undefined) {
@@ -78,7 +83,11 @@ export function wheeling(run: MachineRun, laid: LaidWheel, round: Round = 1): Pl
     return { x: side.x + (inside.x - side.x) * k, y: side.y + (inside.y - side.y) * Math.min(1, k * 2.5), z: side.z + (inside.z - side.z) * k, yaw };
   };
   // Off her feet, she is what there is to see.
-  const seat = () => (walk.awayFor !== undefined && walk.phase === 'walks' ? aside : walk.phase === 'in' || walk.phase === 'out' || walk.share < CUTS_AT.behind ? aside : walk.share < CUTS_AT.drum ? behind : drum);
+  const seat = () => {
+    if (walk.phase === 'there') return walk.through < CUTS_AT.face ? bridge : aside;
+    if (walk.phase === 'walks' && walk.share > CUTS_AT.lands) return bridge;
+    return walk.phase !== 'walks' || walk.awayFor !== undefined || walk.share < CUTS_AT.behind ? aside : behind;
+  };
   let landing: number | undefined;
   const landedAt = () => (landing ??= walk.seconds);
   return {
@@ -86,22 +95,28 @@ export function wheeling(run: MachineRun, laid: LaidWheel, round: Round = 1): Pl
     who: 'dachshund',
     isCutTo: true,
     tick: (seconds, asked) => walk.tick(seconds, asked),
-    get body() {
+    get body(): Body {
       const own = spot();
       const { phase, awayFor, landed } = walk;
-      if (awayFor !== undefined) return { ...own, standing: true, vy: 0, doing: { feels: 'afraid' as const, play: 'sit' } };
+      // At the end she turns to be seen: pleased with herself, or on her tail at the bottom of the wheel.
+      if (phase === 'there') return landed === 'with a bang' ? sits({ ...spotAt(inside), yaw: outYaw }) : { ...spotAt(inside), yaw: outYaw, standing: true, vy: 0, doing: { feels: 'delighted', play: 'proud' } };
+      if (awayFor !== undefined) return sits(own);
+      const isAlarmed = phase === 'walks' && walk.pace / RUNS > 0.66;
       const speed = (phase === 'in' && walk.through > 0.29) || phase === 'out' ? metres(1.1) : phase === 'in' ? 0 : pace * run.speedOf(laid.wheel) * Math.min(2, run.pace);
       return {
-        ...own, standing: true, vy: 0, doing: { feels: phase === 'there' || phase === 'out' ? (landed === 'with a bang' ? 'afraid' as const : 'delighted' as const) : 'straining' as const },
+        ...own, standing: true, vy: 0, doing: { feels: phase === 'out' && landed !== 'with a bang' ? 'delighted' as const : phase === 'out' || isAlarmed ? 'afraid' as const : 'straining' as const },
         walks: { vx: -Math.sin(own.yaw) * speed, vz: -Math.cos(own.yaw) * speed, pitch: 0, crouching: false }, faces: own.yaw,
       };
     },
     camera() {
       const seen = seat();
       const since = walk.phase === 'there' && walk.landed === 'with a bang' ? walk.seconds - landedAt() : Infinity;
-      if (since > SHAKES.seconds) return seen;
-      const by = SHAKES.by * (1 - since / SHAKES.seconds) ** 2;
-      return { ...seen, x: seen.x + by * Math.sin(since * 83), y: seen.y + by * Math.sin(since * 97 + 1) };
+      // It trembles besides, as it is about to get away from her.
+      const near = walk.phase === 'walks' && walk.awayFor === undefined ? Math.max(0, walk.pace / RUNS - 0.6) * 0.03 : 0;
+      if (since > SHAKES.seconds && near === 0) return seen;
+      const by = near || SHAKES.by * (1 - since / SHAKES.seconds) ** 2;
+      const time = walk.seconds;
+      return { ...seen, x: seen.x + by * Math.sin(time * 83), y: seen.y + by * Math.sin(time * 97 + 1) };
     },
     get says() { const now = saysNow(walk); return { task: TASK, ...(now && { now }) }; },
     intro: INTRO,
@@ -109,7 +124,9 @@ export function wheeling(run: MachineRun, laid: LaidWheel, round: Round = 1): Pl
     button: 'Walk',
     /** How near it is to running away with her. */
     get meter() { return walk.phase === 'walks' && walk.share > 0.02 ? Math.min(1, walk.pace / RUNS) : undefined; },
-    meterName: 'Chain',
+    meterName: 'Pull',
+    meterIs: 'a danger',
+    get isReady() { return walk.isTreading; },
     get seconds() { return walk.seconds; },
     par: PAR,
     another: 'Again',
