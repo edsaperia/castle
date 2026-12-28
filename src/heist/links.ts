@@ -22,7 +22,7 @@ import type { Beat, LinkDark, LinkDoor, LinkKey, LinkWindow, Plan, PlanLink, Pla
 import type { OpenWindow } from '../minigames/glide/course';
 import { isGathered } from './goingOn';
 import { relinked, renumbered } from './renumber';
-import { routeTo } from './route';
+import { comeTo, routeTo } from './route';
 
 /** The castle's own doors, to know which of them stand at a doorway. */
 type OwnDoors = Pick<Doors, 'models' | 'pieces'>;
@@ -142,7 +142,7 @@ export const darkWords = (by: Beat['who'], forWho: Beat['who']): string => sente
 export const windowWords = (by: Beat['who'], forWho: Beat['who']): string => sentence(by, windowDoes(forWho));
 
 /** What is said near the door, in place of the way's own line. Once it is open, the change says the link's own words (scenes/words.ts). */
-export const DOOR_LINES = { near: 'We unbar the door.', mouses: 'In at the mouse door.' } as const;
+export const DOOR_LINES = { near: 'We unbar the door.', mouses: 'In at the tiny door in the big one.' } as const;
 /**
  * And near a key, near whoever it goes to with it, and near its door with it: told, as Fox tells the plan, and ordering
  * nobody (#335): "We take the key.", "So the key goes to Dog.", "We unlock the door."
@@ -171,7 +171,7 @@ export const doorFact = (door: LinkDoor): string => `door open ${door.at[0].toFi
  * Mouse is sent before anybody else, and to the side that the other comes from: every such door has a mouse door at its
  * foot, and she goes in by it to the bar. So the castle needs no second way round for her.
  */
-export function findUnbarLink(plan: Plan, graph: NavGraph, floorPlan: Pick<FloorPlan, 'openings'>, doors?: OwnDoors): { door: LinkDoor; route: PlanRoute; who: Beat['who']; at: number; to: number } | undefined {
+export function findUnbarLink(plan: Plan, graph: NavGraph, floorPlan: Pick<FloorPlan, 'openings'>, doors?: OwnDoors, holes?: Guide['holes']): { door: LinkDoor; route: PlanRoute; who: Beat['who']; at: number; to: number } | undefined {
   const doorways = new Map(floorPlan.openings.filter(({ kind }) => kind === 'doorway').map((opening) => {
     const [[ax, ay], [bx, by]] = opening.edge;
     return [keyOf(opening.floor, (ax + bx) / 2, (ay + by) / 2), opening] as const;
@@ -191,6 +191,8 @@ export function findUnbarLink(plan: Plan, graph: NavGraph, floorPlan: Pick<Floor
       const from = last ? last.route.path.at(-1) : plan.starts?.find((start) => start.who === who)?.node;
       if (from === undefined) continue;
       for (const crossing of passes[need]) {
+        // Not where a mousehole would be taken for her door: strangers tried one for a minute and a half.
+        if (isMouses && holes?.has(crossing.from)) continue;
         if (passes.slice(0, need).some((own) => own.some(({ way }) => way === crossing.way))) continue;
         const to = graph.next[crossing.way].find((id) => graph.kind[id] === 'cell' && graph.room[id] === crossing.to);
         if (to === undefined) continue;
@@ -246,8 +248,8 @@ const pathLength = (graph: NavGraph, path: readonly number[]) => path.slice(1).r
  * beat of whoever unbars it walks on from the door.
  */
 function withDoorLink(plan: Plan, guide: Guide, doors?: OwnDoors): Plan {
-  const { graph, storeys, names } = guide;
-  const sent = findUnbarLink(plan, graph, storeys.plan, doors);
+  const { graph, storeys, names, holes } = guide;
+  const sent = findUnbarLink(plan, graph, storeys.plan, doors, holes);
   let linked = plan;
   // Mouse sent to one with a mouse door is what the others come to see her for; else one that two of them share is best.
   let door = sent?.door.isMouses ? undefined : findDoorLink(plan, graph, storeys.plan);
@@ -272,8 +274,7 @@ function withDoorLink(plan: Plan, guide: Guide, doors?: OwnDoors): Plan {
       const own = beats[next];
       const back = routeTo(graph, sent.to, [own.route.path[0]]);
       if (back) {
-        const path = [...back.path, ...own.route.path.slice(1)];
-        const route: PlanRoute = { path, length: pathLength(graph, path), through: throughOf(graph, path) };
+        const route = comeTo(graph, back.path, own.route);
         const ownPlace = names.get(own.where.room);
         const act = ownPlace ? kindOf(own.kind).act(ownPlace, own.item) : 'go on';
         beats[next] = { ...own, route, target: own.target + Math.round(back.length / HEIST.pace), stages: linesAlong(guide, route, act).map(({ room, words }) => ({ room, words })) };
@@ -337,7 +338,7 @@ function walkOn(plan: Plan, guide: Guide, i: number, avoid: ReadonlySet<number>)
     const own = beats[next];
     const back = routeTo(graph, at, [own.route.path[0]], avoid);
     if (back) {
-      const route = joined(graph, back.path, own.route.path);
+      const route = comeTo(graph, back.path, own.route);
       const ownPlace = names.get(own.where.room);
       const act = ownPlace ? kindOf(own.kind).act(ownPlace, own.item) : 'go on';
       beats[next] = { ...own, route, target: own.target + Math.round(back.length / HEIST.pace), stages: linesAlong(guide, route, act).map(({ room, words }) => ({ room, words })) };

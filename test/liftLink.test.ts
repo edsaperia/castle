@@ -66,6 +66,9 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20,
     before = withLinks(told, guide, dressed.doors);
     plan = withLift(before, guide, dressed, stone);
   }, 60_000);
+  // All the other minigames placed as well, which with a crossing has Dog's work looked for too.
+  let whole: Plan;
+  beforeAll(() => { whole = withScenes(plan, dressed, stone, nameRooms(dressed), graph); }, 60_000);
   const at = () => plan.beats.findIndex(({ kind }) => kind === 'mend');
   const mend = (): Beat => plan.beats[at()];
   /** The one who rides it, before and after her scene is put in. */
@@ -140,7 +143,6 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20,
   });
 
   it('keeps her clockwork when the other minigames are placed, and has no bench of cogs besides', () => {
-    const whole = withScenes(plan, dressed, stone, nameRooms(dressed), graph);
     expect(whole.beats.flatMap(({ game }, i) => (game?.name === 'cogs' ? [i] : []))).toEqual([at()]);
     expect(whole.beats[at()].game!.laid).toBe(laid());
   });

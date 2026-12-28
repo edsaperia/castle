@@ -60,6 +60,8 @@ const NEXT = APART * 1.5;
 const MOMENT = 0.36;
 /** So far outside the room is looked at, for ways to wait in and the ways in and out. */
 const AROUND = metres(5);
+/** Below this is what one is worth that is no trouble to pass. */
+const EASY = -100;
 /** Guards walk lines between these lengths. */
 const LINES = [metres(5), metres(16)] as const;
 /** Nobody waits nearer to a guard's line than this. */
@@ -266,7 +268,7 @@ export function* watchOn(level: Level, round: Round, seed: number, id: string, {
   const isClear = isClearIn(level);
   const found: { watch: Watch; worth: number }[] = [];
   for (const one of asked ?? []) {
-    if (found.length >= ENOUGH) break;
+    if (found.filter(({ worth }) => worth > EASY).length >= ENOUGH) break;
     yield;
     const [p, q] = one.posts;
     if (![p, q].every((post) => fits(level, post)) || !isWalkable(level, p, q)) continue;
@@ -296,8 +298,8 @@ export function* watchOn(level: Level, round: Round, seed: number, id: string, {
     return isClear(eye, { x: at.x + (dx / far) * metres(1.8), y: eye.y + metres(0.3), z: at.z + (dz / far) * metres(1.8) });
   }
 
-  function* wayPast(asked: Pick<Watch, 'round' | 'seed' | 'room' | 'guards'>): Generator<void, { watch: Watch; worth: number } | undefined> {
-    const { guards } = asked;
+  function* wayPast(its: Pick<Watch, 'round' | 'seed' | 'room' | 'guards'>): Generator<void, { watch: Watch; worth: number } | undefined> {
+    const { guards } = its;
     const period = lengthOf(guards[0]);
     const moments = Math.round(period / MOMENT);
     const tuning = tuningOf(round);
@@ -415,7 +417,9 @@ export function* watchOn(level: Level, round: Round, seed: number, id: string, {
       }
       isCaught[m] = sure > NOTICED;
     }
-    if (isCaught.filter(Boolean).length < WATCHED * moments) return undefined;
+    // One whose rounds are asked for has a story, and is there for that where there is none better: whoever looks where they go is past him.
+    const isEasy = isCaught.filter(Boolean).length < WATCHED * moments;
+    if (isEasy && (!asked || isOnStair)) return undefined;
 
     const steps = next.map((list) => list.map(({ to, far }) => ({ to, takes: Math.max(1, Math.ceil(far / (WALK_SPEED * EVADE.strolls * beat) - 0.02)) })));
     /** Whether a step between two places is unseen all along: at the first for its first half, and at the other from there on. */
@@ -508,9 +512,9 @@ export function* watchOn(level: Level, round: Round, seed: number, id: string, {
     let opens: Opens | undefined;
     let alone: Opens | undefined;
     for (const isTurning of [false, true]) for (let m = 0; m < moments && !opens; m++) {
-      if (Array.from({ length: waits + 1 }, (_, k) => isCaught[(m + looks + k) % moments]).includes(false)) continue;
+      if (!isEasy && Array.from({ length: waits + 1 }, (_, k) => isCaught[(m + looks + k) % moments]).includes(false)) continue;
       // For a look that is chosen for what it shows, a moment more to either side as well.
-      const isSure = isCaught[(m + looks - 1 + moments) % moments] && isCaught[(m + looks + waits + 1) % moments];
+      const isSure = isEasy || isCaught[(m + looks - 1 + moments) % moments] && isCaught[(m + looks + waits + 1) % moments];
       const about = [0, 0.25, 0.5, 0.75, 1].flatMap((k) => guards.map((guard) => poseAt(guard, m * beat + k * EVADE.looksFor)));
       if (isOnStair) {
         // From where one begins, up at his landing, for there is only one way on from it.
@@ -548,10 +552,10 @@ export function* watchOn(level: Level, round: Round, seed: number, id: string, {
     const onTheWay = hides.filter((i) => inside[i] && fromIn[i] > metres(2)).length;
     return {
       watch: {
-        ...asked, ...(isOnStair && { isOnStair }), period, start: spots[start], exit: spots[exit], out, hides: [spots[start], ...hides.map((i) => spots[i])], glance: opens.glance, begins: opens.m * beat,
+        ...its, ...(isOnStair && { isOnStair }), period, start: spots[start], exit: spots[exit], out, hides: [spots[start], ...hides.map((i) => spots[i])], glance: opens.glance, begins: opens.m * beat,
         places: spots.filter((_, i) => fromIn[i] < Infinity), way, straight: direct.map((i) => spots[i]), takes, walk,
       },
-      worth: Math.min(6, onTheWay) - Math.abs(takes - walk - 7) / 4,
+      worth: Math.min(6, onTheWay) - Math.abs(takes - walk - 7) / 4 + (isEasy ? 2 * EASY : 0),
     };
   }
 }

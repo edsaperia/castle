@@ -92,6 +92,8 @@ export interface Playing {
   readonly shuts?: ShutWay;
   /** Anybody else in it, for the guards' drawing. */
   readonly others: readonly GuardBody[];
+  /** Whoever of those is still there once it is over, until the next one begins. Without it, all of them are gone at its end. */
+  readonly stays?: readonly GuardBody[];
   /** Those of the crew who are in it besides the player, drawn as the crew are. */
   readonly friends?: readonly Friend[];
   /** Where the page's one small warm light is to be, for somebody who has to be seen in the dark; and how strong, for one between near walls. */

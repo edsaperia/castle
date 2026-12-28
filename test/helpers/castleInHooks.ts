@@ -42,7 +42,7 @@ export function standInHooks(request: RecipeRequest, seed: number, done: (castle
  * twice and dressed each time, to keep its machine.
  */
 export function planInHooks(recipe: RecipeRequest, seed: number, isHeist: boolean, done: (planned: Planned) => void) {
-  let steps: Generator<void, Planned> | undefined;
+  let steps: Generator<Planned, Planned> | undefined;
   let planned: Planned | undefined;
   const step = () => {
     if (planned) return;

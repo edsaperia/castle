@@ -105,7 +105,8 @@ export function starting(place: BenchPlace, works: Works, gate?: Gate, clock?: O
     counts: { clean: ['every cog right first time', 'every cog right first time'], mistakes: ['one shown', 'shown'] },
     get result() { return run.result; },
     get verdict() { return run.result && resultWords(run.result); },
-    ends: stand,
+    // Turned to the grille that has gone up: the way on.
+    ends: gate ? { ...stand, yaw: Math.atan2(stand.x - gate.at.x, stand.z - gate.at.z) } : stand,
     ...(gate && { shuts: gate.shuts }),
     get leaves() { return run.result && { room: place.room, crates: [], plates: [], fact: gate ? 'grille up' as const : 'clock runs' as const }; },
     others: [],
