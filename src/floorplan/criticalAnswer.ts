@@ -3,7 +3,7 @@ import { completeCells } from '../grid/grid';
 import type { Climb, CriticalPlace, CriticalRoute, CriticalStop, CriticalWay, PassageKind, StopPurpose, WayIn } from '../recipe/criticalRoute';
 import { floorsFor } from '../topology/criticalStops';
 import type { Topology } from '../topology/topology';
-import type { CriticalAnswer, FloorPlan, Fork, Given, PassageTaken, PlaceGiven, Room, WayOn } from './floorPlan';
+import type { CriticalAnswer, FloorPlan, Fork, Given, Passage, PassageTaken, PlaceGiven, Room, WayOn } from './floorPlan';
 
 /** Corridors one after another are passed as one. */
 const CORRIDORS: ReadonlySet<Room['kind']> = new Set(['corridor', 'bridge', 'wallWalk']);
@@ -224,6 +224,15 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const without = kinds.filter((kind) => !passages.some((one) => one.kind === kind)).map((kind) => ({ kind, why: 'The castle has no such passage.' }));
     const wanted = kinds.filter((kind) => passages.some((one) => one.kind === kind));
     if (!wanted.length) return { way: null, without };
+    // One that goes round a door is taken where the way would go through that: the rooms are the same.
+    const [first] = wanted;
+    const round = wanted.length === 1 && passages.some((one) => one.kind === first && one.past) ? graph.way(from, to, guarded) : null;
+    if (round && round.passed <= mostRooms) {
+      const at = (one: Passage) => round.rooms.findIndex((room, i) => [[one.from, one.to], [one.to, one.from]].some(([a, b]) => a.room === room && b.room === round.rooms[i + 1]));
+      const one = passages.find((own) => own.kind === first && own.past && at(own) >= 0);
+      if (one) return { way: { ...round, stretches: [{ kind: first, passage: one.id, after: at(one), ...(one.from.room === round.rooms[at(one)] ? {} : { isBackwards: true as const }) }] }, without };
+      return { way: null, without: [...without, { kind: first, why: 'No door on the way has one round it.' }] };
+    }
     type Found = { rooms: string[]; passed: number; stretches: PassageTaken[] };
     const on = (so: Found, left: readonly PassageKind[]): Found | null => {
       const here = so.rooms.at(-1)!;

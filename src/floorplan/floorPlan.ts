@@ -360,6 +360,8 @@ export interface Passage {
   /** The line that is gone along between them: plan x and y, and the height over the plan's ground. */
   line: readonly (readonly [number, number, number])[];
   isOneWay?: boolean;
+  /** It goes round a doorway between the rooms at its ends, at this edge, which is barred from the side it comes out on: it is taken wherever a way would go through that. */
+  past?: Opening['edge'];
 }
 
 /** A stretch of a given way that goes by a passage: from room `after` of its `rooms` on. */

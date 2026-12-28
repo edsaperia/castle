@@ -9,7 +9,7 @@ import type { OnWall } from './dressCastle';
 import { FLOOR, HALF_WALL } from './measures';
 import type { MeshMaker, Place } from './meshData';
 import { isRoom, type Storeys } from './storeys';
-import type { Room } from '../floorplan/floorPlan';
+import type { Passage, Room } from '../floorplan/floorPlan';
 
 /** So deep and thick; Fox's middle is so far from the wall's face; and that much is clear to either side. */
 export const LEDGE = { deep: metres(0.5), thick: metres(0.16), off: metres(0.36), clear: metres(0.14) } as const;
@@ -30,12 +30,31 @@ export interface CastleLedge {
   readonly out: Point;
 }
 
-/** The ledges that the castle's own ways go by, but for those that something is in the way of. `isFree` says whether a wall can have a window. */
+/**
+ * The ledges that Fox's ways go by, one for each way: round the first door on it that has one, where nothing is in the way of
+ * it. The way on from the window that is climbed to is known only now, and is taken in place of the plan's. `isFree` says whether
+ * a wall can have a window.
+ */
 export function chooseLedges(storeys: Storeys, sill: number, climbTo: ClimbWindow | undefined, isFree: (room: Room, cell: string, side: number) => boolean): CastleLedge[] {
   const { plan } = storeys;
-  const taken = new Set((plan.critical?.ways ?? []).flatMap((way) => (way.given ? way.stretches ?? [] : [])).map(({ passage }) => passage));
-  return (plan.passages ?? []).flatMap((passage): CastleLedge[] => {
-    if (!taken.has(passage.id) || !passage.id.startsWith('ledge ')) return [];
+  const { stops = [], ways = [] } = plan.critical ?? {};
+  const isClimber = (id: string) => climbTo !== undefined && stops.some(({ asked }) => asked.id === id && asked.wayIn === 'by a window');
+  const roomsOf = (way: readonly { floor: number; cell: string }[]) => way.flatMap(({ floor, cell }) => { const room = storeys.at(floor, cell); return isRoom(room) ? [room.id] : []; }).filter((room, i, all) => room !== all[i - 1]);
+  const chosen: CastleLedge[] = [];
+  for (const way of ways) {
+    if (!way.asked.kinds?.includes('balanced')) continue;
+    const rooms = isClimber(way.asked.from) ? roomsOf(climbTo!.way) : way.given ? way.rooms : [];
+    const pairs = rooms.slice(1).map((room, i) => [rooms[i], room]);
+    const found = pairs.flatMap(([a, b]) => (plan.passages ?? []).filter(({ past, from, to }) => past && ((from.room === a && to.room === b) || (from.room === b && to.room === a))));
+    for (const passage of found) {
+      if (chosen.some((one) => one.passage === passage.id)) break;
+      const ledge = ledgeOf(passage);
+      if (ledge) { chosen.push(ledge); break; }
+    }
+  }
+  return chosen;
+
+  function ledgeOf(passage: Passage): CastleLedge | undefined {
     const ends = [passage.from, passage.to].map(({ room, floor, cell }, i): (LedgeEnd & { out: Point }) | undefined => {
       const [x, y] = passage.line[i ? passage.line.length - 1 : 0];
       const { sides } = storeys.cells.get(cell)!;
@@ -46,20 +65,11 @@ export function chooseLedges(storeys: Storeys, sill: number, climbTo: ClimbWindo
       return { room, cell, side: side.k, at: side.at, out: [-inwards[0], -inwards[1]] };
     });
     const [one, other] = ends;
-    if (!one || !other) return [];
+    if (!one || !other) return undefined;
     const { floor } = passage.from;
     const foot = (floor - 1) * FLOOR + sill;
-    if (climbTo && isAcross(climbTo, wallAt({ foot, ends: [one, other], out: one.out }))) return [];
-    return [{ passage: passage.id, floor, foot, ends: [one, other], out: one.out }];
-  });
-}
-
-/** Whether a ledge's wall is part of the one that is climbed. */
-function isAcross({ wall }: ClimbWindow, { from, to, low, high }: OnWall): boolean {
-  if (high <= wall.low || low >= wall.high) return false;
-  const along = direction(wall.from, wall.to);
-  const spots = [from, to].map(([x, y]) => [(x - wall.from[0]) * along[0] + (y - wall.from[1]) * along[1], (y - wall.from[1]) * along[0] - (x - wall.from[0]) * along[1]]);
-  return spots.every(([, off]) => Math.abs(off) < LEDGE.deep * 2) && Math.min(spots[0][0], spots[1][0]) < distance(wall.from, wall.to) && Math.max(spots[0][0], spots[1][0]) > 0;
+    return { passage: passage.id, floor, foot, ends: [one, other], out: one.out };
+  }
 }
 
 /** The wall along it, which nothing hangs on: seen from the open, which is on its left. */
