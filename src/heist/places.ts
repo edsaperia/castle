@@ -100,6 +100,10 @@ export const EVERY_WORD = {
   rooms: [...READINGS.map(({ reading }) => reading), ...Object.values(BY_KIND)].map(({ name, landmark }) => ({ name, landmark })),
   sights: [...SIGHTS, ...LIT].map(([, words]) => words).concat('a window'),
   get marks() { return Object.values(MARKS); },
+  /** Each thing that may be taken, and from what. */
+  get takes(): { kind: ThingKind; on: string }[] {
+    return [{ kind: 'Crown', on: 'its stand' }, ...[...READINGS.map(({ reading }) => reading), ...Object.values(BY_KIND)].flatMap(({ take }) => (take ? take.from.map((piece, i) => ({ kind: take.kind, on: i ? `the ${piece.toLowerCase()}` : take.on })) : []))];
+  },
 };
 
 /** What is worth naming on the way. */

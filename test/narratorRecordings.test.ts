@@ -58,6 +58,7 @@ describe('Fox’s recordings', () => {
       ...['door', 'arch', 'stair', 'spiral stair', 'way through'].flatMap((what) => sides.flatMap((side) => [`The ${what} ${side}.`, ...colours.map((colour) => `The ${what} by the ${colour} shield ${side}.`)])),
       ...EVERY_WORD.sights.flatMap((sight) => ['room', 'corridor'].map((what) => `The door straight ahead, into a ${what} with ${sight}.`)),
       ...EVERY_WORD.marks.map((mark) => `The door by ${mark}, on the left, into a dark room.`),
+      ...EVERY_WORD.takes.map(({ kind, on }) => `The chapel: we take the ${LOOT[kind]!.name} from ${on}.`),
       ...EVERY_WORD.rooms.map(({ name }) => `The ${name}: the one with the altar.`),
       'The door on the left, into an open stairwell. After it, an open stairwell.', ...everyOutAct().map((act) => `The gate hall: ${act}.`),
       ...Array.from({ length: 30 }, (_, i) => `About ${count(i + 1, 'minute')} for all of it.`),

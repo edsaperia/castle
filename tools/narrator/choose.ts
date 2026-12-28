@@ -1,11 +1,12 @@
 // Which phrases Fox is to record, from the lines of many castles: every phrase there is, but for the rare ones that others make
 // up well ("the door by the green shield" + "on the left"). Plain data.
 import { keysFor } from '../../src/narrator/pack';
+import { thingName } from '../../src/heist/beats/pickUp';
 import { EVERY_WORD, floorName } from '../../src/heist/places';
 import { keyOf, phrasesOf, type Phrase } from '../../src/narrator/phrases';
 
 /** In fewer than this share of the castles, a phrase that others make up has no recording of its own. */
-const RARE = 0.6;
+const RARE = 0.75;
 
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 
@@ -18,8 +19,9 @@ const ATOMS = [
   ...['nine', 'ten', 'eleven', 'twelve'].map((n) => `${n} floors,`),
   ...NUMBERS.slice(1).map((n, i) => `about ${n} minute${i ? 's' : ''} for all of it.`),
   ...Array.from({ length: 18 }, (_, i) => `about ${i + 13} minutes for all of it.`),
-  ...Array.from({ length: 9 }, (_, i) => floorName(i)).flatMap((floor) => [`to the ${floor}.`, `on the ${floor}.`, `on the ${floor},`]),
+  ...Array.from({ length: 9 }, (_, i) => floorName(i)).flatMap((floor) => [`the ${floor}.`, `to the ${floor}.`, `on the ${floor}.`, `on the ${floor},`]),
   'into a room with,', 'into a corridor with,', 'into another room with,', 'into another corridor with,', 'into another room.', 'into another corridor.', 'into another dark room.', 'into another dark corridor.', 'into a dark room.', 'into a dark corridor.',
+  ...EVERY_WORD.takes.flatMap(({ kind, on }) => [`we take the ${thingName(kind)},`, `from ${on}.`]),
   ...EVERY_WORD.sights.map((sight) => `${sight}.`),
   ...EVERY_WORD.marks.map((mark) => `by ${mark},`),
   ...EVERY_WORD.rooms.flatMap(({ name, landmark }) => {
