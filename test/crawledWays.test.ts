@@ -1,7 +1,7 @@
 // Mouse's ways inside the walls, as passages that a heist can ask for (docs/WAYS.md, `crawled`): found on the plan, dressed for, and played.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import { castleSolids } from '../src/castle/createCastle';
+import { castleSolids, planFor } from '../src/castle/createCastle';
 import { crawlsInside, crawlsOf } from '../src/castle/crawled';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { hollowWalls } from '../src/castle/insideWalls';
@@ -12,6 +12,8 @@ import type { FloorPlan, Passage } from '../src/floorplan/floorPlan';
 import { buildNavGraph, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
+import { placeRough } from '../src/heist/games';
+import type { HeistGame } from '../src/heist/games/game';
 import { placeOwnWays } from '../src/heist/ownWays';
 import { nameRooms } from '../src/heist/places';
 import type { Plan } from '../src/heist/plan';
@@ -90,11 +92,41 @@ describe.each(['goosemere', 'bearbridge', 'owlscar', 'foxhall'])('a way inside t
     expect(walked.beats.map(({ where }) => where)).toEqual(plan.beats.map(({ where }) => where));
   });
 
+  it('is not taken for another minigame, though there were no other place for that', () => {
+    const { route } = own.beats.find(({ game }) => game?.name === 'walls')!;
+    const greedy: HeistGame = { name: 'box', who: 'mouse', isRough: true, harder: [[1]], *place(_, { beat }) { return beat.route === route ? { par: 1, task: 'Never.' } : undefined; } };
+    const placing = placeRough(own, own, dressed, level, nameRooms(dressed), { games: [greedy], graph });
+    let step = placing.next();
+    while (!step.done) step = placing.next();
+    expect(step.value.beats.map(({ game }) => game?.name)).toEqual(own.beats.map(({ game }) => game?.name));
+  });
+
   it('keeps its minigame when all the others have been placed', () => {
     const { beats } = withScenes(plan, dressed, level, nameRooms(dressed), graph);
     const [stretch] = beats.filter(({ route }) => route.stretches);
     expect(stretch.game!.name).toBe('walls');
     expect(beats.filter(({ game }) => game?.name === 'walls')).toHaveLength(1);
+  });
+});
+
+describe('the walls that somebody crawls along inside', () => {
+  // The first dozen castles of Bearbridge: in some a grille would else be set into one of them.
+  const broken: string[] = [];
+  let looked = 0;
+  for (const seeds of [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]) beforeAll(() => {
+    for (const seed of seeds) {
+      const { plan } = planFor(settle({ ...castleNamed('bearbridge')!.recipe, ownWays: 1 }, seed), seed, true);
+      const { storeys, mouseholes: { stopped } } = dressCastle(plan);
+      for (const one of crawlsOf(storeys).walls) {
+        const [floor, ...key] = one.split(' ');
+        looked++;
+        if (!wallsBehind(storeys, stopped, Number(floor)).walls.has(key.join(' '))) broken.push(`${seed}: ${one}`);
+      }
+    }
+  }, 60_000);
+  it('are never broken by what the castle is dressed with', () => {
+    expect(looked).toBeGreaterThan(50);
+    expect(broken).toEqual([]);
   });
 });
 

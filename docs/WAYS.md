@@ -14,7 +14,16 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 | `forced` | Dog | "Break through the cracked wall straight ahead" |
 | `over` | Bat | "Go over by the hall's roof behind you" |
 
-**No heist asks for a passage yet:** every way is walked. Of the makers there is one, `balanced` (`src/floorplan/balanced.ts`): beams over tall halls and ledges along outside walls. Asked of the first castles that a heist has (seeds 100 to 120, one of which could not be asked), a beam alone was on no way of Fox's in the 11 tried, for they stand where nobody is going; with ledges, 11 of 20 castles have a way for Fox by one, and it is often shorter than on foot. Neither is built in stone yet.
+**Two kinds have a maker:** `balanced` (`src/floorplan/balanced.ts`), beams over tall halls and ledges along outside walls, and `crawled` (`src/castle/crawled.ts`), below. A heist asks for Mouse's alone, and only with the recipe's `ownWays` (`&ownways=1`), which no campaign castle has yet: Fox's has no minigame that is played along a passage (`goesBy`). Asked for on each of Fox's ways, 9 castles of 20 in Goosemere, 15 in Bearbridge, 14 in Owlscar and 9 in Foxhall have a way by a beam or a ledge, but it is seldom where he is going, and mostly longer.
+
+## Inside the walls (`crawled`)
+
+The hollow walls are the castle's own ([WALLS.md](WALLS.md)). The maker gives the shortest way through them, for each two rooms of a floor that have no door from one to the other, that is 7 to 28 m long and has two corners or more where Mouse can go wrong. There are 100 to 550 in a castle, found in about 50 ms, and only those that somebody's way goes by matter to the rest (`crawlsOf`):
+
+- **The dressing** leaves their walls whole: no grille and no blind door is set into them. The mouseholes of the two rooms are in the walls that the way begins and ends in, as near their middle as can be, and furniture keeps off the floor before them.
+- **The minigame** *Inside the walls* is played along it, from the one hole to the other.
+
+Mouse has one in 16 of 20 castles in Goosemere, 17 in Bearbridge, 16 in Owlscar and 15 in Foxhall, 10 to 28 m long. The crew's walks are 2 to 9% longer for it.
 
 ## From the ask to the words
 
@@ -25,12 +34,14 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 5. **The plan** (`PlanRoute.stretches`): from which place of the path to which, in what kind, by which passage. It is left out where all is walked; `stretchesOf` gives it either way. `checkPlan` checks that they make up the whole way, that each passage is there, and that its kind is one of theirs.
 6. **The words** (`src/heist/guide.ts`, `words.ts`): the line for the room it begins in, and its part of the way in one sentence. The verbs are `GONE_ALONG` in `src/heist/ways.ts`, and the rest is the passage's own `called`.
 
+7. **The minigame** (`src/heist/ownWays.ts`): before any other is placed, each such stretch gets the one whose `goesBy` is its kind, along that very passage (`asked.along`, `src/heist/games/game.ts`). Where there is none, or it has no place in the castle as furnished, or that kind is in the heist already, the way is walked after all and told so.
+
 ## Adding a passage
 
 1. Write a maker (`PassageMaker`): it looks at a finished plan and gives every passage of its kind that there is a place for. Put it on a line in `PASSAGE_MAKERS`.
 2. Draw it, as a feature that reads `plan.passages`.
-3. Play it: `stretches` says when the way comes to it.
-4. Have a heist ask for its kind, in `src/heist/writeAsk.ts`.
+3. Play it: give its minigame the kind as `goesBy`, and have its `place` use `along`.
+4. Have a heist ask for its kind: a line in `ASKED_OF`, in `src/heist/ways.ts`.
 
 ## Not there yet
 

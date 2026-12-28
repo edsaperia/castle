@@ -26,7 +26,11 @@ export function crawlsInside(plan: FloorPlan): Passage[] {
   const beside = new Set(plan.openings.flatMap(({ floor, between }) => { const [a, b] = between.map((cell) => storeys.at(floor, cell)); return isIndoors(a) && isIndoors(b) ? [`${a.id} ${b.id}`, `${b.id} ${a.id}`] : []; }));
   const found: Passage[] = [];
   for (let floor = 1; floor <= storeys.highest; floor++) {
-    const walls = hollowWalls(storeys, floor);
+    // Not in one that faces a court: a court can be railed, and then its walls are half railings.
+    const walls = hollowWalls(storeys, floor, (cell, side) => {
+      const beyond = storeys.at(floor, storeys.cells.get(cell)!.sides[side].beyond);
+      return typeof beyond === 'object' && !!beyond.openToSky;
+    });
     const ends = new Map<string, End[]>();
     for (const wall of [...walls.walls.values()].sort((a, b) => b.long - a.long || (a.key < b.key ? -1 : 1))) {
       if (wall.long < WIDE) continue;
