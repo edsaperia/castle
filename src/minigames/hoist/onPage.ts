@@ -52,7 +52,7 @@ export function hoisting(mill: MachineRun, { place, round, seed, isBeforeVault =
       case 'lays down': return does(lays, toRope, 'lays down', { act: { clip: 'lays down', at: k } });
       case 'takes hold': return does(on, toRope, 'hauls');
       case 'hauls': return does(on, toRope, 'hauls');
-      case 'rides': case 'stuck': case 'over': return does({ ...on, y: rope.y + high * place.rises }, toRope, 'dangles', phase === 'rides' && high < 0.6 ? { state: 'chasing' } : {});
+      case 'rides': case 'stuck': case 'over': return does({ ...on, y: rope.y + high * place.rises }, toRope, phase === 'rides' && !own.isKicking ? 'holds tight' : 'dangles');
       case 'let down': return does(near, toRope, 'hauls');
       case 'drops off': return does(near, toRope, undefined, k < 0.75 ? { state: 'stunned', down: 1 } : {});
       default: return k < 0.5 ? does(out, toRope) : does(works, yawTo(works, by(0, 0)), undefined, { speed: metres(1.1) });
@@ -72,6 +72,10 @@ export function hoisting(mill: MachineRun, { place, round, seed, isBeforeVault =
   }
 
   const yaw = Math.atan2(-sluice.out.x, -sluice.out.z);
+  /** On whichever side of her is seen, a metre off and as high as her head; him the mill's lantern has, and his own. As he hangs there, from where he is seen. */
+  const lightFrom = (at: Vec, eye: Vec, up: number): Vec => { const far = Math.hypot(eye.x - at.x, eye.z - at.z); return { x: at.x + ((eye.x - at.x) / far) * metres(1), y: at.y + metres(up), z: at.z + ((eye.z - at.z) / far) * metres(1) }; };
+  const hers = lightFrom({ ...inFrom(sluice, HAULS.from) }, place.camera, 1.3);
+  const his = lightFrom({ ...on, y: rope.y + place.rises }, place.after ?? place.camera, 0.9);
   /** Hauled in she is well back on the chain, and with it dropped, by the wheel. */
   let back = 1;
   const spot = (): Spot => ({ ...inFrom(sluice, HAULS.from + (back * 2 - 1) * HAULS.shifts * 0.8), yaw });
@@ -117,7 +121,7 @@ export function hoisting(mill: MachineRun, { place, round, seed, isBeforeVault =
     get others() { return [him]; },
     /** There he hangs, for as long as the mill stands. */
     get stays() { return [him]; },
-    get shines() { const { x, y, z } = by(1.1, 0.9, 2); return { x, y, z, strength: 0.9 }; },
+    get shines() { const { x, y, z } = isStuck() ? his : hers; return { x, y, z, strength: 1 }; },
     heard(): HeardAt[] {
       const heard: HeardAt[] = [];
       for (const { number, kind } of own.happenings) {

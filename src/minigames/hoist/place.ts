@@ -26,8 +26,8 @@ export interface HoistPlace {
 /** Of the hoist's height, this is over what its rope's end rises by: the sack that is on it else, and the pulley (`sackHoist`). */
 const OVER = 0.7;
 /** Where he is by the rope, in metres from it, inwards and to her side: on it, where he looks from, where he lays his things, and where he was at work. */
-export const HIS = { on: [0.2, 0], out: [1, 0.15], near: [0.5, 0.05], lays: [0.75, 0.45], works: [1.5, 1.3] } as const;
-const SEEN = { least: metres(2), most: metres(6.8), step: metres(0.4), highs: [1.2, 1.7, 2.3].map(metres), turns: 36 } as const;
+export const HIS = { on: [0.2, 0], out: [1, 0.15], near: [0.5, 0.05], lays: [0.75, 0.45], works: [1.2, 0.75] } as const;
+const SEEN = { least: metres(1.2), most: metres(6.8), step: metres(0.3), highs: [1, 1.4, 1.9].map(metres), turns: 48 } as const;
 
 export const byRope = ({ rope, inwards, sluice: { out } }: Pick<HoistPlace, 'rope' | 'inwards' | 'sluice'>) => (inside: number, beside: number, up = 0): Vec =>
   ({ x: rope.x + metres(inwards.x * inside + out.x * beside), y: rope.y + metres(up), z: rope.z + metres(inwards.z * inside + out.z * beside) });
@@ -51,7 +51,7 @@ export function* findHoistPlace(castle: { readonly dressed: Pick<OpenCastle['dre
   const [near, end] = [HAULS.from - HAULS.shifts, HAULS.from + HAULS.shifts];
   const up = place.rises * 2;
   const marks = [dog(near, 0.75), dog(end, 0.75), by(0.3, 0, 0.6), by(0.3, 0, 1.5), by(0.3, 0, up + 1.2), by(0.75, 0.45, 0.3)];
-  const framed = [dog(end + metres(0.3), 1.2), dog(end + metres(0.3), 0.1), by(0.2, 0, up + 2), by(0.2, 0, 0), by(HIS.works[0] + 0.9, HIS.works[1] - 0.6, 0.2)];
+  const framed = [dog(end + metres(0.1), 1.1), dog(end + metres(0.1), 0.3), by(0.2, 0, up + 1.9), by(0.2, 0, 0.1), by(HIS.works[0] + 0.3, HIS.works[1], 0.5)];
   const middle = { x: (dog(HAULS.from, 0).x + rope.x) / 2, z: (dog(HAULS.from, 0).z + rope.z) / 2 };
   let best: { worth: number; view: View } | undefined;
   for (let i = 0; i < SEEN.turns; i++) {
