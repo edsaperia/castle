@@ -111,6 +111,9 @@ for (const { seed, address } of visits) {
       }
       await page.setViewportSize(size);
       await page.waitForTimeout(250);
+      // Drawn twice at this size, however slowly, and a line that was fading as it changed is gone.
+      await page.evaluate(() => new Promise((drawn) => { requestAnimationFrame(() => requestAnimationFrame(drawn)); }));
+      await page.waitForTimeout(300);
       for (const isWorst of [false, true]) {
         if (isWorst) {
           if (!(await say(LONG))) {

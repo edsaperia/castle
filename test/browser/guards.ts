@@ -110,6 +110,7 @@ step(`guard ${i} loses a player who gets away: ${lost.join(' → ')}`);
 
 // A crossbow bolt (src/play/, G) at a guard ahead knocks it down; it gets up searching.
 let struck = -1;
+const misses: string[] = [];
 for (let tries = 0; tries < 6 && struck < 0; tries++) {
   await page.waitForFunction(() => (window as any).castleChecks.guards.bodies().every((body: Body) => body.state === 'patrolling'), null, { timeout: 30_000 });
   // From near by: a bolt shot level falls short of a guard some 5 units off, which is how far ahead some of the places are.
@@ -123,10 +124,11 @@ for (let tries = 0; tries < 6 && struck < 0; tries++) {
     if ((await changesOf(i, since)).includes('stunned')) struck = i;
     else await wait(100);
   }
+  if (struck < 0) misses.push(`guard ${i}, ${Math.hypot(x - target.x, z - target.z).toFixed(1)} off: ${(await changesOf(i, since)).join(' → ') || 'nothing'}`);
   // Missed, or caught first: back to the start, and again.
   if (struck < 0) await page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y, z, yaw), [start[0], start[1], start[2], start[3]]);
 }
-assert.ok(struck >= 0, 'no bolt hit a guard');
+assert.ok(struck >= 0, `no bolt hit a guard: ${misses.join('; ')}`);
 await wait(1500);
 await picture('stunned');
 await page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y, z, yaw), [start[0], start[1], start[2], start[3]]);

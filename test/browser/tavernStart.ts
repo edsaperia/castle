@@ -216,7 +216,9 @@ if (first !== 'fox') {
   await picture('from-the-wall-1-the-fox');
   // On to where the next one is pointed at, for a slow machine draws few pictures on the way.
   await page.evaluate(() => (window as any).castleChecks.scenes.seek(4.6));
-  const said = await (await page.waitForFunction(() => { const said: string[] = (window as any).firstSaid; return said.some((words) => /^(Next,|Then|Here) (Mouse|Bat|Dog) .+\.$/.test(words)) && said; }, null, limit)).jsonValue() as string[];
+  const said = await (await page.waitForFunction(() => { const said: string[] = (window as any).firstSaid; return said.some((words) => /^(Next,|Then|Here) (Mouse|Bat|Dog) .+\.$/.test(words)) && said; }, null, limit).catch(async () => {
+    throw new Error(`the first scene is never told of: ${JSON.stringify(await page.evaluate(() => { const { scenes, heist } = (window as any).castleChecks; return { said: (window as any).firstSaid, part: scenes.part, time: scenes.time, isPlaying: scenes.isPlaying, isChanging: heist.isChanging }; }))}`);
+  })).jsonValue() as string[];
   await picture('from-the-wall-2-the-plan');
   await skipChange(page);
   assert.equal(await page.evaluate(() => (window as any).castleChecks.cut().copied), true);

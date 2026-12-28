@@ -90,6 +90,8 @@ try {
     await until('!minigames.isPlaying', 300_000);
   }
   assert.equal(await read('heist.clock.beat'), beat);
+  // It is shut a picture or two after her scene's first: within two seconds, on a machine that draws slowly.
+  for (let tries = 0; tries < 20 && !await isShut(); tries++) await page.waitForTimeout(100);
   assert.equal(await isShut(), true);
   await picture('dog-comes-in');
   step(`the great wheel begins: "${await read<string>('minigames.playing.says.task')}"`);
