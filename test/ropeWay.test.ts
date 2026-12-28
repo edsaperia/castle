@@ -8,9 +8,10 @@ import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { withLedges, withRopeWalk, withWindowRope } from '../src/heist/games/balance';
 import type { Plan } from '../src/heist/plan';
+import type { Course } from '../src/minigames/balance/place';
+import { taskFor } from '../src/minigames/balance/words';
 import { parOfOver } from '../src/minigames/roofs/over';
 import { overRoofs } from '../src/minigames/roofs/overPage';
-import type { Course } from '../src/minigames/balance/place';
 import { createRopes, isSameRope, lieOf } from '../src/ropes/ropes';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 import { rove } from './helpers/rovers';
@@ -131,5 +132,20 @@ describe('castle 22, with a high bridge let down', () => {
     expect(isSameRope(ropes.all[0], plan.rope!.strung)).toBe(true);
     // His one rope is for this: no hook on the way.
     expect(playing.kit.happenings.map(({ kind }) => kind)).not.toContain('throws');
+  });
+
+  it('says why there is a rope at all: Bat is too light for the lever by him, and the one on Fox’s side is jammed', () => {
+    const playing = overRoofs(castle.level, way.over);
+    let [atLever, thrown] = [undefined, undefined] as [string | undefined, string | undefined];
+    const tick = playing.tick.bind(playing);
+    rove(Object.defineProperty(playing, 'tick', { value: (seconds: number, asked: Parameters<typeof tick>[1]) => {
+      tick(seconds, asked);
+      if (playing.stage === 'strings') atLever ??= playing.says.now;
+      if (playing.kit.doing === 'throws across') thrown ??= playing.says.task;
+    } }));
+    expect(atLever).toBe('Bat’s too light for the lever. So he brought a rope.');
+    expect(thrown).toBe('Over it goes.');
+    const { laid } = plan.beats[plan.rope!.for].game!;
+    expect(taskFor((laid as Course).stretches[0])).toBe('By the rope, to the far lever. This one’s jammed.');
   });
 });

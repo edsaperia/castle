@@ -2,7 +2,7 @@
 // castle has one that Fox's way goes by (docs/WAYS.md, `balanced`), it is placed as the games are, in a room on that way.
 import { parOf } from '../../minigames/balance/balance';
 import { alongLedge, alongPromised, findCourse, type Course } from '../../minigames/balance/place';
-import { TASKS } from '../../minigames/balance/words';
+import { taskFor } from '../../minigames/balance/words';
 import type { DressedCastle } from '../../castle/dressCastle';
 import type { CastleLedge } from '../../castle/ledges';
 import { ropeOf } from '../../castle/ropeway';
@@ -22,7 +22,7 @@ export const balance: HeistGame = {
   harder: [[1], [2, 1], [3, 2, 1]],
   *place({ dressed, level }, { round, seed, room }) {
     const laid = yield* findCourse(dressed, level, round, seed, room);
-    return laid && { par: parOf(laid), task: TASKS[laid.stretches[0].kind], laid };
+    return laid && { par: parOf(laid), task: taskFor(laid.stretches[0]), laid };
   },
 };
 

@@ -44,6 +44,8 @@ Coordinator, 2026-12-28, on #276: the long shot's ride down "is the zip line tha
 - **One after another:** `rideDown(rope, who)` sets each off once the one before is 6 m down it, and never less than 1.4 s after: each goes the same way as the one before, later, so nobody comes onto anybody. Down, each but the last steps aside from the foot (`standsAside`), by turns to its left and right, a little further on for each, and the last stays at the foot.
 - **Who slides one now:** Bat, in his kit, down one he has pulled tight that slopes (*Rope down* at its top); and Fox, Mouse and Dog down the long shot's after a hit, in its scene and as a heist's way out ([LONG_SHOT.md](LONG_SHOT.md), *In a heist*).
 
+**The lever beside him** is why there is a rope at all, and it is said, for a stranger's first thought was to pull it: *Bat's too light for the lever. So he brought a rope.* Fox's own is jammed, and the one that works is on the far side.
+
 **On the plan at the table** it is drawn as he strung it, from the end that he threw from to the other, and is there still when it is Fox's turn (`till`, `ropeTight`).
 
 **Not there yet:** a heist whose plan leaves a hanging rope and later has somebody climb it; and somebody the player walks as climbing one outside the kit.

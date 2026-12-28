@@ -32,9 +32,12 @@ export function saysNow({ happenings, time, doing, across }: Kit): string | unde
 // In a heist: the plan told, and he goes by it.
 export const OVER_INTRO = 'And Bat goes over the roofs.';
 export const OVER_TOLD = 'And Bat goes over the roofs.';
+/** Why he does not throw the lever that he lands beside, said for so long: it is why there is a rope at all. */
+const LEVER = 'Bat’s too light for the lever. So he brought a rope.';
+const LEVER_SAID = 3;
 export function overSays(kit: Kit, stage: 'over' | 'strings' | 'done', base: Says, isBridge: boolean, isOverIt: boolean): Says {
   if (stage === 'done') return { ...base, task: 'The rope is tight.', now: 'And Bat leaves the rope. We’ll need it later.' };
-  if (stage === 'strings') return kit.doing === 'pulls tight' ? base : { task: `Turn to the ${isBridge ? 'other side' : 'other window'}. Hold, and let go to throw.`, left: '', ...(kit.across ? { now: 'There. Let go to throw.' } : {}) };
-  return { ...base, ...(isOverIt && { now: 'It’s right under him. Let go, and drop.' }), task: isBridge ? 'Over the roofs, to the bridge that is down.' : 'Over the roofs, to the open window.' };
+  if (stage === 'strings') return kit.doing === 'pulls tight' ? base : kit.doing === 'throws across' ? { task: 'Over it goes.', left: '' } : { task: `Turn to the ${isBridge ? 'other side' : 'other window'}. Hold, and let go to throw.`, left: '', ...(isBridge && kit.time - kit.since < LEVER_SAID ? { now: LEVER } : kit.across ? { now: 'There. Let go to throw.' } : {}) };
+  return { ...base, ...(isOverIt && { now: 'It’s right under him. Let go, and drop.' }), task: isBridge ? 'Over the roofs, to the gap in the bridge.' : 'Over the roofs, to the open window.' };
 }
 export const overVerdict = ({ grade }: Pick<MinigameResult, 'grade'>): string => (grade === 'well' ? 'Over, and the way left behind him.' : 'The long way over, and the rope is there.');
