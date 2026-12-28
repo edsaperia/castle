@@ -210,6 +210,8 @@ export interface HeistPlay {
   isNobodyNear: boolean;
   /** Guards who have been bonked, and sleep where they fell. */
   readonly asleep: readonly GuardBody[];
+  /** Between two scenes, before one of the first two: their minigames are still being placed, and the plan stays for them (scenes.ts). */
+  readonly isPlacing: boolean;
   /** Where the guard on the stairs stands whom the beat goes by, if there is one. */
   readonly onLanding: { readonly x: number; readonly y: number; readonly z: number } | undefined;
   /** After a round, the offer to leave or go deeper, while it stands: what it says. */
@@ -303,6 +305,10 @@ export interface HeistNow {
   clearing: ((ms: number) => boolean) | undefined;
   seeking: ReturnType<typeof findOpeningClimb> | undefined;
   drawnAt: ReturnType<typeof performance.now>;
+  /** How long the heist took of the last picture, in milliseconds: the rest of it is the page's own. */
+  spent: number;
+  /** The rooms that whoever plays the beat being played has been in since it began. */
+  beenIn: { beat: number; rooms: Set<string> };
   openingClimb: OpeningClimb | 'looking' | undefined;
   seekingFlight: ReturnType<typeof findBatsWayIn> | undefined;
   flight: BatFlight | BatRope | undefined;
@@ -435,6 +441,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   heist.seeking = undefined;
   /** When the last picture was drawn. */
   heist.drawnAt = performance.now();
+  heist.spent = 0;
+  heist.beenIn = { beat: -1, rooms: new Set() };
   heist.openingClimb = undefined;
   /** The same for the bat's flight in; what became of it since the heist began. */
   heist.seekingFlight = undefined;
@@ -1087,13 +1095,50 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     return true;
   }
 
+  /** Whether beat `i` of the plan is begun, and so left as it is by what is placed since. */
+  const isBegun = (i: number) => heist.clock.state !== 'waiting' && i <= heist.clock.beat;
+
+  /**
+   * Whether beat `i` is to be as `now` has it, with what has been placed since: not begun; or being played, by the same way,
+   * with no minigame begun in it and the rooms of its minigames not come to (#267).
+   */
+  function isToGive(i: number, now: Beat | undefined) {
+    const was = heist.plan!.beats[i];
+    if (!now || was.kind === 'out') return false;
+    if (!isBegun(i)) return true;
+    if (i !== heist.clock.beat || heist.clock.state !== 'running' || !now.game || heist.game?.beat === i) return false;
+    if (was.where.room !== now.where.room || was.route.path.length !== now.route.path.length || was.route.path.some((node, k) => node !== now.route.path[k])) return false;
+    const isCome = (room: string) => heist.here === room || (heist.beenIn.beat === i && heist.beenIn.rooms.has(room));
+    return !isCome(now.game.room) && !(was.game && isCome(was.game.room));
+  }
+
+  /** A beat still to be played is given the minigame placed for it so far, as soon as it is placed (#267). */
+  function giveSoFar(made: Plan) {
+    const { beats } = paced(made, hardness.times);
+    const toGive = heist.plan!.beats.flatMap((beat, i) => (beats[i]?.game && beats[i].game !== beat.game && beat.route.path.length === beats[i].route.path.length && beat.route.path.every((node, k) => node === beats[i].route.path[k]) && isToGive(i, beats[i]) ? [i] : []));
+    if (!toGive.length) return;
+    const [scene] = heist.countdown.scenes.slice(-1);
+    const given = scene === undefined ? 0 : sceneSeconds(heist.plan!, scene);
+    heist.plan = { ...heist.plan!, beats: heist.plan!.beats.map((beat, i) => (toGive.includes(i) ? beats[i] : beat)) };
+    standThings();
+    if (scene !== undefined) heist.countdown = { ...heist.countdown, left: heist.countdown.left + sceneSeconds(heist.plan, scene) - given };
+  }
+
   /** Minigames are placed while the heist goes on, for it takes a phone a while; a beat already begun is left as it is. */
   function placeMore(share: number) {
     if (!heist.placing || !heist.plan) return;
     const until = performance.now() + share;
     let now = heist.placing.next();
-    while (!now.done && performance.now() < until) now = heist.placing.next();
-    if (!now.done) return;
+    let soFar: Plan | undefined;
+    while (!now.done && performance.now() < until) {
+      soFar = now.value ?? soFar;
+      now = heist.placing.next();
+    }
+    if (!now.done) {
+      soFar = now.value ?? soFar;
+      if (soFar) giveSoFar(soFar);
+      return;
+    }
     heist.placing = undefined;
     // With its shots placed, a room whose lamps one shoots out for another to cross (links.ts).
     heist.made = heist.graph && heist.castle ? withDarkLink(now.value, heist.graph, heist.castle.dressed.lamps) : now.value;
@@ -1107,12 +1152,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       }
     }
     const { beats } = paced(heist.made, hardness.times);
-    const isBegun = (i: number) => heist.clock.state !== 'waiting' && i <= heist.clock.beat;
     const darks = heist.made.darks?.filter(({ by }) => !isBegun(by));
     const [scene] = heist.countdown.scenes.slice(-1);
     const given = scene === undefined ? 0 : sceneSeconds(heist.plan, scene);
     // Leaving, the beats still to come are the ways out, which have no minigames.
-    heist.plan = { ...heist.plan, beats: heist.plan.beats.map((beat, i) => (isBegun(i) || beat.kind === 'out' ? beat : beats[i])), ...(heist.made.signs && { signs: heist.made.signs }), ...(heist.made.doors && heist.made.doors.every(({ by }, k) => k < (heist.plan!.doors?.length ?? 0) || !isBegun(by)) && { doors: heist.made.doors }), ...(heist.made.rope && !isBegun(heist.made.rope.for) && { rope: heist.made.rope }), ...(darks?.length ? { darks } : {}) };
+    heist.plan = { ...heist.plan, beats: heist.plan.beats.map((beat, i) => (isToGive(i, beats[i]) ? beats[i] : beat)), ...(heist.made.signs && { signs: heist.made.signs }), ...(heist.made.doors && heist.made.doors.every(({ by }, k) => k < (heist.plan!.doors?.length ?? 0) || !isBegun(by)) && { doors: heist.made.doors }), ...(heist.made.rope && !isBegun(heist.made.rope.for) && { rope: heist.made.rope }), ...(darks?.length ? { darks } : {}) };
     // The scenes past the guards have shields by their ways out.
     if (heist.castle) {
       heist.marks = marksOf(heist.castle.dressed, heist.plan.signs);
@@ -1411,7 +1455,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** What is said in a picture of play, and when (`saidInPlay.ts`). */
   const { tell } = createSaid(heist, { hud, showCountdown, doorFrom, isGameToCome, isToGoUp, waysFor, linksNow, ending });
 
-  return {
+  const play: HeistPlay = {
     get isOn() { return mode.isOn(); },
     get plan() { return heist.plan; },
     get graph() { return heist.graph; },
@@ -1619,6 +1663,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       }
     },
     get asleep() { return heist.asleep; },
+    get isPlacing() { return heist.placing !== undefined && heist.changing !== undefined && heist.changing.beat + 1 < 2 && !heist.plan?.beats[heist.changing.beat + 1]?.game; },
     get onLanding() { return !heist.leaving ? heist.plan?.beats[heist.clock.beat]?.onStairs?.watch.guards[0].posts[0] : undefined; },
     get capture() { return captureView(); },
     get isNobodyNear() { return heist.isNobodyNear; },
@@ -1741,7 +1786,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       heist.lineLeft = Math.max(0, heist.lineLeft - seconds);
       heist.toSay = before ? { words: before, step: before } : undefined;
       const now = performance.now();
-      const share = planningShare(now - heist.drawnAt, isSpare);
+      // Until the plan is made, nothing of it can be played.
+      const share = planningShare(now - heist.drawnAt, isSpare || !heist.plan, Math.max(0, now - heist.drawnAt - heist.spent));
       heist.drawnAt = now;
       if (!mode.isOn() || !heist.castle?.plan.critical) return;
       if ((heist.clearing || heist.seeking || heist.seekingFlight) && heist.graph) {
@@ -1881,6 +1927,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         return;
       }
       const room = heist.here = roomOf(player);
+      if (heist.beenIn.beat !== heist.clock.beat) heist.beenIn = { beat: heist.clock.beat, rooms: new Set() };
+      if (room) heist.beenIn.rooms.add(room);
       if (heist.prisoners.size && before === undefined) lookOut(player, seconds);
       // The clock starts at the gate, on the first step into the castle's own rooms; or for one who starts inside, as they set out.
       if (heist.clock.state === 'waiting' && before === undefined && (heist.playing ? hasSetOut(player) || heist.isOver : room !== undefined)) {
@@ -2038,4 +2086,15 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       return stand ? { x: stand.x, y, z: -stand.y } : { x: heist.graph.x[end], y, z: -heist.graph.y[end] };
     },
   };
+  // What the heist takes of each picture is kept, for the share of the next while nothing can be played (measures.ts).
+  const { advance } = play;
+  play.advance = (...asked) => {
+    const began = performance.now();
+    try {
+      advance.apply(play, asked);
+    } finally {
+      heist.spent = performance.now() - began;
+    }
+  };
+  return play;
 }
