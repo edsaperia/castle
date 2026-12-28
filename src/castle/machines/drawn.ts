@@ -1,15 +1,121 @@
 // How each kind of part is drawn: one line for each kind here, and its shape in `src/props/`. A kind with no line is not
 // drawn: what a machine works draws itself, by how far that has moved (docs/MACHINES.md).
-import type * as THREE from 'three';
+import * as THREE from 'three';
+import type { Vec } from '../../clatter/clatter';
 import type { Part, PartKind } from '../../machines/machine';
+import { chain } from '../../props/chain';
+import { clockDial, clockHand, cog, drum, METAL, pendulum, pulley as sheave, pulleyFork, rope, shaft, weight } from '../../props/machineParts';
+import { pulley, treadwheel } from '../../props/treadwheel';
+import { metres } from '../../scale';
+import { portcullis } from '../../props/doors';
+import { drawbridge } from '../../props/drawbridge';
+import { fitPortcullis } from '../../doorFitting';
+import type { FloorPlan } from '../../floorplan/floorPlan';
 import type { CastleMaterials } from '../castleMaterials';
+import { DECK } from '../entranceStone';
+import { MILL_PARTS, WATER_PARTS, WATER_WORKS } from './drawnWater';
+import { archOf, bridgeOf } from './gateWorks';
 
 export interface DrawnPart {
-  /** About the part's own middle, facing along x where its `yaw` is 0. */
+  /** About the part's own middle, its axle along z where its `yaw` is 0. */
   readonly object: THREE.Object3D;
   /** Only while it can be seen, and moves: how far it has moved. */
   show?(moved: number): void;
 }
-export type DrawPart = (part: Part, materials: CastleMaterials) => DrawnPart;
+export type DrawPart = (part: Part, materials: CastleMaterials, plan: FloorPlan) => DrawnPart | undefined;
 
-export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {};
+/** What cogs, weights and a clock's face are made of: their colours are in the corners. */
+const WORKED = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25, side: THREE.DoubleSide });
+/** A place of another part's, as a part drawn about its own middle has it. */
+const seenFrom = ({ at, yaw }: Part, { x, y, z }: Vec) => new THREE.Vector3(x - at.x, y - at.y, z - at.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -yaw);
+
+const mesh = (geometry: THREE.BufferGeometry, to?: THREE.Object3D): THREE.Mesh => {
+  const own = new THREE.Mesh(geometry, WORKED);
+  own.castShadow = own.receiveShadow = true;
+  to?.add(own);
+  return own;
+};
+/** What turns about its own axle, in a group that stands the way it faces. */
+function turning(geometry: THREE.BufferGeometry, stand?: (object: THREE.Group) => void): DrawnPart {
+  const object = new THREE.Group();
+  const own = mesh(geometry, object);
+  stand?.(object);
+  return { object, show(moved) { own.rotation.z = moved; } };
+}
+/** An axle that is `upright`, or lies on its side as the rest do. */
+const upright = ({ what }: Part) => (object: THREE.Group) => { if (what === 'upright') object.rotation.set(-Math.PI / 2, 0, 0, 'YXZ'); };
+
+/** A pendulum swings so far to each side, in radians. */
+const SWING = 0.085;
+
+export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
+  ...WATER_PARTS,
+  cog: (part, materials) => MILL_PARTS[part.what ?? '']?.(part, materials) ?? turning(cog(part.size, part.what === 'steel' ? METAL.steel : METAL.brass, part.reach), upright(part)),
+  shaft: (part, materials) => MILL_PARTS[part.what ?? '']?.(part, materials) ?? turning(shaft(part.size), upright(part)),
+
+  /** For a rope, with that running up from it, `reach` high. Another is drawn with what turns it. */
+  drum({ size, what, reach = 0 }) {
+    if (what !== 'rope') return undefined;
+    const own = turning(drum(size, metres(0.2)));
+    if (reach) {
+      const line = mesh(rope(), own.object);
+      line.position.set(size, reach, 0);
+      line.scale.y = reach;
+    }
+    return own;
+  },
+
+  /** With the chain that comes to it, or the chain alone; or for a rope, on an arm from the wall behind it, `reach` long. */
+  pulley(part, { library }) {
+    if (part.what === 'rope') {
+      const own = turning(sheave(part.size));
+      mesh(pulleyFork(part.size, part.reach ?? 0), own.object);
+      return own;
+    }
+    const object = new THREE.Group();
+    const wheel = part.what === 'chain' ? undefined : pulley(library, part.size);
+    if (wheel) object.add(wheel.object);
+    const comes = part.to && chain(library.get('Wrought iron'), seenFrom(part, part.to), new THREE.Vector3());
+    if (comes) object.add(comes.object);
+    return { object, show(moved) { wheel?.turn(moved); comes?.draw(moved * part.size); } };
+  },
+
+  /** It goes down by its `reach`, on a rope from where it began. */
+  weight({ size, reach = 0 }) {
+    const object = new THREE.Group();
+    const [own, line] = [mesh(weight(size), object), mesh(rope(), object)];
+    return { object, show(moved) { own.position.y = -metres(0.3) - moved * reach; line.scale.y = metres(0.3) + moved * reach; } };
+  },
+
+  pendulum: ({ size }) => {
+    const object = new THREE.Group();
+    const own = mesh(pendulum(size), object);
+    return { object, show(moved) { own.rotation.z = Math.sin(moved) * SWING; } };
+  },
+
+  /** A clock's face with its two hands, which have moved so many hours. */
+  hands({ size }) {
+    const object = new THREE.Group();
+    mesh(clockDial(size), object);
+    const [hour, minute] = [0.52, 0.8].map((long, k) => { const hand = mesh(clockHand(size * long, k === 0), object); hand.position.z = metres(0.125 + 0.03 * k); return hand; });
+    return { object, show(moved) { hour.rotation.z = (-moved * Math.PI) / 6; minute.rotation.z = -moved * 2 * Math.PI; } };
+  },
+
+  treadwheel: (_, { library }) => { const { object, turn } = treadwheel(library); return { object, show: turn }; },
+  works(part, materials, plan) {
+    const { library } = materials;
+    const wet = MILL_PARTS[part.what ?? ''] ?? WATER_WORKS[part.what ?? ''];
+    if (wet) return wet(part, materials);
+    if (part.what === 'drawbridge') {
+      const { halfWidth, arch } = bridgeOf(plan);
+      return drawbridge(library, { halfWidth, long: part.size, deck: DECK, chains: { aside: arch.half + 0.12, high: arch.top + 0.13 } });
+    }
+    if (part.what !== 'portcullis') return undefined;
+    // Up in its arch it is in the stone over it.
+    const way = archOf(plan, part);
+    const [grating, fit] = [portcullis(library, way), fitPortcullis(way)];
+    if (!grating || !fit) return undefined;
+    const object = new THREE.Group().add(grating);
+    return { object, show(moved) { grating.position.y = moved * fit.raised; } };
+  },
+};

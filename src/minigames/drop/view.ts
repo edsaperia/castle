@@ -46,7 +46,7 @@ const SHAPES: Readonly<Record<ThingName, () => THREE.BufferGeometry>> = {
 
 /** A picture made of a strength for each place from the middle, 0 to 1. */
 /** By how far from the middle: how white it is there, and how dark behind that, to be seen on a pale floor. */
-function rounds(at: (r: number) => number, dark: (r: number) => number = () => 0): THREE.DataTexture {
+export function rounds(at: (r: number) => number, dark: (r: number) => number = () => 0): THREE.DataTexture {
   const size = 96;
   const pixels = new Uint8Array(size * size * 4);
   for (let i = 0; i < size * size; i++) {
@@ -61,13 +61,13 @@ function rounds(at: (r: number) => number, dark: (r: number) => number = () => 0
   map.needsUpdate = true;
   return map;
 }
-const band = (r: number, at: number, wide: number) => Math.min(1, Math.max(0, 1 - Math.abs(r - at) / wide) * 1.8);
+export const band = (r: number, at: number, wide: number) => Math.min(1, Math.max(0, 1 - Math.abs(r - at) / wide) * 1.8);
 
 /** Where the edges of the mark and of the ring are seen, as shares of their pictures. */
 const [MARK_EDGE, RING_EDGE] = [0.9, 0.95];
 
 /** Colours of the mark, off and on whoever it is for, and of the light on them. */
-const [OFF, NEARLY, ON, FOR_FRIEND, FOR_GUARD] = [0xffffff, 0xffe04a, 0x3df06a, 0x86d8ff, 0xffb35c].map((hex) => new THREE.Color(hex));
+export const [OFF, NEARLY, ON, FOR_FRIEND, FOR_GUARD] = [0xffffff, 0xffe04a, 0x3df06a, 0x86d8ff, 0xffb35c].map((hex) => new THREE.Color(hex));
 /** White, warmer as it comes up to somebody, so that the moment can be told before it is there, and green on them. */
 const colourOf = (colour: THREE.Color, { isOn, near }: NonNullable<DropRun['mark']>) => (isOn ? colour.copy(ON) : colour.copy(OFF).lerp(NEARLY, near));
 /** They are drawn so much larger than they are, to be told from across a hall. */

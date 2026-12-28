@@ -98,12 +98,13 @@ const LAYS: readonly { away: Vec; right: Vec }[] = [
 ];
 
 /** Where a square's middle is. */
-export const squareAt = (floor: Pick<PushFloor, 'origin' | 'right' | 'away' | 'width'>, square: number): Vec => {
+export const squareAt = (floor: Pick<SeenFloor, 'origin' | 'right' | 'away' | 'width' | 'square'>, square: number): Vec => {
+  const { square: side = SQUARE } = floor;
   const [column, row] = [square % floor.width, Math.floor(square / floor.width)];
   return {
-    x: floor.origin.x + (floor.right.x * column + floor.away.x * row) * SQUARE,
+    x: floor.origin.x + (floor.right.x * column + floor.away.x * row) * side,
     y: floor.origin.y,
-    z: floor.origin.z + (floor.right.z * column + floor.away.z * row) * SQUARE,
+    z: floor.origin.z + (floor.right.z * column + floor.away.z * row) * side,
   };
 };
 

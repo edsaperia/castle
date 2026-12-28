@@ -60,7 +60,7 @@ describe.each([['belfry-crag', 6], ['houndsmoor', 10], ['goosemere', 3]] as cons
   beforeAll(() => { dressed = dressCastle(made); }, 60_000);
   beforeAll(() => {
     graph = buildNavGraph(dressed.storeys);
-    plan = planFromAnswer(dressed, graph, { nearest: () => undefined, cast: () => undefined } as unknown as Parameters<typeof planFromAnswer>[2])!.plan;
+    plan = planFromAnswer(dressed, graph, { nearest: () => undefined, cast: () => undefined, surfaceBelow: () => undefined } as unknown as Parameters<typeof planFromAnswer>[2])!.plan;
   }, 60_000);
 
   it('is one room, and the feature itself', () => {

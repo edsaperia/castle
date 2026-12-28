@@ -12,7 +12,7 @@ import type { Ray, Target } from '../prototypes/hits';
 import { CALM, think, type GuardState, type Mind } from './brain';
 import { findPath, findPathToAny, type NavGraph } from './navigation';
 import type { Patrol } from './patrols';
-import { crouchedTuning, hearingOf, type Pace, lightOnPlayer, rayHitsBody, sightOf, turnBetween, yawTowards, type IsClear, type Place } from './senses';
+import { ALL_LIT, crouchedTuning, hearingOf, type HowLit, type Pace, lightBefore, rayHitsBody, sightOf, turnBetween, yawTowards, type IsClear, type Place } from './senses';
 import { GUARDS, type GuardTuning } from './tuning';
 
 /** What is drawn of a guard. */
@@ -48,8 +48,8 @@ export interface GuardsSetting {
   graph: NavGraph;
   patrols: readonly Patrol[];
   level: Level;
-  /** Whether a place has a ceiling over it. */
-  isInside(x: number, y: number, z: number): boolean;
+  /** How light it is at a place. All of it, unless the castle says otherwise. */
+  howLit?: HowLit;
   /** 0 at night to 1 by day. */
   daylight: number;
 }
@@ -113,7 +113,7 @@ interface Guard {
   lookFrom: number;
 }
 
-export function createGuards({ graph, patrols, level, isInside, daylight }: GuardsSetting, t: GuardTuning = GUARDS): Guards {
+export function createGuards({ graph, patrols, level, howLit = ALL_LIT, daylight }: GuardsSetting, t: GuardTuning = GUARDS): Guards {
   const hasLantern = daylight < 0.35;
   const at = (id: number) => ({ x: graph.x[id], z: -graph.y[id] });
 
@@ -373,12 +373,12 @@ export function createGuards({ graph, patrols, level, isInside, daylight }: Guar
   }
 
   /** What the guard sees and hears, and what it makes of it. */
-  function sense(guard: Guard, player: Player, light: number, pace: Pace, seconds: number): boolean {
+  function sense(guard: Guard, player: Player, pace: Pace, seconds: number): boolean {
     const near = Math.hypot(player.x - guard.x, player.z - guard.z);
     const isAwake = near < t.awakeReach && guard.mind.state !== 'stunned';
     // Crouching comes with the fox (PR #74); read here only if the player has it.
     const isCrouched = (player as Player & { crouching?: boolean }).crouching === true;
-    const sight = isAwake ? sightOf(guard, player, light, isClear, isCrouched ? crouchedTuning(t) : t) : 0;
+    const sight = isAwake && near < t.sightRange ? sightOf(guard, player, lightBefore(guard, howLit, isClear, t), isClear, isCrouched ? crouchedTuning(t) : t) : 0;
     const hearing = isAwake ? hearingOf(guard, player, pace, isClear, t) : 0;
     const canTouch = isAwake && near < t.catchReach && Math.abs(player.y - guard.y) < t.catchHeight
       && isClear({ x: guard.x, y: guard.y + t.eyeHeight, z: guard.z }, { x: player.x, y: player.y + t.chestHeight, z: player.z });
@@ -426,9 +426,7 @@ export function createGuards({ graph, patrols, level, isInside, daylight }: Guar
           const speed = Math.hypot(player.vx, player.vz);
           const isCrouched = (player as Player & { crouching?: boolean }).crouching === true;
           const pace: Pace = speed <= 0.05 ? 'still' : isCrouched ? 'creeping' : speed > WALK_SPEED * 1.3 ? 'running' : 'walking';
-          const lantern = hasLantern ? Math.min(...guards.map((guard) => Math.hypot(guard.x - player.x, guard.y - player.y, guard.z - player.z))) : Infinity;
-          const light = lightOnPlayer(daylight, isInside(player.x, player.y, player.z), lantern, t);
-          for (const guard of guards) caught = sense(guard, player, light, pace, SENSE_EVERY * TICK) || caught;
+          for (const guard of guards) caught = sense(guard, player, pace, SENSE_EVERY * TICK) || caught;
         }
         for (const guard of guards) move(guard, player);
       }

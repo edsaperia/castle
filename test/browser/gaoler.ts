@@ -24,7 +24,12 @@ for (const [castle, seed, wakes] of [['belfry-crag', 202, true], ['mousehold', 1
   await page.evaluate(() => {
     (window as any).told = [];
     addEventListener('heist-says', (event) => { const { words } = (event as CustomEvent).detail; if (words) (window as any).told.push(words); });
+    (window as any).said = [];
+    setInterval(() => { const { last } = (window as any).castleChecks.narrator.voice; if (last && last !== (window as any).said.at(-1)) (window as any).said.push(last); }, 50);
   });
+  // A press lets sound out.
+  await page.mouse.click(422, 200);
+  await page.waitForFunction(() => (window as any).castleChecks.narrator.voice.canBeHeard, null, limit);
   // Up to the beat of the jail.
   await page.waitForFunction(() => {
     const { heist, scenes, minigames, placePlayer } = (window as any).castleChecks;
@@ -42,7 +47,9 @@ for (const [castle, seed, wakes] of [['belfry-crag', 202, true], ['mousehold', 1
     const { level, dungeon: { gaoler } } = castle();
     for (let k = 0; k < 24; k++) for (const far of [1, 1.3, 1.6]) {
       const [x, z] = [gaoler.x + Math.cos((k / 12) * Math.PI) * far, gaoler.z + Math.sin((k / 12) * Math.PI) * far];
-      if (!level.nearest(x, z, gaoler.y + 0.1, gaoler.y + 0.8, 0.4) && level.surfaceBelow(x, z, gaoler.y + 0.2, gaoler.y - 0.2) !== undefined) return placePlayer(x, gaoler.y + 0.02, z);
+      // Not behind a pillar of the vault, where he would wake and see nobody.
+      const isSeen = level.cast(gaoler.x, gaoler.y + 0.65, gaoler.z, (x - gaoler.x) / far, 0, (z - gaoler.z) / far, far) === undefined;
+      if (isSeen && !level.nearest(x, z, gaoler.y + 0.1, gaoler.y + 0.8, 0.4) && level.surfaceBelow(x, z, gaoler.y + 0.2, gaoler.y - 0.2) !== undefined) return placePlayer(x, gaoler.y + 0.02, z);
     }
     throw new Error('no space by the gaoler');
   });
@@ -61,6 +68,11 @@ for (const [castle, seed, wakes] of [['belfry-crag', 202, true], ['mousehold', 1
     // Whoever is behind the bars may have whispered first; neither takes the other's words away.
     assert.deepEqual(told.filter((words) => /light|stirs|dream/.test(words)), ['This one sleeps lightly. No running.', 'He stirs. Softly.', 'He’s awake! Out of his light.', 'He has seen us. A dream, he decides. It took a while.']);
     assert.equal(least, 12);
+    // Aloud too: the one between may be overtaken by the next before it begins.
+    await page.waitForFunction(() => (window as any).said.some((words: string) => words.startsWith('He has seen us')), null, { timeout: 20_000 });
+    const said = await page.evaluate(() => (window as any).said) as string[];
+    assert.ok(said.includes('This one sleeps lightly. No running.') && said.includes('He’s awake! Out of his light.'), JSON.stringify(said));
+    console.log(`    aloud: ${said.filter((words) => /light|stirs|dream/.test(words)).join(' / ')}`);
     if (process.argv[2]) await page.screenshot({ path: join(process.argv[2], 'gaoler-awake.jpg'), type: 'jpeg', quality: 85 });
   } else assert.ok(!told.some((words) => /light|stirs|awake/.test(words)), JSON.stringify(told));
   assert.deepEqual(errors, []);

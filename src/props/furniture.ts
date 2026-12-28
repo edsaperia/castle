@@ -5,6 +5,7 @@ import { designsOf, fitFurniture, type FurnitureKind, type Space } from '../furn
 import type { MaterialLibrary } from '../materials/library';
 import { canopyBed, dayBed, fourPoster, singleBed, truckleBed } from './beds';
 import { chest, consoleTable, desk, dresser, vanity, wardrobe } from './cabinets';
+import { clockFrame } from './clockFrame';
 import { cellBench, gaolerTable, keyBoard, turnedPortrait, wallChain } from './dungeon';
 import { inMetres, type FurnitureOptions, type Joinery, type Order } from './furnitureWork';
 import { cardTable, chessTable, globeOnStand } from './pastimes';
@@ -19,7 +20,7 @@ const BUILDERS: Record<FurnitureKind, (order: Order) => Joinery> = {
   Chest: chest, Dresser: dresser, Wardrobe: wardrobe, Desk: desk, 'Console table': consoleTable, Vanity: vanity,
   Washstand: washstand, Bath: bath, 'Folding screen': foldingScreen, 'Chess table': chessTable, 'Card table': cardTable, Globe: globeOnStand,
   'Kitchen hearth': kitchenHearth, 'Bread oven': breadOven, 'Work table': workTable, 'Pan rack': panRack, 'Water butt': waterButt,
-  Barrels: barrels, Sacks: sacks, Crates: crates, 'Bottle rack': bottleRack, Ropes: ropes, Firewood: firewood,
+  Barrels: barrels, Sacks: sacks, Crates: crates, 'Bottle rack': bottleRack, Ropes: ropes, Firewood: firewood, 'Clock frame': clockFrame,
   'Tall bookcase': bookcase, 'Bookcase and ladder': bookcaseAndLadder, 'Reading table': readingTable,
   Stalls: stalls, 'Tack rail': tackRail, 'Hay heap': hayHeap, 'Water trough': waterTrough, Cart: cart, Straw: strewnStraw,
   'Cell bench': cellBench, 'Wall chain': wallChain, 'Gaoler table': gaolerTable, 'Key board': keyBoard, 'Turned portrait': turnedPortrait,

@@ -1,6 +1,7 @@
 // The castle's doors, gates and portcullises, as plain data (docs/DOORS.md). In the ways that people walk they stand
 // open, wholly beside the way. Closed ones of wood stand in blind arches: shallow recesses in walls that lead nowhere. Closed
 // ones of iron, which are seen through, stand between two spaces (`grilles.ts`).
+import { isGateWound } from './machines/wheelPlace';
 import { walksOf } from './askedRooms';
 import { distance, direction } from '../architecture/plan';
 import { DOOR, fitLeaves, fitWicket, heightIn, LEAF, openLeaf, type ArchedWay } from '../doorFitting';
@@ -391,15 +392,16 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
 
   for (const [i, { floor, cell, edge }] of plan.gates.entries()) {
     const { gatehouse, kind, out, ...frame } = entrancesOf(plan)[i];
-    // A palace has none.
-    if (kind !== 'porch') raise(floor, cell, edge, wayThrough('gate', distance(...edge)));
+    // A palace has none. Those that a machine winds up and lets down are drawn with it.
+    const isWound = i === 0 && isGateWound(storeys);
+    if (kind !== 'porch' && !isWound) raise(floor, cell, edge, wayThrough('gate', distance(...edge)));
     // Outwards, for inside it every route turns aside at once, past where the leaves would stand.
     const { beyond } = sideOf(floor, cell, edge)!.side;
     // In a passage they stand straight out along its walls, and another portcullis hangs in its front arch.
     if (beyond) hang(GREAT_DOORS, floor, beyond, edge, `gate ${i}`, kind === 'gatehouse' ? { fixed: [0, BACK_FACE - HALF_WALL - SURROUND.proud] } : {});
     if (!gatehouse) continue;
     const { passage, arch } = gatehouse;
-    add(partOf(PORTCULLIS, { width: arch.half * 2, springing: arch.springing, top: arch.top }, 'left', true), OUTDOORS, outOfFrame({ ...frame, out }, 0, passage.length - 0.38), floor, Math.atan2(out[1], out[0]), false);
+    if (!isWound) add(partOf(PORTCULLIS, { width: arch.half * 2, springing: arch.springing, top: arch.top }, 'left', true), OUTDOORS, outOfFrame({ ...frame, out }, 0, passage.length - 0.38), floor, Math.atan2(out[1], out[0]), false);
   }
 
   /** Which of a way's two cells its door opens into: a room rather than a corridor, and the grander of two rooms. */

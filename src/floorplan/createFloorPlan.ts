@@ -6,7 +6,7 @@ import { readRecipe, routeSymmetry, type CastleRecipe, type RecipeRequest } from
 import { createRng } from '../rng';
 import { isMirror, MOTIONS, sectorPaths } from '../symmetry/symmetry';
 import { createTopology } from '../topology/createTopology';
-import { imagesOfPlace, type Topology } from '../topology/topology';
+import { imagesOfPlace, type Topology, overlooks } from '../topology/topology';
 import { AIR, SOLID, unfold, type Building } from './building';
 import { withClimbingTower } from './climbingTower';
 import { findCrossings } from './crossings';
@@ -21,6 +21,7 @@ import { CLOSET, layRoomsOnRoutes } from './routeRooms';
 import { withDungeon } from './dungeon';
 import { digUnderground } from './underground';
 import { vary } from './vary';
+import { withPassages } from './passages';
 import { addWalkways } from './walkways';
 import { makeWalls, NoWall, type Walls } from './walls';
 import { raiseWings } from './wings';
@@ -185,7 +186,8 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
   return withAnswer(createFloorPlan({ ...recipe, criticalRoute: null }, seed, { radius, searches, edge }), createTopology({ ...recipe, criticalRoute: null }, seed));
 
   function withAnswer(dug: FloorPlan, topology: Topology): FloorPlan {
-    const plan = asked.dungeon || asked.stops.some(({ purpose }) => purpose === 'dungeon') ? withDungeon(dug) : dug;
+    const dungeoned = asked.dungeon || asked.stops.some(({ purpose }) => purpose === 'dungeon') ? withDungeon(dug) : dug;
+    const plan = withPassages({ ...dungeoned, recipe });
     const critical = answerCritical(plan, asked, topology, dropped);
     // Each is answered as it was asked. The tower is no part of the answer, and changes none of it.
     const answered: FloorPlan = { ...plan, recipe, critical: { ...critical, stops: critical.stops.map((stop, i) => ({ ...stop, asked: original.stops[i] })) } };
@@ -273,7 +275,7 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
     if (isSymmetric && degree === 'nearly') vary(building, motions, rng, recipe.roomSizes === 'usual' ? 0 : CLOSET);
     if (isSymmetric && degree !== 'routes') checkSymmetry(building, motions, degree === 'core' ? [...core] : range(lattice.count));
     checkGrand(building);
-    return addWalkways(new Writer(recipe, topology, seed, radius, lattice, walls, building, layout.crown, [...core], layout.scaledKeep, channel).write());
+    return addWalkways(new Writer(recipe, topology, seed, radius, lattice, walls, building, layout.crown, [...core], layout.scaledKeep, channel).write(), overlooks(topology));
   } catch (error) {
     if (error instanceof DeadEnd || error instanceof NoWall || error instanceof NoSpace) return null;
     throw error;

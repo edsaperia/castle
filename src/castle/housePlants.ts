@@ -144,6 +144,14 @@ class Trellis<P extends HousePlant> {
 
   layer(): number { return PROUD.least + PROUD.layer * (this.cards % PROUD.layers); }
 
+  /** Whether a place is right before a window of any wall: a corner of the strip's can stand before one that is not in it. */
+  private isBeforeWindow([x, y, z]: Place): boolean {
+    return [...this.about.walls.values()].some(({ from, along, holes }) => holes.some((hole) => {
+      const middle = (hole.from + hole.to) / 2;
+      return z > hole.low && z < hole.high && Math.hypot(x - from[0] - along[0] * middle, y - from[1] - along[1] * middle) < (hole.to - hole.from) / 2;
+    }));
+  }
+
   /** Leaves round the piers on corners that stand out, where `is` says how likely they are: every so far up, or at one height. */
   roundCorners(tile: (z: number) => TileOf<P>, every: number | undefined, scale: number, is: (s: number, z: number) => number, heightAt?: (s: number) => number) {
     this.strip.forEach(({ wall, start }, k) => {
@@ -157,7 +165,7 @@ class Trellis<P extends HousePlant> {
         // A window close by has its clear edge here, too.
         if ([end - 0.12, end + 0.12].some((s) => !this.isBare(s, z, 0.2, h * scale * 0.8))) continue;
         const at: Place = [wall.to[0] + out[0] * (PIER + 0.04), wall.to[1] + out[1] * (PIER + 0.04), z];
-        if (this.roll(`corner ${k} ${z.toFixed(2)}`) > is(end, z) || this.about.clear.some((one) => Math.hypot(one.at[0] - at[0], one.at[1] - at[1], one.at[2] - z) < one.radius + 0.2) || this.about.isOverBanner(at, 0.3)) continue;
+        if (this.roll(`corner ${k} ${z.toFixed(2)}`) > is(end, z) || this.about.clear.some((one) => Math.hypot(one.at[0] - at[0], one.at[1] - at[1], one.at[2] - z) < one.radius + 0.2) || this.about.isOverBanner(at, 0.3) || this.isBeforeWindow(at)) continue;
         const { box: [u, v, wide, high] } = houseTile(this.plant, tile(z));
         const corner = (x: number, y: number): Place => [at[0] + (out[1] * -x * w * scale) / 2, at[1] - (out[0] * -x * w * scale) / 2, z + (y * h * scale) / 2];
         this.maker.picture('Climbers', [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], (i) => [[u, v], [u + wide, v], [u + wide, v + high], [u, v + high]][i] as [number, number]);

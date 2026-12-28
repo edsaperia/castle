@@ -4,12 +4,12 @@ import type { TugKind, TugRun } from './tug';
 
 const SAID_FOR = 1.4;
 
-export const TASK = 'A guard, a ham, and a barricade behind him. Pull.';
-export const taskOf = (run: TugRun): string => (run.flungAt === undefined ? 'Pull him over the gold line.' : 'Through.');
+export const TASK = 'A portcullis, and a guard on its chain. Haul it up.';
+export const taskOf = (run: TugRun): string => (run.flungAt === undefined ? 'Haul him over the gold line.' : 'Up it goes.');
 
 export function saysNow(run: TugRun): string | undefined {
   const { happenings, time, phase, dug, isDown } = run;
-  if (run.flungAt !== undefined) return phase === 'flies' ? 'And let go…' : 'Good dog. And the ham is hers.';
+  if (run.flungAt !== undefined) return phase === 'flies' ? 'And let go…' : 'Good dog. Up it goes, and out he goes.';
   if (phase === 'heaves all') return dug === undefined ? undefined : 'NOW LET GO!';
   if (phase === 'rages') return dug === undefined ? 'Dig in! He has lost his temper.' : 'Hold on… hold on…';
   const has = (kind: TugKind) => happenings.some((one) => one.kind === kind);
@@ -28,5 +28,5 @@ export function saysNow(run: TugRun): string | undefined {
 export function resultWords({ grade }: MinigameResult, run: TugRun): string {
   if (run.mistakes === 0) return 'Through, and he never moved her.';
   if (grade === 'well') return 'Through, and he never saw it coming.';
-  return grade === 'slowly' ? 'Through, in the end, and with the ham.' : 'Through. He put up a fight for it.';
+  return grade === 'slowly' ? 'Through, in the end.' : 'Through. He put up a fight for it.';
 }

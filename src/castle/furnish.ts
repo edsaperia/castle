@@ -19,11 +19,12 @@ import { cornerOf, type Corner } from './halfWall';
 import { overlaps, type Footprint } from './footprint';
 import { lanesOf, type Lanes } from './lanes';
 import type { Lamp } from './lamps';
+import { hasClock } from './clockFace';
+import { floorOf } from './floorOf';
 import { FLOOR, HALF_WALL } from './measures';
 import type { Place } from './meshData';
 import type { Side, Storeys } from './storeys';
 import { metres } from '../scale';
-import { floorOf } from './floorOf';
 import type { WorkRooms } from './workRooms';
 
 export type FurnishingKind =
@@ -212,8 +213,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   const CELL = Math.SQRT2 * 1.2071;
 
   function layRug(room: Room, cells: readonly string[], way: number, kind: 'Large rug' | 'Runner') {
-    // The great square stones are shown, and trodden on with care.
-    if (floorOf(room, workRooms, chance) === 'Slab floor') return;
+    // Nobody hides a hall's chequered floor; and the great square stones are shown, and trodden on with care.
+    if (['Chequered tile floor', 'Slab floor'].includes(floorOf(room, workRooms, chance))) return;
     const fit = fitCarpet(kind === 'Runner'
       ? { width: 0.7, length: cells.length * CELL - 0.5 }
       : { width: CELL - (HALF_WALL + ROUND_CARPET) * 2, length: Math.min(2, cells.length) * CELL - (HALF_WALL + ROUND_CARPET) * 2 }, kind);
@@ -570,7 +571,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const isAsked = room.purpose !== undefined;
     // What only one room is to be gives way to a parlour.
     for (purpose of isAsked ? choices : [...new Set(choices.map((one) => (isFree(one) ? one : 'parlour')))]) {
-      placed = furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: store, sorts: room.floor < 1 ? SORTS_BELOW : undefined, isLit: hasLamp, as: { isAsked, hasNoFourPoster: !isAsked && only.has('best bedchamber') }, door: purpose === 'bell tower' || purpose === 'cloister' ? doorOf(room) : undefined, chance: own });
+      placed = furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: store, sorts: room.floor < 1 ? SORTS_BELOW : undefined, isLit: hasLamp, as: { isAsked, hasClock: hasClock(plan.recipe), hasNoFourPoster: !isAsked && only.has('best bedchamber') }, door: purpose === 'bell tower' || purpose === 'cloister' ? doorOf(room) : undefined, chance: own });
       if (placed.length) break;
     }
     // One chain is enough for anybody.
