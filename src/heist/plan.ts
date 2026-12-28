@@ -85,6 +85,8 @@ export interface Beat {
   item?: PlanItem;
   /** For a beat that springs somebody: who, and from where. From then on they are one of the crew. */
   friend?: Friend;
+  /** One that the plan did not have: one of the crew was caught and locked up, and is sprung (lockedUp.ts). */
+  isBackup?: true;
   /** A minigame on the way: it begins as the player comes into its room, which the way goes through or ends in. How hard it is, and the seed it is laid out from. */
   game?: { name: Name; round: GameRound; seed: number; room: string;
     /** For a scene past the guards, the whole of it, as it was found: it begins a little before its room. */

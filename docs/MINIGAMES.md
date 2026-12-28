@@ -503,7 +503,7 @@ Bat's way with a cell: the keys off their hook on the wing, and then the lock. T
 
 After two misses it is green 1.7 times as long, and after four he goes by himself as it turns. Every number is in `measures.ts`. None has been ruled on by Ed.
 
-- **Where** (`lay.ts`): a ring in the air of the gaoler's own room, 0.85 to 1.3 m from its middle and as high as there is air, from which both the keys and a cell's door lie open; and a seat that sees the whole of it, with nothing that matters under a thumb. 26 of 30 jails of Houndsmoor that Bat came to had one. In the others he has the keys as Fox does.
+- **Where** (`lay.ts`): a ring in the air of the gaoler's own room, 0.85 to 1.3 m from its middle and as high as there is air, from which both the keys and a cell's door lie open; and a seat that sees the whole of it, with nothing that matters under a thumb. 51 of 60 jails of Houndsmoor have one, for the keys hang where Bat can have them and a door from one ring (`cellDoors` in `src/castle/chambers.ts`): on a wall in sight of the door with the most air before it and no door of the jail’s own standing open there, or on the bars beside that. Every vault is high enough: without that it was the keys that were round a corner. In the others he has the keys as Fox does. It is played in other castles too, by Bat, for one of the crew whom a guard has locked up ([HEIST.md](HEIST.md), *Caught*).
 - **By itself:** `?minigame=snatch&round=1`, in a castle with a dungeon.
 - **It opens the dungeon's own door,** and takes its own ring of keys; broken off, the door is shut again.
 
