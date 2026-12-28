@@ -69,7 +69,7 @@ describe('the heist of a castle with a feasting hall', () => {
       expect(places.filter(({ is }) => is !== 'mill').length > 0).toBe((recipe.grandFeature ?? 'none') !== 'none' || (recipe.crossings ?? 0) > 0);
       expect(places.some(({ is }) => is === 'mill')).toBe(recipe.machine === 'mill');
     }
-    expect(writeAsk(1, 4, 3)).not.toHaveProperty('places');
+    expect(writeAsk(1, { crew: 4, rounds: 3 })).not.toHaveProperty('places');
   });
 });
 
