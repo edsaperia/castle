@@ -57,6 +57,8 @@ const NEXT = APART * 1.5;
 const MOMENT = 0.36;
 /** So far outside the room is looked at, for ways to wait in and the ways in and out. */
 const AROUND = metres(5);
+/** Below this is what one is worth that is no trouble to pass. */
+const EASY = -100;
 /** Guards walk lines between these lengths. */
 const LINES = [metres(5), metres(16)] as const;
 /** Nobody waits nearer to a guard's line than this. */
@@ -235,7 +237,7 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
   const isClear = isClearIn(level);
   const found: { watch: Watch; worth: number }[] = [];
   for (const one of asked ?? []) {
-    if (found.length >= ENOUGH) break;
+    if (found.filter(({ worth }) => worth > EASY).length >= ENOUGH) break;
     yield;
     const [p, q] = one.posts;
     if (![p, q].every((post) => fits(level, post)) || !isWalkable(level, p, q)) continue;
@@ -265,8 +267,8 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
     return isClear(eye, { x: at.x + (dx / far) * metres(1.8), y: eye.y + metres(0.3), z: at.z + (dz / far) * metres(1.8) });
   }
 
-  function* wayPast(asked: Pick<Watch, 'round' | 'seed' | 'room' | 'guards'>): Generator<void, { watch: Watch; worth: number } | undefined> {
-    const { guards } = asked;
+  function* wayPast(its: Pick<Watch, 'round' | 'seed' | 'room' | 'guards'>): Generator<void, { watch: Watch; worth: number } | undefined> {
+    const { guards } = its;
     const period = lengthOf(guards[0]);
     const moments = Math.round(period / MOMENT);
     const tuning = tuningOf(round);
@@ -371,7 +373,9 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
       }
       isCaught[m] = sure > NOTICED;
     }
-    if (isCaught.filter(Boolean).length < WATCHED * moments) return undefined;
+    // One whose rounds are asked for has a story, and is there for that where there is none better: whoever looks where they go is past him.
+    const isEasy = isCaught.filter(Boolean).length < WATCHED * moments;
+    if (isEasy && !asked) return undefined;
 
     const hides = spots.flatMap((_, i) => (i !== start && isHidden(i) && left[i][0] < Infinity ? [i] : []));
     // It opens at a moment from which whoever walks straight on is seen, now or a little later: there is always something to
@@ -387,7 +391,7 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
     const [looks, waits] = [EVADE.looksFor, EVADE.mustWait].map((seconds) => Math.round(seconds / beat));
     let opens: { m: number; glance: Spot } | undefined;
     for (let m = 0; m < moments && !opens; m++) {
-      if (Array.from({ length: waits + 1 }, (_, k) => isCaught[(m + looks + k) % moments]).includes(false)) continue;
+      if (!isEasy && Array.from({ length: waits + 1 }, (_, k) => isCaught[(m + looks + k) % moments]).includes(false)) continue;
       const about = [0, 0.25, 0.5, 0.75, 1].flatMap((k) => guards.map((guard) => poseAt(guard, m * beat + k * EVADE.looksFor)));
       const view = views.find(({ eye }) => about.every((at) => offLine(at, eye, door) > metres(0.6)));
       if (view) opens = { m, glance: view.eye };
@@ -410,10 +414,10 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
     const onTheWay = hides.filter((i) => inside[i] && fromIn[i] > metres(2)).length;
     return {
       watch: {
-        ...asked, period, start: spots[start], exit: spots[exit], out, hides: [spots[start], ...hides.map((i) => spots[i])], glance: opens.glance, begins: opens.m * beat,
+        ...its, period, start: spots[start], exit: spots[exit], out, hides: [spots[start], ...hides.map((i) => spots[i])], glance: opens.glance, begins: opens.m * beat,
         places: spots.filter((_, i) => fromIn[i] < Infinity), way, straight: direct.map((i) => spots[i]), takes, walk,
       },
-      worth: Math.min(6, onTheWay) - Math.abs(takes - walk - 7) / 4,
+      worth: Math.min(6, onTheWay) - Math.abs(takes - walk - 7) / 4 + (isEasy ? 2 * EASY : 0),
     };
   }
 }

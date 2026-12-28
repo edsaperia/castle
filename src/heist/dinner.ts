@@ -44,16 +44,35 @@ const before = ({ part: { at, yaw } }: Hatch, along: number, out: number): Spot 
   return { x: at.x + metres(Math.cos(yaw) * along + Math.sin(yaw) * from), y: at.y, z: at.z + metres(-Math.sin(yaw) * along + Math.cos(yaw) * from) };
 };
 
-/** The rounds he may have, the best first: at the hatch he looks at it, and at the other end about the room. */
-export function hungryRounds(hatch: Hatch, round: Round): GuardRound[] {
+/** Shares of the way through the hall, from door to door, that he may go to and fro to: about its middle first. */
+const ACROSS = [0.5, 0.35, 0.65, 0.2, 0.8] as const;
+/** No further than this from the hatch, in metres, nor nearer. */
+const [NEAREST, FURTHEST] = [1.2, 11] as const;
+
+/**
+ * The rounds he may have, the best first: at the hatch he looks at it, and at the other end about the room. Out to where
+ * the way goes through, if there is floor for it, or he is no trouble to anybody; or else a few steps out from the hatch.
+ */
+export function hungryRounds(hatch: Hatch, round: Round, { from, to }: Pick<Through, 'from' | 'to'>): GuardRound[] {
   const { pace, stands: [least, most] } = WATCHING[round];
   const { yaw, at } = hatch.part;
-  return FAR.flatMap((far) => TURNS.flatMap((turn) => [0, 0.7, -0.7].flatMap((along) => {
+  const nears = [0, 0.7, -0.7].map((along): Post => { const near = before(hatch, along, AT_HATCH); return { ...near, yaw: yawTowards(near, at), stands: most }; });
+  const onWay = ACROSS.flatMap((share): GuardRound[] => {
+    const other: Spot = { x: from[0] + (to[0] - from[0]) * share, y: at.y, z: -(from[1] + (to[1] - from[1]) * share) };
+    return nears.flatMap((looking) => {
+      const far = Math.hypot(other.x - looking.x, other.z - looking.z);
+      if (far < metres(NEAREST) || far > metres(FURTHEST)) return [];
+      // He looks to where they come from, or the way he has come, or along to where they go.
+      const [back, on] = [yawTowards(other, { x: from[0], y: at.y, z: -from[1] }), yawTowards(other, { x: to[0], y: at.y, z: -to[1] })];
+      return [back, yawTowards(looking, other), on].map((yaw): GuardRound => ({ posts: [looking, { ...other, yaw, stands: least }], pace }));
+    });
+  });
+  return [...onWay, ...FAR.flatMap((far) => TURNS.flatMap((turn) => [0, 0.7, -0.7].flatMap((along) => {
     const near = before(hatch, along, AT_HATCH);
     const other = before(hatch, along + Math.sin(turn) * far, AT_HATCH + Math.cos(turn) * far);
     const looking: Post = { ...near, yaw: yawTowards(near, at), stands: most };
     return [0, Math.PI / 2, -Math.PI / 2].map((side): GuardRound => ({ posts: [looking, { ...other, yaw: yaw + Math.PI + turn + side, stands: least }], pace }));
-  })));
+  })))];
 }
 
 /** The same scene once dinner is up: he stands at the hatch, his back to the room, for as long as it lasts, and hears nothing but himself. */
@@ -97,7 +116,7 @@ export function* placeDinner(plan: Plan, dressed: DressedCastle, level: Level, n
     const through = by < 0 ? undefined : throughs(beat, graph).find(({ room }) => room === hall);
     if (!through) continue;
     const seed = plan.seed * 41 + i;
-    const watch = yield* findWatch(dressed.storeys, level, ROUND, seed, through, howLitIn({ dressed }), hungryRounds(hatch, ROUND));
+    const watch = yield* findWatch(dressed.storeys, level, ROUND, seed, through, howLitIn({ dressed }), hungryRounds(hatch, ROUND, through));
     if (!watch) continue;
     const { x, y, z } = hatch.part.at;
     const place = names.get(hall);
