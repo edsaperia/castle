@@ -144,9 +144,11 @@ describe('the climbing tower', () => {
     });
   });
 
-  it('is three cells wide where it can be, and two where the wall has no long flat stretch near enough', () => {
-    const widths = Array.from({ length: 5 }, (_, i) => heistPlan('mousehold', i + 1).climbingTower!.cells.length / 2);
-    expect(widths).toEqual([3, 3, 3, 3, 3]);
+  it.each([1, 2, 3, 4, 5])('is three cells wide where it can be: Mousehold, seed %i', (seed) => {
+    expect(heistPlan('mousehold', seed).climbingTower!.cells).toHaveLength(6);
+  });
+
+  it('is two cells wide where the wall has no long flat stretch near enough', () => {
     expect(smallerGoosemere(32).climbingTower!.cells).toHaveLength(4);
   });
 
