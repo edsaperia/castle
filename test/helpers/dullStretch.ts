@@ -1,8 +1,7 @@
 // How dull the walks of a heist are, by Ed's measure (#414, 2026-12-28: "If we walk through interesting locations (big rooms, along battlements) and have things to do (sneak around objects) they're fun enough"): the longest stretch of a way with neither a place worth walking through nor anything to do.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../../src/campaign/castles';
-import { planFor } from '../../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../../src/castle/dressCastle';
+import { type DressedCastle } from '../../src/castle/dressCastle';
 import { settle } from '../../src/castle/wish';
 import type { Placed } from '../../src/clatter/clatter';
 import type { Room } from '../../src/floorplan/floorPlan';
@@ -13,6 +12,7 @@ import type { Level } from '../../src/player/level';
 import { metres } from '../../src/scale';
 import { placedIn } from './clatterCastles';
 import { pagePlan, standOn, waysIn, type WaysIn } from './pagePlan';
+import { dressedInHooks } from './castleInHooks';
 
 /** As people walk with looking about them: 1.2 m a second. */
 export const PACE = metres(1.2);
@@ -63,7 +63,7 @@ export function walksAreWorthIt(id: string, seed: number) {
   describe(`the walks of the heist of ${id} ${seed}`, () => {
     let [dressed, level, graph, ways, plan, things] = [] as unknown as [DressedCastle, Level, NavGraph, WaysIn, Plan, Placed[]];
     // A step in each hook, for each has a time of its own.
-    beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); }, 60_000);
+    dressedInHooks(settle(castleNamed(id)!.recipe, seed), seed, true, (own) => { dressed = own; });
     beforeAll(() => { ({ level, graph } = standOn(dressed)); }, 60_000);
     beforeAll(() => { ways = waysIn(dressed, level, graph); }, 60_000);
     beforeAll(() => { plan = pagePlan(dressed, level, graph, ways); }, 60_000);

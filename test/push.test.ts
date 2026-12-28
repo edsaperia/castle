@@ -108,9 +108,10 @@ describe('the puzzles made', () => {
     return state;
   };
 
-  it('can always be solved, in as few moves as they say, within their round\'s band, and by the dog\'s own steps', () => {
+  // A test for each round, for all five in one took a third of its time.
+  it.each(ROUNDS)('can always be solved, in as few moves as they say, within their round\'s band, and by the dog\'s own steps: round %i', (round) => {
     let made = 0;
-    for (const round of ROUNDS) {
+    {
       const { size: [width, height], crates, best } = PUSH[round];
       for (const kind of ['bare', 'pillars', 'corner'] as const) {
         for (let seed = 1; seed <= (round <= 2 ? 40 : 12); seed++) {
@@ -127,7 +128,7 @@ describe('the puzzles made', () => {
         }
       }
     }
-    expect(made).toBe(3 * (40 * 2 + 12 * 3));
+    expect(made).toBe(3 * (round <= 2 ? 40 : 12));
   }, 120_000);
 
   it('are the same for the same seed', () => {

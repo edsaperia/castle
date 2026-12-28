@@ -2,7 +2,8 @@
 import type { MinigameResult } from '../frame';
 import type { PipesRun } from './pipes';
 
-export const INTRO = 'And our mouse stops the fountain.';
+/** What is to be done, and what for (#161): the one who minds the fountain goes to look (heist/fountain.ts). */
+export const INTRO = 'Our mouse turns off the fountain, and the one who minds it goes to look.';
 export const TASK = 'Turn the pipes: the water is to run to the copper goose, not to the fountain.';
 const SAID_FOR = 2.4;
 

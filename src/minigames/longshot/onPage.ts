@@ -8,7 +8,7 @@ import { beginLaid } from './laid';
 import { longShotSceneIn } from './scene';
 import { createLongShotEars } from './sounds';
 import { createLongShotView, type LongShotView } from './view';
-import { resultWords, saysNow, TASK } from './words';
+import { resultWords, saysNow, TASK, INTRO } from './words';
 
 /** `leaves`: a hit leaves the line as a rope of the castle's, which is drawn as one, so once it is taut it is not drawn here too. */
 export function play(range: Range, leaves = false): Playing & { run: LongRun } {
@@ -32,7 +32,7 @@ export function play(range: Range, leaves = false): Playing & { run: LongRun } {
       const now = saysNow(run);
       return { task: TASK, left: 'one bolt', ...(now && { now }) };
     },
-    intro: 'One bolt. One was all we could carry.',
+    intro: INTRO,
     get button() { return run.flown ? 'Away' : run.glass > 0.7 ? 'Let go' : 'Hold'; },
     get meter() { return run.flown ? undefined : run.breath; },
     meterName: 'Breath',

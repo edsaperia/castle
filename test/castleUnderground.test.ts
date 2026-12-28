@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { DEMO_RECIPE, planFor } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { DEMO_RECIPE } from '../src/castle/createCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { BODY_HEIGHT, BODY_RADIUS, EYE_HEIGHT, STEP_HEIGHT } from '../src/player/measures';
 import { settle } from '../src/castle/wish';
 import { Sightlines, sightlinesOf } from '../src/castle/sight';
@@ -15,6 +15,7 @@ import { isInPit, pitsOf } from '../src/castle/pits';
 import { buildNavGraph, clearJoins } from '../src/guards/navigation';
 import { facesOf, flatGround } from './helpers/castleChecks';
 import { looker, lookRound, standCastle, walkEveryRoute, type Standing } from './helpers/grandChecks';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 const VALLEY = { ...DEMO_RECIPE, siteKind: 'valley' } as const;
 /** Among them are sunken halls, wells, routes that go down, and rooms two floors down. */
@@ -143,7 +144,7 @@ describe.each(CASES)('the castle below the ground: %s', (_, recipe, seed) => {
 describe('the sunken halls of seed 22', () => {
   // Its wall follows the edge of its site.
   let dressed: DressedCastle;
-  beforeAll(() => { dressed = dressCastle(planFor(settle({}, 22), 22).plan); }, 60_000);
+  dressedInHooks(settle({}, 22), 22, false, (own) => { dressed = own; });
 
   it('are closed all round: whoever looks up in one sees out through its doors and windows alone', () => {
     const { storeys } = dressed;

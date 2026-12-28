@@ -79,6 +79,15 @@ export function setWords({ kind, pieces }: Pick<PlanSet, 'kind' | 'pieces'>, flo
   return `${counted} ${thingName(kind)}s, all over ${where}.`;
 }
 
+/**
+ * What Fox says of a set, once, as the first piece of it is taken: "One is a gold candlestick. All three is a fortune. Eyes open."
+ * Of five strangers none knew what a whole one was for; three more of three put this before two others.
+ */
+export const setSays = ({ kind, pieces }: Pick<PlanSet, 'kind' | 'pieces'>): string =>
+  `One is ${/^[aeiou]/.test(thingName(kind)) ? 'an' : 'a'} ${thingName(kind)}. ${piecesOf(pieces.length, { kind, all: pieces.length }).replace(` ${thingName(kind)}s`, '').replace(/^./, (letter) => letter.toUpperCase())} is a fortune. Eyes open.`;
+/** Each there can be, for whoever records them. */
+export const everySetSaying = (kinds: readonly PlanSet['kind'][]): string[] => kinds.flatMap((kind) => [3, 4, 5, 6].map((many) => setSays({ kind, pieces: Array.from({ length: many }) as unknown as PlanSet['pieces'] })));
+
 /** What is read as a piece is taken: "Two of six amber necklaces". Beside it are as many small marks, of which two are filled (`hud.ts`). */
 export const setTakenWords = (taken: number, { kind, pieces }: Pick<PlanSet, 'kind' | 'pieces'>): string =>
   piecesOf(taken, { kind, all: pieces.length }).replace(/^./, (letter) => letter.toUpperCase());
