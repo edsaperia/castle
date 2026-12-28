@@ -149,7 +149,7 @@ export function findUnbarLink(plan: Plan, graph: NavGraph, floorPlan: Pick<Floor
     if (other.kind === 'out' || isGathered(plan, need)) continue;
     let best: { door: LinkDoor; route: PlanRoute; who: Beat['who']; to: number } | undefined;
     for (const who of plan.crew) {
-      if (who === other.who) continue;
+      if (who === other.who || !isIn(plan, who, need)) continue;
       const last = plan.beats.slice(0, need).filter((beat) => beat.who === who).at(-1);
       const from = last ? last.route.path.at(-1) : plan.starts?.find((start) => start.who === who)?.node;
       if (from === undefined) continue;
@@ -176,6 +176,12 @@ function throughOf(graph: NavGraph, path: readonly number[]): string[] {
 }
 
 const pathLength = (graph: NavGraph, path: readonly number[]) => path.slice(1).reduce((sum, id, k) => sum + Math.hypot(graph.x[id] - graph.x[path[k]], graph.y[id] - graph.y[path[k]], (graph.floor[id] - graph.floor[path[k]]) * 2), 0);
+
+/** Whether one of the crew is in the castle before beat `at`: not one whose first scene, later, begins with their way in (Bat's flight). */
+function isIn(plan: Plan, who: Beat['who'], at: number): boolean {
+  const first = plan.beats.findIndex((beat) => beat.who === who);
+  return first < 0 || first < at || !plan.beats[first].comesIn;
+}
 
 /** Where one of the crew is before beat `at`: where their last beat left them, or where they came in. */
 function placeOf(plan: Plan, who: Beat['who'], at: number): number | undefined {
@@ -395,7 +401,7 @@ function withKeyLink(plan: Plan, guide: Guide, isClear?: IsClear): Plan {
       let sent: { who: Beat['who']; where: (typeof into)[number]; route: PlanRoute } | undefined;
       if (!taken) {
         for (const who of plan.crew) {
-          const from = who === other.who ? undefined : placeOf(plan, who, need);
+          const from = who === other.who || !isIn(plan, who, need) ? undefined : placeOf(plan, who, need);
           if (from === undefined) continue;
           for (const where of into) {
             if (where.room === crossing.from || where.room === crossing.to) continue;
@@ -412,7 +418,7 @@ function withKeyLink(plan: Plan, guide: Guide, isClear?: IsClear): Plan {
       if (!taken && !sent) continue;
       const taker = (taken ?? sent)!.who;
       const where = (taken ?? sent)!.where;
-      const courier = plan.crew.includes('bat') && taker !== 'bat' && other.who !== 'bat' ? 'bat' as const : undefined;
+      const courier = plan.crew.includes('bat') && taker !== 'bat' && other.who !== 'bat' && isIn(plan, 'bat', need) ? 'bat' as const : undefined;
       const meets = other.route.path[0];
       // Where the one it is for stands, to be met there.
       const meetsIn = graph.room[meets] || other.where.room;

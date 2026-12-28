@@ -342,7 +342,7 @@ let [isKeyPictured, keyLineSeen] = [false, ''];
 let darkSeen = '';
 let isDarkPictured = false;
 for (let i = 0; i < count; i++) {
-  const end = await heist<{ x: number; y: number; z: number }>(`heist.endOf(${i})`);
+  let end = await heist<{ x: number; y: number; z: number }>(`heist.endOf(${i})`);
   const item = await heist<{ at: { x: number; y: number; z: number } } | undefined>(`heist.plan.beats[${i}].item`);
   if (item && !isThingSeen && pictures) {
     // A step back from where it is reached, facing it.
@@ -364,6 +364,8 @@ for (let i = 0; i < count; i++) {
     isDoorSeen = true;
   }
   const key = await keyScene(i, true);
+  // Where the beat ends is known only once the key has come to whoever it was for in it (endOf says where it is next till then).
+  if (key) end = await heist<{ x: number; y: number; z: number }>(`heist.endOf(${i})`);
   const locked = key && await heist<{ at: [number, number, number]; out: [number, number]; for: number } | undefined>(`heist.doors.find(({ door }) => door.lock === 'key' && door.for === ${i})?.door`);
   if (key && locked) {
     await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);

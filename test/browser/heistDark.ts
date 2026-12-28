@@ -1,8 +1,8 @@
 // The heist's third link, the lamps out (src/heist/links.ts), played in the real castle, on `vite preview` of the build, at
 // the size of a phone held sideways:
 //   node test/browser/heistDark.ts [folder for pictures, or -]
-// Castle 5 of the page's own wishes has it in its first two scenes: Fox's shot in the guard room, and Bat's way through it
-// after. The room is lit as Fox comes into it and the shot begins; once Fox's scene is done its lamps are out, and Bat
+// Castle 5 of the page's own wishes has it: a shot in one of the crew's scenes, in a room with lamps that another goes
+// through later. The room is lit as the shot begins; once that scene is done its lamps are out (snuffed.ts), and the other
 // crosses it dark. Seen from where the shot began, in the first-person view, so that nobody stands in the picture. CI does
 // not run it; it needs a global Playwright, as `heist.ts`. At night, when the castle is lit only by its lamps.
 import assert from 'node:assert/strict';
@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { letBatIn } from '../helpers/playGlide.ts';
 import { playOut } from '../helpers/playOut.ts';
+import { playBeat, skipChange } from '../helpers/skipChange.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -40,13 +41,27 @@ await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.d
 await page.waitForFunction(() => (window as any).castleChecks.heist.plan?.darks, null, { timeout: 300_000 });
 const dark = await heist<{ room: string; by: number; for: number; at: { x: number; y: number; z: number }; words: string; who: string; other: string }>(
   '(({ room, by, for: need }) => ({ room, by, for: need, ...(({ at, words }) => ({ at, words }))(heist.plan.beats[by].links.find(({ kind }) => kind === "dark")), who: heist.plan.beats[by].who, other: heist.plan.beats[need].who }))(heist.plan.darks[0])');
-assert.deepEqual([dark.by, dark.for, dark.who, dark.other], [0, 1, 'fox', 'bat'], 'Fox’s shot in the first scene, for Bat in the second');
-assert.equal(dark.words, 'I shoot out the lamps, so that Bat can cross unseen.');
+assert.ok(dark.by < dark.for && dark.who !== dark.other, `a shot in one of the crew's scenes, for another's later: ${JSON.stringify(dark)}`);
+assert.match(dark.words, /^(I shoot|(Mouse|Bat|Dog) shoots) out the lamps, so that (I|Mouse|Bat|Dog) can cross unseen\.$/);
 
-// Fox goes into the room: the shot begins, with its lamps alight.
+/** A scene played to its end by putting the player where it ends, a minigame on the way played out. */
+async function play(i: number) {
+  await letBatIn(page);
+  while (await playBeat(page, i) === 'minigame') {
+    if (await letBatIn(page)) continue;
+    await playOut(page);
+    await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
+  }
+  await skipChange(page);
+}
+
 const starts = await heist<{ at: { x: number; y: number; z: number } }[]>('heist.plan.starts');
 await placeAt({ x: starts[0].at.x + 0.4, y: starts[0].at.y, z: starts[0].at.z });
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, limit);
+for (let i = 0; i < dark.by; i++) await play(i);
+// Into the room in the scene with the shot: it begins, with the lamps alight.
+await letBatIn(page);
+await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
 await placeAt(dark.at, 0.6);
 await page.waitForFunction(() => (window as any).castleChecks.minigames.isPlaying, null, limit);
 assert.equal(await heist<boolean>(`heist.dark.has('${dark.room}')`), false, 'lit before the shot');
@@ -54,25 +69,22 @@ await page.waitForTimeout(1500);
 await picture('heist-link-dark-lit');
 // Where the shot is taken from, and the way it looks, to see the room from again.
 const stand = await page.evaluate(() => (window as any).castleChecks.player()) as { x: number; y: number; z: number; yaw: number };
-step('Fox comes into the room with its lamps alight, and the shot begins');
+step(`${dark.who === 'fox' ? 'Fox' : dark.who === 'dachshund' ? 'Dog' : dark.who[0].toUpperCase() + dark.who.slice(1)} comes into the room with its lamps alight, and the shot begins`);
 await playOut(page);
 await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
-// The rest of Fox's scene, to its end.
-await frames();
-if (await heist<number>('heist.clock.beat') === 0) await placeAt(await heist<{ x: number; y: number; z: number }>('heist.endOf(0)'));
-await page.waitForFunction(() => (window as any).castleChecks.heist.clock.beat > 0, null, limit);
+await play(dark.by);
 assert.equal(await heist<boolean>(`heist.dark.has('${dark.room}')`), true, 'dark once the shot’s scene is done');
-// The change to Bat, and Bat's flight in.
-await page.waitForFunction(() => { const { scenes } = (window as any).castleChecks; if (scenes.isPlaying) scenes.skip(); return !(window as any).castleChecks.heist.isCutting; }, null, { timeout: 60_000, polling: 400 });
+for (let i = dark.by + 1; i < dark.for; i++) await play(i);
+// The one who crosses it: dark, seen from where the shot was taken.
 await letBatIn(page);
-assert.equal(await heist<string>('heist.playing'), 'bat');
-// Bat crosses the room: dark, seen from where the shot was taken.
+await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
+assert.equal(await heist<number>('heist.clock.beat'), dark.for);
 await placeAt(stand, stand.yaw);
 await frames();
-assert.equal(await heist<boolean>(`heist.dark.has('${dark.room}')`), true, 'still dark as Bat crosses it');
+assert.equal(await heist<boolean>(`heist.dark.has('${dark.room}')`), true, 'still dark as they cross it');
 await page.waitForTimeout(1500);
 await picture('heist-link-dark-out');
-step(`Bat crosses it dark, its lamps out since Fox's scene: "${dark.words}"`);
+step(`the one it was for crosses it dark: "${dark.words}"`);
 
 assert.deepEqual(errors, [], 'no errors on the page');
 step('no errors on the page');
