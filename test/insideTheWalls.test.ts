@@ -12,7 +12,7 @@ import { metres } from '../src/scale';
 const spot = { x: 0, y: 0, z: 0, yaw: 0 };
 const maze: Maze = {
   floor: 1, base: 0, round: 1, seed: 1, rooms: ['a', 'b'], begins: spot, ends: spot, long: 9, way: [0, 1, 2, 3],
-  beside: [{ from: 0, to: 1, rooms: [{ room: 'hall', out: [1, 0] }] }],
+  beside: [{ from: 0, to: 1, rooms: [{ room: 'hall', cell: '0,0', out: [1, 0] }] }],
   nodes: [
     { at: [0, 0], kind: 'door', links: [1] }, { at: [0, 5], kind: 'corner', links: [0, 2, 5] }, { at: [0, 8], kind: 'corner', links: [1, 3, 4] },
     { at: [1, 8], kind: 'door', links: [2] }, { at: [-1, 8], kind: 'blocked', links: [2] }, { at: [-1, 5], kind: 'blocked', links: [1] },
