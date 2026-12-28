@@ -364,6 +364,35 @@ describe.each([5, 103, 104, 108])('the words of the ways of castle %i', (seed) =
     }
   });
 
+  it('keep the way itself word for word as one looks round, and tell its side apart, at once and right for where one faces', () => {
+    let [ways, sides] = [0, 0];
+    for (const { route } of plan.beats) for (const segment of segmentsOf(graph, route)) {
+      if (segment.floor !== segment.out || !segment.door || segment.by || segment.within || /tair/.test(segment.room)) continue;
+      const path = route.path.slice(route.path.findIndex((id) => graph.room[id] === segment.room && graph.floor[id] === segment.floor));
+      const spot = { room: segment.room, floor: segment.floor, x: graph.x[path[0]], y: graph.y[path[0]], height: (segment.floor - 1) * 2 };
+      let state: Guiding | undefined;
+      const seen = new Set<string>();
+      const told = new Set<string>();
+      for (const yaw of TURNS) {
+        state = guideOn(guide, state, 0, { ...route, path }, 'look', { ...spot, yaw }, 0.05).state;
+        if (!state.way) break;
+        seen.add(state.way);
+        expect(state.way, segment.room).not.toMatch(/on the (left|right)|straight ahead|behind us|round the corner|-hand (door|arch|way out)/);
+        if (state.side) told.add(state.side);
+        if (!state.side || /corner|along this wall|one,/.test(state.side) || !canSee(guide.storeys, segment.room, segment.floor, spot, segment.door)) continue;
+        // Its side is where the door is, to one who faces that way.
+        const off = bearing(spot, yaw, segment.door);
+        if (Math.abs(off) > 0.9 && Math.abs(off) < 2.1) { sides++; expect(state.side, `${segment.room} at ${off.toFixed(2)}`).toBe(off > 0 ? 'On the left.' : 'On the right.'); }
+      }
+      if (!seen.size) continue;
+      ways++;
+      expect([...seen], segment.room).toHaveLength(1);
+      if (told.size) expect(told.size, segment.room).toBeGreaterThan(2);
+    }
+    expect(ways).toBeGreaterThan(5);
+    expect(sides).toBeGreaterThan(20);
+  });
+
   it('stay as they are while one walks straight on, and are told anew once one has stopped', () => {
     const { route } = plan.beats.find(({ route: own }) => segmentsOf(graph, own).some(({ floor, out, door, room }) => floor === out && door && !/tair/.test(room)))!;
     const segment = segmentsOf(graph, route).find(({ floor, out, door, room }) => floor === out && door && !/tair/.test(room))!;
