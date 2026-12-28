@@ -30,6 +30,9 @@ export function withWetCellar(plan: FloorPlan): FloorPlan {
   return mill ? digWetCellar(plan, mill, new Set(millStandsOn(storeys).flatMap((route) => route.map(({ cell }) => cell))), hidesVault) : plan;
 }
 
+/** Whether the river stands before the castle's vault, till its mill is stopped. */
+export const isBeforeVault = ({ wetCellar, strongroom, recipe }: Pick<FloorPlan, 'wetCellar' | 'strongroom' | 'recipe'>): boolean => recipe.strongroom === 'mill' && wetCellar !== undefined && strongroom !== undefined;
+
 /** The outlines of the cells that the water stands in: the lower half of the stair, and the cellar. */
 export function wetCells(plan: FloorPlan): (readonly Point[])[] {
   const { wetCellar } = plan;

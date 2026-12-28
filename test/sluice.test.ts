@@ -5,9 +5,12 @@ import { CASTLES } from '../src/campaign/castles';
 import { castleSolids, planFor, type OpenCastle } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { piecesOf, withPieces } from '../src/castle/pieceLevel';
+import { isBeforeVault } from '../src/castle/wetCellar';
 import { settle } from '../src/castle/wish';
 import { setMachinesInPlay } from '../src/machines/live';
 import { startMachine, type MachineRun } from '../src/machines/run';
+import type { Beat } from '../src/heist/plan';
+import { goalOf, STOPS_THE_MILL } from '../src/heist/scenes/goals';
 import { NOTHING_ASKED } from '../src/minigames/frame';
 import { sluice } from '../src/minigames/sluice/onPage';
 import { findSluicePlace, HAULS, type SluicePlace } from '../src/minigames/sluice/place';
@@ -48,6 +51,17 @@ describe.each([5, 6, 7, 9, 10, 11, 14, 16])('the sluice of Bearbridge, seed %i',
     }
     expect(isInSight({ ...at, y: wheel.y + metres(0.7) })).toBe(true);
     expect(after).toBeDefined();
+  });
+
+  it('says why the mill is to stop, and how far the sluice has come, with its words clear of the red spots', () => {
+    const isVault = isBeforeVault(plan);
+    const playing = sluice.begin({ dressed, level } as OpenCastle, 1, 5)!;
+    expect(playing.says.task.startsWith('The river stands before the vault.')).toBe(isVault);
+    expect(playing).toMatchObject({ saysLow: true, meter: 0.5, meterName: 'Sluice' });
+    const beat = { who: 'dachshund', where: { room: 'a', floor: 1 }, item: { kind: 'Silver trout' }, game: { name: 'sluice', laid: { isBeforeVault: isVault } } } as unknown as Beat;
+    const { does } = goalOf({ seed: 1, beats: [beat, beat] }, 1, new Map());
+    expect(does === STOPS_THE_MILL).toBe(isVault);
+    playing.dispose?.();
   });
 
   it('is stopped by one who holds as the river pulls and heaves as it rests, and leaves it so', () => {
