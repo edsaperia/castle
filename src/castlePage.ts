@@ -29,6 +29,9 @@ import { checkForUpdate, type Found } from './offline/updates';
 import { setUpControls } from './player/controlsOnPage';
 import { createFollowCamera, type FollowCamera, type FollowView } from './player/followCamera';
 import { animalNamed, fetchCrew, wearOutfit } from './crew/crew';
+import { clearLeaves } from './castle/seeThrough';
+import { FLOOR } from './castle/measures';
+import { windingOf, WINDING, type OffAt } from './player/winding';
 import { createFigure, createPlayerFigure, type Figure } from './crew/figure';
 import { createCutView } from './heist/cutView';
 import { createScenes } from './heist/scenes/scenes';
@@ -77,7 +80,8 @@ import { aloud, beginning, WARNINGS } from './heist/spoken';
 import { createNarrator, setUpNarratorControls } from './narrator/narrator';
 import { speakerAt } from './narrator/crew';
 import { createVoice } from './narrator/voice';
-import narratorsRecordings from './narrator/recordings.pack?url';
+import narratorsFirst from './narrator/recordings.pack?url';
+import narratorsRest from './narrator/seldom.pack?url';
 import { toHear } from './castle/toHear';
 import { CLOCK_BELLS, clockAmong } from './machines/clock';
 import { createMachineEars } from './machines/ears';
@@ -166,11 +170,11 @@ const GAOLER_HEARD = 12;
 /** The narrator (src/narrator/): the heist's lines said aloud, with the music and the sounds going down under them. */
 const narrator = createNarrator(deviceStore, createVoice({
   speaker,
-  fetchPack: async () => {
-    const answer = await fetch(narratorsRecordings);
+  fetchPacks: [narratorsFirst, narratorsRest].map((file) => async () => {
+    const answer = await fetch(file);
     if (!answer.ok) throw new Error(`The narrator’s recordings: ${answer.status}`);
     return answer.arrayBuffer();
-  },
+  }),
 }), (isDown) => {
   heistMusic.duck(isDown);
   sounds.duck(isDown);
@@ -205,11 +209,17 @@ let castle: OpenCastle | undefined;
 let walk: Walk | undefined;
 /** The fox, or whichever of the crew the player plays as, which follows the walk, and the camera behind it. */
 const fox = createPlayerFigure(animalNamed(settings.playAs));
-// Thinned out by a fine dither, never sorted against itself as a see-through skin would be.
-fox.material.alphaHash = true;
 setUpPlayAs(element('#play-as'), settings, set, fox);
 let motion: Motion | undefined;
 let follow: FollowCamera | undefined;
+/** Where the heist's way leaves the spiral stair that the player is on. */
+function offAt(): OffAt | undefined {
+  const { guiding, clock } = heistPlay;
+  const segment = clock.state === 'running' || clock.state === 'waiting' ? guiding?.segments[guiding.at] : undefined;
+  return segment?.door && !guiding!.isWrong ? { y: (segment.out - 1) * FLOOR, door: [segment.door.x, -segment.door.y] } : undefined;
+}
+/** Seconds until the walk turns with a spiral stair's steps again, after a turn by hand. */
+let windsFrom = 0;
 let rideShot: RideShot | undefined;
 /** The cuts between the crew in a heist, over the picture; and whether the last copy of the picture had anything in it. */
 const cutView = createCutView(canvas);
@@ -855,7 +865,12 @@ function walkAndDraw(now: number) {
     if (castle) moveCarriers(castle.dressed, walk.player, seconds);
     if (isInMinigame) minigames.advance(walk, seconds, wish, wish.jump, { left, up });
     else if (scenes.isPlaying) scenes.advance(shown, () => walk!);
-    else if (!isClimbing) abilities.advance(walk, seconds, wish);
+    else if (!isClimbing) {
+      // Round a spiral stair the walk turns with the steps, but not against a thumb that turns it.
+      windsFrom = left === 0 ? windsFrom - seconds : WINDING.waits;
+      if (castle && windsFrom <= 0) walk.look(windingOf(castle.level, walk.player, wish, seconds, offAt()), 0);
+      abilities.advance(walk, seconds, wish);
+    }
     // Caught by a guard: back to the start.
     if (!isInMinigame && !isClimbing && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
     const hadTaken = heistPlay.taken.length;
@@ -919,7 +934,7 @@ function walkAndDraw(now: number) {
     const isOwnOrGame = seen === ownView || (!isClimbing && !scenes.isPlaying && !inCut);
     const body = (isOwnOrGame ? seen.body : undefined) ?? (seen.distance > INSIDE_FOX ? 1 : 0);
     fox.object.visible = !eye && !seen.isFirstPerson && body > 0.02;
-    fox.material.opacity = body;
+    fox.thin(body);
     if (fox.object.visible) {
       const ground = walk.player.standing ? feet : castle?.level.surfaceBelow(own.x, own.z, feet + 0.1, feet - 20);
       fox.place(own.x, feet, own.z, motion!.facing, ground ?? feet - 20);
@@ -946,6 +961,7 @@ function walkAndDraw(now: number) {
     if (isLeaving || sceneCut) view.redrawNext();
     // The dark is to be seen into while a heist is played; the scenes between have a light of their own.
     view.hold(heistPlay.isOn && !scenes.isPlaying ? HEIST_LIGHT : USUAL_LIGHT);
+    clearLeaves(castle?.level, eye ?? seen, !eye && fox.object.visible && !scenes.isPlaying ? own : undefined, shown);
     view.draw(eye ?? seen, seconds, isThird && !eye ? bodyEye : undefined, zoom);
     if (cut && !cut.isPlaying) {
       cutCopied = cutView.capture(canvas);

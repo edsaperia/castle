@@ -1,5 +1,6 @@
 // The clockwork in a heist: Mouse's, on a bench in any room with some clear floor, best where it lifts a grille across the
 // way that Mouse has to go next.
+import { trainIn } from '../../castle/machines/clockTrain';
 import { COGS } from '../../minigames/cogs/measures';
 import { cogsPlaceIn } from '../../minigames/cogs/onPage';
 import { taskOf } from '../../minigames/cogs/words';
@@ -26,6 +27,8 @@ export const cogs: HeistGame = {
   // Its own first round is very easy, as fresh players said.
   harder: [[2], [3], [4]],
   *place(castle, { round, seed, room, beat }) {
+    // A castle with a clock has its clockwork there (`clockwork.ts`), and no other.
+    if (trainIn(castle.dressed.machines)) return undefined;
     const rooms = [...beat.route.through, beat.where.room];
     let found: { place: ReturnType<typeof cogsPlaceIn>; gate?: ReturnType<typeof gateIn> } | undefined = benchWithGate(castle, rooms, room, seed);
     yield;

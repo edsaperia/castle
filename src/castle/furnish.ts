@@ -5,6 +5,7 @@ import { ARMOUR, fitDisplay, fitWeaponRack, SHIELD_BEFORE, SHIELD_FORMS, WEAPON_
 import { FURNITURE_KINDS, hasCandles, hasFire, isFlat, isFreeStanding, MANGER, PARTITION, sizesOf, stallsIn, type FurnitureKind } from '../furnitureFitting';
 import { fitBanquetTable, fitBookshelf, fitCarpet, fitTapestry, TAPESTRY_DESIGNS, type TapestryDesign } from '../fitting';
 import { isWayThrough, type Room, type RoomPurpose } from '../floorplan/floorPlan';
+import { hasClock } from '../recipe/recipe';
 import type { StopPurpose } from '../recipe/criticalRoute';
 import { HOUSES } from '../materials/flags';
 import { houseOf, type HouseName } from '../houses';
@@ -19,7 +20,6 @@ import { cornerOf, type Corner } from './halfWall';
 import { overlaps, type Footprint } from './footprint';
 import { lanesOf, type Lanes } from './lanes';
 import type { Lamp } from './lamps';
-import { hasClock } from './clockFace';
 import { spitWallsOf } from './machines/spitPlace';
 import { floorOf } from './floorOf';
 import { FLOOR, HALF_WALL } from './measures';
