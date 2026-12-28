@@ -5,6 +5,7 @@ import { startKit, type Kit, type KitAsked } from '../src/minigames/roofs/kit';
 import { KIT } from '../src/minigames/roofs/measures';
 import { askedFor } from '../src/minigames/names';
 import { createMeshLevel } from '../src/player/meshLevel';
+import { createRopes, lieOf } from '../src/ropes/ropes';
 import { metres } from '../src/scale';
 
 const TICK = 1 / 60;
@@ -181,7 +182,8 @@ describe('his hook', () => {
   });
 
   it('takes him down from an edge, stops when it is let go of, and is left hanging', () => {
-    const kit = startKit(yard(box(-3, 0, -1, 3, 8, 3)), at(0, 8, -0.7));
+    const ropes = createRopes();
+    const kit = startKit(yard(box(-3, 0, -1, 3, 8, 3)), at(0, 8, -0.7), ropes);
     go(kit, 0.05, { up: 0 });
     expect(kit.canGoDown).toBe(true);
     kit.goDown();
@@ -192,7 +194,36 @@ describe('his hook', () => {
     expect(kit.at.y).toBeCloseTo(y, 5);
     go(kit, 6, { up: 0, isHeld: true }, ({ doing }) => doing === 'runs');
     expect(kit.at.y).toBeCloseTo(0, 2);
-    expect(kit.left!.anchor.y).toBeGreaterThan(8);
+    const [{ ends: [high, low], stands }] = ropes.all;
+    expect([high.by, low.by, lieOf(ropes.all[0])]).toEqual(['hook', 'nothing', 'hangs']);
+    expect(high.at.y).toBeGreaterThan(8);
+    expect(stands!.top.y).toBeCloseTo(8, 5);
+  });
+
+  it('is climbed again from its foot, and gone down again from its top without another being left', () => {
+    const ropes = createRopes();
+    const kit = startKit(yard(box(-3, 0, -1, 3, 8, 3)), at(0, 8, -0.7), ropes);
+    go(kit, 0.05, { up: 0 });
+    kit.goDown();
+    go(kit, 6, { up: 0, isHeld: true }, ({ doing }) => doing === 'runs');
+    go(kit, 0.3, { up: 0 });
+    expect(kit.next).toBe('climb');
+    press(kit, { up: 0 });
+    expect(kit.doing).toBe('on a rope');
+    go(kit, 1, { up: 0, isHeld: true });
+    const { y } = kit.at;
+    expect(y).toBeGreaterThan(1);
+    go(kit, 0.5, { up: 0 });
+    expect(kit.at.y).toBe(y);
+    go(kit, 12, { up: 0, isHeld: true }, ({ doing }) => doing === 'runs');
+    expect(kinds(kit).at(-1)).toBe('up the rope');
+    go(kit, 0.2, { up: 0 });
+    expect(kit.at.y).toBeCloseTo(8, 3);
+    expect(kit.canGoDown).toBe(true);
+    kit.goDown();
+    go(kit, 8, { up: 0, isHeld: true }, ({ doing }) => doing === 'runs');
+    expect(kit.at.y).toBeCloseTo(0, 2);
+    expect(ropes.all.length).toBe(1);
   });
 });
 
