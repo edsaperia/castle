@@ -1,7 +1,8 @@
 // Who is asleep in a castle whose house sleeps by day (docs/ASLEEP.md): in a few of its bedchambers, with the curtains
-// drawn, one of the house each. The bats hang from a bar under the ceiling. Plain data: features/sleepers.ts draws them.
+// drawn, one of the house each. The bats hang from a bar under the ceiling, and the owls sit in their beds. Plain data: features/sleepers.ts draws them.
 import type { Point } from '../grid/grid';
 import type { HOW_ASLEEP } from '../guards/gaoler';
+import type { HouseName } from '../houses';
 import { metres } from '../scale';
 import type { Room } from '../floorplan/floorPlan';
 import type { CastleWindow } from './dressCastle';
@@ -35,10 +36,13 @@ export interface Sleeper { readonly room: string; readonly at: readonly [x: numb
 
 export interface Sleepers extends Furnishings { readonly asleep: readonly Sleeper[] }
 
-/** Proper beds: a day bed is in any parlour. */
-const BEDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Four-poster bed', 'Canopy bed', 'Single bed']);
+/** Proper beds, for a day bed is in any parlour, and how high the covers of each are (src/props/beds.ts). */
+const COVERS: Partial<Record<FurnishingKind, number>> = { 'Four-poster bed': metres(0.62), 'Canopy bed': metres(0.54), 'Single bed': metres(0.5) };
+/** The houses that sleep by day, and how: the bats from a bar, the owls sitting up in bed. */
+export const SLEEPS: Partial<Record<HouseName, 'hanging' | 'lying'>> = { dangle: 'hanging', hoot: 'lying' };
 
 interface Within {
+  readonly how: 'hanging' | 'lying' | 'inBed';
   readonly storeys: Storeys;
   readonly windows: readonly CastleWindow[];
   readonly furnishings: Pick<RoomFurnishings, 'models' | 'pieces'>;
@@ -51,21 +55,20 @@ interface Within {
   readonly visited: ReadonlySet<string>;
   /** And before all, the best bedchamber that it was asked for, where something lies to be taken. */
   readonly bedside?: string;
-  /** They sleep in their beds, and hang from no bar. */
-  readonly isInBed?: boolean;
 }
 
-/** How high the covers of each bed are, and how far in from its foot a bear is, whose chin is then on the footboard: he is as long as his bed, and went to it the wrong way round. */
-const COVERS: Partial<Record<FurnishingKind, number>> = { 'Four-poster bed': metres(0.62), 'Canopy bed': metres(0.54), 'Single bed': metres(0.5) };
+/** How far in from its foot a bear is, whose chin is then on the footboard: he is as long as his bed, and went to it the wrong way round. And how far from its head an owl sits. */
 const CHIN_ON = metres(0.86);
-/** On top of the covers of a room's own bed, for a bear is too warm for under them. */
-function onBed({ furnishings }: Pick<Within, 'furnishings'>, room: Room): Sleeper | undefined {
+const SITS = metres(0.85);
+/** On top of the covers of a room's own bed: a bear is too warm for under them, and an owl sits, facing its foot. */
+function onBed({ furnishings }: Pick<Within, 'furnishings'>, room: Room, how: 'lying' | 'inBed'): Sleeper | undefined {
   // The widest there is.
-  const [bed] = furnishings.pieces.filter((piece) => piece.room === room.id && BEDS.has(furnishings.models[piece.model].kind)).sort((a, b) => furnishings.models[b.model].width - furnishings.models[a.model].width);
+  const [bed] = furnishings.pieces.filter((piece) => piece.room === room.id && furnishings.models[piece.model].kind in COVERS).sort((a, b) => furnishings.models[b.model].width - furnishings.models[a.model].width);
   if (!bed) return undefined;
   const { kind, furniture } = furnishings.models[bed.model];
-  const out = furniture!.depth - CHIN_ON;
-  return { room: room.id, at: [bed.at[0] + Math.cos(bed.facing) * out, bed.at[1] + Math.sin(bed.facing) * out, bed.at[2] + COVERS[kind]!], facing: bed.facing + Math.PI, how: 'inBed' };
+  const isSitting = how === 'lying';
+  const out = isSitting ? SITS : furniture!.depth - CHIN_ON;
+  return { room: room.id, at: [bed.at[0] + Math.cos(bed.facing) * out, bed.at[1] + Math.sin(bed.facing) * out, bed.at[2] + COVERS[kind]!], facing: bed.facing + (isSitting ? 0 : Math.PI), how };
 }
 
 /** Where the face of one in bed is, in the drawing, and which way, as a yaw: over the foot of the bed. */
@@ -73,7 +76,7 @@ export const faceOf = ({ at: [x, y, z], facing }: Sleeper) => ({ x, y: z, z: -y,
 
 /** Beside his bed, by its foot: on the side where nothing stands, if there is one. */
 export function potBy({ room, at: [x, y] }: Sleeper, { models, pieces }: Pick<RoomFurnishings, 'models' | 'pieces'>): readonly [number, number, number] {
-  const [bed] = pieces.filter((piece) => piece.room === room && BEDS.has(models[piece.model].kind)).sort((a, b) => Math.hypot(a.at[0] - x, a.at[1] - y) - Math.hypot(b.at[0] - x, b.at[1] - y));
+  const [bed] = pieces.filter((piece) => piece.room === room && models[piece.model].kind in COVERS).sort((a, b) => Math.hypot(a.at[0] - x, a.at[1] - y) - Math.hypot(b.at[0] - x, b.at[1] - y));
   const [fx, fy] = [Math.cos(bed.facing), Math.sin(bed.facing)];
   const { width, furniture } = models[bed.model];
   const places = [1, -1].map((side): [number, number] => { const [out, aside] = [furniture!.depth - metres(0.35), side * (width / 2 + metres(0.36))]; return [bed.at[0] + fx * out - fy * aside, bed.at[1] + fy * out + fx * aside]; });
@@ -87,7 +90,7 @@ function placeIn({ storeys, furnishings, leavesIn, lamps, chance }: Within, room
   const pieces = furnishings.pieces.filter((piece) => piece.room === room.id);
   const z = (room.floor - 1) * FLOOR;
   const tall = pieces.filter(({ block }) => block && block.height > ASLEEP.under);
-  const [bed] = pieces.filter((piece) => BEDS.has(furnishings.models[piece.model].kind));
+  const [bed] = pieces.filter((piece) => furnishings.models[piece.model].kind in COVERS);
   const all = room.cells.flatMap((id) => {
     const { centre: [cx, cy], sides } = storeys.cells.get(id)!;
     return [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].flatMap(([dx, dy], k) => {
@@ -114,7 +117,7 @@ export function farFrom([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): number
 /** The rooms with somebody asleep in them, and where: bedchambers with windows that can be drawn over, and all of a room's or none. */
 export function sleepersIn(own: Within): Sleeper[] {
   const { storeys, windows, furnishings, chance, visited, bedside } = own;
-  const beds = new Set(furnishings.pieces.flatMap((piece) => (BEDS.has(furnishings.models[piece.model].kind) ? [piece.room] : [])));
+  const beds = new Set(furnishings.pieces.flatMap((piece) => (furnishings.models[piece.model].kind in COVERS ? [piece.room] : [])));
   return storeys.plan.rooms
     // A room without a window is dark as it is.
     .filter(({ id }) => beds.has(id) && windows.every(({ room, isOpen, storeys: high }) => room !== id || (!isOpen && high === 1)))
@@ -122,7 +125,7 @@ export function sleepersIn(own: Within): Sleeper[] {
     .map((room) => ({ room, isOpen: room.id !== bedside && storeys.plan.openings.some((way) => way.floor === room.floor && way.between.some((cell, k) => room.cells.includes(cell) && !isBuilt(storeys.at(room.floor, way.between[1 - k])))) }))
     .map(({ room, isOpen }) => ({ room, isOpen, by: (isOpen ? 3 : room.id === bedside ? -1 : visited.has(room.id) ? 0 : 1) + chance(`asleep ${room.id}`) }))
     .sort((a, b) => a.by - b.by)
-    .flatMap(({ room, isOpen }) => { const place = own.isInBed ? onBed(own, room) : placeIn(own, room); return place ? [{ place, isOpen }] : []; })
+    .flatMap(({ room, isOpen }) => { const place = own.how === 'hanging' ? placeIn(own, room) : onBed(own, room, own.how); return place ? [{ place, isOpen }] : []; })
     .filter(({ isOpen }, i) => i < (isOpen ? ASLEEP.least : ASLEEP.most))
     .map(({ place }) => place);
 }

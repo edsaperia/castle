@@ -94,7 +94,7 @@ function play({ level, ropes }: OpenCastle, course: Course): Playing & { run: Ba
       return { task: taskOf(run), ...(now && { now }) };
     },
     intro: course.stretches[0].kind === 'rope' ? 'And there’s our rope. So old fox takes a walk.' : course.stretches[0].isBuilt ? 'A barred door. An open window.' : 'Not by the stairs. Not tonight.',
-    get button() { return run.isUp && run.gust.nears > 0 ? 'Let go' : run.hangs !== undefined ? 'Climb up' : 'Walk'; },
+    get button() { return run.isUp && run.gust.nears > 0 ? 'Let go' : run.hangs === undefined && run.gust.nears > 0 ? 'Stay down' : run.hangs !== undefined ? 'Climb up' : 'Walk'; },
     meter: undefined,
     meterName: '',
     get seconds() { return run.took; },

@@ -24,7 +24,7 @@ const AT = { x: 1, y: 2, z: 3, yaw: 0.5 };
 const inBed = () => createGaoler({ at: AT, soundness: SLEEPER.soundness, how: HOW_ASLEEP.inBed });
 
 it('Bearbridge is in winter, and asleep until spring', () => {
-  expect([sky.season, asked.asleep]).toEqual(['winter', 'until spring']);
+  expect([sky.season, asked.household]).toEqual(['winter', 'asleep until spring']);
 });
 
 it('nobody who only stirs is said to do what ends the time', () => {
