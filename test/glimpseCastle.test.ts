@@ -10,7 +10,7 @@ import { GLIMPSE } from '../src/minigames/walls/measures';
 import { isGreatPrize } from '../src/play/carry';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
-describe.each([['belfry-crag', 1], [undefined, 6]] as const)('the look at what she is here for, in %s %i', (id, seed) => {
+describe.each([['belfry-crag', 2], [undefined, 6]] as const)('the look at what she is here for, in %s %i', (id, seed) => {
   let castle: HeistCastle;
   let beat: Beat;
   let maze: Maze;
