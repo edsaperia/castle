@@ -10,20 +10,17 @@ import { cellFloorOf, cellPushing, type CellFloor } from '../src/minigames/push/
 import type { CellRun } from '../src/minigames/push/cellRun';
 import { roomInPicture } from '../src/minigames/push/place';
 import { createMeshLevel } from '../src/player/meshLevel';
-import { firstCastleInHooks } from './helpers/firstCastle';
+import { sharedFirstCastles } from './helpers/firstCastle';
 
 /** A heist where Dog stops in the crossing first and another of them after, and her push is laid there for those two. */
-function pushOnCrossing({ plan: made, dressed: own }: Planned) {
+function pushOnCrossing({ planned: { plan: made }, pushed }: { planned: Planned; pushed: () => Pushed | undefined }) {
   const asked = made.critical!.places?.find(({ asked: { is } }) => is === 'crossing');
   if (!asked?.given || asked.asked.by[0].who !== 'dachshund') return undefined;
-  const dressed = own ?? dressCastle(made);
-  const level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
-  const graph = buildNavGraph(dressed.storeys);
-  while (!clearJoins(graph, level)(1000));
-  const heist = planFromAnswer(dressed, graph, level)!.plan;
+  const own = pushed();
+  if (!own) return undefined;
+  const { dressed, told: { plan: heist }, work } = own;
   const crossing = heist.places!.find(({ is }) => is === 'crossing');
-  const work = crossing && dogsWorkIn(heist, dressed.storeys, graph);
-  if (!work || work.dogBeat !== crossing.by[0].beat || work.forBeat !== crossing.by[1].beat || work.floor !== crossing.floor) return undefined;
+  if (!crossing || work.dogBeat !== crossing.by[0].beat || work.forBeat !== crossing.by[1].beat || work.floor !== crossing.floor) return undefined;
   const isIn = (cell: string | undefined) => { const room = dressed.storeys.at(work.floor, cell); return isRoom(room) && room.id === crossing.room; };
   const inCrossing = work.board.cells.map(({ id }) => id).filter(isIn);
   if (!inCrossing.length) return undefined;
@@ -31,12 +28,32 @@ function pushOnCrossing({ plan: made, dressed: own }: Planned) {
   return { crossing, work, inCrossing, isAside: work.board.plates.every((plate) => crossing.aside.includes(work.board.cells[plate].id)) };
 }
 
+/** Dog's push in a heist, with what the tests below want of it. */
+function pushOf({ plan: made, dressed: own }: Planned) {
+  const dressed = own ?? dressCastle(made);
+  const level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
+  const graph = buildNavGraph(dressed.storeys);
+  while (!clearJoins(graph, level)(1000));
+  const told = planFromAnswer(dressed, graph, level)!;
+  const work = dogsWorkIn(told.plan, dressed.storeys, graph);
+  return work && { plan: made, dressed, level, graph, told, work };
+}
+type Pushed = NonNullable<ReturnType<typeof pushOf>>;
+
+// Bearbridge's castles, with crossings, each planned and its push laid once for all the describes below, which each look
+// among them for the first that have what they are about: planned again for each, the file took over two minutes.
+// Each push is laid only when a search asks for it, and then once: most castles are passed over by their plan alone.
+const firstOf = sharedFirstCastles({ id: 'bearbridge', wish: { crossings: 1 }, among: 40 }, (planned) => {
+  let pushed: Pushed | undefined | null = null;
+  return { planned, pushed: () => (pushed === null ? (pushed = pushOf(planned)) : pushed) };
+});
+
 // Dog's push on a crossing laid out for it (#227, #312), in the first of Bearbridge's castles that have one. Without the
 // rule that they meet anywhere in a wide one (#350), where Dog's way ends at one end and the other's goes through the far
 // one, the first forty have it only once.
 describe('Dog’s push on a crossing', () => {
   let found: readonly NonNullable<ReturnType<typeof pushOnCrossing>>[];
-  firstCastleInHooks({ what: 'Dog’s push on their crossing, with the plate off every way', id: 'bearbridge', wish: { crossings: 1 }, least: 2, among: 40, has: (planned) => { const own = pushOnCrossing(planned); return own?.isAside ? own : undefined; } }, (_, __, all) => { found = all; });
+  firstOf({ what: 'Dog’s push on their crossing, with the plate off every way', least: 2, among: 40, has: (made) => { const own = pushOnCrossing(made); return own?.isAside ? own : undefined; } }, (all) => { found = all; });
 
   it('lays its board on the crossing’s squares with nothing on them', () => {
     for (const { crossing, work, inCrossing } of found) {
@@ -58,24 +75,14 @@ function farInto(heist: ReturnType<typeof planFromAnswer> & object, graph: Retur
   return undefined;
 }
 
-/** Dog's push in a heist, with what the tests below want of it. */
-function pushOf({ plan: made, dressed: own }: Planned) {
-  const dressed = own ?? dressCastle(made);
-  const level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
-  const graph = buildNavGraph(dressed.storeys);
-  while (!clearJoins(graph, level)(1000));
-  const told = planFromAnswer(dressed, graph, level)!;
-  const work = dogsWorkIn(told.plan, dressed.storeys, graph);
-  return work && { dressed, level, graph, told, work };
-}
 
 // Of the places where Dog's way and the other's meet, the one the other comes to soonest in their scene (#350): where Dog
 // has a crossing and the board is not on it, it is nearer the start of its scene than the crossing is of the crossing's.
 // Taking the crossing first, as was done, no castle has it.
 describe('Dog’s push nearer than her crossing', () => {
   let found: readonly { far: number; crossingFar: number }[];
-  firstCastleInHooks({ what: 'Dog’s push off her crossing, nearer the start of its scene', id: 'bearbridge', wish: { crossings: 1 }, least: 1, among: 20, has: (planned) => {
-    const own = pushOf(planned);
+  firstOf({ what: 'Dog’s push off her crossing, nearer the start of its scene', least: 1, among: 20, has: (made) => {
+    const own = made.pushed();
     const crossing = own?.told.plan.places?.find(({ is, by }) => is === 'crossing' && by[0].who === 'dachshund');
     if (!own || !crossing) return undefined;
     const { dressed: { storeys }, graph, told, work } = own;
@@ -85,7 +92,7 @@ describe('Dog’s push nearer than her crossing', () => {
     const far = farInto(told, graph, storeys, work.forBeat, work.floor, (cell) => on.has(cell));
     const crossingFar = farInto(told, graph, storeys, crossing.by[1].beat, crossing.floor, inRoom(crossing.room, crossing.floor));
     return far === undefined || crossingFar === undefined ? undefined : { far, crossingFar };
-  } }, (_, __, all) => { found = all; });
+  } }, (all) => { found = all; });
 
   it('is where the one it is for comes sooner in their scene than to the crossing', () => {
     for (const { far, crossingFar } of found) expect(far).toBeLessThan(crossingFar);
@@ -94,15 +101,15 @@ describe('Dog’s push nearer than her crossing', () => {
 
 // A stranger took the floor of the board's own room, off the board, for the board's, and pushed a crate into the corner (#350).
 describe('the floor round Dog’s board', () => {
-  let found: readonly NonNullable<ReturnType<typeof pushOf>>[];
-  firstCastleInHooks({ what: 'Dog’s push in a room larger than its board', id: 'bearbridge', wish: { crossings: 1 }, least: 1, among: 20, has: (planned) => {
-    const own = pushOf(planned);
+  let found: readonly Pushed[];
+  firstOf({ what: 'Dog’s push in a room larger than its board', least: 1, among: 20, has: (made) => {
+    const own = made.pushed();
     if (!own) return undefined;
     const { storeys } = own.dressed;
     const on = new Set(own.work.board.cells.map(({ id }) => id));
     const rooms = new Set(own.work.board.cells.flatMap(({ id }) => { const room = storeys.at(own.work.floor, id); return isRoom(room) ? [room.id] : []; }));
     return [...storeys.cells.keys()].some((id) => { const room = storeys.at(own.work.floor, id); return !on.has(id) && isRoom(room) && rooms.has(room.id); }) ? own : undefined;
-  } }, (_, __, all) => { found = all; });
+  } }, (all) => { found = all; });
 
   it('is darkened wherever it is not on the board, in the board’s own rooms too', () => {
     for (const { dressed, level, work } of found) {
@@ -117,6 +124,8 @@ describe('the floor round Dog’s board', () => {
     }
   });
 });
+
+const pushingIn = ({ dressed, level, work }: Pushed) => cellPushing({ level, dressed }, { work, round: 1, forWho: 'Mouse', rooms: [] });
 
 /** The stick pointed from the dog's cell to another, as the picture has right and up. */
 function toward(run: CellRun, floor: CellFloor, cell: number) {
@@ -161,12 +170,8 @@ function heightsOn(view: { x: number; y: number; z: number; zoom?: number; yaw: 
 // What strangers found of the push in a heist (#466): the board a third of the screen high, with the words over its top
 // row; Undo, Again and Take hold still up once it was done; and "Cleared, in the end." after one Undo, as a sneer.
 describe('Dog’s push, as it is seen and told', () => {
-  let found: readonly NonNullable<ReturnType<typeof pushOf>>[];
-  firstCastleInHooks({ what: 'Dog’s push with a grille', id: 'bearbridge', wish: { crossings: 1 }, least: 1, among: 20, has: (planned) => {
-    const own = pushOf(planned);
-    return own?.work.grille ? own : undefined;
-  } }, (_, __, all) => { found = all; });
-  const pushingIn = ({ dressed, level, work }: NonNullable<ReturnType<typeof pushOf>>) => cellPushing({ level, dressed }, { work, round: 1, forWho: 'Mouse', rooms: [] });
+  let found: readonly Pushed[];
+  firstOf({ what: 'Dog’s push with a grille', least: 1, among: 20, has: (made) => { const own = made.pushed(); return own?.work.grille ? own : undefined; } }, (all) => { found = all; });
 
   it('has the board under the words, and more than half the picture high', () => {
     for (const own of found) {
@@ -207,6 +212,30 @@ describe('Dog’s push, as it is seen and told', () => {
       expect(verdicts.get('slowly')).toBe('Cleared. Mouse can come through.');
       expect(verdicts.get('badly')).toBe('Cleared, though it took some shifting.');
       expect(verdicts.get('well')).toBe('Cleared, and quick. Mouse won’t even slow down.');
+    }
+  });
+});
+
+// A stranger's stick on a board lying on the picture's diagonal went down-left for left (#466). In the first twenty boards of
+// Bearbridge, seven had every step of their best way on the diagonal, until the camera faced square to most of their links.
+describe('Dog’s board square to the picture', () => {
+  let found: readonly Pushed[];
+  firstOf({ what: 'Dog’s push', least: 5, among: 20, has: (made) => made.pushed() }, (all) => { found = all; });
+
+  it('has most steps of its best way straight up, down, left or right on the picture', () => {
+    for (const own of found) {
+      const { floor, run } = pushingIn(own);
+      const { cells } = run.board;
+      let [at, straight, all] = [run.state.dog, 0, 0];
+      for (const { to } of run.solution()) {
+        const [dx, dz] = [cells[to].x - cells[at].x, cells[to].z - cells[at].z];
+        const turn = (Math.atan2(dx * floor.right.x + dz * floor.right.z, dx * floor.away.x + dz * floor.away.z) * 180) / Math.PI;
+        // Within 20 degrees of a quarter turn.
+        if (Math.abs((((turn % 90) + 90) % 90) - 45) > 25) straight++;
+        all++;
+        at = to;
+      }
+      expect(straight).toBeGreaterThan(all / 2);
     }
   });
 });

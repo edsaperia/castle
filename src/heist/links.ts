@@ -129,6 +129,9 @@ const WINDOW_TELLINGS: readonly ((forWho: Beat['who']) => string)[] = [
 ];
 export const windowDoes = (forWho: Beat['who'], told = 0): string => WINDOW_TELLINGS[told % WINDOW_TELLINGS.length](forWho);
 
+/** Every telling of it: only Bat flies in at one. */
+export const everyWindowDoes = (): string[] => WINDOW_TELLINGS.map((_, told) => windowDoes('bat', told));
+
 /** What one of the crew does, as a sentence, spoken of as at this turn: "The mouse unbars a door, so that I can come through."; for Fox, "I unbar ...". */
 const sentence = (by: Beat['who'], does: string, turn: number): string => spokenOf(`${doing(by, does)}.`, turn);
 
@@ -162,7 +165,7 @@ export const KEY_LINES = { near: 'We take the key.', give: (to: Beat['who']) => 
 export function everyLinkLine(): string[] {
   const crew = CREW_NAMES;
   const each = (does: (other: Beat['who']) => string) => crew.flatMap((by) => crew.filter((other) => other !== by).flatMap((other) => everyForm(`${doing(by, does(other))}.`)));
-  return [...each(doorDoes), ...each(keyDoes), ...each(passDoes), ...each(darkDoes), ...WINDOW_TELLINGS.flatMap((_, told) => each((other) => windowDoes(other, told))), DOOR_LINES.near, DOOR_LINES.mouses, KEY_LINES.near, ...crew.map(KEY_LINES.give), KEY_LINES.open, WINDOW_LINES.near, ...everyShiftLine(), ...everyBreakLine()];
+  return [...each(doorDoes), ...each(keyDoes), ...each(passDoes), ...each(darkDoes), ...everyWindowDoes().flatMap((does) => crew.filter((by) => by !== 'bat').flatMap((by) => everyForm(`${doing(by, does)}.`))), DOOR_LINES.near, DOOR_LINES.mouses, KEY_LINES.near, ...crew.map(KEY_LINES.give), KEY_LINES.open, WINDOW_LINES.near, ...everyShiftLine(), ...everyBreakLine()];
 }
 
 /** The fact a door leaves once open, for the beat that needs it. */

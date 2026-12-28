@@ -4,6 +4,7 @@
 import { lightsOf } from '../castle/features';
 import type { DressedCastle } from '../castle/dressCastle';
 import type { RoomLamp } from '../castle/daylight';
+import { burnsLowIn } from '../castle/shutUp';
 import type { Snuffed } from '../castle/snuffed';
 import { isIndoors } from '../castle/storeys';
 import type { HowLit } from './senses';
@@ -25,10 +26,11 @@ function from({ light, strength, reach }: RoomLamp, x: number, y: number, z: num
 
 type Lit = Pick<DressedCastle, 'storeys' | 'windows'> & Parameters<typeof lightsOf>[0];
 
-/** Of the castle as it is now: what is put out later counts at once. Without `snuffed`, everything burns. */
+/** Of the castle as it is now: what is put out later counts at once. Without `snuffed`, all that burns from the start does. */
 export function howLitIn({ dressed, snuffed }: { readonly dressed: Lit; readonly snuffed?: Pick<Snuffed, 'shareOf'> }): HowLit {
   const lamps = new Map<string | null, RoomLamp[]>();
   for (const lamp of lightsOf(dressed)) lamps.set(lamp.room, [...(lamps.get(lamp.room) ?? []), lamp]);
+  const low = burnsLowIn(dressed);
   const hasWindow = new Set(dressed.windows.map(({ room }) => room));
   return ({ x, y, z }) => {
     const here = dressed.storeys.under(x, y, z);
@@ -37,7 +39,7 @@ export function howLitIn({ dressed, snuffed }: { readonly dressed: Lit; readonly
     const sky = night + (day - night) * (daylights.get(dressed) ?? 0);
     let sum = 0;
     // At the height of a body's middle.
-    for (const lamp of lamps.get(room) ?? []) sum += (snuffed?.shareOf(room, lamp.light[0], lamp.light[1]) ?? 1) * from(lamp, x, -z, y + 0.5);
+    for (const lamp of lamps.get(room) ?? []) sum += (snuffed?.shareOf(room, lamp.light[0], lamp.light[1]) ?? low(room, lamp.light[0], lamp.light[1])) * from(lamp, x, -z, y + 0.5);
     const share = Math.min(1, Math.max(0, (sum - LAMPLIGHT.dark) / (LAMPLIGHT.light - LAMPLIGHT.dark)));
     return 1 - (1 - sky) * (1 - share * share * (3 - 2 * share));
   };

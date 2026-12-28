@@ -4,6 +4,7 @@
 import type { Point } from '../grid/grid';
 import { planCellsOf } from '../architecture/planCells';
 import { createRng } from '../rng';
+import { isVaultInHeists } from '../recipe/recipe';
 import type { FloorPlan, Opening, Room, RoomKind } from './floorPlan';
 
 export interface Strongroom {
@@ -15,6 +16,11 @@ export interface Strongroom {
   between: [string, string];
   edge: [Point, Point];
 }
+
+/** The strongroom that the castle's great prize is in, on its stand, where its heist ends there. */
+export const prizeVaultOf = ({ recipe, strongroom }: Pick<FloorPlan, 'recipe' | 'strongroom'>): Strongroom | undefined => (isVaultInHeists(recipe.strongroom) ? strongroom : undefined);
+/** The room that the great prize is in: that one, or its top room. */
+export const prizeRoomOf = (plan: Pick<FloorPlan, 'recipe' | 'rooms' | 'strongroom'>): string | undefined => prizeVaultOf(plan)?.room ?? plan.rooms.find(({ kind }) => kind === 'topRoom')?.id;
 
 const KINDS: ReadonlySet<RoomKind> = new Set(['chamber', 'storeRoom', 'cellar']);
 /** Its door is met by whoever walks by: not in the open, nor where nobody stops. */

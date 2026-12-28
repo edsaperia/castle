@@ -54,6 +54,20 @@ function inTwo(seen: Map<string, { phrase: Phrase; castles: number }>): void {
     seen.set(keyOf(leads), { phrase: leads, castles: ALL });
   }
 }
+/** From where a side is told: "the second door on the right" and "as we step off". Whole, there would be one for each way out, side and beginning. */
+const FROM_WHERE = /^(.+) (as we come in|from where we start|as we step off)$/;
+/** And of a thing and what it stands on: "we take", "the silver frog" and "from the long table". */
+const TAKEN = /^we take the .+ from .+$/;
+function fromWhere(seen: Map<string, { phrase: Phrase; castles: number }>): void {
+  for (const [key, { phrase }] of [...seen]) if (TAKEN.test(phrase.words)) seen.delete(key);
+  for (const [key, { phrase, castles }] of [...seen]) {
+    const [, side] = phrase.words.match(FROM_WHERE) ?? [];
+    if (!side) continue;
+    seen.delete(key);
+    const own: Phrase = { words: side, fall: 'goes on', breath: 0 };
+    seen.set(keyOf(own), { phrase: own, castles: Math.max(castles, seen.get(keyOf(own))?.castles ?? 0) });
+  }
+}
 /** Kept, however few castles it was heard in. */
 const ALL = Infinity;
 
@@ -69,6 +83,7 @@ export function choosePhrases(castles: readonly (readonly string[])[], always: r
   add(ATOMS, 0);
   add(seldom, 0);
   inTwo(seen);
+  fromWhere(seen);
   const kept = new Set(seen.keys());
   const atoms = new Set(ATOMS);
   // The longest first: what is left to make it of is shorter.
@@ -85,16 +100,11 @@ export function choosePhrases(castles: readonly (readonly string[])[], always: r
   return [...kept].sort();
 }
 
-/** Said in fewer than this share of the castles, on their ways or at the table, a phrase can wait for the second file. */
-const SELDOM = 0.3;
-
-/** Which of the phrases go in the second file: what only one castle or one minigame says, and what is said late. `soon` are lines that any heist may have at once. */
+/** Which of the phrases go in the second file: what none of the castles gathered says on its ways or at its table. `soon` are lines that any heist may have at once. */
 export function seldomOf(phrases: readonly string[], castles: readonly (readonly string[])[], soon: readonly string[]): string[] {
   const has = { has: (key: string) => all.has(key) };
   const all = new Set(phrases);
   const used = (lines: readonly string[]) => new Set(lines.flatMap(phrasesOf).flatMap((phrase) => keysFor(phrase, has) ?? []));
-  const often = new Map<string, number>();
-  for (const lines of castles) for (const key of used(lines)) often.set(key, (often.get(key) ?? 0) + 1);
-  const first = used(soon);
-  return phrases.filter((key) => !first.has(key) && (often.get(key) ?? 0) < SELDOM * castles.length);
+  const first = used([...soon, ...castles.flat()]);
+  return phrases.filter((key) => !first.has(key));
 }

@@ -14,7 +14,7 @@ import { GRILLE_WAITS, PROUD } from './run';
 import { createCellStandingView, createCellView } from './view';
 import { standFor, standingFor, type Standing } from '../standing';
 import { dogsShutWays, dogsThingsAt } from '../../heist/dogsThings';
-import type { CellState } from './cells';
+import { canWalk, type CellBoard, type CellState } from './cells';
 import { ease } from '../../sums';
 
 /**
@@ -79,17 +79,43 @@ const BESIDE = 8;
 const LID_SHARE = 0.6;
 
 
+/** Within so many degrees of square to the picture, a link between cells goes straight on it. */
+const SQUARE_WITHIN = 20;
+
+/**
+ * Of the eight ways the camera can face (as eighths of a turn), those that have the board's links straight on the picture
+ * most: the four square to the grid where more of them lie along it, the four between where more lie on its diagonals,
+ * and all eight where as many lie each way. A link is counted once, whichever way it is gone.
+ */
+export function squareYaws({ cells, walks }: Pick<CellBoard, 'cells' | 'walks'>): number[] {
+  let [along, across] = [0, 0];
+  walks.forEach((to, a) => {
+    for (const b of to) {
+      if (b <= a) continue;
+      const turn = (Math.atan2(cells[b].x - cells[a].x, cells[b].z - cells[a].z) * 180) / Math.PI;
+      const off = Math.abs((((turn % 90) + 90) % 90) - 45);
+      if (off > 45 - SQUARE_WITHIN) along++;
+      else if (off < SQUARE_WITHIN) across++;
+    }
+  });
+  const all = [0, 1, 2, 3, 4, 5, 6, 7];
+  return along === across ? all : all.filter((k) => k % 2 === (along > across ? 0 : 1));
+}
+
 /** Where the board is drawn, and the cameras over it. */
 export function cellFloorOf(castle: Pick<OpenCastle, 'level' | 'dressed'>, work: DogsWork): CellFloor {
   const { cells } = work.board;
   const floors = cells.map(({ x, y, z }) => castle.level.surfaceBelow(x, z, y + 0.5, y - 0.5) ?? y);
   const middle = { x: cells.reduce((sum, { x }) => sum + x, 0) / cells.length, y: Math.min(...floors), z: cells.reduce((sum, { z }) => sum + z, 0) / cells.length };
   const points = cells.flatMap(({ x, z }, i) => [[1, 0], [-1, 0], [0, 1], [0, -1]].flatMap(([dx, dz]) => [0, TOPS].map((up) => ({ x: x + dx * CELL_REACH, y: floors[i] + up, z: z + dz * CELL_REACH }))));
-  // Of the eight ways the grid's cells face, the one from which the board is seen largest.
+  // Of the eight ways the grid's cells face, the one from which the board is seen largest; but of those four that have most
+  // of its links straight up, down, left or right on the picture, and the stick with them, where it has more one way than
+  // the other: on the diagonal, a stranger's stick went down-left for left, and up-right for up (#466).
+  const ks = squareYaws(work.board);
   // Moved forward by a share of how far off it is, too, so that the board can sit low in the picture, where there is room
   // for it under the words, and so be larger.
   let best: { view: View; far: number } | undefined;
-  for (let k = 0; k < 8; k++) for (const ahead of FORWARD_SHARES) {
+  for (const k of ks) for (const ahead of FORWARD_SHARES) {
     const yaw = (k * Math.PI) / 4;
     const back = { x: -Math.sin(yaw) * Math.cos(DOWN), y: Math.sin(DOWN), z: -Math.cos(yaw) * Math.cos(DOWN) };
     const forth = { x: -Math.sin(yaw), z: -Math.cos(yaw) };
@@ -165,12 +191,22 @@ const between = (from: View, to: View, k: number, floorY: number): View => {
 
 const first = (words: string) => words[0].toUpperCase() + words.slice(1);
 /** What is said: the task, and what matters now. */
-function wordsOf(run: CellRun, floor: CellFloor, forWho: string) {
+/** What the push says, of a run on cells: its task, and what is happening now. */
+export function wordsOf(run: CellRun, floor: Pick<CellFloor, 'grille'>, forWho: string) {
   const sacks = run.board.clear.length > 0;
   const plate = run.board.plates.length > 0;
-  const task = [sacks && `Drag the sacks off ${forWho}’s way, edged in blue`, plate && `push the crate on to the plate, ringed in gold${floor.grille ? ', to lift the grille' : ''}`].filter(Boolean).join(', and ');
+  const way = run.board.exit !== undefined;
+  const task = [sacks && `Drag the sacks off ${forWho}’s way, in blue`, plate && `push the crate on to the plate, in gold${floor.grille ? ', to lift the grille' : ''}`, way && 'leave the dog’s way on, dashed white, open'].filter(Boolean)
+    .map((part, n, all) => (n === all.length - 1 && n > 0 ? `and ${part}` : part)).join(', ');
   const last = run.happenings.at(-1);
   const recent = last && run.time - last.at < 2.5 ? last.kind : undefined;
+  // Every plate held and still not done: what is left, for a stranger waited with the crate on the plate and nothing said,
+  // the sack on the dog's own way on, which nothing marks (#466).
+  const { board, state } = run;
+  const left = run.took < run.time || !board.plates.every((one) => state.crates.includes(one)) ? undefined
+    : board.clear.some((cell) => state.crates.includes(cell) || state.sacks.includes(cell)) ? `Something is still on ${forWho}’s way.`
+    : board.exit !== undefined && !canWalk(board, state, board.exit) ? 'Something still stands in the dog’s way on, dashed white.'
+    : undefined;
   const now = run.took < run.time ? `Done. ${first(forWho)} can come through.`
     : run.isStuck ? 'Stuck now: Undo.'
     : recent === 'crate' ? 'Crates only go by pushing.'
@@ -179,8 +215,8 @@ function wordsOf(run: CellRun, floor: CellFloor, forWho: string) {
     : recent === 'narrow' ? 'Too narrow for that: only the dog goes through there.'
     : recent === 'sack' ? 'Sacks don’t push: take hold, and drag it.'
     : recent === 'blocked' ? (run.holding !== undefined ? 'No room to drag it that way.' : 'Something in the way beyond it.')
-    : recent === 'plate' && floor.grille ? 'On the plate: the grille stirs.'
-    : run.holding !== undefined ? 'It follows wherever you walk. Let go to leave it.' : undefined;
+    : recent === 'plate' && floor.grille ? `On the plate: the grille stirs.${left ? ` ${left}` : ''}`
+    : left ?? (run.holding !== undefined ? 'It follows wherever you walk. Let go to leave it.' : undefined);
   return { task: `${first(task)}.`, ...(now && { now }) };
 }
 
