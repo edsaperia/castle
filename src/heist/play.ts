@@ -80,7 +80,7 @@ import { withoutEmpty } from './leftOut';
 import { begunFrom, isGathered, shortOf, standsBeside } from './goingOn';
 import type { Gaoler } from '../guards/gaoler';
 import { asleepIn, gaolerOf } from '../guards/live';
-import { createLightSleeper, SLEEPER, SLEEPER_SAYS, type LightSleeper } from './lightSleeper';
+import { createLightSleeper, SLEEPER, SLEEPER_SAYS, type LightSleeper, type SleeperSays } from './lightSleeper';
 import { createScramble } from './blown';
 import { createOfferChoice, type Answer } from './offering';
 import type { ToSay } from '../narrator/turns';
@@ -652,12 +652,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (!heist.playing || !heist.castle) return;
     const { dressed, dungeon } = heist.castle;
     const gaoler = dungeon && gaolerOf(dressed);
-    for (const { room: theirs, own } of [...(gaoler ? [{ room: dungeon.room, own: gaoler }] : []), ...asleepIn(dressed)]) if (own.canWake) pastOne(own, theirs, player, room, seconds);
+    for (const { room: theirs, own, says } of [...(gaoler ? [{ room: dungeon.room, own: gaoler, says: undefined }] : []), ...asleepIn(dressed)]) if (own.canWake) pastOne(own, theirs, player, room, seconds, says);
   }
-  function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number) {
+  function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number, says: SleeperSays = SLEEPER_SAYS) {
     if (!heist.isWarned && room === theirs) {
       heist.isWarned = true;
-      speak(heist.playing!, SLEEPER_SAYS.near);
+      speak(heist.playing!, says.near);
     }
     const { x, y, z } = asleep.body;
     const isClear = () => {
@@ -668,7 +668,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (!sleepers.has(asleep)) sleepers.set(asleep, createLightSleeper());
     const tells = sleepers.get(asleep)!.tick(seconds, asleep, player, isClear);
     if (!tells) return;
-    speak(heist.playing!, SLEEPER_SAYS[tells], true);
+    speak(heist.playing!, says[tells], true);
     if (tells !== 'sees') return;
     heist.clock = { ...heist.clock, elapsed: heist.clock.elapsed + SLEEPER.costs };
     // Once the plan is blown there is no countdown to take it off.
