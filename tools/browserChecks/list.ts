@@ -47,6 +47,7 @@ export const CHECKS: readonly Check[] = [
   { run: 'offline -', minutes: 1.5 },
   { run: 'opening', minutes: 1 },
   { run: 'pastTheGuards -', minutes: 3.5 },
+  { run: 'phoneHints 3 -', minutes: 5 },
   { run: 'sounds', minutes: 1.5 },
   { run: 'spring - - mousehold', minutes: 2.5 },
   { run: 'spring - - belfry-crag', minutes: 3.5 },

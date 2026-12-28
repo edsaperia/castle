@@ -1,7 +1,7 @@
 // The words that strangers on a phone found in their way (#415), on `vite preview` of the build, by touch:
 //   node test/browser/phoneHints.ts [seed, or 3] [folder for pictures, or -]
 // Walked into with the stick still pushed, a puzzle played on the picture never speaks of keys; *Swipe to look* goes by itself;
-// and where the scene is going is not told any more in the very room. CI does not run it; it needs a global Playwright.
+// and where the scene is going is not told any more in the very room. It needs a global Playwright.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';

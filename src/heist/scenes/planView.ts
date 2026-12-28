@@ -13,7 +13,7 @@ import type { Answer } from '../offering';
 import { createOfferButtons, type Asks } from './offerButtons';
 import { drawBars, drawDark, drawDoor, drawRing, drawRope, isHidden, ropeFrom, ropeTight } from './links';
 import { placeLabels, type Box, type Placed, type ToPlace } from './offerLabels';
-import { partOf, type OnSheet, type Progress } from './progress';
+import { marksShown, partOf, type OnSheet, type Progress } from './progress';
 import { sketched, wandering, type Piece } from './sketch';
 import { laid, PICTURES, PITCH, project, type OnPicture, type TableCamera } from './table';
 import { INKS } from './words';
@@ -64,6 +64,8 @@ const MAKES_WAY = 0.06;
 const LIES: OnSheet = [0.012, -0.05];
 /** How far in from the sheet's left side the column of scenes is, in metres of the table. */
 const COLUMN = 0.075;
+/** The sheet where a line has been rubbed out. */
+const RUBBED = '#374c50';
 /** What its ticks take up beside it, how far words keep from the sheet's edge, and from where down the picture the narrator's words are. */
 const [TICKS, EDGE, SAID] = [0.045, 0.02, 0.78];
 /** How far apart its scenes are at the most. */
@@ -559,16 +561,24 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     pen.restore();
   }
 
-  /** Every scene there is, up the sheet's left side to the great prize: done, or to come, with a line between the rounds. */
-  function column(at: At, marks: Progress['marks'], tick: number, on: number, time: number) {
+  /** The scenes of the round that is played, up the sheet's left side, and over a line the great prize: done, or to come. */
+  function column(at: At, all: Progress['marks'], tick: number, on: number, time: number) {
+    const marks = marksShown(all);
     const [foot, top] = [-sheet.high / 2 + 0.075, sheet.high / 2 - 0.085];
     // A heist of two scenes is a short column, and not one that is stretched up the whole sheet.
     const step = Math.min(FURTHEST, (top - foot) / Math.max(1, marks.length - 1));
     /** A place in the column, `i` marks up it. */
     const place = (i: number) => {
       const { at: own, unit } = at([middle[0] - (sheet.wide / 2 - COLUMN) / scale, middle[1] + (foot + step * i) / scale])!;
-      return { own, size: (Math.min(step * 0.44, 0.042) * unit) / scale };
+      return { own, size: (Math.min(step * 0.44, 0.04) * unit) / scale };
     };
+    // The castle's own lines are rubbed out behind it: a large castle fills the sheet.
+    pen.beginPath();
+    pen.moveTo(...place(0).own); pen.lineTo(...place(marks.length - 1).own);
+    for (const wide of [3.2, 2.8, 2.4, 2]) {
+      [pen.strokeStyle, pen.globalAlpha, pen.lineWidth, pen.lineCap] = [RUBBED, 0.36, place(0).size * wide, 'round'];
+      pen.stroke();
+    }
     marks.forEach(({ who, round, state, isPrize, isCrown }, i) => {
       const { own: [x, y], size } = place(i);
       if (i > 0) {

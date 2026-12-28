@@ -15,7 +15,7 @@ import cells from '../src/heist/scenes/pieces.json';
 import { findEscapes, lookAt, type Escapes, type Outside } from '../src/heist/scenes/escapes';
 import { everyGoal, goalOf } from '../src/heist/scenes/goals';
 import { outsideOf } from '../src/heist/scenes/outside';
-import { onSheet, partOf, progressOf } from '../src/heist/scenes/progress';
+import { marksShown, onSheet, partOf, progressOf, type Mark } from '../src/heist/scenes/progress';
 import { clearTo, closingShot, openingShot, roundOf, viewOf } from '../src/heist/scenes/shots';
 import { joined, pencilled, sketched, wandering } from '../src/heist/scenes/sketch';
 import { laid, PICTURES, PITCH, project } from '../src/heist/scenes/table';
@@ -440,4 +440,16 @@ describe('the telling over the plan', () => {
       expect(shares.every((share, i) => !i || share >= shares[i - 1])).toBe(true);
     }
   });
+});
+
+it('the plan has the scenes of one round up its side, and what it is all for: at an offer, the round just done', () => {
+  const marks = (states: string) => [...states].map((state, i): Mark => ({ who: 'fox', round: i < 3 ? 1 : i < 6 ? 2 : 3, isPrize: i === 8, isCrown: false, state: ({ d: 'done', n: 'now', x: 'next' } as const)[state as 'd'] ?? 'to come' }));
+  const rounds = (states: string) => marksShown(marks(states)).map(({ round }) => round);
+  expect(rounds('nx.......')).toEqual([1, 1, 1, 3]);
+  expect(rounds('ddnx.....')).toEqual([1, 1, 1, 3]);
+  expect(rounds('dddnx....')).toEqual([2, 2, 2, 3]);
+  expect(rounds('ddddddddn')).toEqual([3, 3, 3]);
+  // Before the first, and blown.
+  expect(rounds('x........')).toEqual([1, 1, 1, 3]);
+  expect(rounds('dddd.....')).toEqual([2, 2, 2, 3]);
 });
