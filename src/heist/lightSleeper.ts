@@ -16,6 +16,8 @@ export const SLEEPER = {
   walk: { heard: metres(3.5), loud: 0.34 },
   /** How far he sees by his candle, and for how long he has to. */
   sees: metres(7),
+  /** And in a room that is light, as Belfry Crag's top room: right across it. */
+  seesInLight: metres(14),
   notices: 0.7,
   /** What being had up costs, in seconds. */
   costs: 12,
@@ -87,8 +89,8 @@ export function footsteps({ vx, vz, standing, crouching }: Pick<Player, 'vx' | '
 }
 
 export interface LightSleeper {
-  /** What comes of a moment, with the player where they are; `isClear` is whether nothing stands between his eyes and them, and `isInHisRoom` that they are in the room where he sleeps, however long it is. */
-  tick(seconds: number, gaoler: Gaoler, player: Player, isClear: () => boolean, isInHisRoom?: boolean): SleeperTells | undefined;
+  /** What comes of a moment, with the player where they are; `isClear` is whether nothing stands between his eyes and them, and `isInHisRoom` that they are in the room where he sleeps, however long it is; `sees` is how far he does. */
+  tick(seconds: number, gaoler: Gaoler, player: Player, isClear: () => boolean, isInHisRoom?: boolean, sees?: number): SleeperTells | undefined;
   reset(): void;
 }
 
@@ -96,7 +98,7 @@ export function createLightSleeper(): LightSleeper {
   let [was, seenFor, hasSeen] = ['asleep', 0, false];
   return {
     reset() { [was, seenFor, hasSeen] = ['asleep', 0, false]; },
-    tick(seconds, gaoler, player, isClear, isInHisRoom = false) {
+    tick(seconds, gaoler, player, isClear, isInHisRoom = false, sees = SLEEPER.sees) {
       const { x, y, z } = gaoler.body;
       const isOnHisFloor = Math.abs(player.y - y) < metres(1.5);
       const far = Math.hypot(player.x - x, player.z - z);
@@ -114,7 +116,7 @@ export function createLightSleeper(): LightSleeper {
         seenFor = 0;
         return isNear ? 'wakes' : undefined;
       }
-      if (hasSeen || !isOnHisFloor || far > SLEEPER.sees || !isClear()) return void (seenFor = Math.max(0, seenFor - seconds));
+      if (hasSeen || !isOnHisFloor || far > sees || !isClear()) return void (seenFor = Math.max(0, seenFor - seconds));
       seenFor += seconds;
       if (seenFor < SLEEPER.notices) return undefined;
       hasSeen = true;

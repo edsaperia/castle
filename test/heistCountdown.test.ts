@@ -45,6 +45,15 @@ describe('the countdown', () => {
     expect([takenOn(20, 45), takenOn(200, 45)]).toEqual([20, 45]);
   });
 
+  it('never goes down as one goes straight on with the great prize in their paws, and is made up where little is left', () => {
+    // 18 for the way out. 150 left over stays 150, and nothing is said of it; 40 is 58; 60, of which 45 is taken on, is 63.
+    const at = (left: number) => beginScene({ left, scenes: [0] }, PLAN, 4, 45, true);
+    expect([at(150).left, at(150).added]).toEqual([150, undefined]);
+    expect([at(40).left, at(40).added]).toEqual([58, { seconds: 18, ago: 0 }]);
+    expect([at(60).left, at(60).added]).toEqual([63, { seconds: 3, ago: 0 }]);
+    expect(at(150).scenes).toEqual([0, 4]);
+  });
+
   it('never goes below nothing', () => {
     expect(runDown(startCountdown(5), 8).left).toBe(0);
   });
