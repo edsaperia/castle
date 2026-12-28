@@ -135,7 +135,7 @@ function joinAlong(graph: NavGraph, level: Solid, cut: readonly (readonly [numbe
       if (goals.has(at)) { end = at; break; }
       const go = (next: number, more: number) => {
         const own = cost.get(at)! + more;
-        if (own >= (cost.get(next) ?? Infinity)) return;
+        if (next === graph.walled || own >= (cost.get(next) ?? Infinity)) return;
         cost.set(next, own);
         before.set(next, at);
         open.push(next);
@@ -212,7 +212,7 @@ export function joinRound(graph: NavGraph, level: Solid, cut: readonly (readonly
       if (goals.has(at)) { end = at; break; }
       const own = cost.get(at)!;
       const go = (next: number, worth: 0 | 1) => {
-        if (own + worth >= (cost.get(next) ?? Infinity)) return;
+        if (next === graph.walled || own + worth >= (cost.get(next) ?? Infinity)) return;
         cost.set(next, own + worth);
         before.set(next, at);
         if (worth) queue.push(next);
