@@ -37,10 +37,10 @@ export const machines = feature({
     const { drawnBridges, storeys } = castle;
     const bridges = drawnBridges.map((bridge) => bridgeWorks(bridge, (id) => isIndoors(storeys.plan.rooms.find((room) => room.id === id))));
     return [...makersOf(castle.plan.recipe.machine).map((maker) => maker.make(castle)), ...bridges].flatMap((made) => {
-    if (!made) return [];
-    const refusals = machineRefusals(made);
-    if (refusals.length) throw new Error(refusals.join(' '));
-    return [made];
+      if (!made) return [];
+      const refusals = machineRefusals(made);
+      if (refusals.length) throw new Error(refusals.join(' '));
+      return [made];
     });
   },
 

@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
 import { castleSolids, planFor } from '../src/castle/createCastle';
-import { bridgeWorks, fromBehind, isTimber, LEVERS, overIt, postsOf, ropeOver, WINCH, type DrawnBridge } from '../src/castle/drawnBridges';
+import { bridgeWorks, fromBehind, isTimber, LEVERS, overIt, POST, postsOf, ropeOver, WINCH, type DrawnBridge } from '../src/castle/drawnBridges';
 import { doorFootprint } from '../src/castle/doors';
 import { overlaps, strip } from '../src/castle/footprint';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -62,6 +62,22 @@ describe('a high bridge with a timber middle', () => {
       const leaf = Math.round(piece.at[2] / 2) + 1 === bridge.floor ? doorFootprint(piece) : undefined;
       if (leaf) expect(overlaps(leaf, strip([x - 0.15, y], [x + 0.15, y], 0.15))).toBe(false);
     }
+  });
+
+  it('has each lever aside from every way on, where the way turns too', () => {
+    let turns = 0;
+    for (const bridge of dressed.drawnBridges) postsOf(bridge).forEach(([x, y], i) => {
+      const [edge, out] = [[bridge.near, bridge.far][i], i ? 1 : -1];
+      const { way: [wx, wy] } = overIt(bridge);
+      const beyond = dressed.storeys.cellAt(edge[0] + wx * out * 0.4, edge[1] + wy * out * 0.4)!;
+      const ways = dressed.plan.openings.filter(({ floor, between }) => floor === bridge.floor && between.includes(beyond)).map(({ edge: [a, b] }) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+      const mid = [edge[0] + wx * out * POST.past, edge[1] + wy * out * POST.past];
+      const roomBy = ([px, py]: readonly number[]) => Math.min(...ways.flatMap(([ax, ay]) => [0, 0.25, 0.5, 0.75, 1].map((k) => Math.hypot(edge[0] + (ax - edge[0]) * k - px, edge[1] + (ay - edge[1]) * k - py))));
+      const [here, there] = [roomBy([x, y]), roomBy([2 * mid[0] - x, 2 * mid[1] - y])];
+      expect(here).toBeGreaterThan(there - 0.02);
+      if (here > there + 0.02) turns++;
+    });
+    expect(turns).toBeGreaterThan(0);
   });
 
   it('is walked over when it is up, and by nobody while it is down', () => {

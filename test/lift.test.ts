@@ -19,6 +19,7 @@ import { startMachine, type MachineRun } from '../src/machines/run';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, STAND_STILL, tick, type Player } from '../src/player/movement';
+import { askedMachines } from './helpers/askedMachines';
 
 const TICK = 1 / 60;
 const owlscar = (seed: number, more = {}) => planFor(settle({ ...castleNamed('owlscar')!.recipe, ...more }, seed), seed, true);
@@ -194,7 +195,7 @@ describe.each([1, 2, 3, 5])('the lift of Owlscar, seed %i', (seed) => {
 
 it('is in no castle that does not ask for it, whose stairwell has its chandelier', () => {
   const dressed = dressCastle(owlscar(1, { machine: 'none' }).plan);
-  expect([dressed.machines, carriersIn(dressed), liftPlaceOf(dressed.storeys.plan)]).toEqual([[], [], undefined]);
+  expect([askedMachines(dressed), carriersIn(dressed), liftPlaceOf(dressed.storeys.plan)]).toEqual([[], [], undefined]);
   const well = dressed.storeys.plan.rooms.find(({ kind }) => kind === 'stairwell')!;
   expect(dressed.lamps.filter(({ room, kind }) => room === well.id && kind === 'Chandelier')).toHaveLength(1);
 });

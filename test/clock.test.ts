@@ -13,6 +13,7 @@ import { machineRefusals, type Machine, type Part } from '../src/machines/machin
 import { setMachinesInPlay } from '../src/machines/live';
 import { startMachine } from '../src/machines/run';
 import { teethOf } from '../src/props/machineParts';
+import { askedMachines } from './helpers/askedMachines';
 
 const part = (id: string, kind: Part['kind'], more: Partial<Part> = {}): Part => ({ id, kind, room: 'tower', at: { x: 0, y: 0, z: 0 }, yaw: 0, size: 1, rate: 1, ...more });
 const small: Machine = {
@@ -128,7 +129,7 @@ describe.each([1, 2, 3, 4, 7, 10, 12, 20])('the clock of Belfry Crag, seed %i', 
   }, 60_000);
 
   it('is there, whole, and goes', () => {
-    expect(castle.machines.map(({ name }) => name)).toEqual(['clock']);
+    expect(askedMachines(castle).map(({ name }) => name)).toEqual(['clock']);
     expect(machineRefusals(castle.machines[0])).toEqual([]);
     const run = startMachine(castle.machines[0]);
     for (const { id } of castle.machines[0].parts) expect(run.stateOf(id), id).toBe('going');

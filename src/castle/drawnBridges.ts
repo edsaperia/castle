@@ -8,8 +8,12 @@ import type { Vec } from '../play/vec';
 import type { Strung } from '../ropes/stringing';
 import { metres } from '../scale';
 import { SPIT } from '../spitMeasures';
+import type { FloorPlan } from '../floorplan/floorPlan';
 import { FLOOR } from './measures';
 import { isBuilt, type Storeys } from './storeys';
+
+/** To the right as one goes off the bridge, or to the left. */
+type Side = 1 | -1;
 
 export interface DrawnBridge {
   /** Its name among the castle's machines. */
@@ -27,6 +31,8 @@ export interface DrawnBridge {
   readonly farRoom: string;
   /** Half its width. */
   readonly half: number;
+  /** Which side of the way each end's lever stands on: the one that the way does not turn to. */
+  readonly sides: readonly [Side, Side];
 }
 
 /** No more bays of timber than this, 10 m; a bay is square, and so long. */
@@ -73,14 +79,29 @@ export function chooseDrawnBridges(storeys: Storeys, isCarried: (floor: number, 
       const bays = line.slice(at, at + many);
       const roomOf = (cell: string) => (own.has(cell) ? room : roomAt.get(`${floor} ${cell}`));
       const [nearRoom, farRoom] = [roomOf(bays[0].before), roomOf(bays.at(-1)!.after)];
-      if (nearRoom && farRoom) best = { name: `high bridge ${n + 1}`, room, floor, cells: bays.map(({ cell }) => cell), near: bays[0].from, far: bays.at(-1)!.to, nearRoom, farRoom, half: BAY / 2 - DECK.inside };
+      const [near, far] = [bays[0].from, bays.at(-1)!.to];
+      if (nearRoom && farRoom) best = { name: `high bridge ${n + 1}`, room, floor, cells: bays.map(({ cell }) => cell), near, far, nearRoom, farRoom, half: BAY / 2 - DECK.inside, sides: [asideOf(plan, floor, bays[0].before, near, far), asideOf(plan, floor, bays.at(-1)!.after, far, near)] };
     }
     return best ? [best] : [];
   });
 }
 
+/** The side of an end that is further from every way on through the cell beyond it. */
+function asideOf(plan: FloorPlan, floor: number, beyond: string, edge: Point, other: Point): Side {
+  const { way } = overIt({ near: other, far: edge });
+  const ways = plan.openings.filter((one) => one.floor === floor && one.between.includes(beyond)).map(({ edge: [[ax, ay], [bx, by]] }): Point => [(ax + bx) / 2, (ay + by) / 2]);
+  const room = (side: Side) => Math.min(...ways.filter((to) => distance(to, edge) > 0.01).map((to) => distanceToSegment(postAt(edge, way, side), edge, to)));
+  return room(-1) > room(1) + 0.01 ? -1 : 1;
+}
+
+function distanceToSegment([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): number {
+  const [dx, dy] = [bx - ax, by - ay];
+  const k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(ax + dx * k - x, ay + dy * k - y);
+}
+
 /** The same bridge, come to from its other side. */
-export const fromBehind = ({ near, far, nearRoom, farRoom, cells, ...own }: DrawnBridge): DrawnBridge => ({ ...own, near: far, far: near, nearRoom: farRoom, farRoom: nearRoom, cells: [...cells].reverse() });
+export const fromBehind = ({ near, far, nearRoom, farRoom, cells, sides: [here, there], ...own }: DrawnBridge): DrawnBridge => ({ ...own, sides: [there, here], near: far, far: near, nearRoom: farRoom, farRoom: nearRoom, cells: [...cells].reverse() });
 
 /** Whether a cell on a floor is a timber bay of one of them. */
 export const isTimber = (bridges: readonly Pick<DrawnBridge, 'floor' | 'cells'>[], floor: number, cell: string | undefined): boolean => cell !== undefined && bridges.some((bridge) => bridge.floor === floor && bridge.cells.includes(cell));
@@ -104,11 +125,13 @@ export function ropeOver(bridge: DrawnBridge): Strung {
 }
 
 /** Where the post of each of its levers stands, in plan: aside from the way, just past each edge. */
-export function postsOf(bridge: Pick<DrawnBridge, 'near' | 'far'>): readonly [Point, Point] {
+export function postsOf(bridge: Pick<DrawnBridge, 'near' | 'far' | 'sides'>): readonly [Point, Point] {
+  const { near, far, sides } = bridge;
   const { way: [wx, wy] } = overIt(bridge);
-  const post = ([x, y]: Point, out: 1 | -1): Point => [x + out * (wx * POST.past - wy * POST.aside), y + out * (wy * POST.past + wx * POST.aside)];
-  return [post(bridge.near, -1), post(bridge.far, 1)];
+  return [postAt(near, [-wx, -wy], sides[0]), postAt(far, [wx, wy], sides[1])];
 }
+/** `way` is the way off the bridge. */
+const postAt = ([x, y]: Point, [wx, wy]: Point, side: Side): Point => [x + wx * POST.past - side * wy * POST.aside, y + wy * POST.past + side * wx * POST.aside];
 
 /** What works it, as one of the castle's machines: down, as one finds it without a heist. */
 export function bridgeWorks(bridge: DrawnBridge, isIndoors: (room: string) => boolean): Machine {
@@ -119,14 +142,14 @@ export function bridgeWorks(bridge: DrawnBridge, isIndoors: (room: string) => bo
   const [on, back] = [Math.atan2(wx, -wy), Math.atan2(-wx, wy)];
   // Each half goes down by itself, and comes up on its chains, one a little after the other.
   const leaf = (id: string, at: Vec, yaw: number, after: number): Part => ({ id, kind: 'works', what: 'bridge leaf', room: null, at, yaw, size: long / 2, needs: ['pulling'], by: [WINCH], after, rate: 0.4, ends: true, starts: 1, back: 0.7 });
-  const lever = (id: string, room: string, edge: Point, out: 1 | -1): Part => ({
-    id, kind: 'lever', what: 'on a post', room: isIndoors(room) ? room : null, at: place(edge, out * (POST.past + POST.half), out * POST.aside, metres(SPIT.lever.up)), yaw: out > 0 ? on : back, size: metres(SPIT.lever.long),
+  const lever = (id: string, room: string, edge: Point, out: 1 | -1, side: Side): Part => ({
+    id, kind: 'lever', what: 'on a post', room: isIndoors(room) ? room : null, at: place(edge, out * (POST.past + POST.half), out * side * POST.aside, metres(SPIT.lever.up)), yaw: out > 0 ? on : back, size: metres(SPIT.lever.long),
     needs: ['pulling'], by: [WINCH], rate: 2.5, ends: true,
   });
   return { name: bridge.name, parts: [
     { id: WINCH, kind: 'drum', room: null, at: place(bridge.near, 0, 0, -0.5), yaw: on, size: 0.1, reach: 0.3, rate: 0 },
-    lever(LEVERS[0], bridge.nearRoom, bridge.near, -1),
-    lever(LEVERS[1], bridge.farRoom, bridge.far, 1),
+    lever(LEVERS[0], bridge.nearRoom, bridge.near, -1, bridge.sides[0]),
+    lever(LEVERS[1], bridge.farRoom, bridge.far, 1, bridge.sides[1]),
     // A drawbridge lies along the way against the one it faces.
     leaf('near leaf', place(bridge.near, 0, 0, 0), back, 0.3),
     leaf('far leaf', place(bridge.far, 0, 0, 0), on, 0.7),
