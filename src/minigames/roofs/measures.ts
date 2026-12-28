@@ -22,7 +22,7 @@ export const KIT = {
   /** Where he is sent to throw to one place he turns so much more slowly within so far of it, in radians, and never further from it than that. */
   sent: { slows: 0.3, within: 0.22, most: 0.7 },
   /** Whirled on its rope while the button is held, the hook has reach for so much of the way, from the least to the most and back in so long, and catches from `catches` on. */
-  whirl: { least: 0.35, most: 1.1, takes: 1.8, catches: 0.95 },
+  whirl: { least: 0.35, most: 1.1, takes: 1.8, catches: 0.95, /** Let go of so soon after, it catches still; and no press counts so soon after he is there. */ late: 0.25, settles: 0.4 },
   /** On his wings. */
   glide: { speed: m(8.2), slowest: m(5.5), fastest: m(14), sinks: 0.19, dives: 0.85, flares: 0.42, turns: 1.75, leans: 0.75, answers: 3.5, drag: 0.55 },
   /** Falling faster than this with the ground so near, his wings catch him: no height hurts him. */

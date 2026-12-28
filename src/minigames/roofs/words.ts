@@ -11,8 +11,8 @@ export const taskNow = ({ doing, across }: Kit) => (doing !== 'pulls tight' ? TA
 export const INTRO = 'All of the roof is Bat’s.';
 const BUTTONS: Readonly<Record<Next, string>> = { leap: 'Leap', 'run along': 'Along', climb: 'Up', hook: 'Hook', glide: 'Wings', 'let go': 'Let go', slide: 'Down', throw: 'Throw', pull: 'Pull' };
 
-/** Whirling the hook he lets go of it, as Dog does who is wound up. */
-export const buttonOf = ({ next, doing, across, points }: Kit): string => (doing === 'draws in' ? 'Whirl' : doing !== 'aims across' ? BUTTONS[next] : (across?.reach ?? points?.reach) === undefined ? 'Whirl' : 'Let go');
+/** It says to let go of the hook only while it would catch. */
+export const buttonOf = (kit: Kit): string => (kit.doing === 'draws in' || (kit.doing === 'aims across' && !isReaching(kit)) ? 'Whirl' : kit.doing === 'aims across' ? 'Let go' : BUTTONS[kit.next]);
 /** Whether the hook would catch if he let go of it now. */
 export const isReaching = ({ doing, across }: Kit): boolean => doing === 'aims across' && (across?.reach ?? 0) >= KIT.whirl.catches;
 const TOO_SHORT = 'Too short. He draws it in.';

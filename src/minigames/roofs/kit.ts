@@ -109,6 +109,8 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
   let isWound = false;
   /** Since when he whirls the hook, and what reach it was let go with. */
   let [whirledAt, reach] = [0, 1];
+  /** Sent to throw, from when a press is one. */
+  let settledAt = -1;
   let tight = 0;
   let hold: Vec | undefined;
   let looked = -9;
@@ -511,12 +513,15 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
       strung = acrossAt(yaw);
     }
     // What he held on to as he came is not the rope.
-    if (isNew) [isWound, whirledAt] = [true, time];
+    // Nor is a press that was meant for his leap.
+    if (isNew && time > settledAt) [isWound, whirledAt] = [true, time];
     if (!isLetGo || !isWound) return;
     isWound = false;
     strung = acrossAt(yaw);
     if (!strung) return tell('falls short');
-    reach = whirled(time - whirledAt);
+    // Told to let go, a thumb does so a little after.
+    const held = time - whirledAt;
+    reach = whirled(held) < KIT.whirl.catches && whirled(Math.max(0, held - KIT.whirl.late)) >= KIT.whirl.catches ? 1 : whirled(held);
     tell('throws across');
     now('throws across');
   }
@@ -636,6 +641,7 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
       [at, v, yaw, given, strung, looked] = [vec(place.x, place.y, place.z), vec(0, 0, 0), look, own, undefined, -9];
       [rope, on, out, over, hold, lean, slope, sliding] = [undefined, undefined, undefined, undefined, undefined, 0, 0, undefined];
       isWound = false;
+      settledAt = time + KIT.whirl.settles;
       tell('aims across');
       now('aims across');
     },
@@ -710,7 +716,10 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
         tell('holds across');
         now('pulls tight');
       } else if (doing === 'draws in') {
-        if (time - since >= KIT.across.draws) now('aims across');
+        if (time - since < KIT.across.draws) return;
+        now('aims across');
+        // Pressed already, it goes round at once.
+        if (asked.isHeld) [isWound, whirledAt] = [true, time];
       } else if (doing === 'pulls tight') pulls(seconds, asked.isHeld, isLetGo);
       else if (doing === 'on a rope') onOne(seconds, asked);
       else if (doing === 'slides') slides(seconds);
