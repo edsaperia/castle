@@ -12,6 +12,8 @@ export async function playOut(page: Page & Parameters<typeof playShotOut>[0] & P
   // One of those that are being tried: it waits for the player, so it is left as anybody can who has had enough, by *Leave it*.
   const isRough = await page.evaluate(() => { const { heist } = (window as any).castleChecks; return heist.plan?.beats[heist.clock.beat]?.game?.isRough === true; });
   if (isRough) return leave(page);
+  // Dog behind a guard's wheel holds it, and lets go as he pushes.
+  if (await page.evaluate(() => { const { heist } = (window as any).castleChecks; return heist.plan?.beats[heist.clock.beat]?.game?.name === 'stopped'; })) return stopTheWheel(page);
   // Dog in the great wheel has only to walk.
   if (await page.evaluate(() => { const { heist } = (window as any).castleChecks; return heist.plan?.beats[heist.clock.beat]?.game?.name === 'wheel'; })) return walkTheWheel(page);
   const isWatched = await page.evaluate(() => (window as any).castleChecks.minigames.playing.run.watch !== undefined);
@@ -24,6 +26,13 @@ async function leave(page: any): Promise<void> {
   // It goes as it is pressed, so it is pressed where it is and not looked for again.
   const { x, y, width, height } = await page.locator(button).boundingBox();
   await page.mouse.click(x + width / 2, y + height / 2);
+}
+
+async function stopTheWheel(page: any): Promise<void> {
+  await page.keyboard.down('Space');
+  await page.waitForFunction(() => (window as any).castleChecks.minigames.playing?.doing === 'heaves', null, { timeout: 120_000, polling: 100 });
+  await page.keyboard.up('Space');
+  await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, { timeout: 120_000 });
 }
 
 async function walkTheWheel(page: any): Promise<void> {

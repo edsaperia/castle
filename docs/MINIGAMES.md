@@ -571,6 +571,10 @@ In a heist it is played only once somebody is caught ([HEIST.md](HEIST.md), *Cau
 
 Dog walks a drawbridge down in the treadwheel by the gate: [MACHINES.md](MACHINES.md), *The gate found shut*.
 
+## The wheel that stopped (`src/minigames/stopped/`)
+
+A guard winds that drawbridge up, Dog has hold of his wheel from behind, and he goes to see why: [MACHINES.md](MACHINES.md), *The wheel that stopped*.
+
 ## Tuning by playing
 
 `test/helpers/climbers.ts` has players that are scripts, each as quick, steady and careful as its kind: *master*, *practised*, *careful*, *poor*, *masher* (presses as fast as it can) and *random*. `test/helpers/shooters.ts` has the same for the shot, `test/helpers/droppers.ts` for the drop, and `test/helpers/gliders.ts` for the glide: *master*, *practised*, *middling*, *poor*, *wild*, and *idle*, which does nothing.

@@ -88,16 +88,30 @@ A wheel 3 m across with one of the house's guards walking in it, in the open in 
 
 ### The gate found shut
 
-In a heist whose Dog is locked up in a castle with this wheel, which is Houndsmoor, the bridge is down in the first round, and whoever leaves then can leave by it. As they go deeper it has been wound up for the night: the grilles are down, and nobody is in the wheel (`comes`, in `src/minigames/standing.ts`). Her first work once she is out is to walk the bridge down, for their way out.
+In a heist whose Dog is locked up in a castle with this wheel, which is Houndsmoor, the bridge is down in the first round, and whoever leaves then can leave by it. As they go deeper it has been wound up for the night: the grilles are down, and nobody is in the wheel (`comes`, in `src/minigames/standing.ts`). Her first work once she is out is to have the bridge down again, for their way out: by the guard who is at it still (below), or where there is no room for that, by walking it down herself.
 
 - **The ask** (`src/heist/writeAsk.ts`): the beat that she has as she is sprung is a stop in the gate hall.
-- **The minigame** (`src/minigames/wheel/`, `wheel` in the heist's list): she gets in and walks, by the button or the stick, and the castle's own machine does the rest. The bridge is hard to start. From a quarter of the way down it pulls, more and more, and she has to ease off: let go, and she digs in. Set down slowly it lands *softly*; quicker, *heavily*, with a thump; and past a pace of 2.6 it runs away with her, tumbling, and lands *with a bang*, which is a noise and leaves her sitting there, dizzy. The last of the way pulls hardest. It always comes down, so nobody is stuck. The meter is how near it is to running away. The first of it only asked for the button to be held for 11 s; a fresh player called that thin. Its numbers are in `wheel.ts`, and none has been ruled on by Ed.
+- **The minigame, where nobody is at it** (`src/minigames/wheel/`, `wheel` in the heist's list): she gets in and walks, by the button or the stick, and the castle's own machine does the rest. The bridge is hard to start. From a quarter of the way down it pulls, more and more, and she has to ease off: let go, and she digs in. Set down slowly it lands *softly*; quicker, *heavily*, with a thump; and past a pace of 2.6 it runs away with her, tumbling, and lands *with a bang*, which is a noise and leaves her sitting there, dizzy. The last of the way pulls hardest. It always comes down, so nobody is stuck. The meter is how near it is to running away. The first of it only asked for the button to be held for 11 s; a fresh player called that thin. Its numbers are in `wheel.ts`, and none has been ruled on by Ed.
 - **A crash brings somebody** (`visit.ts`, `comesBy.ts`; a stranger asked for it, for it had cost next to nothing). One of the house comes in by the nearest door of the hall that leads on indoors, looks at the bridge and then at the wheel, and goes, in 8 to 15 s by how far it is. She sits in it and keeps still till he has gone: the countdown runs. If she stirs, by the button or the stick pressed anew, the wheel creaks: the first time he looks again for 2.6 s, and the second he has her, as past the guards (`evade/caught.ts`): led off where one of the others can come for her, and else held up by the scarf, 6 s the worse. Where no way in is clear, nobody comes, and she sits there dizzy for 5 s.
 - **How it is shut** (`setGate`): the run stands as if nobody had been in the wheel all along (`standWith`), so everything that has ends is at its near one. `gateWorks.ts` keeps it solid, as it always does.
 - **What it leaves:** the way out, and a link on the plan for whoever has the last beat (`opens`, in what a game gives the heist).
 - **Whoever leaves before she has walked it** has it opened for them: its guard is back in it.
 - **By itself:** `?minigame=wheel`, in any castle with the wheel.
 - **Its ways go round it:** where two of the castle's ways would take both cells it can stand in, those through one of them go round (`walkRound`, `src/castle/askedRooms.ts`). So Houndsmoor's seeds 1 to 20 all have it.
+
+### The wheel that stopped
+
+A guard is winding the bridge up for the night, and it is half up as they come to it. Dog is behind the wheel and has hold of it, so that it stops; he gets out to see why; and in the end he lets the bridge down himself, by his own running. `src/minigames/stopped/`, `stopped` in the heist's list, before `wheel`.
+
+- **First the bridge is seen,** going up, until she takes hold or 1.4 s have gone: that is what it is about.
+- **What he does** (`stopped.ts`, plain data): he wonders in the wheel, gets out, and then looks at it, smells it, or tries it with a foot, in an order that is never the same. At last he lays his lantern and halberd on the floor, climbs in with empty paws and pushes with all he has.
+- **The button** holds it and lets go of it. Let go as he pushes, it whips round under him, its catch jumps, and the bridge's own weight has it (`pace` of the machine's run, below 0 and then above): he turns and runs, and it is down.
+- **When to let go is read from him alone:** his things on the floor, then how he leans. No light and no word says it. The first round's first push is slow, 3.6 s, for a stranger to see it come; after that 2.4 s, and less each round (`HEAVES`). From the second round he may first only tread at it, upright, once or twice, and step back to think: let go then, and it is too soon.
+- **Too soon,** the wheel only gives a turn; it goes again, he thinks, takes his things and winds on. He is slower to leave it each time after. **Too late,** he gives it up and looks at it again. Nobody is caught, and nothing is lost but time.
+- **Where he falls** he stays, asleep in his wheel, his lantern and halberd before it.
+- **Room** (`hasRoom`): for her behind the wheel, for his things, and for the eye over her shoulder, with no pillar between. Without it she walks the bridge down.
+- **Left before it is down,** it is opened for whoever leaves, as it is for her walk.
+- **By itself:** `?minigame=stopped`.
 
 ## A floor that carries
 
@@ -161,6 +175,8 @@ Mousehold has it (`machine: 'spit'`), in the great kitchen that its heist goes t
 `test/carriers.test.ts`: a floor that carries: ridden up and down, called, its rails, doors and gate, and that it stops over a head.
 
 `test/lift.test.ts`, in four Owlscars: the lift ridden up, off by the deck and down again by whoever walks as the player does; that it meets no stone; what is heard of it; and that the star clock goes, hangs on a clear wall, and hides a noise made near it.
+
+`test/wheelStopped.test.ts`: the guard and his wheel: that the bridge comes down whenever she lets go as he pushes, half a second late too, and at no other time.
 
 `test/gateShut.test.ts`: the gate found shut, in two of Houndsmoor's heists. `test/browser/gateShut.ts` plays one of them up to it on the built page.
 
