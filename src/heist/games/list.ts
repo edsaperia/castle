@@ -13,6 +13,7 @@ import { swing } from './swing';
 import { swoop } from './swoop';
 import { topple } from './topple';
 import { trap } from './trap';
+import { ram } from './ram';
 import { tug } from './tug';
 import { sluice } from './sluice';
 import { sweep } from './sweep';
@@ -31,6 +32,7 @@ export const HEIST_GAMES: readonly HeistGame[] = [
   bank,
   topple,
   tug,
+  ram,
   sluice,
   box,
   paw,

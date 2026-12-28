@@ -1,6 +1,7 @@
 // A heist's plan, as plain data (docs/HEIST.md): the beats in the order they are played, each with who does it, where,
 // at what hour, what to do, a target time, the facts it needs and leaves, and a slower way for each fact it needs and
 // does not have. Nothing here draws or moves anything.
+import type { OwnLeaf } from '../castle/ownLeaves';
 import type { ThingKind } from '../play/carry';
 import type { PlaceGiven } from '../floorplan/floorPlan';
 import type { PlaceKind, WayIn, WayKind } from '../recipe/criticalRoute';
@@ -92,6 +93,8 @@ export interface Beat {
     fed?: Watch;
     /** The place as it was found, for one that begins just so (`Minigame.beginLaid`). */
     laid?: unknown;
+    /** Where it begins, for one that begins somewhere in its room, as at a window: that place, on the floor there, how near one has to come, and the way one has to be turned, about. */
+    from?: { x: number; y: number; z: number; within: number; yaw: number };
     /** One that is being tried: it can be left, and costs nothing but time (`games/game.ts`). */
     isRough?: true;
     /** For Dog's push on the castle's own cells, the work as it was laid (dogsPlace.ts). */
@@ -106,7 +109,7 @@ export interface Beat {
   /** What it makes so for later ones. */
   links?: PlanLink[];
   /** In the kitchen, there is a dinner to get going, for whoever slips by the one who waits for it (dinner.ts). */
-  dinner?: { for: CrewMember };
+  dinner?: { for: CrewMember; /** And Mouse goes up with it, once it goes (waiterScene.ts). */ rides?: true };
   /** For each fact it needs: how much longer it takes without it. */
   slower: Record<Fact, number>;
   /** The whole way in one sentence, for the timeline page. */
@@ -133,6 +136,8 @@ export interface LinkDoor {
   other: string;
   /** It has a mouse door at its foot (Ed, 2026-12-27): Mouse goes in by that, from the side that whoever needs it comes to, and lifts the bar. */
   isMouses?: true;
+  /** The castle's own leaves at that doorway, one or a pair, if they stand there: they are this door, shut, and open to where they stood. */
+  leaves?: OwnLeaf[];
   /** The beat that opens it, and the one that needs it open. */
   by: number;
   for: number;

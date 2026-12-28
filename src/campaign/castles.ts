@@ -39,7 +39,7 @@ const PLAIN = {
 export const CASTLES: readonly CampaignCastle[] = [
   {
     id: 'mousehold', name: 'Mousehold', setting: 'in a meadow in a wood', frees: 'mouse', hardness: 'easy',
-    recipe: { house: 'crumb', watches: 0, ...PLAIN, climbingTower: 'one', grandFeature: 'great kitchen', machine: 'spit', size: 14, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 1, otherDestinationRooms: 2, curtainWall: 'square', ground: 'green', siteKind: 'valley', entrance: 'gatehouse', frees: 'mouse' },
+    recipe: { house: 'crumb', watches: 0, ...PLAIN, climbingTower: 'one', grandFeature: 'great kitchen', machine: 'spit', shortWalks: 1, roomSizes: 'large', size: 14, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 1, otherDestinationRooms: 2, curtainWall: 'square', ground: 'green', siteKind: 'valley', entrance: 'gatehouse', frees: 'mouse' },
     sky: { season: 'summer', weather: 'clear', time: 'night' },
   },
   {
@@ -54,7 +54,7 @@ export const CASTLES: readonly CampaignCastle[] = [
   },
   {
     id: 'goosemere', name: 'Goosemere', setting: 'in its own water', hardness: 'usual', isGaolerLight: true,
-    recipe: { house: 'honk', machine: 'waterworks', watches: 1, ...PLAIN, climbingTower: 'one', grandFeature: 'cloister', cloisters: 1, roomSizes: 'large', size: 22, rounds: 3, floors: 4, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 5, curtainWall: 'octagonal', ground: 'green', siteKind: 'valley', entrance: 'moat' },
+    recipe: { house: 'honk', machine: 'waterworks', watches: 1, ...PLAIN, climbingTower: 'one', grandFeature: 'cloister', cloisters: 1, ownWays: 1, roomSizes: 'large', size: 22, rounds: 3, floors: 4, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 5, curtainWall: 'octagonal', ground: 'green', siteKind: 'valley', entrance: 'moat' },
     sky: { season: 'spring', weather: 'clear', time: 'dawn' },
   },
   {

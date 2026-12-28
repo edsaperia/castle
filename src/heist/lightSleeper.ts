@@ -66,8 +66,8 @@ export function createLightSleeper(): LightSleeper {
 
 /** What is said of him: once as they come to him, and as he stirs, wakes and sees. */
 export const SLEEPER_SAYS = {
-  near: 'This one sleeps lightly. No running.',
-  stirs: 'He stirs. Softly.',
-  wakes: 'He’s awake! Out of his light.',
+  near: 'This one sleeps lightly. So nobody runs.',
+  stirs: 'He stirs. We go softly.',
+  wakes: 'He’s awake! That wasn’t in the plan.',
   sees: 'He has seen us. A dream, he decides. It took a while.',
 } as const;

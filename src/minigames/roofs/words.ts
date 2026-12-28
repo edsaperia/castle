@@ -1,12 +1,14 @@
 // What is said while Bat tries his kit: what the button does now, and the row.
 import { lieOf } from '../../ropes/ropes';
+import type { MinigameResult } from '../frame';
+import type { Says } from '../minigame';
 import type { Kit, Next } from './kit';
 import { KIT } from './measures';
 
 const TASK = 'Go where you like. Hold, and let go.';
 /** What he is about, in the corner. */
 export const taskNow = ({ doing, across }: Kit) => (doing !== 'pulls tight' ? TASK : across!.tight >= KIT.across.tight ? 'Tight. Let go!' : 'Hold, and pull it tight.');
-export const INTRO = 'The whole of the roof is yours.';
+export const INTRO = 'All of the roof is Bat’s.';
 export const BUTTONS: Readonly<Record<Next, string>> = { leap: 'Leap', 'run along': 'Along', climb: 'Up', hook: 'Hook', glide: 'Wings', 'let go': 'Let go', slide: 'Down', throw: 'Throw', pull: 'Pull' };
 
 export function saysNow({ happenings, time, doing, across }: Kit): string | undefined {
@@ -26,3 +28,13 @@ export function saysNow({ happenings, time, doing, across }: Kit): string | unde
   if (last.kind === 'up the rope') return 'And there it is.';
   return undefined;
 }
+
+// In a heist: the plan told, and he goes by it.
+export const OVER_INTRO = 'And Bat goes over the roofs.';
+export const OVER_TOLD = 'And Bat goes over the roofs.';
+export function overSays(kit: Kit, stage: 'over' | 'strings' | 'done', base: Says): Says {
+  if (stage === 'done') return { ...base, task: 'The rope is tight.', now: 'And Bat leaves the rope. We’ll need it later.' };
+  if (stage === 'strings') return kit.doing === 'pulls tight' ? base : { task: 'Turn to the other window. Hold, and let go to throw.', left: '', ...(kit.across ? { now: 'There. Let go to throw.' } : {}) };
+  return { ...base, task: 'Over the roofs, to the open window.' };
+}
+export const overVerdict = ({ grade }: Pick<MinigameResult, 'grade'>): string => (grade === 'well' ? 'Over, and the way left behind him.' : 'The long way over, and the rope is there.');

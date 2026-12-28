@@ -1,9 +1,10 @@
 // The long shot itself (docs/LONG_SHOT.md), tick by tick, as plain numbers, so that a script can play it. One bolt, far off:
 // the stick points it; holding the button puts the eye to the spyglass and holds the breath; letting go looses it. The wind
 // takes it aside, and comes and goes, as the ribbons show. The picture rides with it.
+import { overShoulder } from '../cameras';
 import { add, dot, length, lookWay, scale, sub, unit, vec, type Vec } from '../../play/vec';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
-import { BREATH, CAMERA, FLIES, LONG, LOOKS, POST, RIDES, SHOULDER, SPYGLASS, SWIPE, TURNS, WHISKER, WIDEST, WIND_PULLS } from './measures';
+import { AT_FIRST, BREATH, CAMERA, FLIES, LONG, LOOKS, POST, RIDES, SHOULDER, SPYGLASS, SWIPE, TURNS, WHISKER, WIDEST, WIND_PULLS } from './measures';
 import type { Range } from './place';
 
 export type LongKind = 'at the glass' | 'loosed' | 'hit' | 'whisker' | 'missed' | 'gasps';
@@ -46,7 +47,9 @@ export const placeOf = ({ from, way, pull }: Pick<Flown, 'from' | 'way' | 'pull'
 
 export function startLongShot(range: Range): LongRun {
   const { round, feet, mark, seed } = range;
-  const own = LONG[round];
+  // Nearer than it should be, it blows harder and the board is smaller, by the same share.
+  const harder = range.harder ?? 1;
+  const own = { ...LONG[round], board: LONG[round].board / harder };
   const eye: Vec = vec(feet.x, feet.y + SHOULDER, feet.z);
   const par = parOf(range);
   const to = sub(mark, eye);
@@ -54,8 +57,9 @@ export function startLongShot(range: Range): LongRun {
   const far = length(to);
   const happenings: Happening<LongKind>[] = [];
   let [time, clock, given, slow] = [0, 0, 0, 0];
-  // It begins a little to one side of its mark.
-  let [yaw, pitch] = [straight.yaw + (seed % 2 ? 0.16 : -0.16), straight.pitch + 0.07];
+  // It begins a little to one side of its mark, near enough that the lantern is in the glass for one who holds at once
+  // (#342: two fresh players held at once, and found nothing in it at 0.16 rad off).
+  let [yaw, pitch] = [straight.yaw + (seed % 2 ? AT_FIRST.yaw : -AT_FIRST.yaw), straight.pitch + AT_FIRST.pitch];
   let [swayYaw, swayPitch] = [0, 0];
   let [glass, steady, breath] = [0, 0, 1];
   let isGasping = false;
@@ -78,7 +82,7 @@ export function startLongShot(range: Range): LongRun {
   const wayNow = () => { const now = pointing(); return lookWay(now.yaw, now.pitch); };
   /** To the right of the way to the post, on the level. */
   const right = unit(vec(-to.z, 0, to.x));
-  const pullNow = () => scale(right, windAt(clock) * WIND_PULLS);
+  const pullNow = () => scale(right, windAt(clock) * WIND_PULLS * harder);
 
   function turn(seconds: number, { right: aside, up, turnLeft = 0, turnUp = 0 }: Asked) {
     const push = Math.hypot(aside, up);
@@ -175,7 +179,7 @@ export function startLongShot(range: Range): LongRun {
     }
     const now = pointing();
     const way = lookWay(now.yaw, now.pitch);
-    const shoulder = { x: eye.x - way.x * CAMERA.behind + Math.cos(now.yaw) * CAMERA.right, y: eye.y - way.y * CAMERA.behind + CAMERA.above, z: eye.z - way.z * CAMERA.behind - Math.sin(now.yaw) * CAMERA.right };
+    const shoulder = overShoulder(eye, now.yaw, now.pitch, CAMERA);
     const through = add(eye, way, far * SPYGLASS.share);
     const k = glass * glass * (3 - 2 * glass);
     // Quickly by what is near, as an eye goes to a glass.

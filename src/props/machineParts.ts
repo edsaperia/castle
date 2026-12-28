@@ -28,11 +28,13 @@ const round = (radius: number, long: number, sides = 14) => new THREE.CylinderGe
 export const TEETH = 190;
 export const teethOf = (size: number): number => Math.max(8, Math.round(size * TEETH));
 
+/** A toothed wheel that meets another at `size` from its middle, with a tooth to the right, its back at 0. Of the machines’ and of Mouse’s clockwork. */
+export const toothed = (size: number, teeth: number, thick: number): THREE.BufferGeometry => wheel(teeth, size / (1 - (Math.PI * 0.65) / teeth), thick).rotateZ(-Math.PI / (4 * teeth));
+
 /** A cog that meets another at `size` from its middle, with a tooth to the right, on an axle `axle` long. */
 export function cog(size: number, colour: number, axle = 0): THREE.BufferGeometry {
-  const teeth = teethOf(size);
   const thick = metres(0.035);
-  const own = wheel(teeth, size / (1 - (Math.PI * 0.65) / teeth), thick).rotateZ(-Math.PI / (4 * teeth)).translate(0, 0, -thick / 2);
+  const own = toothed(size, teethOf(size), thick).translate(0, 0, -thick / 2);
   return joined([tinted(own, colour), tinted(round(size * 0.16, thick * 2.2), METAL.iron), ...(axle ? [tinted(round(metres(0.018), axle, 8), METAL.steel)] : [])]);
 }
 /** What a cog's turn has to be for its teeth to stand in the gaps of another that is turned `turn`; the way to it is `towards`, in radians. */

@@ -2,7 +2,7 @@
 // next scene": "First, Fox scales the wall", "Next, Bat glides onto the roof"). A joining word that is true to the plan, who,
 // and what they do, made from the beat, so that it never promises what the scene does not have. Plain data.
 import { createRng } from '../../rng';
-import { dinnerDoes } from '../dinnerWords';
+import { dinnerDoes, ridesDoes } from '../dinnerWords';
 import { doorDoes } from '../links';
 import type { CrewName } from '../ask';
 import { NAMES } from '../crewNames';
@@ -31,6 +31,8 @@ const GOES: Readonly<Record<CrewName, readonly string[]>> = {
 const springing = (name: string) => `springs ${name} from the dungeon`;
 /** Its first scene, which begins with a flight in at a window. */
 const BY_AIR: readonly string[] = ['glides down to a window', 'drops in at a window', 'comes in by the sky'];
+/** The same over the roofs, with a rope left for somebody. */
+const OVER_THE_ROOFS: readonly string[] = ['goes over the roofs', 'takes a rope over the roofs'];
 const WITH_A_SHOT: readonly string[] = ['has a shot to make', 'needs a steady paw', 'takes aim'];
 /** "Here Mouse evades the guards" (Ed, 2026-12-27). */
 const PAST_THE_GUARDS: readonly string[] = ['evades the guards', 'slips past the guards', 'gives the guards the slip'];
@@ -53,11 +55,12 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
     const does = [
       ...TAKES[who].flatMap((one) => things.map((thing) => one.replace('*', `the ${thing}`))),
       ...GOES[who].flatMap((one) => places.map((place) => one.replace('*', place))),
-      ...WITH_A_SHOT, ...PAST_THE_GUARDS, ...PAST_A_GUARD, ...Object.values(NAMES).filter((name) => name !== NAMES[who]).map(springing), ...(who === 'bat' ? BY_AIR : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
+      ...WITH_A_SHOT, ...PAST_THE_GUARDS, ...PAST_A_GUARD, ...Object.values(NAMES).filter((name) => name !== NAMES[who]).map(springing), ...(who === 'bat' ? [...BY_AIR, ...OVER_THE_ROOFS] : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
       // A door unbarred for another (links.ts).
       ...(Object.keys(NAMES) as CrewName[]).filter((other) => other !== who).map((other) => doorDoes(other)),
       // A dinner sent up for the one who waits for it (dinner.ts).
       ...(Object.keys(NAMES) as CrewName[]).map((other) => dinnerDoes(who, other)),
+      ...(who === 'mouse' ? (Object.keys(NAMES) as CrewName[]).filter((other) => other !== 'mouse').map(ridesDoes) : []),
     ];
     return [
       ...JOINS.filter((joins) => joins !== 'Last of all,').flatMap((joins) => does.map((one) => said(joins, who, one))),
@@ -90,10 +93,12 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'>, i: number, names: Rea
   // A link's own scene says why, in Ed's form: "Meanwhile, Dog unbars the cellar door, so that Mouse can get out".
   const link = beat.kind === 'unbar' ? beat.links?.find(({ kind }) => kind === 'door') : undefined;
   const does = link ? doorDoes(link.for)
+    : beat.dinner?.rides ? ridesDoes(beat.dinner.for)
     : beat.dinner ? dinnerDoes(who, beat.dinner.for)
     : beat.kind === 'out' ? 'gets out'
     : beat.friend ? springing(NAMES[beat.friend.who])
     : beat.comesIn?.name === 'glide' ? any(BY_AIR)
+    : beat.comesIn?.name === 'over' ? any(OVER_THE_ROOFS)
     : item?.kind === 'Crown' ? any(FOR_THE_CROWN)
     : beat.game?.watch ? any(beat.game.watch.guards.length > 1 ? PAST_THE_GUARDS : PAST_A_GUARD)
     : item ? any(TAKES[who]).replace('*', `the ${thingName(item.kind)}`)

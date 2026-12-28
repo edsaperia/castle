@@ -7,7 +7,7 @@ import type { Level } from '../player/level';
 import { kindOf } from './beats';
 import type { HeistGame } from './games/game';
 import { HEIST_GAMES } from './games/list';
-import { gameOn } from './games';
+import { withGame } from './games';
 import { linesAlong } from './guide';
 import { HEIST } from './measures';
 import type { Beat, Plan } from './plan';
@@ -24,20 +24,23 @@ export function* placeOwnWays(plan: Plan, dressed: DressedCastle, level: Level, 
   const had = new Set<string>();
   for (const [i, beat] of beats.entries()) {
     const taken = (beat.route.stretches ?? []).filter(({ passage }) => passage);
-    if (!taken.length) continue;
+    // One round a barred door is played already (`games/balance.ts`).
+    if (!taken.length || beat.game) continue;
     const [stretch] = taken;
-    const passage = storeys.plan.passages!.find(({ id }) => id === stretch.passage)!;
+    // Bat's rope is none of the castle's own, and is there or not by his scene before it.
+    const passage = storeys.plan.passages?.find(({ id }) => id === stretch.passage);
+    if (!passage) continue;
     const game = games.find(({ goesBy }) => goesBy === stretch.kind);
     const isForth = graph.room[beat.route.path[stretch.from]] === passage.from.room;
     const [from, to] = isForth ? [passage.from.room, passage.to.room] : [passage.to.room, passage.from.room];
     let played: Beat | undefined;
     // One in a beat: with two passages on a way there is no game for the second.
-    if (game && taken.length === 1 && !beat.game && !had.has(game.name)) {
+    if (game && taken.length === 1 && !had.has(game.name)) {
       const seed = plan.seed * 31 + i;
       for (const round of game.harder[Math.min(beat.round ?? 1, game.harder.length) - 1]) {
         const found = yield* game.place({ dressed, level, graph }, { room: from, round, seed, beat, along: { passage, from, to } });
         if (!found) continue;
-        played = gameOn(beat, game, from, round, seed, found, names.get(from), game.isRough, plan.beats);
+        played = withGame(beat, game, from, round, seed, found, names.get(from), game.isRough, plan.beats);
         had.add(game.name);
         break;
       }

@@ -2,6 +2,7 @@
 // and the climb, how hard a heist is, and the castle in the window.
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { MOUSEHOLD_BEFORE } from './helpers/mouseholdBefore';
 import { blueprintOf } from '../src/castle/blueprint';
 import { castleSolids, firstPlan, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -47,12 +48,12 @@ describe('the plan’s lines and the real castle', () => {
   });
 });
 
-describe('a small castle', () => {
+// One of Mousehold's as it was: its plan filled the sheet, and the flight began among its towers, where there was no way on. And as it is now.
+describe.each([[8020, MOUSEHOLD_BEFORE], [1037, castleNamed('mousehold')!.recipe]] as const)('a small castle, seed %i', (seed, recipe) => {
   let drawn: ReturnType<typeof blueprintOf>;
   let dressed: DressedCastle;
   let level: Level;
-  // One of Mousehold's: its plan filled the sheet, and the flight began among its towers, where there was no way on.
-  beforeAll(() => { const { plan } = planFor(settle(castleNamed('mousehold')!.recipe, 8020), 8020, true); drawn = blueprintOf(plan); dressed = dressCastle(plan); });
+  beforeAll(() => { const { plan } = planFor(settle(recipe, seed), seed, true); drawn = blueprintOf(plan); dressed = dressCastle(plan); });
   beforeAll(() => { level = createMeshLevel(castleSolids(dressed)); });
 
   it('is drawn small enough on its sheet for the flight to begin clear over its towers', () => {

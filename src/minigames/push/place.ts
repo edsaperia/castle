@@ -1,6 +1,7 @@
 // A floor for Dog's push, found in any castle: squares of about a metre laid over a store room's, a cellar's or a hall's
 // floor, those that are clear of walls, pillars and furniture, and a camera high over it, as over a doll's house whose
 // lid is off (`castle/lid.ts`). The stone is asked for all of it, so nothing here knows how a room was built.
+import { roomBehind } from '../cameras';
 import type { Storeys } from '../../castle/storeys';
 import { isRoom } from '../../castle/storeys';
 import { wayThrough } from '../../castle/measures';
@@ -376,8 +377,7 @@ function facing(cast: ReturnType<typeof castIn>, floor: Pick<PushFloor, 'width' 
     const back = { x: -(at.x - x) / far, y: 0, z: -(at.z - z) / far };
     // Back from the dog, away from the grille, as far as the room lets it.
     const from = { x, y: floor.origin.y + SEES_GRILLE.high, z };
-    const hit = cast(from, back, SEES_GRILLE.back + metres(0.4));
-    const behind = Math.max(0, Math.min(SEES_GRILLE.back, (hit?.distance ?? Infinity) - metres(0.4)));
+    const behind = roomBehind(cast, from, back, SEES_GRILLE.back, metres(0.4));
     // And a little to one side, so that the dog stands to one side of the picture and not before the grille: whichever
     // side the room has room for, or neither.
     const behindAt = { x: x + back.x * behind, y: from.y, z: z + back.z * behind };
@@ -421,8 +421,7 @@ function facing(cast: ReturnType<typeof castIn>, floor: Pick<PushFloor, 'width' 
 function closeTo(cast: ReturnType<typeof castIn>, floor: Pick<PushFloor, 'origin' | 'away' | 'right' | 'width'>, entry: number): View {
   const { origin, away, right } = floor;
   const at = { x: origin.x + right.x * entry * SQUARE, y: origin.y + CLOSE.high, z: origin.z + right.z * entry * SQUARE };
-  const hit = cast(at, { x: -away.x, y: 0, z: -away.z }, CLOSE.back + metres(0.4));
-  const back = Math.max(0, Math.min(CLOSE.back, (hit?.distance ?? Infinity) - metres(0.4)));
+  const back = roomBehind(cast, at, { x: -away.x, y: 0, z: -away.z }, CLOSE.back, metres(0.4));
   return { x: at.x - away.x * back, y: at.y, z: at.z - away.z * back, yaw: Math.atan2(-away.x, -away.z), pitch: CLOSE.pitch };
 }
 

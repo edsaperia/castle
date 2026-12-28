@@ -2,24 +2,30 @@
 // and once somebody has set the great spit going he has his back to whoever slips by.
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { nameHouse } from '../src/houses';
 import { castleNamed } from '../src/campaign/castles';
 import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { piecesOf, withPieces } from '../src/castle/pieceLevel';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
-import { hatchOf, isDinnerUp } from '../src/heist/dinner';
-import { dinnerDoes } from '../src/heist/dinnerWords';
+import { cooksNow, hatchOf, isDinnerUp } from '../src/heist/dinner';
+import { dinnerDoes, ridesDoes } from '../src/heist/dinnerWords';
+import { goingUp, TAKES as PARTS, WAITER_PAR, WAITER_WORDS } from '../src/heist/waiterScene';
+import { NOTHING_ASKED } from '../src/minigames/frame';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { nameRooms } from '../src/heist/places';
 import type { Beat, Plan } from '../src/heist/plan';
 import { goalOf } from '../src/heist/scenes/goals';
 import { withScenes } from '../src/heist/watches';
+import { createLevers } from '../src/machines/levers';
 import { startMachine } from '../src/machines/run';
 import { startEvade, type EvadeRun } from '../src/minigames/evade/evade';
+import { evading } from '../src/minigames/evade/onPage';
 import { saysNow } from '../src/minigames/evade/words';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { Level } from '../src/player/level';
+import { BODY_RADIUS } from '../src/player/measures';
 import { playEvade } from './helpers/playEvade';
 
 /** Walks straight for the way out with no thought of him, as soon as the opening look is over. */
@@ -49,7 +55,8 @@ function plannedIn(dressed: DressedCastle, level: Level): { plan: Plan; graph: N
 }
 const isHis = ({ game }: Beat) => game?.fed !== undefined;
 
-describe.each([1, 4, 5, 7, 9, 10, 13])('the guard who waits for his dinner, Mousehold %i', (seed) => {
+// The first nine that have him, of seeds 1000, 1037 and so on, 37 apart.
+describe.each([1074, 1111, 1185, 1259, 1296, 1407, 1444, 1518, 1703])('the guard who waits for his dinner, Mousehold %i', (seed) => {
   let [dressed, level, plan] = [] as unknown as [DressedCastle, Level, Plan];
   beforeAll(() => { dressed = made(seed); }, 60_000);
   beforeAll(() => { level = levelOf(dressed); }, 60_000);
@@ -64,8 +71,8 @@ describe.each([1, 4, 5, 7, 9, 10, 13])('the guard who waits for his dinner, Mous
     expect(game!.room).toBe(hatchOf(dressed)!.part.room);
     expect(by).toBeGreaterThanOrEqual(0);
     expect(by).toBeLessThan(at);
-    expect([round! > 1, plan.beats[by].round, plan.beats[by].dinner]).toEqual([true, round, { for: who }]);
-    const does = dinnerDoes(plan.beats[by].who, who);
+    expect([round! > 1, plan.beats[by].round, plan.beats[by].dinner]).toEqual([true, round, { for: who, ...(plan.beats[by].who === 'mouse' && { rides: true }) }]);
+    const does = plan.beats[by].who === 'mouse' ? ridesDoes(who) : dinnerDoes(plan.beats[by].who, who);
     expect(goalOf(plan, by, nameRooms(dressed)).does).toBe(does);
     // Told on the plan as a link where one does it for another.
     expect(plan.beats[by].links?.filter(({ kind }) => kind === 'dinner').map(({ beat }) => beat) ?? []).toEqual(plan.beats[by].who === who ? [] : [at]);
@@ -75,20 +82,119 @@ describe.each([1, 4, 5, 7, 9, 10, 13])('the guard who waits for his dinner, Mous
     const { watch } = plan.beats.find(isHis)!.game!;
     const crept = playEvade(startEvade(watch!, level));
     expect([crept.result !== undefined, crept.wentRound, crept.timesCaught]).toEqual([true, false, 0]);
-    expect(walkStraight(startEvade(watch!, level)).happenings.map(({ kind }) => kind)).toContain('unsure');
+    // From eight moments of his round: from a third of them at least.
+    const noticed = Array.from({ length: 8 }, (_, k) => walkStraight(startEvade({ ...watch!, begins: watch!.begins + (k / 8) * watch!.period }, level)).happenings.some(({ kind }) => kind === 'unsure'));
+    expect(noticed.filter(Boolean).length).toBeGreaterThanOrEqual(3);
   });
 
   it('has his back to whoever walks straight through once he has it, and never turns round', () => {
     const { fed } = plan.beats.find(isHis)!.game!;
     const said = [plan.beats.find(isHis)!.game!.watch!, fed!].map((one) => { const run = startEvade(one, level); while (run.isLooking) run.tick(1 / 60, { right: 0, up: 0, press: false, isHeld: false }); return saysNow(run); });
-    expect(said).toEqual(['He’s waiting for his dinner. It’s late.', 'He has his dinner. Slip by behind him.']);
+    expect(said).toEqual(['He’s waiting for his dinner. It’s late.', 'He has his dinner. We slip by behind him.']);
     const run = walkStraight(startEvade(fed!, level));
     expect([run.result !== undefined, run.wentRound, run.happenings.filter(({ kind }) => kind === 'unsure' || kind === 'caught')]).toEqual([true, false, []]);
+  });
+
+  it('has floor beside the hatch, where Mouse climbs out behind him, clear of where he stands', () => {
+    const hatch = hatchOf(dressed)!;
+    const scene = goingUp(hatch, startMachine(hatch.machine), level, { x: 0, y: 0, z: 0 }, 1);
+    const { x, y, z } = scene.ends;
+    expect(level.nearest(x, z, y + 0.15, y + 0.8, BODY_RADIUS)).toBeUndefined();
+    expect(level.surfaceBelow(x, z, y + 0.2, y - 0.2)).toBeCloseTo(hatch.part.at.y, 1);
+    expect(Math.hypot(x - hatch.part.at.x, z - hatch.part.at.z)).toBeGreaterThan(0.55);
+  });
+
+  it('has a napkin on both ways, and eats only once he has it', () => {
+    const { watch, fed } = plan.beats.find(isHis)!.game!;
+    nameHouse(dressed.plan.seed, 'crumb');
+    const castle = { dressed, level, plan: dressed.plan, onLand: {} } as unknown as Parameters<typeof evading>[0];
+    expect([watch!, fed!].map((one) => evading(castle, one).others.map(({ hasNapkin, act }) => [hasNapkin, act?.clip]))).toEqual([[[true, undefined]], [[true, 'habit begins']]]);
+  });
+
+  it('has no table laid across the hatch, but only what stands on its ledge', () => {
+    const { room, at } = hatchOf(dressed)!.part;
+    const { models, pieces } = dressed.furnishings;
+    const tables = pieces.filter((piece) => piece.room === room && models[piece.model].kind === 'Trestle table');
+    // A cell is 1.7 units across, and a table lies along the middle of one.
+    for (const { at: [x, y] } of tables) expect(Math.hypot(x - at.x, y + at.z)).toBeGreaterThan(1);
+  });
+});
+
+describe('Mouse, up with the dinner', () => {
+  const flat = { cast: () => undefined, surfaceBelow: (_x: number, _z: number, top: number) => top - 0.2, nearest: () => undefined } as unknown as Level;
+  let hatch: NonNullable<ReturnType<typeof hatchOf>>;
+  beforeAll(() => { hatch = hatchOf(made(9))!; }, 60_000);
+  const begin = (seed = 1) => { const run = startMachine(hatch.machine); return { run, scene: goingUp(hatch, run, flat, { x: hatch.part.at.x, y: 0, z: hatch.part.at.z + 1 }, seed) }; };
+  type Own = ReturnType<typeof begin>;
+  /** Goes on until it is at one part of it, with the machine going too. */
+  const goTo = ({ run, scene }: Own, part: keyof typeof PARTS | 'over', press = false) => {
+    let time = 0;
+    for (; time < 60 && (part === 'over' ? !scene.result : scene.doing !== part); time += 1 / 60) { scene.tick(1 / 60, { ...NOTHING_ASKED, press }); run.tick(1 / 60); }
+    return time;
+  };
+  const press = ({ scene }: Own) => scene.tick(1 / 60, { ...NOTHING_ASKED, press: true });
+  const wait = ({ scene }: Own, seconds: number) => { for (let t = 0; t < seconds; t += 1 / 60) scene.tick(1 / 60, NOTHING_ASKED); };
+
+  it('is handed out, and past him, if she keeps still until his paw is out', () => {
+    const own = begin();
+    goTo(own, 'rings');
+    expect([own.run.movedOf('waiter in the hall'), own.run.rungAgo('dinner bell') < 0.1, own.scene.camera(0).distance]).toEqual([1, true, 0]);
+    goTo(own, 'asks');
+    expect([own.scene.isReady, own.scene.button, own.scene.others[0].act?.clip]).toEqual([true, WAITER_WORDS.button, 'begs']);
+    press(own);
+    expect(own.scene.doing).toBe('takes');
+    goTo(own, 'over');
+    expect([own.scene.result!.mistakes, own.scene.result!.seconds < WAITER_PAR + 1]).toEqual([0, true]);
+    // He has turned from where she came out.
+    const [{ yaw, x, z }] = own.scene.others;
+    const { ends } = own.scene;
+    expect(-Math.sin(yaw) * (ends.x - x) - Math.cos(yaw) * (ends.z - z)).toBeLessThan(0);
+  });
+
+  it('gives him a start if it moves too soon: the cover goes on, and he looks again', () => {
+    const own = begin();
+    goTo(own, 'looks');
+    // Not for a button that was down already.
+    press(own);
+    expect(own.scene.doing).toBe('looks');
+    wait(own, 0.4);
+    press(own);
+    expect([own.scene.doing, own.scene.others[0].state]).toEqual(['starts', 'chasing']);
+    goTo(own, 'asks');
+    press(own);
+    goTo(own, 'over');
+    expect(own.scene.result!.mistakes).toBe(1);
+  });
+
+  it('has him look again, and again hold out his paw, if nothing comes', () => {
+    const own = begin();
+    goTo(own, 'asks');
+    expect(goTo(own, 'looks')).toBeGreaterThan(1.5);
+    goTo(own, 'asks');
+    expect(own.scene.result).toBeUndefined();
+  });
+
+  it('is never the same wait: from 1.3 to 2.9 seconds', () => {
+    const waits = Array.from({ length: 12 }, (_, seed) => { const own = begin(seed); goTo(own, 'looks'); return goTo(own, 'asks'); });
+    expect(Math.min(...waits)).toBeGreaterThan(1.25);
+    expect(Math.max(...waits)).toBeLessThan(2.95);
+    expect(Math.max(...waits) - Math.min(...waits)).toBeGreaterThan(0.6);
+  });
+
+  it('leaves the dinner up and its cover on, however it ends', () => {
+    const own = begin();
+    expect(own.run.isBare('waiter in the hall')).toBe(true);
+    own.scene.dispose();
+    own.run.tick(20);
+    expect([own.run.movedOf('waiter in the hall'), own.run.isBare('waiter in the hall'), own.run.isBare('great spit')]).toEqual([1, false, true]);
+    // And for another go the cheese is on the spit again.
+    createLevers().come([own.run], { x: 99, y: 0, z: 99 }, false);
+    expect(own.run.isBare('great spit')).toBe(false);
   });
 });
 
 it('nobody waits for a dinner in a castle with no waiter', () => {
-  const dressed = made(17);
+  const dressed = made(1592);
   expect(hatchOf(dressed)).toBeUndefined();
   expect(plannedIn(dressed, levelOf(dressed)).plan.beats.some(({ game, dinner }) => game?.watch || dinner)).toBe(false);
 });
@@ -99,6 +205,13 @@ it('dinner is up once the machine that brings it goes, and not while its flue is
   run.fail('flue', 'shut');
   run.tick(8);
   expect([isDinnerUp([run]), isDinnerUp([])]).toEqual([false, false]);
+});
+
+it('tells of the lever in the kitchen’s beat, and for a moment after it to the same one', () => {
+  const beats = [{ who: 'fox' }, { who: 'fox', dinner: { for: 'fox' } }, { who: 'fox' }, { who: 'fox' }] as Beat[];
+  const at = (beat: number, elapsed: number, state: 'running' | 'done' = 'running', own = beats) => own.indexOf(cooksNow({ beats: own }, { state, beat, elapsed })!);
+  expect([at(0, 1), at(1, 60), at(2, 5), at(2, 9), at(3, 1), at(1, 1, 'done')]).toEqual([-1, 1, 1, -1, -1, -1]);
+  expect(at(2, 5, 'running', [beats[0], { ...beats[1], who: 'mouse' }, beats[2]])).toBe(-1);
 });
 
 it('says who does it for whom', () => {

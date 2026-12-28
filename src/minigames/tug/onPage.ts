@@ -11,7 +11,8 @@ import type { OnTheWay } from '../barge/place';
 import type { ShutWay } from '../../castle/shutWays';
 import { standFor, standingFor, type Standing } from '../standing';
 import { STANDS } from './measures';
-import { anyTugPlace, findTugPlace, inFrom, type TugPlace } from './place';
+import { inFrom } from '../doorway';
+import { anyTugPlace, findTugPlace, type TugPlace } from './place';
 import { createTugEars } from './sounds';
 import { startTug, type TugRun } from './tug';
 import { createTugView, type TugSpots, type TugView } from './view';
@@ -26,8 +27,10 @@ const WALKS = 0.95;
 const BEHIND = { back: metres(1.9), high: metres(1.65), pitch: -0.3 } as const;
 /** The chain is so high over the floor, in her teeth and in his paw; and so far before each of them. */
 const HELD = { hers: metres(0.6), his: metres(1.05), before: metres(0.42) } as const;
-/** The portcullis is so far up with him at the gold line, as a share of its way; the last of it is his own doing. */
+/** The portcullis is so far up with him so far over that he loses his temper, as a share of its way; the last of it is his own doing. */
 const UP = 0.62;
+/** He is turned so far towards the camera, that he is seen for the playing card he is. */
+const TURNED = 0.6;
 const SHAKES: Readonly<Record<string, number>> = { pulls: metres(0.05), dragged: metres(0.08), jerked: metres(0.07), heaves: metres(0.03), 'over the line': metres(0.06), crash: metres(0.3) };
 const SHAKE_LASTS = 0.45;
 
@@ -41,6 +44,9 @@ export function tugging(place: TugPlace, run: TugRun, isPlain = true, standing?:
   const isOut = () => run.flungAt !== undefined && run.time - run.flungAt >= AFTER;
   /** Facing in from the doorway, as he does, and out through it, as she does. */
   const [inYaw, outYaw] = [Math.atan2(place.out.x, place.out.z), Math.atan2(-place.out.x, -place.out.z)];
+  const { yaw: seen } = place.camera;
+  const aside = Math.atan2(Math.sin(seen + Math.PI - inYaw), Math.cos(seen + Math.PI - inYaw));
+  const hisYaw = inYaw + Math.sign(aside) * Math.min(TURNED, Math.abs(aside));
   const spots = (): TugSpots & { rises: number } => {
     const { at, phase, through, charge, dug, time, flungAt } = run;
     // How far each leans or is jerked: he back as he shows it, and forward as he is heaved.
@@ -100,7 +106,7 @@ export function tugging(place: TugPlace, run: TugRun, isPlain = true, standing?:
       const now = saysNow(run);
       return { task: taskOf(run), ...(now && { now }) };
     },
-    intro: 'That chain lifts the grille. He’s got the other end. Dog?',
+    intro: 'That chain lifts the grille. He’s got the other end. So Dog takes this one.',
     get button() { return run.phase === 'heaves all' ? 'LET GO' : run.dug === undefined ? 'Dig in' : run.phase === 'rests' ? 'Heave' : 'Hold'; },
     meter: undefined,
     meterName: '',
@@ -117,7 +123,7 @@ export function tugging(place: TugPlace, run: TugRun, isPlain = true, standing?:
       const { him, rises } = spots();
       const isDown = phase === 'down';
       return [{
-        x: him.x, y: him.y + rises, z: him.z, yaw: inYaw, state: flungAt === undefined ? 'patrolling' : 'stunned', awareness: 0, stride: time * (phase === 'pulls' || phase === 'heaves all' ? 1.6 : 0.4), speed: 0,
+        x: him.x, y: him.y + rises, z: him.z, yaw: hisYaw, state: flungAt === undefined ? 'patrolling' : 'stunned', awareness: 0, stride: time * (phase === 'pulls' || phase === 'heaves all' ? 1.6 : 0.4), speed: 0,
         down: flungAt === undefined ? (isPlain ? leansBack(run) : 0) : isDown ? 1 : through, hasLantern: false,
         ...(flungAt === undefined ? { act: { clip: phase === 'rages' && through < 0.4 ? 'alarm' : 'holding', ...(phase === 'rages' && through < 0.4 && { at: through / 0.4 }) } } : {}),
       }];

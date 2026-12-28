@@ -7,14 +7,26 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 | Kind | Whose | Told as |
 |---|---|---|
 | `walked` | everybody's | as ever, by doors and stairs |
-| `crept` | Fox | "Creep round by the wall behind the guard on your left" |
-| `balanced` | Fox | "Balance along the beam ahead on your left" |
-| `climbed` | Fox | "Climb the ivy straight ahead" |
-| `crawled` | Mouse | "Crawl in at the crack in the skirting on your right" |
-| `forced` | Dog | "Break through the cracked wall straight ahead" |
-| `over` | Bat | "Go over by the hall's roof behind you" |
+| `crept` | Fox | "We creep round by the wall behind the guard on the left" |
+| `balanced` | Fox | "We balance along the beam ahead on the left" |
+| `climbed` | Fox | "We climb the ivy straight ahead" |
+| `crawled` | Mouse | "We crawl in at the crack in the skirting on the right" |
+| `forced` | Dog | "We break through the cracked wall straight ahead" |
+| `over` | Bat | "We go over by the hall's roof behind us" |
 
-**Three kinds have a maker:** `balanced` (`src/floorplan/balanced.ts`), beams over tall halls and ledges along outside walls; `crawled` (`src/castle/crawled.ts`) and `forced` (`src/floorplan/forced.ts`), below. A heist asks for Mouse's alone, and only with the recipe's `ownWays` (`&ownways=1`), which no campaign castle has yet: Fox's has no minigame that is played along a passage (`goesBy`). Asked for on each of Fox's ways, 9 castles of 20 in Goosemere, 15 in Bearbridge, 14 in Owlscar and 9 in Foxhall have a way by a beam or a ledge, but it is seldom where he is going, and mostly longer.
+**Every heist asks for `balanced` on Fox's ways** (`OWN_WAYS`, `src/heist/writeAsk.ts`), and the rest of a way is walked. It is only a wish: no castle is passed over for want of it. Mouse's way inside the walls (`crawled`) is asked for with the recipe's `ownWays` (`&ownways=1`), which Goosemere has. Places for Dog's (`forced`) are found too, below, and nobody asks for them or for the other kinds yet.
+
+## Fox's ledge
+
+**A door on Fox's way is barred from its far side, and a ledge outside goes round it:** out at a window of the room before the door, along the wall, in at a window of the room behind it, and then Fox lifts the bar, and the door is open for everybody. Along the ledge the balance is played ([MINIGAMES.md](MINIGAMES.md)). To try one: `?heist&try=balance&seed=113`.
+
+- **Why a door:** a ledge that is only there makes Fox's way a shorter one in about 4 castles of 20, and the detours to others are silly (116 m in place of 20 m). Round a door it is needed, and costs some 5 to 20 m.
+- **Which can be one** (`ledgesRoundDoors`, `src/floorplan/balanced.ts`): a straight outside wall upstairs, 4.5 to 14 m between the two windows, open air before it and under it, and one doorway and no other way between the two rooms. The nearest to 8 m comes first.
+- **Which are built** (`chooseLedges`, `src/castle/ledges.ts`): for each of Fox's ways the first that its way has a door for and whose walls can have a window, chosen as the castle is dressed, for only then is it known where Fox climbs in. It can begin at that very window. The castle opens both windows, lays the ledge in its own stone, and keeps banners, buttresses, furniture and door leaves away from it.
+- **The plan** (`roundDoor`, `src/heist/fromAnswer.ts`) sends Fox by it if nobody has been through the door before, and gives the door as one that a link keeps shut (`Plan.doors`; [HEIST.md](HEIST.md), *The plan's parts, linked*).
+- **Played** (`withLedges`, `src/heist/games/balance.ts`) as that beat's minigame, from the moment that Fox comes up to the window and is turned to it.
+- **How many castles:** of heists 100 to 121, 9 of 22 have one. More would have one if a ledge could go round a corner of the wall: 13 of 20 by the shapes alone, against 9.
+- **Beams** over tall halls are found too (`beamsOver`), but none is built: in the 11 castles tried, none stands where Fox is going.
 
 ## Inside the walls (`crawled`)
 
@@ -39,11 +51,15 @@ There are 31 to 187 in a castle, found in 8 to 19 ms. Asked for on each of Dog's
 
 **No heist asks for it yet**, and nothing draws or plays it. Whoever does that also keeps the dressing off it, as `crawlsOf` does for Mouse's walls: no blind door, picture or furniture on the wall or in the run, on both sides. A wall that Mouse crawls inside (`crawlsOf(storeys).walls`) must not be broken.
 
+## Bat's rope for Fox
+
+Where Bat can string a rope from window to window that saves Fox much of a walk, Fox's way goes by it: a passage called *our rope*, that is there only because of Bat's scene before it ([ROPES.md](ROPES.md), *In a heist*).
+
 ## From the ask to the words
 
 1. **The ask** (`CriticalWay.kinds`, `src/recipe/criticalRoute.ts`): the kinds a way is to have besides walking, in order. They are only a wish. `notTheirs` (`src/heist/ways.ts`) says if one is asked of somebody who does not do it (`KINDS_OF`).
 2. **The castle** (`FloorPlan.passages`, made in `src/floorplan/passages.ts`): each `Passage` has its kind, what it is called, the cell at each end, and the line between them. The makers are run only for the kinds that the heist asks for, so every other castle stays as it was.
-3. **The answer** (`plan.critical.ways`): the shortest way by those passages, if it passes no more than `mostRooms`. `stretches` says which passage is taken, and after which of its `rooms`. `without` says which kinds it has not, and why. That way is then walked, or goes by the others.
+3. **The answer** (`plan.critical.ways`): the shortest way by those passages, if it passes no more than `mostRooms`. `stretches` says which passage is taken, and after which of its `rooms`. `without` says which kinds it has not, and why. That way is then walked, or goes by the others. A passage that goes round a door (`past`) is taken where the way would go through that door, whatever is shorter.
 4. **The graph** (`NavGraph.passages`, `src/guards/navigation.ts`): the places along each passage are in it, joined to nothing, so no guard goes there, and nobody is sent there who did not ask. `withPassages` (`src/heist/route.ts`) joins them for whoever goes by them.
 5. **The plan** (`PlanRoute.stretches`): from which place of the path to which, in what kind, by which passage. It is left out where all is walked; `stretchesOf` gives it either way. `checkPlan` checks that they make up the whole way, that each passage is there, and that its kind is one of theirs.
 6. **The words** (`src/heist/guide.ts`, `words.ts`): the line for the room it begins in, and its part of the way in one sentence. The verbs are `GONE_ALONG` in `src/heist/ways.ts`, and the rest is the passage's own `called`.
@@ -60,7 +76,7 @@ There are 31 to 187 in a castle, found in 8 to 19 ms. Asked for on each of Dog's
 ## Not there yet
 
 - **The mouse door is no passage.** It was tried as one of the kind `crawled`, chosen from the castle's answer: a door on Mouse's way that another of the crew goes through after her. In the seven campaign castles, seeds 1 to 6, none of Mouse's 56 ways shares a step with anybody else's, for the castle gives each of them rooms of their own. So it is made by the plan's link instead, which sends her to it ([HEIST.md](HEIST.md)).
-- **What Dog breaks open** is no way for anybody else afterwards: a passage is taken only by a way that asks for its kind.
+- **What Dog breaks open** is no way for anybody else afterwards: a passage is taken only by a way that asks for its kind. Where there is a doorway she breaks open what shuts it, and then it is one for everybody ([RAM.md](RAM.md)).
 - **After a wrong turn** the way is found again on foot. Whoever has gone along a passage within a room is still told of it until they leave that room.
 - **Whoever begins a way elsewhere** than the castle thought, such as the first of a round, goes by a passage only if that makes the way at most half as long again (`WORTH_GOING_ROUND`).
 - **The blueprint** draws no kind in a line of its own.

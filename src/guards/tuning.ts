@@ -72,3 +72,6 @@ export const GUARDS = {
 };
 
 export type GuardTuning = typeof GUARDS;
+
+/** On his round and this sure of somebody, a guard has all but noticed: he lifts his lantern and wonders, and it passes. */
+export const NEARLY = 0.07;

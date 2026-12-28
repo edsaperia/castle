@@ -21,7 +21,7 @@ export function withGames(...asked: Parameters<typeof placeGames>): Plan {
 }
 
 /** The rooms that a beat goes through, and the one it ends in, but where somebody is let out of a cell. */
-const roomsOf = ({ route, friend, where }: Beat) => [...route.through, ...(friend ? [] : [where.room])];
+export const roomsOf = ({ route, friend, where }: Pick<Beat, 'route' | 'friend' | 'where'>) => [...route.through, ...(friend ? [] : [where.room])];
 /** Whether a beat before this one goes through the doorway that it goes on from a room by, either way: shut, it would stop them. */
 export function isUsedBefore(beats: readonly Beat[], i: number, room: string): boolean {
   const wayOf = ({ route, where }: Beat) => [...route.through, where.room];
@@ -30,7 +30,7 @@ export function isUsedBefore(beats: readonly Beat[], i: number, room: string): b
   if (on === undefined) return false;
   return beats.slice(0, i).some((beat) => { const way = wayOf(beat); return way.some((one, k) => (one === room && way[k + 1] === on) || (one === on && way[k + 1] === room)); });
 }
-const roundsFor = ({ harder }: HeistGame, round: number) => harder[Math.min(round, harder.length) - 1];
+export const roundsFor = ({ harder }: HeistGame, round: number) => harder[Math.min(round, harder.length) - 1];
 
 /** The settled ones: at most one in each round. It stops every few milliseconds, for a page that has pictures to draw meanwhile. */
 export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, games: readonly HeistGame[] = HEIST_GAMES): Generator<void, Plan> {
@@ -50,7 +50,7 @@ export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, na
           const seed = plan.seed * 31 + i;
           const found = yield* game.place({ dressed, level }, { room, round: own, seed, beat });
           if (!found) continue;
-          beats[i] = gameOn(beat, game, room, own, seed, found, names.get(room), false, plan.beats);
+          beats[i] = withGame(beat, game, room, own, seed, found, names.get(room), false, plan.beats);
           taken.add(room);
           break search;
         }
@@ -71,14 +71,16 @@ export interface RoughAsked { readonly seen?: Readonly<Record<string, number>>; 
 export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, { seen = {}, wants, games = HEIST_GAMES, graph }: RoughAsked = {}): Generator<void, Plan> {
   const rng = createRng(plan.seed ^ 0x2b8d);
   const beats = [...plan.beats];
-  // One on somebody's own way is there already (`ownWays.ts`), and none is played twice.
-  const order = games.filter(({ isRough, name }) => isRough && !beats.some(({ game }) => game?.name === name)).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
+  // A beat of the bare plan that has one is one whose way is played: a round with one of those has had its own.
+  const own = bare.beats.filter(({ game }) => game?.isRough);
+  const had = new Set<number>(own.flatMap(({ round }) => (round === undefined ? [] : [round])));
+  const there = new Set(own.map(({ game }) => game!.name));
+  const order = games.filter(({ isRough, name }) => isRough && !there.has(name) && !beats.some(({ game }) => game?.name === name)).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
   const wanted = heistGameNamed(wants, games);
-  const had = new Set<number>();
 
   function* put(game: HeistGame, mayReplace: boolean): Generator<void, boolean> {
     const places = bare.beats.flatMap((beat, i) => {
-      if (beat.round === undefined || beat.kind === 'out' || had.has(beat.round) || (game.who && game.who !== beat.who) || (beats[i].game && (!mayReplace || beat.route.stretches)) || beats[i].game?.fed) return [];
+      if (beat.round === undefined || beat.kind === 'out' || had.has(beat.round) || (game.who && game.who !== beat.who) || beat.game || (beats[i].game && !mayReplace) || beats[i].game?.fed) return [];
       const others = new Set(beats.flatMap((one, j) => (one.game && j !== i ? [one.game.room] : [])));
       return [...new Set(roomsOf(beat))].filter((room) => !others.has(room) && !(game.isInTheWay && isUsedBefore(bare.beats, i, room))).map((room) => ({ beat, i, room, round: beat.round! }));
     });
@@ -89,7 +91,7 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
         if (!found) continue;
         // What the beat does for another's is kept.
         const { dinner, links } = beats[i];
-        beats[i] = gameOn({ ...beat, ...(dinner && { dinner }), ...(links && { links }) }, game, room, own, seed, found, names.get(room), game.isRough, plan.beats);
+        beats[i] = withGame({ ...beat, ...(dinner && { dinner }), ...(links && { links }) }, game, room, own, seed, found, names.get(room), game.isRough, plan.beats);
         had.add(round);
         return true;
       } catch (error) {
@@ -100,13 +102,13 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
     return false;
   }
 
-  if (wanted) yield* put(wanted, true);
+  if (wanted && !there.has(wanted.name)) yield* put(wanted, true);
   for (const game of order) if (game !== wanted) yield* put(game, false);
   if (had.size === 0) for (const game of order) if (yield* put(game, true)) break;
   return { ...plan, beats };
 }
 
-export function gameOn(beat: Beat, { name }: HeistGame, room: string, round: Round, seed: number, { par, task, laid, opens }: GamePlace, place: NamedRoom | undefined, isRough: boolean | undefined, beats: readonly Beat[]): Beat {
+export function withGame(beat: Beat, { name }: HeistGame, room: string, round: Round, seed: number, { par, task, laid, opens }: GamePlace, place: NamedRoom | undefined, isRough: boolean | undefined, beats: readonly Beat[]): Beat {
   const where = place ? called(place) : 'a room on the way';
   // Whoever has the last beat is the first who needs the way out.
   const last = beats.length - 1;

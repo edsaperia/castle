@@ -51,6 +51,8 @@ export interface FloorPlanOptions {
    * from the plan's x axis: `siteEdge` measures it on a terrain. Without it, the wall follows an edge made up here.
    */
   edge?: readonly number[];
+  /** For a castle round a critical route, how many times it has been laid out before and would not do: other choices are made then, on the same site. */
+  again?: number;
   /** Routes, by number, that are to stay just as they are laid: nothing dug below the ground moves or cuts them (`underground.ts`). */
   keptRoutes?: readonly number[];
 }
@@ -61,14 +63,14 @@ export interface FloorPlanOptions {
  * It lays the castle out with random choices, and starts again with other choices if it reaches a dead end, or if no
  * route passes over another where one can. If it finds nothing in good time it refuses the castle (`NoFloorPlan`).
  */
-export function createFloorPlan(request: RecipeRequest, seed: number, { radius: asked, searches = SEARCHES, edge, keptRoutes }: FloorPlanOptions = {}): FloorPlan {
+export function createFloorPlan(request: RecipeRequest, seed: number, { radius: asked, searches = SEARCHES, edge, keptRoutes, again = 0 }: FloorPlanOptions = {}): FloorPlan {
   const reading = readRecipe(request);
   if (!reading.ok) throw new Error(reading.refusals.join(' '));
   const radius = asked ?? reading.recipe.size;
   if (!(radius >= SMALLEST_FOOTPRINT && radius <= LARGEST_FOOTPRINT)) {
     throw new Error(`The footprint’s radius must be from ${SMALLEST_FOOTPRINT} to ${LARGEST_FOOTPRINT} units. This one is ${radius}.`);
   }
-  if (reading.recipe.criticalRoute) return roundCriticalRoute(reading.recipe, reading.recipe.criticalRoute, seed, { radius, searches, edge });
+  if (reading.recipe.criticalRoute) return roundCriticalRoute(reading.recipe, reading.recipe.criticalRoute, seed, { radius, searches, edge, again });
   const topology = createTopology(reading.recipe, seed);
   // Between four mirrors there is no space for one, and looking for it takes long.
   const withChapel = reading.recipe.chapel !== 'long' || reading.recipe.roomSizes === 'usual' || routeSymmetry(reading.recipe) === 'fourMirrors' ? null : chapelIn(topology, seed);
@@ -116,6 +118,8 @@ const TRIES = 2;
 const GIVEN_UP = [1, 2, 4];
 /** And so many with nothing left but what the plan can't do without. */
 const TRIES_OF_MUSTS = 4;
+/** The numbers of the tries of one laying out and of the next are so far apart: no try is made twice. */
+const APART = 1000;
 /** Stops with rooms on the ground floor, those two storeys high counting for more. */
 const MOST_ON_GROUND = 4;
 
@@ -123,7 +127,7 @@ const MOST_ON_GROUND = 4;
  * Lays out a castle round a critical route. What the castle has no place for is given up a stop at a time, the last that
  * the plan *would like* first and the *musts* last, so that there is a castle wherever there would be one without.
  */
-function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed: number, { radius, searches, edge }: Required<Pick<FloorPlanOptions, 'radius' | 'searches'>> & FloorPlanOptions): FloorPlan {
+function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed: number, { radius, searches, edge, again = 0 }: Required<Pick<FloorPlanOptions, 'radius' | 'searches'>> & FloorPlanOptions): FloorPlan {
   const asked = withWaysIn(original);
   const dropped = new Map<string, string>();
   const floors = new Map<string, number>();
@@ -160,7 +164,7 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
     const topology = createTopology(own, seed);
     try {
       for (let attempt = 0; attempt < (spare ? TRIES_OF_MUSTS : round === 0 ? TRIES : leastFirst[0].rank === 'must' ? TRIES_OF_MUSTS : 1) && effort.left > 0; attempt++) {
-        const plan = tryFloorPlan(own, topology, seed, { radius, edge }, attempt + round * TRIES_OF_MUSTS, effort);
+        const plan = tryFloorPlan(own, topology, seed, { radius, edge }, attempt + round * TRIES_OF_MUSTS + again * APART, effort);
         if (!plan || (canCross(recipe) && findCrossings(plan).length === 0)) continue;
         // What is dug under it moves none of the ways that were asked for.
         const answered = withAnswer(digUnderground(plan, { keptRoutes: plan.routes.map((_, i) => i) }), topology);

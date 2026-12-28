@@ -1,6 +1,6 @@
 // The open window that a heist's climber comes in by (docs/MINIGAMES.md, *The climb*): its casements folded back against
 // the wall, a curtain that the wind draws out over the sill, and the room's warm light round it, to be seen from the
-// ground. `climbWindow.ts` chooses where it is.
+// ground. `climbWindow.ts` chooses where it is. The windows at the ends of a ledge (`ledges.ts`) stand open too, with no curtain.
 import * as THREE from 'three';
 import { direction, leftOf } from '../../architecture/plan';
 import { metres } from '../../scale';
@@ -17,8 +17,8 @@ declare module '../feature' {
   interface Made { 'open window': readonly OpenPane[] }
 }
 
-/** The casements, in grid units: how thick their frames are, how wide, and how far they are open, in radians. */
-const CASEMENT = { thick: metres(0.05), frame: metres(0.07), open: 2.35, lattice: 3 } as const;
+/** The casements, in grid units: how thick their frames are, how wide, and how far they are open, in radians: flat against the wall by a ledge, for whoever goes along it. */
+const CASEMENT = { thick: metres(0.05), frame: metres(0.07), open: 2.35, flat: 3.08, lattice: 3 } as const;
 /** The curtain: its rows and columns, and how far out of the window it is drawn. */
 const CURTAIN = { across: 16, down: 14, out: metres(0.75), share: 0.42 } as const;
 const FOLDS = 19;
@@ -44,7 +44,7 @@ function halfArch(window: CastleWindow, way: number, inset: number): THREE.Vecto
 }
 
 /** One casement, hinged on its jamb at x = 0. */
-function casement(window: CastleWindow, way: number, frame: THREE.Material, pane: THREE.Material): THREE.Group {
+function casement(window: CastleWindow, way: number, isFlat: boolean, frame: THREE.Material, pane: THREE.Material): THREE.Group {
   const outline = new THREE.Shape(halfArch(window, way, 0.004));
   outline.holes.push(new THREE.Path(halfArch(window, way, CASEMENT.frame).reverse()));
   const leaf = new THREE.Group();
@@ -59,7 +59,7 @@ function casement(window: CastleWindow, way: number, frame: THREE.Material, pane
   }
   leaf.add(new THREE.Mesh(new THREE.BoxGeometry(metres(0.025), high, metres(0.03)).translate(toHinge + (way * window.width) / 4, high / 2 + CASEMENT.frame / 2, 0), frame));
   // Open outwards, and back.
-  leaf.rotation.y = way * CASEMENT.open;
+  leaf.rotation.y = way * (isFlat ? CASEMENT.flat : CASEMENT.open);
   leaf.position.set((way * window.width) / 2, window.foot, HALF_WALL + CASEMENT.thick);
   return leaf;
 }
@@ -129,30 +129,38 @@ export const openWindow = feature({
   solids: (own) => own.map(({ at: [x, y], yaw, width, foot, top }) => new THREE.BoxGeometry(width, top - foot, 0.02).translate(0, (foot + top) / 2, 0).rotateY(yaw).translate(x, 0, -y)),
 
   view: ({ camera }) => ({ castle: { dressed }, sky }) => {
-    const window = dressed.windows.find(({ isOpen }) => isOpen);
-    if (!window) return {};
-    const group = new THREE.Group();
-    const { at: [x, y], yaw } = placeOf(dressed, window);
-    group.position.set(x, 0, -y);
-    group.rotation.y = yaw;
+    const open = dressed.windows.filter(({ isOpen }) => isOpen);
+    if (!open.length) return {};
+    const isByLedge = ({ cell, side, floor }: CastleWindow) => [...dressed.ledges, ...(dressed.ropeway ? [dressed.ropeway] : [])].some((ledge) => ledge.floor === floor && ledge.ends.some((end) => end.cell === cell && end.side === side));
+    const outside = new THREE.Group();
     const night = 1 - Math.min(1, sky.direct.source === 'moon' ? 0 : sky.direct.strength / 2);
     const wood = new THREE.MeshLambertMaterial({ color: 0x4a3322 });
     const pane = new THREE.MeshLambertMaterial({ color: 0x9fb7bd, emissive: WARM, emissiveIntensity: 0.12 + 0.2 * night, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
     // The room's light is behind it.
     const cloth = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x7a2414, emissiveIntensity: 0.15 + 0.35 * night, side: THREE.DoubleSide });
     const light = glowMaterial(GLOW.day + (GLOW.night - GLOW.day) * night);
-    for (const way of [-1, 1]) group.add(casement(window, way, wood, pane));
-    const { mesh, blow } = curtain(window, cloth, sky.wind);
-    group.add(mesh);
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(2 * GLOW.reach, 2 * GLOW.reach).translate(0, (window.foot + window.top) / 2, HALF_WALL + metres(0.12)), light);
-    glow.name = 'Light of the open window';
-    group.add(glow);
-    return {
-      outside: group,
-      move(seconds) {
+    const curtains: ((seconds: number) => void)[] = [];
+    for (const window of open) {
+      const group = new THREE.Group();
+      const { at: [x, y], yaw } = placeOf(dressed, window);
+      group.position.set(x, 0, -y);
+      group.rotation.y = yaw;
+      outside.add(group);
+      for (const way of [-1, 1]) group.add(casement(window, way, isByLedge(window), wood, pane));
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(2 * GLOW.reach, 2 * GLOW.reach).translate(0, (window.foot + window.top) / 2, HALF_WALL + metres(0.12)), light);
+      glow.name = 'Light of the open window';
+      group.add(glow);
+      if (window.isOpen !== 'climb') continue;
+      const { mesh, blow } = curtain(window, cloth, sky.wind);
+      group.add(mesh);
+      curtains.push((seconds) => {
         const far = Math.hypot(camera.position.x - x, camera.position.y - window.foot - 0.5, camera.position.z + y);
         blow(seconds, 1 - THREE.MathUtils.smoothstep(far, 1.4, 3));
-      },
+      });
+    }
+    return {
+      outside,
+      move(seconds) { for (const blow of curtains) blow(seconds); },
       dispose: () => { for (const one of [wood, pane, cloth, light]) one.dispose(); },
     };
   },
