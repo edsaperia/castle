@@ -12,7 +12,7 @@ import type { ClubKind } from './bonk/view';
 import type { Standing } from './standing';
 import type { MinigameStage } from './stage';
 
-export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'roofs' | 'brew' | 'tug' | 'sluice' | 'sweep' | 'balance' | 'walls' | 'longshot' | 'wheel';
+export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'roofs' | 'brew' | 'tug' | 'sluice' | 'sweep' | 'balance' | 'walls' | 'longshot' | 'wheel' | 'ram';
 
 /** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is; `body` is how much of it is, from 0 to 1, for a camera that comes close to it. */
 export type Seen = View & { readonly distance?: number; readonly body?: number };
