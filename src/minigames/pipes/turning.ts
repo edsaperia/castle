@@ -29,5 +29,5 @@ export function moved(finger: Finger, to: OnSquares): Finger {
   const round = finger.round + ((ay * dx - ax * dy) / (arm * arm)) / (Math.PI / 2);
   return { ...finger, round, at: to, isDrag: finger.isDrag || Math.abs(round) > DRAG.begins };
 }
-/** The quarter that it is nearest to. */
-export const quarterOf = ({ from, round }: Finger): number => from + Math.round(round);
+/** The quarter that it goes home to: the next one from a little before half way, so that a short drag is enough. */
+export const quarterOf = ({ from, round }: Finger): number => from + Math.sign(round) * Math.floor(Math.abs(round) + 1 - DRAG.goesOn);

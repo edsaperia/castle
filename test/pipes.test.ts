@@ -131,8 +131,13 @@ describe('turning them', () => {
     expect(run.turns[square]).toBe(was);
     drag(2);
     expect(run.turns[square]).toBe(was + 2);
+    // Not quite half way is enough.
+    drag(-0.42);
+    expect(run.turns[square]).toBe(was + 1);
+    drag(0.42);
+    expect(run.turns[square]).toBe(was + 2);
     // Out and back again is no turn, and no tap either.
-    drag(0.4, 0);
+    drag(0.35, 0);
     expect(run.turns[square]).toBe(was + 2);
     // Open the same way, however far round it has been taken.
     expect([-1, -2, -3, -4].map((turns) => openTo('bend', turns))).toEqual([3, 2, 1, 0].map((turns) => openTo('bend', turns)));

@@ -36,7 +36,8 @@ export function turning(place: PipesPlace, wall: PipeWall = turnBack(place.part)
     tick(seconds, asked) {
       if (waited < comesIn) waited += seconds;
       else run.tick(seconds, asked);
-      Object.assign(wall, { turns: [...run.turns], shown: [...run.shown], filled: run.filled });
+      // Those that are played, whatever has been put on the wall since: a heist that begins anew puts back the castle's own.
+      Object.assign(wall, { course: run.course, turns: [...run.turns], shown: [...run.shown], filled: run.filled });
     },
     get body() { return { ...stand, standing: true, vy: 0, doing: run.since !== undefined ? { play: 'it gives', feels: 'delighted' as const } : { play: 'at a lock', feels: 'sly' as const } }; },
     camera,

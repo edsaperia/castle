@@ -137,8 +137,13 @@ describe.each([3, 7, 9, 12, 15, 19])('the fountain of Goosemere, seed %i', (seed
     expect(playing.leaves?.fact).toBe('fountain dry');
     expect([outletOf(part), run.movedOf('fountain'), run.movedOf('goose'), isFountainOff(castle.dressed)]).toEqual(['goose', 0, 1, true]);
     // By itself, another round's are laid on the same wall, over the same goose.
-    const own4 = (pipes.begin(castle as unknown as OpenCastle, 4, 99, part.room!) as unknown as { run: PipesRun }).run.course;
+    const alone = pipes.begin(castle as unknown as OpenCastle, 4, 99, part.room!)!;
+    const own4 = (alone as unknown as { run: PipesRun }).run.course;
     expect([own4.round, own4.seed, own4.outlets.goose]).toEqual([4, 99, own.course.outlets.goose]);
+    expect(pipeWallOf(part).course).toBe(own4);
+    // The heist beginning anew behind it turns back the castle's own: those that are played are on the wall all the same.
+    turnBack(part);
+    alone.tick(1 / 60, NOTHING_ASKED);
     expect(pipeWallOf(part).course).toBe(own4);
     // A heist that begins anew finds the castle's own, running.
     expect(turnBack(part).course).toEqual(own.course);
