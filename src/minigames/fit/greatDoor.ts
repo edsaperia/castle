@@ -12,7 +12,7 @@ import { STANDS, type LockedDoor } from './place';
 /** How far along from the middle of the door, as a share of its width, and how far off its face: clear of the wheel, which its leather lies over. */
 const LOCK = { aside: 0.22, off: metres(0.1) } as const;
 
-export interface LaidLock { readonly locked: LockedDoor; readonly puzzle: Puzzle }
+export interface LaidLock { readonly locked: LockedDoor; readonly puzzle: Puzzle; /** With Bat's lantern on the floor beside. */ readonly isByLantern?: true }
 
 /** The lock there, if somebody can stand before it. */
 export function greatLock({ dressed, level }: Pick<OpenCastle, 'dressed' | 'level'>, round: Round, seed: number): LaidLock | undefined {
@@ -32,5 +32,6 @@ export function greatLock({ dressed, level }: Pick<OpenCastle, 'dressed' | 'leve
       shut: still, open: still, swing: 0, lockAt: width / 2 + aside, bolt: hinges === 1 ? -1 : 1, stand: { ...stand, yaw: Math.atan2(out.x, out.z) },
     },
     puzzle: layPuzzle(round, seed),
+    isByLantern: true,
   };
 }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createGaoler, HOW_ASLEEP, loudnessOf, type Noise } from '../../guards/gaoler';
 import { setAsleep } from '../../guards/live';
 import { GUARD_MODELS } from '../../guards/storybook/houses';
-import { createHouseGuard, type HouseGuard } from '../../guards/storybook/view';
+import { createHouseGuard, inRed, type HouseGuard } from '../../guards/storybook/view';
 import { houseOf, type HouseName } from '../../houses';
 import { BEAR_SAYS, CURTAIN, GOOSE_SAYS, SLEEPER } from '../../heist/lightSleeper';
 import { underMachines } from '../../machines/cover';
@@ -141,7 +141,7 @@ export const sleepers = feature({
         }
         return { from, to, floor, swings: 0, sun, isIn: false, line, flickers, glare, width };
       });
-      return { room, at, bar, own, how, curtains, guard: undefined as HouseGuard | undefined, ...(how === 'curled' && { says: GOOSE_SAYS }), ...(dressed.plan.recipe.household === 'asleep until spring' && { says: BEAR_SAYS }) };
+      return { room, at, bar, own, how, isGuest, curtains, guard: undefined as HouseGuard | undefined, ...(how === 'curled' && { says: GOOSE_SAYS }), ...(dressed.plan.recipe.household === 'asleep until spring' && { says: BEAR_SAYS }) };
     });
     setAsleep(dressed, all);
     // A crash near by disturbs them, as it does the gaoler.
@@ -171,7 +171,7 @@ export const sleepers = feature({
             return;
           }
           // Not before the castle is shown, for whatever is in it by then is kept where it is.
-          if (!one.guard && source.model) object.add((one.guard = createHouseGuard(source.model, i)).object);
+          if (!one.guard && source.model) object.add((one.guard = createHouseGuard(one.isGuest ? inRed(source.model) : source.model, i)).object);
           one.own.tick(seconds);
           let day = 0;
           for (const { glare, swings, width, flickers, isIn } of one.curtains) {

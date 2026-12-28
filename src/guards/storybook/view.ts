@@ -50,6 +50,15 @@ export interface HouseGuard {
   dispose(): void;
 }
 
+/** Swank's fur as his model file has it (`art/guards/houses.py`), and one of the family in the red that Fox has. */
+const [SILVER, RED] = [[0x3b, 0x38, 0x46], [0xc8, 0x66, 0x2c]] as const;
+/** A house's guard as one of its foxes with red fur: a cousin of ours, and no guard. */
+export function inRed(model: Model): Model {
+  const faces = model.faces.slice();
+  for (let i = 0; i < faces.length; i += 4) if (SILVER.every((one, k) => Math.abs(faces[i + k] - one) < 12)) for (const k of [0, 1, 2]) faces[i + k] = RED[k];
+  return { ...model, faces };
+}
+
 export function createHouseGuard(model: Model, nth = 0): HouseGuard {
   const byLantern = { value: 0 };
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });

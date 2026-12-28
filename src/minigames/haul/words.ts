@@ -19,9 +19,9 @@ export function saysNow(run: TugRun): string | undefined {
   if (just('held on')) return 'It swung back. Let go as it pulls its hardest.';
   if (just('dragged')) return 'Dig in before it swings to: watch the red spots.';
   if (just('jerked')) return 'Not while it pulls: wait till the chain hangs slack.';
-  if (!has('digs in')) return 'Hold to dig in, and let go to heave.';
+  if (!has('digs in')) return 'Hold until her spots are yellow, and let go to heave.';
   if (!has('heaves') && phase === 'rests' && dug !== undefined) return 'The chain is slack: let go, and heave.';
-  if (phase === 'tells' && !has('holds')) return 'It’s about to swing to. Dig in, and hold.';
+  if (phase === 'tells' && !has('holds')) return 'Red spots: it’s about to swing to. Hold on.';
   if (just('feints')) return 'Only a creak.';
   return undefined;
 }
