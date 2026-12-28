@@ -10,6 +10,7 @@ import { feature } from '../feature';
 import { isIndoors } from '../storeys';
 import { DRAWN } from '../machines/drawn';
 import { machineSolids } from '../machines/gateWorks';
+import { burnsByItsFlue } from '../machines/hearthFire';
 import { MAKERS, makersOf } from '../machines/makers';
 
 declare module '../feature' {
@@ -46,10 +47,10 @@ export const machines = feature({
 
   solids: machineSolids,
 
-  view: ({ materials }) => ({ castle: { dressed }, rooms }) => {
+  view: ({ materials }) => ({ castle: { dressed, snuffed }, rooms }) => {
     if (!dressed.machines.length) return {};
     const runs = dressed.machines.map(startMachine);
-    const tends = runs.flatMap((run) => MAKERS.find(({ name }) => name === run.machine.name)?.tends?.(run) ?? []);
+    const tends = runs.flatMap((run) => MAKERS.find(({ name }) => name === run.machine.name)?.tends?.(run) ?? []).concat(runs.map((run) => burnsByItsFlue(run, snuffed)));
     setMachinesInPlay(dressed, runs);
     const outside = new THREE.Group();
     outside.name = 'Machines';
