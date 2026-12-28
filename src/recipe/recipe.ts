@@ -63,7 +63,7 @@ export type LootChoice = 'chance' | 'everyRound';
 export const HOARDS = ['mixed', 'mousehold', 'belfry-crag', 'houndsmoor', 'goosemere', 'bearbridge', 'owlscar', 'foxhall'] as const;
 export type Hoard = (typeof HOARDS)[number];
 /** What a strongroom's door may be opened by. Each has a line in `OPENS` in `src/castle/strongroom.ts`. */
-export const STRONGROOM_OPENERS = ['clock', 'family'] as const;
+export const STRONGROOM_OPENERS = ['clock', 'mill', 'family'] as const;
 export type StrongroomOpener = (typeof STRONGROOM_OPENERS)[number];
 export type StrongroomChoice = 'none' | StrongroomOpener;
 
@@ -126,7 +126,7 @@ export interface CastleRecipe {
   rounds: number;
   /** Who of a heist's crew is locked up in its dungeon, to be sprung in the first round, or nobody. Without a heist it makes no difference. */
   frees: Captive | null;
-  /** When the house that lives there is asleep, if it is while a heist is on (docs/ASLEEP.md): `by day`, with the curtains of a few bedchambers drawn and somebody asleep in each. The plan is the same whatever it is. */
+  /** When the house that lives there is asleep, if it is while a heist is on (docs/ASLEEP.md): `by day`, with the curtains of a few bedchambers drawn and somebody asleep in each. A heist then has the best bedchamber in its last round; without one the plan is the same whatever it is. */
   asleep: 'by day' | null;
   /** How many scenes past the guards a heist has here: at most one in a round, none where no room suits, and fewer than the rounds go in the later ones. Without a heist it makes no difference. */
   watches: number;
@@ -154,7 +154,7 @@ export interface CastleRecipe {
   machine: MachineChoice;
   /** Where those whose castle it is are for the length of a heist (docs/HEIST.md, *Who is at home*). The plan is the same whatever it is. */
   household: HouseholdChoice;
-  /** Whether it has a strongroom (#407), a vault on its lowest floor that nobody opens alone, and what opens its door: the star clock as it strikes, or all four of the crew, where it is the fox's own family's. Without a heist it makes no difference, and the rest of the plan is the same whatever it is. */
+  /** Whether it has a strongroom (#407), a vault on its lowest floor that nobody opens alone, and what opens its door: the star clock as it strikes, the mill stopped, whose water stands before it (docs/MACHINES.md, *The wet cellar*), or all four of the crew, where it is the fox's own family's. Without a heist it makes no difference, and the rest of the plan is the same whatever it is. */
   strongroom: StrongroomChoice;
 }
 

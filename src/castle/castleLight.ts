@@ -14,6 +14,7 @@ import type { Sky } from '../sky/sky';
 import { ADD_CARRIED_LIGHT, CARRIED_LIGHT, CARRIED_UNIFORMS, carriedBy, carriedFlicker, USUAL_LIGHT, type CarriedUniforms, type HeldLight } from './carriedLight';
 import type { RoomLamp } from './daylight';
 import type { Snuffed } from './snuffed';
+import { ON_STONE, SNOW_PARS, snowOn, snowUnder, type SnowUniforms } from './snow';
 import { MOST_LAMPS, MOST_LAMPS_OUTSIDE } from './lamps';
 
 /** Candlelight, as the props' own lamps have it. */
@@ -50,7 +51,7 @@ export const CARVED_STONE_RELIEF = 0.25;
 const [GOES_OUT, OUT] = [0.3, 1e-6];
 
 export interface CastleLight {
-  readonly uniforms: Record<string, { value: unknown }> & CarriedUniforms;
+  readonly uniforms: Record<string, { value: unknown }> & CarriedUniforms & SnowUniforms;
   /** `isAsleepByDay`: whoever lives there sleeps by day, and by day it is light indoors (docs/ASLEEP.md). */
   setSky(sky: Sky, isAsleepByDay?: boolean): void;
   /** The candlelit halls have as many lamps as the open has. */
@@ -98,6 +99,8 @@ export function createCastleLight(): CastleLight {
     /** The level way to the bright side of the sky, as long as that counts for. In the drawing's coordinates. */
     brightWay: { value: new THREE.Vector3() },
     seconds: { value: 0 },
+    snowLies: { value: 0 },
+    snowRock: { value: 1e4 },
     carriedAt: { value: new THREE.Vector3() },
     carriedAhead: { value: new THREE.Vector3(0, 0, -1) },
     carriedColour: { value: new THREE.Color() },
@@ -131,6 +134,7 @@ export function createCastleLight(): CastleLight {
       uniforms.throughGlass.value = LET_THROUGH * eyesUsedTo(sky);
       uniforms.skyIndoors.value = eyesUsedTo(sky) * dayIndoors(sky, isAsleepByDay);
       uniforms.stoneOutdoors.value = stoneUnder(sky);
+      uniforms.snowLies.value = snowUnder(sky);
       const { x, y } = sky.direct.direction;
       const { clear, cloud } = FROM_BRIGHT_SIDE;
       uniforms.brightWay.value.set(x, 0, -y).setLength(cloud + (clear - cloud) * sky.sun.visibility);
@@ -226,8 +230,8 @@ const FOG = `
     gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor * FOG_SHARE);
   #endif`;
 
-/** Lights a material by each corner's own numbers, as `MeshData.light` has them. */
-export function lightByCorner<T extends THREE.Material>(material: T, { uniforms }: CastleLight): T {
+/** Lights a material by each corner's own numbers, as `MeshData.light` has them. Snow lies on it in the open, if it is not water. */
+export function lightByCorner<T extends THREE.Material>(material: T, { uniforms }: CastleLight, isSnowedOn = true): T {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -241,11 +245,12 @@ export function lightByCorner<T extends THREE.Material>(material: T, { uniforms 
         #endif`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec4 vCornerLight;')
-      .replace('#include <lights_pars_begin>', `#include <lights_pars_begin>\n${PARS}`)
+      .replace('#include <lights_pars_begin>', `#include <lights_pars_begin>\n${PARS}${isSnowedOn ? SNOW_PARS : ''}`)
+      .replace('#include <lights_lambert_fragment>', `${isSnowedOn ? snowOn(ON_STONE) : ''}\n#include <lights_lambert_fragment>`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${lightCorner('int(vCornerLight.r * 255.0 + 0.5) + 256 * int(vCornerLight.g * 255.0 + 0.5)', 'vCornerLight.b', 'vCornerLight.a')}`)
       .replace('#include <fog_fragment>', FOG.replace('FOG_SHARE', `(vCornerLight.r + vCornerLight.g > 0.0 ? ${INDOOR_FOG} : 1.0)`));
   };
-  material.customProgramCacheKey = () => 'light by corner';
+  material.customProgramCacheKey = () => `light by corner${isSnowedOn ? '' : ', with no snow'}`;
   return material;
 }
 

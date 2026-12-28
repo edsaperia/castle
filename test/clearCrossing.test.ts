@@ -1,16 +1,12 @@
 // A crossing where Dog has a stop: larger than it has to be, with squares off everybody's way and nothing standing on them (docs/CRITICAL_ROUTE.md, *Crossings*).
-import { beforeAll, describe, expect, it } from 'vitest';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { describe, expect, it } from 'vitest';
 import { propsOf } from '../src/castle/features';
-import type { FloorPlan } from '../src/floorplan/floorPlan';
-import { buildNavGraph, type NavGraph } from '../src/guards/navigation';
 import type { HeistStop } from '../src/heist/ask';
 import { nameRooms } from '../src/heist/places';
-import { planFromAnswer } from '../src/heist/fromAnswer';
-import type { Plan } from '../src/heist/plan';
 import { writeAsk } from '../src/heist/writeAsk';
 import { criticalRefusals } from '../src/recipe/criticalRoute';
-import { firstCastle } from './helpers/firstCastle';
+import { firstCastleInHooks } from './helpers/firstCastle';
+import { toldIn, type ToldCastle } from './helpers/heistCastles';
 
 const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
 
@@ -45,22 +41,19 @@ describe('the ask of a crossing where Dog has a stop', () => {
 });
 
 describe.each(['goosemere', 'bearbridge', 'owlscar'])('a clear crossing, in the first castle of %s that has one', (id) => {
-  let dressed: DressedCastle, graph: NavGraph, plan: Plan;
+  let { dressed, graph, plan } = {} as ToldCastle;
   // Whether its desk and shelves found space at one end is known only once it is furnished.
-  beforeAll(() => {
-    // Its machine has a test of its own, and would have some castles planned again without the crossing.
-    firstCastle(id, { crossings: 1, machine: 'none' }, (made: FloorPlan) => {
-      const given = made.critical!.places?.find((one) => one.asked.is === 'crossing' && one.asked.wants);
-      // One that the second of them stops in: where they only walk through, it is whatever Dog's stop is for.
-      if (!given?.given || !('at' in given.asked.by[1]) || given.offers.cells < 15) return false;
-      dressed = dressCastle(made);
-      graph = buildNavGraph(dressed.storeys);
-      plan = planFromAnswer(dressed, graph, { nearest: () => undefined, cast: () => undefined, surfaceBelow: () => undefined } as unknown as Parameters<typeof planFromAnswer>[2])!.plan;
-      const { clear = [], aside = [], by = [] } = plan.places?.find(({ is }) => is === 'crossing') ?? {};
+  // Its machine has a test of its own, and would have some castles planned again without the crossing.
+  firstCastleInHooks({ what: 'a clear crossing of fifteen squares', id, wish: { crossings: 1, machine: 'none' }, among: 40, has: (planned) => {
+    const given = planned.plan.critical!.places?.find((one) => one.asked.is === 'crossing' && one.asked.wants);
+    // One that the second of them stops in: where they only walk through, it is whatever Dog's stop is for.
+    if (!given?.given || !('at' in given.asked.by[1]) || given.offers.cells < 15) return undefined;
+    return toldIn(planned, ({ places, beats }) => {
+      const { clear = [], aside = [], by = [] } = places?.find(({ is }) => is === 'crossing') ?? {};
       // In a few no desk finds a place at all, and there is nothing to take.
-      return clear.length >= 11 && aside.length >= 6 && plan.beats[by[1].beat].item !== undefined;
+      return clear.length >= 11 && aside.length >= 6 && beats[by[1].beat].item !== undefined;
     });
-  }, 60_000);
+  } }, (found) => { ({ dressed, graph, plan } = found); });
   const place = () => plan.places!.find(({ is }) => is === 'crossing')!;
 
   it('has fifteen squares or more, eleven of them with nothing on them, and six off every way and joined', () => {
