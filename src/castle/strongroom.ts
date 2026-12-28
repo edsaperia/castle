@@ -66,6 +66,8 @@ export const OPENS: Readonly<Record<StrongroomOpener, (castle: { readonly dresse
   clock: ({ dressed }) => machinesInPlay(dressed).some((run) => run.machine.name === 'star clock' && [CLOCK_BELLS.hour, ...CLOCK_BELLS.quarters].some((bell) => run.rungAgo(bell) < STRIKES)),
   // Once the mill is stopped and the last of its water has run off from before the door.
   mill: ({ dressed }) => machinesInPlay(dressed).some((run) => run.machine.parts.some(({ id }) => id === STANDING_WATER) && isDry(run.movedOf(STANDING_WATER))),
+  // Nothing yet: it is to be Mouse's lock with Bat's key, and then Dog's haul on the wheel (#407). The crown tried by itself has it open already (src/minigames/paw/).
+  family: () => false,
 };
 const STRIKES = 2.6;
 

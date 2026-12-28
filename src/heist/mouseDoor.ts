@@ -31,7 +31,7 @@ export const mouseDoorWords = (friend: string) => ({ task: `In by the mouse door
 type Kind = 'pushes' | 'through' | 'heaves' | 'off';
 
 /** And for whoever comes up to a barred door from its barred side, and has only the bar to lift (#366: it unbarred itself). */
-export const barWords = (friend: string | undefined) => (friend ? { ...mouseDoorWords(friend), task: `Lift the bar off the door, to let ${friend} in.` } : BAR_ALONE);
+export const barWords = (friend: string | undefined) => (friend ? { ...mouseDoorWords(friend), task: `Lift the bar off the door, to let ${friend} through.`, off: `That’s the bar. A way through for ${friend}.` } : BAR_ALONE);
 /** For one who opens it for nobody but themselves, such as Fox past a door his ledge went round. */
 const BAR_ALONE = { task: 'Lift the bar off the door.', heave: 'Hold to lift the bar.', off: 'That’s the bar.' } as const;
 

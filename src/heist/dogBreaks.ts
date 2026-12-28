@@ -54,6 +54,10 @@ function fromFurtherOn(graph: NavGraph, { path }: PlanRoute, walked: ReadonlySet
   return from < 0 ? undefined : routeOf(graph, path.slice(from));
 }
 
+/** Whether a scene begun further on would leave out a place that she is to pass on a later way of hers, such as the castle's great stair. */
+const isLost = ({ places }: Plan, graph: NavGraph, need: number, whole: PlanRoute, route: PlanRoute): boolean => (places ?? []).some(({ room, by }) => by.some(({ who, beat, endsThere }) => who === 'dachshund' && !endsThere && beat >= need)
+  && [whole, route].map(({ path }) => path.some((id) => graph.room[id] === room)).join() === 'true,false');
+
 /**
  * The nearest doorway to her that another of the crew goes through in a later scene, that nobody has gone through before,
  * and that has a place for her ram. It stops as it looks.
@@ -78,7 +82,7 @@ export function* findBreak(plan: Plan, graph: NavGraph, dressed: DressedCastle, 
       const whole = [...upTo.path, way, beyond];
       const all = routeOf(graph, whole);
       const route = all.length <= BREAK.walks ? all : isLater && plan.beats[need - 1].who !== 'dachshund' ? fromFurtherOn(graph, all, gone) : undefined;
-      if (route) found.push({ way, from, to, need, round: beat.round ?? 1, far: all.length, route });
+      if (route && (route === all || !isLost(plan, graph, need, all, route))) found.push({ way, from, to, need, round: beat.round ?? 1, far: all.length, route });
     }
     for (const id of path) gone.add(id);
     yield;

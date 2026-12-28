@@ -8,14 +8,14 @@ Ed, 2026-12-27: "Can you set a builder to make models for a cute mouse, a cute b
 
 | | Fox | Mouse | Bat | Dachshund |
 |---|---|---|---|---|
-| Stands (ears or cap) | 1.88 m | 1.37 m | 1.44 m | 1.58 m, to its candle |
-| Known by | brush with a striped sock, big head, short cape with a keyhole | round ears in a hood too big for it, one of which flops; keys on its tail | tall ears, a cloak that opens into wings, a ruff | long body on very short legs, long hanging ears, long muzzle; a candle on its cap; goes on all fours in a hurry |
-| Clothes | teal cape and scarf, dark blue tunic | gold hood and cape with a dark blue hem, dark blue tunic, a belt of picks | purple cloak and short cape, black mask, dark blue tunic, a harness | long quilted coat in brick red, patched, with pockets that don't match, a rolled plan in one, a spade at its hip, a flat cap |
+| Stands (ears) | 1.88 m | 1.20 m | 1.34 m | 1.31 m |
+| Known by | a blue-black hood edged in gold with his ears through it, a half smile under half-shut lids, a teal scarf and sash, a long split coat, a sword; a brush of a tail | a deep dark brown hood and a long cloak, one brow up, flasks across her chest, a lantern at her belt, keys on her tail | as he was first drawn, for now: ears like sails, a mask, a ruff, and a cloak that opens into wings | black and tan, level tan brows, ears that hang beside her face, a torn red scarf, dark oxblood leather, bandaged forearms, a great buckle; long body on very short legs |
+| Clothes | five outfits each, from rags to banded mail: see *Outfits* | as the fox | his own, and rags | as the fox |
 | Standing, it | looks about; admires its paw | wrings its paws; shoots up on its toes to listen; counts its keys | holds a pose; turns one ear, then the other; sweeps out a wing and waits to be looked at | rocks on its heels; lets its nose lead it round; takes out the plan, holds it further and further off, nods and puts it back |
 | A stride, walking | 0.92 m | 0.52 m | 0.76 m | 0.72 m |
-| Triangles | 2,995 (the plain fox 2,075) | 2,987 (the plain mouse about 2,800) | 2,543 (the plain bat about 2,750) | 2,997 (the plain dachshund about 2,950) |
+| Triangles, in the leather | 6,802 (the plain fox 2,075) | 6,285 (the plain mouse about 2,800) | 2,543 (the plain bat about 2,750) | 5,657 (the plain dachshund about 2,950) |
 
-The mouse, the bat and the dachshund have big heads and eyes, small bodies and short limbs. None of them carries a weapon, so with the prototypes' crossbow raised they point with a paw.
+The mouse, the bat and the dachshund have bigger heads for their size than the fox. None of them has a crossbow, so with the prototypes' one raised they point with a paw.
 
 ## The parts
 
@@ -31,7 +31,7 @@ The mouse, the bat and the dachshund have big heads and eyes, small bodies and s
 
 ## An animal from a model file
 
-All four are in `src/crew/storybook/`: `fox.glb` (331 KB), `mouse.glb` (324 KB), `bat.glb` (349 KB) and `dachshund.glb` (326 KB), made by the scripts in [art/storybook](../art/storybook/README.md). Each is one skinned mesh of just under 3,000 triangles on 30 to 45 bones of its own, with 45 to 54 clips of its own, 41 of them under the same names, and nine shapes of the face. The fox stands 1.70 m to the top of its head and 1.88 m to its ears, as the plain fox did, so that its paws reach what the game asks: a wall 0.25 m before it, a ceiling 1.85 m up and a rope from 1.65 m up. The mouse, 1.23 m and 1.37 m, reaches them all the same: on a wall it clings 0.45 m higher than its own feet would have it, and under a ceiling and on a rope the whole of it is where they are. The bat, 1.18 m and 1.44 m, hangs from a ceiling by its feet.
+All four are in `src/crew/storybook/`: `fox.glb` (540 KB), `mouse.glb` (526 KB), `bat.glb` (341 KB) and `dachshund.glb` (477 KB), made by the scripts in [art/storybook](../art/storybook/README.md). Each is one skinned mesh of 2,500 to 6,800 triangles on 30 to 45 bones of its own, with 45 to 54 clips of its own, 41 of them under the same names, and nine shapes of the face. The fox stands 1.70 m to the top of its head and 1.88 m to its ears, as the plain fox did, so that its paws reach what the game asks: a wall 0.25 m before it, a ceiling 1.85 m up and a rope from 1.65 m up. The mouse, 1.23 m and 1.37 m, reaches them all the same: on a wall it clings 0.45 m higher than its own feet would have it, and under a ceiling and on a rope the whole of it is where they are. The bat, 1.18 m and 1.44 m, hangs from a ceiling by its feet.
 
 | File in `src/crew/storybook/` | What it is |
 |---|---|
@@ -55,13 +55,20 @@ All four are in `src/crew/storybook/`: `fox.glb` (331 KB), `mouse.glb` (324 KB),
 - **Flying** (`flies` in `Doing`): the whole body leans to its left and lifts its nose, about its middle and not its feet, whatever clip it plays; with the bat's *glide* and *fly* in its first scene ([MINIGAMES.md](MINIGAMES.md)). A plain figure does not lean.
 - **Poses from elsewhere** still work: any joints given in place of the motion's own are put on the model's bones.
 
+### Faces
+
+The fox, the mouse and the dachshund have flat painted shapes for a face, with no line round them (Ed, 2026-12-28: "Without the line is better"), and a dark cloth each of their own ("Each in their own dark colours"). At rest the fox is amused, with one brow up, the mouse sceptical, and the dachshund game for it, her brows level. Brows go down in a V only in straining. The eyes (`eyes` in `art/storybook/painted.py`) are neither hard nor flat (Ed: "The eyes look a bit hard and flat"): the lid is heavy in its middle and nothing at its ends, the white is a ball in shade under it, the iris is dark above and lit below, and one soft light stays nearly where it is as the eye turns. They look to their left as they stand, so there is little further to go that way (`eyesLeft` in `performer.ts`): *look left* in their files is how they look to their right, turned about.
+
+**The bat is to be modelled again from nothing** (Ed, 2026-12-28: "Oh no, bat looks wrong. Please start from scratch and model him again."). Until then he is as he was first drawn, in every castle but the first, where he has his rags.
+
 ### Outfits
 
-The crew's clothes get nicer as the campaign's castles are won (Ed, 2026-12-27, #161). There are five outfits: threadbare, patched, mended, prosperous and finery. **Patched**, the second, is what they have always worn, and is in each animal's own file. Each other one is a file in `src/crew/storybook/outfits/`, such as `fox1.glb`: the same bones and faces in other clothes, and no clips, for it takes those from the animal's own file.
+The crew's clothes get better as the campaign's castles are won (Ed, 2026-12-27, #161, #165): "They should all start with rags, go through increasing levels of light armour, ending with banded mail… They should all look like cool thief assassins, not too cartoony." There are five: **rags**, **patched**, **leather**, **hard leather** and **banded mail**. **Leather**, the third, is drawn after the pictures Ed gave for each of them. It is in each animal's own file, and is what they wear wherever no castle says otherwise. Each other one is a file in `src/crew/storybook/outfits/`, such as `fox1.glb`: the same bones and faces in other clothes, and no clips, for it takes those from the animal's own file.
 
+- **Each leans to a kind of rogue:** Fox a swashbuckler, Mouse potions and traps, Bat an assassin, Dog a brawler. The stuffs come first, worn leather, undyed linen and dull iron; each one's colour is a scarf or a sash, then a trim, and in the end cut stones.
 - **`wearOutfit(1)`** in `crew.ts` has all four wear it, wherever they are drawn from then on. Whoever is drawn already stays as they are, so it is called before.
-- **It is fetched only when it is worn**, some 145 kB an animal. If it cannot be had, the animal comes in its own clothes.
-- **Made by** `art/storybook/outfits.py`, over the same shapes: other colours, patches or braid, torn hems, and a few pieces added. The dachshund's top hat, in the fifth, has a bone of its own (`hat`), the last of its bones: `modelFigure.ts` takes the hat off where there is little room over its head, and for a crown.
+- **It is fetched only when it is worn**, 170 to 320 kB an animal. If it cannot be had, the animal comes in its leathers.
+- **Made by** `art/storybook/`: `rogue.py` is the kit of clothes (bands, wraps, plates, painted chain, buckles, flasks, stones), `fox_rogue.py` and the rest are each one's wardrobe, and `faces.py` their heads and hoods.
 - **To see one:** `crew.html#outfit=1`.
 
 ### Movements for the scenes
