@@ -121,12 +121,15 @@ In the four castles of the tests, there is a door to link in all four, with Mous
 
 ## Short walks
 
-With the recipe's `shortWalks` (`&shortwalks=1`; Mousehold has it), a heist is to have little plain walking between the things that happen in it. Two players who had never seen the game had both found Mousehold's walks long and empty, and there and back over the same ground (#333).
+With the recipe's `shortWalks` (`&shortwalks=1`; every castle of the campaign has it), a heist is to have little plain walking between the things that happen in it. Two players who had never seen the game had both found Mousehold's walks long and empty, and there and back over the same ground (#333).
 
-- **The story** (`writeAsk.ts`): no more stops than a round has to have. With a great kitchen it is always the same: the hall, the jail; the kitchen, and through the hall again, where a guard is waiting for his dinner by then, to the crown.
-- **The castle** (`shortWalks.ts`): the best of up to twelve seeds, by its longest walk, what is walked twice, and whether it has a way out from under the jail. `onFoot.ts` works that out from the floor plan alone.
+- **The story** (`writeAsk.ts`), with a great kitchen: no more stops than a round has to have, and always the same: the hall, the jail; the kitchen, and through the hall again, where a guard is waiting for his dinner by then, to the crown.
+- **The castle** (`shortWalks.ts`): the best of so many seeds as `shortWalks` says (12 in Mousehold, and 1, its own, in the larger ones, where one takes up to 1.5 s to plan), by its longest walk, what is walked twice, and whether it has a way out from under the jail. `onFoot.ts` works that out from the floor plan alone.
 - **Something in the middle** (`between.ts`): each scene has a minigame, as near the middle of its way as there is a place for one, and not one in each round wherever it falls. A walk of 36 m or more is two beats where a room about in its middle can be told by something in it.
-- **They keep together** (`fromAnswer.ts`): whoever is next goes on from where the last one is, where that is nearer than where they were themselves.
+- **What the castle is for comes first** (`isItsOwn`, `games/game.ts`): Houndsmoor's wheel and Bearbridge's long shot, and then the scenes past the guards, before anything is put in the middle of a walk.
+- **Halfway is no stop** (`Beat.isHalfway`): the first part of a walk in two is told as what the whole of it is for, nothing is said on coming there, and the two are one line of how it went (`stopsOf`, `plan.ts`).
+- **No link makes a scene a longer walk than 150 m** (`links.ts`).
+- **They keep together** (`fromAnswer.ts`): whoever is next goes on from where the last one is, where that is nearer than where they were themselves; but not if their own way goes by a ledge, inside the walls, or through a place that the castle was asked for, such as the lift or a crossing.
 - **The way out** after a round, once somebody has been sprung, can be the secret passage, for everybody: *under the wall*.
 
 | | Before | With it |
@@ -137,7 +140,18 @@ With the recipe's `shortWalks` (`&shortwalks=1`; Mousehold has it), a heist is t
 | The way out after the first round, in the middle one and the longest | 72 m, 162 m | 14 m, 34 m |
 | Making the plan | 0.1 s | 1 s |
 
-21 heists before, and 40 with it at other seeds. At the player's 1.4 m/s, 43 m is 31 s.
+That is Mousehold: 21 heists before, and 40 with it at other seeds. At the player's 1.4 m/s, 43 m is 31 s.
+
+The larger castles, 12 heists of each, before → now:
+
+| | The longest walk with nothing on it, in the middle one | In the worst | All the walks |
+|---|---|---|---|
+| Belfry Crag | 148 → 96 m | 248 → 176 m | 572 → 436 m |
+| Houndsmoor | 168 → 66 m | 286 → 109 m | 598 → 439 m |
+| Goosemere | 236 → 126 m | 319 → 205 m | 1072 → 760 m |
+| Bearbridge | 170 → 94 m | 349 → 136 m | 818 → 637 m |
+| Owlscar | 206 → 102 m | 269 → 162 m | 1005 → 728 m |
+| Foxhall | 194 → 155 m | 456 → 316 m | 1033 → 746 m |
 
 **What can't be had by the castle alone:** two storeys and the width of a castle this small are some 60 m, by whatever stairs. More doors, a second path with its own stairs, and a back stair in every spare corner were each tried on 60 seeds, and took 7 to 14% off the longest walk.
 

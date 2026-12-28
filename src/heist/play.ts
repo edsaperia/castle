@@ -2031,7 +2031,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         // A beat done: its place said for a moment, the bigger moment.
         const place = heist.names!.get(heist.plan.beats[beatBefore].where.room);
         // But the beat that the plan was blown on was not done.
-        if (heist.leaving?.blownOn === beatBefore) heist.arrived = undefined;
+        // Nor is halfway a place to have come to: the way goes on.
+        if (heist.leaving?.blownOn === beatBefore || heist.plan.beats[beatBefore].isHalfway) heist.arrived = undefined;
         else {
           heist.arrived = { words: place ? `${called(place)[0].toUpperCase()}${called(place).slice(1)}` : 'There', left: ARRIVED };
           cue('arrived');

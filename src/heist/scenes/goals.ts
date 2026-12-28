@@ -9,7 +9,7 @@ import type { CrewName } from '../ask';
 import { NAMES } from '../crewNames';
 import { thingName } from '../beats/pickUp';
 import { called, type NamedRoom } from '../places';
-import type { Beat, Plan } from '../plan';
+import { endsWith, type Beat, type Plan } from '../plan';
 
 export interface Goal { readonly joins: string; readonly who: CrewName; readonly does: string; readonly words: string }
 
@@ -78,14 +78,15 @@ export const isMeanwhile = (plan: Pick<Plan, 'beats'>, i: number): boolean => i 
 function joining(plan: Pick<Plan, 'beats' | 'seed'>, i: number): string {
   const { beats, seed } = plan;
   // *First* was the climb over the wall: the first beat's goal is told only when that is not Fox's, after it.
-  if (beats[i].item?.kind === 'Crown') return 'Last of all,';
+  if (beats[endsWith({ beats }, i)].item?.kind === 'Crown') return 'Last of all,';
   if (isMeanwhile(plan, i)) return 'Meanwhile,';
   // In turn, from one that the seed chooses, so that no two on end are the same.
   return ['Next,', 'Then', 'Here'][(seed + i) % 3];
 }
 
 export function goalOf(plan: Pick<Plan, 'beats' | 'seed'>, i: number, names: ReadonlyMap<string, NamedRoom>): Goal {
-  const beat: Beat = plan.beats[i];
+  // Of a walk in two parts, what the whole of it is for.
+  const beat: Beat = plan.beats[endsWith(plan, i)];
   const { who, item, where } = beat;
   const rng = createRng(plan.seed * 31 + i * 7 + 5);
   rng();

@@ -293,6 +293,7 @@ function withDoorLink(plan: Plan, guide: Guide, doors?: OwnDoors): Plan {
     linked = { ...plan, ...renumbered(plan, later), beats, ...(waysOut ? { waysOut } : {}) };
     door = sent.door;
   }
+  if (isTooFar(linked, plan, guide)) return plan;
   const fact = doorFact(door);
   const link: PlanLink = { words: doorWords(linked.beats[door.by].who, linked.beats[door.for].who), for: linked.beats[door.for].who, kind: 'door', beat: door.for, at: { x: door.at[0], y: door.at[2], z: -door.at[1] } };
   const beats = linked.beats.map((beat, i): Beat => {
@@ -565,6 +566,7 @@ function withKeyLink(plan: Plan, guide: Guide, isClear?: IsClear, doors?: OwnDoo
       ];
       if (taken) linked.beats[taken.at] = { ...linked.beats[taken.at], hand: 1 };
       for (let k = 0; k < added.length; k++) linked = walkOn(linked, guide, need + k, avoid);
+      if (isTooFar(linked, plan, guide)) continue;
       // The door, locked, opened from the side the one it is for comes from, towards them.
       const bare: LinkDoor = { ...doorOf(graph, { ...crossing, from: crossing.to, to: crossing.from }, needAt, needAt), lock: 'key' };
       // The castle's own leaf there is the door, as for a barred one (`leavesFor`).
@@ -585,6 +587,16 @@ function withKeyLink(plan: Plan, guide: Guide, isClear?: IsClear, doors?: OwnDoo
     }
   }
   return plan;
+}
+
+/** The scenes that only a link puts in. */
+export const LINK_KINDS: ReadonlySet<string> = new Set(['unbar', 'key', 'pass', 'unlatch', 'mend']);
+
+/** With its walks to be short (docs/HEIST.md, *Short walks*), no link may make a scene a longer walk than this, 150 m, that was not one before. */
+const SHORT = { longest: metres(150) } as const;
+function isTooFar(linked: Plan, plan: Plan, { storeys }: Guide): boolean {
+  const before = new Set(plan.beats.map(({ route }) => route));
+  return storeys.plan.recipe.shortWalks > 0 && linked.beats.some(({ route }) => !before.has(route) && route.length > SHORT.longest);
 }
 
 /**

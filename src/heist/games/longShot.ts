@@ -79,6 +79,7 @@ export const longShotShot: Pick<HeistGame, 'place'> = {
 /** One minigame in the list, each beat asked of the part whose it is. */
 export const longShot: HeistGame = {
   name: 'longshot',
+  isItsOwn: true,
   harder: [[2, 1], [3, 2], [4, 3]],
   *place(castle, asked) {
     const { who } = asked.beat;

@@ -118,6 +118,8 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
   const askedRoom = ({ id }: HeistStop) => critical.stops.flatMap((one) => (one.given && one.asked.id === id ? [one.room] : []))[0];
   const walkers = new Map<CrewName, Walker>(starts.map(({ who, node }) => [who, { at: node, stepBack: 0, hour: HEIST.firstHour }]));
   const beats: Beat[] = [];
+  /** Whether the way to a stop is to lead through a place that was asked for, and does. */
+  const isForPlace = (to: string) => (critical.places ?? []).some((one) => one.given && one.asked.by.some((use) => 'to' in use && use.to === to));
   /** The beat of each stop that has one. */
   const beatOf = new Map<string, number>();
   const waysOut: WayOut[] = [];
@@ -163,7 +165,8 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
       // With their walks to be short they keep together: whoever is next goes on from where the last one is, if that is nearer.
       const beside = isShort && !isGathered && before && beats.at(-1)?.who !== who && own?.at !== before.at ? { ...walker, at: before.at, stepBack: before.stepBack, hour } : undefined;
       const nearer = beside && tryBeat(stop, who, place, beside, hasThing, friend, true);
-      const isNearer = nearer !== undefined && (!whole || nearer.beat.route.length < whole.beat.route.length);
+      // But not at the cost of a way of their own, along a ledge or inside the walls, nor of one that is to lead by some place of the castle's, such as the lift.
+      const isNearer = nearer !== undefined && (!whole || (!whole.beat.route.stretches && !isForPlace(stop.id) && nearer.beat.route.length < whole.beat.route.length));
       if (isNearer) whole = nearer;
       // A scene of a later round begins where its way becomes new to the player, who has walked the rest as somebody else.
       const from = whole && round > 1 && beats.length && beats.at(-1)!.who !== who && (isGathered || beats.some((other) => other.who === who)) && !whole.beat.route.stretches && !goesUpLift(graph, dressed.storeys, whole.beat.route.path) ? beginsWhereNew(graph, whole.beat.route.path, waitedIn && beats.some(({ where, round: own }) => own === round && where.room === waitedIn.from) ? new Set([...walked].filter((id) => graph.room[id] !== waitedIn.hall)) : walked) : undefined;
@@ -204,7 +207,7 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
       const hasThing = stop.thing !== undefined && place.source?.kind === stop.thing;
       const then = tryBeat(stop, who, place, first.walker, hasThing, stop.purpose === 'dungeon' && frees ? friendIn(frees, who, place, first.walker) : undefined, true);
       // Not where it would go back the way it came, nor much further in all.
-      if (then && then.beat.kind !== 'walk' && first.beat.route.length + then.beat.route.length < route.length * 1.15) return { first, then };
+      if (then && then.beat.kind !== 'walk' && first.beat.route.length + then.beat.route.length < route.length * 1.15) return { first: { ...first, beat: { ...first.beat, isHalfway: true } }, then };
     }
     return undefined;
   }
