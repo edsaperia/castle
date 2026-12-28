@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createCastle, DEMO_RECIPE, firstPlan, type Castle } from '../src/castle/createCastle';
+import { DEMO_RECIPE, firstPlan, type Castle } from '../src/castle/createCastle';
+import { castleInHooks } from './helpers/castleInHooks';
 import { DENTIL_SHARES, hasDentils, type DentilCourse, type Dentils } from '../src/castle/dentils';
 import { coursesNear } from '../src/castle/dentilsView';
 import { chanceOf } from '../src/castle/chance';
@@ -88,13 +89,12 @@ describe('the picture of far dentils', () => {
 });
 
 describe('the dentils of a castle', () => {
-  let castles: Castle[];
+  // A castle a step in each hook, for five in one took over a third of a hook's time.
+  const castles: Castle[] = [];
   let withPorch: Castle;
-  beforeAll(() => {
-    castles = SEEDS.map((seed) => createCastle(DEMO_RECIPE, seed));
-    const seed = Array.from({ length: 20 }, (_, k) => k + 1).find((k) => hasDentils('gateHall', chanceOf(k)))!;
-    withPorch = createCastle({ ...DEMO_RECIPE, entrance: 'porch' }, seed);
-  }, 60_000);
+  SEEDS.forEach((seed, i) => castleInHooks(DEMO_RECIPE, seed, (made) => { castles[i] = made; }));
+  const porchSeed = Array.from({ length: 20 }, (_, k) => k + 1).find((k) => hasDentils('gateHall', chanceOf(k)))!;
+  castleInHooks({ ...DEMO_RECIPE, entrance: 'porch' }, porchSeed, (made) => { withPorch = made; });
 
   /** The castle's wall behind a course outside: its cell, and the storey the course is in. */
   const wallOf = ({ dressed: { storeys } }: Castle, course: DentilCourse) => {

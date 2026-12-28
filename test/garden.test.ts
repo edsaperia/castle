@@ -8,28 +8,35 @@ import type { GardenPiece } from '../src/castle/garden';
 import { fitBench, fitHedge, fitPath, fitRound, PILLAR_STATES, STATUE_FIGURES, type GardenModel } from '../src/gardenFitting';
 import { createMaterialLibrary, type MaterialLibrary } from '../src/materials/library';
 import type { Level } from '../src/player/level';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
+import type { RecipeRequest } from '../src/recipe/recipe';
 import { createMeshLevel, openMeshLevel } from '../src/player/meshLevel';
 import { gardenPiece, gardenShapes } from '../src/props/garden';
 import { propBounds } from '../src/props/parts';
 import { each } from './helpers/castleChecks';
 
-let castles: DressedCastle[];
+const castles: DressedCastle[] = [];
 /** The land each stands on, with its road. */
-let lands: Level[];
-let roads: (Approach | null)[];
+const lands: Level[] = [];
+const roads: (Approach | null)[] = [];
 let library: MaterialLibrary;
-beforeAll(() => {
-  // One of each kind of entrance, on different sites.
-  const plans = [
-    firstPlan(DEMO_RECIPE, 1), firstPlan({ ...DEMO_RECIPE, floors: 4, otherDestinationRooms: 4, entrance: 'plain' }, 7), firstPlan({ ...DEMO_RECIPE, floors: 4, symmetry: 'mirror', entrance: 'porch' }, 5),
-    firstPlan({ ...DEMO_RECIPE, siteKind: 'crag', curtainWall: 'octagonal', entrance: 'barbican' }, 2), firstPlan({ ...DEMO_RECIPE, entrance: 'moat' }, 3), firstPlan({ ...DEMO_RECIPE, entrance: 'gatehouse' }, 2),
-  ];
-  castles = plans.map(dressCastle);
-  const outdoors = plans.map((plan) => buildLand(plan.recipe, plan.seed, { plan }));
-  lands = outdoors.map(({ level }) => openMeshLevel(level));
-  roads = outdoors.map(({ ground }) => ground.approach);
-  library = createMaterialLibrary(3);
-}, 60_000);
+// One of each kind of entrance, on different sites: each planned, dressed and put on its land in a hook of its own, for
+// all six in one took nearly half a minute.
+const ASKED: [RecipeRequest, number][] = [
+  [DEMO_RECIPE, 1], [{ ...DEMO_RECIPE, floors: 4, otherDestinationRooms: 4, entrance: 'plain' }, 7], [{ ...DEMO_RECIPE, floors: 4, symmetry: 'mirror', entrance: 'porch' }, 5],
+  [{ ...DEMO_RECIPE, siteKind: 'crag', curtainWall: 'octagonal', entrance: 'barbican' }, 2], [{ ...DEMO_RECIPE, entrance: 'moat' }, 3], [{ ...DEMO_RECIPE, entrance: 'gatehouse' }, 2],
+];
+ASKED.forEach(([recipe, seed], i) => {
+  let plan: FloorPlan;
+  beforeAll(() => { plan = firstPlan(recipe, seed); });
+  beforeAll(() => { castles[i] = dressCastle(plan); });
+  beforeAll(() => {
+    const { level, ground } = buildLand(plan.recipe, plan.seed, { plan });
+    lands[i] = openMeshLevel(level);
+    roads[i] = ground.approach;
+  });
+});
+beforeAll(() => { library = createMaterialLibrary(3); });
 
 /** How far a piece reaches from its middle, across its front and back to front, worked out from its size alone. */
 const halves = ({ kind, width, height }: GardenModel): [number, number] =>

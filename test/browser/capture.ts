@@ -164,7 +164,7 @@ for (const how of ['bonked', 'late', 'nobody', 'blown'] as const) {
           // The door may have opened since the last look.
           if (!friend) return;
           const { x, y, z, yaw } = castle().dungeon.cells[friend.cell].door;
-          const at = by === 'keys' ? heist.endOf(heist.clock.beat) : { x: x - Math.sin(yaw) * 0.6, y, z: z - Math.cos(yaw) * 0.6 };
+          const at = by === 'keys' || by === 'paw' ? heist.endOf(heist.clock.beat) : { x: x - Math.sin(yaw) * 0.6, y, z: z - Math.cos(yaw) * 0.6 };
           placePlayer(at.x, at.y + 0.02, at.z, yaw + Math.PI);
         }, by);
       }

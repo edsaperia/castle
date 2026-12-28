@@ -46,6 +46,8 @@ export interface MinigameResult {
   readonly lost?: number;
   /** It was gone round, and never played to its end. */
   readonly isMissed?: boolean;
+  /** Left by the page's own button before it was done. */
+  readonly isLeft?: true;
   /** Clean springs, or shots on the mark. */
   readonly clean: number;
   /** It ended with them in a guard's hands: he leads them off. */

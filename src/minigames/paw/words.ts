@@ -1,6 +1,7 @@
 // What is said during the steady paw: the task, what matters just now, and how it went.
 import type { MinigameResult } from '../frame';
 import { STIRS } from './measures';
+import type { Table } from './place';
 import { sinceFree, type PawRun } from './paw';
 
 export const TASK = 'The keys, off his hook, and not a clink.';
@@ -9,11 +10,14 @@ export const CROWN_TASK = 'The crown, off its hook, and not a clink.';
 export const INTRO = 'Fast asleep, with our keys on his hook. Off they come, for the door ahead.';
 export const CROWN_INTRO = 'My cousin. Asleep, with the crown on his hook.';
 const SAID_FOR = 1.6;
+const LIFT = 'Hold to lift the ring, and steer it along.';
 export function saysNow(run: PawRun, isCrown = false): string | undefined {
   const { happenings, time } = run;
   // The crown: he stirs as it comes off, and only then is it theirs.
   if (run.isFree) return !isCrown ? 'Got them.' : sinceFree(run)! < STIRS ? 'He stirs. Not a whisker…' : 'The crown.';
   if (run.stirring !== undefined) return 'He stirs. Keep still.';
+  // Until the ring has been up once, only how that is done: "he breathes, let it" was said over the ring that shows it (a stranger, #541).
+  if (!isCrown && run.dip === 0 && !happenings.some(({ kind }) => kind === 'lifted')) return LIFT;
   const latest = happenings.filter(({ kind }) => ['whisker', 'clinked', 'new dip'].includes(kind)).at(-1);
   if (latest && time - latest.at < SAID_FOR) {
     if (latest.kind === 'whisker') return 'By a whisker! A second back.';
@@ -26,13 +30,15 @@ export function saysNow(run: PawRun, isCrown = false): string | undefined {
   // Until it has been done twice, what the hook's colour says is said in words too.
   if (run.dip >= 2) return undefined;
   if (run.heave > 0 || run.nears > 0) return isCrown ? 'He breathes. Let it hang.' : 'He breathes, and the hook heaves. Let it.';
-  return isCrown ? 'He is still: hold, and steer the ring along the wire.' : 'He is still: hold to lift the ring, and steer it along.';
+  return isCrown ? 'He is still: hold, and steer the ring along the wire.' : LIFT;
 }
 
-export function resultWords({ grade, mistakes, clean }: MinigameResult, isFree: boolean, stirs: number, isCrown = false): string {
-  if (!isFree) return isCrown ? 'He rolled over, and it slid off by itself. We’ll take it.' : 'He has rolled over on them. We’ll find another way.';
+export function resultWords({ grade, mistakes, clean }: MinigameResult, isFree: boolean, stirs: number, takes?: Table['takes']): string {
+  // What is needed is had however it went.
+  if (!isFree && takes === 'the jail’s keys') return 'He rolled over, and they slid off by themselves. We’ll take them.';
+  if (!isFree) return takes === 'crown' ? 'He rolled over, and it slid off by itself. We’ll take it.' : 'He has rolled over on them. We’ll find another way.';
   // What came of it, the keys or the crown ours (#161: a fresh player could not tell whether the keys were got).
-  const ours = isCrown ? 'The crown is ours' : 'The keys are ours';
+  const ours = takes === 'crown' ? 'The crown is ours' : 'The keys are ours';
   if (mistakes === 0) return clean ? `${ours}: not a clink, and by a whisker.` : `${ours}: not a clink.`;
   if (stirs === 0) return grade === 'well' ? `${ours}, and he never stirred.` : `${ours}, in the end, and he never stirred.`;
   return `${ours}. He will say he dreamed it.`;

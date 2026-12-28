@@ -1,10 +1,10 @@
 // The castle's machines as plain data (docs/MACHINES.md): what drives what, and how a change runs along them.
 import { describe, expect, it } from 'vitest';
-import { planFor } from '../src/castle/createCastle';
-import { dressCastle } from '../src/castle/dressCastle';
+import type { DressedCastle } from '../src/castle/dressCastle';
 import { machineRefusals, type Machine, type Part } from '../src/machines/machine';
 import { machinesInPlay, setMachinesInPlay } from '../src/machines/live';
 import { outOfOrder, startMachine, type MachineRun } from '../src/machines/run';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 const part = (id: string, kind: Part['kind'], more: Partial<Part> = {}): Part => ({ id, kind, room: 'hall', at: { x: 0, y: 0, z: 0 }, yaw: 0, size: 1, rate: 1, ...more });
 /** Water shut behind a sluice: a wheel, a shaft and a bridge wait for it. */
@@ -107,7 +107,9 @@ describe('a machine going', () => {
 });
 
 describe('the machines of a castle', () => {
+  let dressed: DressedCastle;
+  dressedInHooks({ size: 14, floors: 2, otherDestinationRooms: 1, pathsToTopRoom: 1 }, 3, false, (own) => { dressed = own; });
   it('are none unless its recipe asks for one', () => {
-    expect(dressCastle(planFor({ size: 14, floors: 2, otherDestinationRooms: 1, pathsToTopRoom: 1 }, 3).plan).machines).toEqual([]);
+    expect(dressed.machines).toEqual([]);
   });
 });

@@ -8,12 +8,12 @@ import type { Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { landingOf, stepBefore } from '../src/castle/stairs';
 import { settle } from '../src/castle/wish';
-import { nameHouse } from '../src/houses';
+import { isInStone, nameHouse } from '../src/houses';
 import { nicheKind, type NicheKind } from '../src/nicheFitting';
 import { BODY_RADIUS } from '../src/player/measures';
 import { planInHooks } from './helpers/castleInHooks';
 
-describe.each([2, 5])('the spiral stairs of Foxhall %i', (seed) => {
+describe.each([[2, 'swank'], [5, 'nod']] as const)('the spiral stairs of Foxhall %i, the house of %s\'s', (seed, house) => {
   let dressed: DressedCastle;
   /** What each wall of each turn has, by `room floor side`: a window, an opening or a niche. */
   let has: Map<string, 'window' | 'opening' | 'niche'>;
@@ -21,7 +21,7 @@ describe.each([2, 5])('the spiral stairs of Foxhall %i', (seed) => {
   // The house by the seed that it was planned with in the end; and dressed in a hook of its own, in that house's livery.
   let planned: Planned;
   planInHooks(settle(castleNamed('foxhall')!.recipe, seed), seed, true, (own) => { planned = own; });
-  beforeAll(() => { nameHouse(planned.plan.seed, 'swank'); dressed = dressCastle(planned.plan); });
+  beforeAll(() => { nameHouse(planned.plan.seed, house); dressed = dressCastle(planned.plan); });
   beforeAll(() => {
     const stairs = new Set(dressed.plan.rooms.filter(({ kind }) => kind === 'stairTower').map(({ id }) => id));
     has = new Map([
@@ -71,7 +71,7 @@ describe.each([2, 5])('the spiral stairs of Foxhall %i', (seed) => {
     const { models, pieces } = dressed.furnishings;
     const runners = pieces.filter(({ model }) => models[model].kind === 'Stair runner');
     expect(runners.length).toBe(turns().length);
-    for (const { model } of runners) expect(models[model].livery).toBe('swank');
+    for (const { model } of runners) expect(models[model].livery).toBe(house);
   });
 
   it('has clear windows to see out of, and openings too narrow for anybody', () => {
@@ -128,6 +128,17 @@ describe.each([2, 5])('the spiral stairs of Foxhall %i', (seed) => {
       const lit = inNiche.filter((one) => one.room === room).map(({ isLit }) => isLit);
       lit.forEach((_, k) => k >= 2 && expect(lit.slice(k - 2, k + 1).some(Boolean), room).toBe(true));
     }
+  });
+
+  it('has its house\'s animal in stone in some niches, if its guards have a model file to carve it from, and else none', () => {
+    const { models, pieces } = dressed.furnishings;
+    const heads = pieces.filter(({ model }) => models[model].kind === 'Stone beast');
+    if (!isInStone(house)) {
+      expect(heads).toEqual([]);
+      return;
+    }
+    expect(heads.length).toBeGreaterThan(3);
+    for (const { model } of heads) expect([models[model].livery, models[model].width, models[model].length]).toEqual([house, 0.4, 0.26]);
   });
 
   it('has a lamp in every room that an opening looks into', () => {

@@ -9,6 +9,11 @@ import type { RoomLamp } from '../daylight';
 import { leavesOf } from '../doors';
 import { placeDungeon, type DungeonPlaces } from '../dungeon';
 import { feature } from '../feature';
+import { gaolersHook } from '../gaolersHook';
+import { HOOK_UP, OUT } from '../../minigames/paw/measures';
+import { facing, placeAt } from '../../minigames/paw/place';
+import { bentWire } from '../../minigames/paw/wire';
+import { BELT_WIRE, beltHook, crookedWire, EDGE } from '../../props/crookedHook';
 import type { Block, Furnishings } from '../furnish';
 import { looseWall } from '../looseWall';
 import { wayThrough } from '../measures';
@@ -17,6 +22,8 @@ declare module '../feature' {
   interface Made { dungeon: { places: DungeonPlaces; bars: Furnishings } | null }
 }
 
+/** The strap that the gaoler's hook hangs by, as his belt is. */
+const LEATHER = 0x4a2f20;
 /** What comes in to a cell through its bars from the gaoler's lamp. */
 const THROUGH_BARS = { strength: 0.5, reach: 3.6 };
 export const dungeon = feature({
@@ -78,6 +85,21 @@ export const dungeon = feature({
     ring.rotation.y = keys.yaw + Math.PI;
     lightInRoom(ring, light, dressed.roomNumbers.get(places.room)!, 0.1);
     object.add(ring);
+    // Where they hang on the gaoler's belt: the bent hook, which stays when they are gone.
+    const hook = gaolersHook(dressed.plan, places);
+    const hanger = hook && new THREE.Group();
+    if (hook && hanger) {
+      const brass = new THREE.MeshStandardMaterial({ color: 0xa8864e, roughness: 0.45, metalness: 0.6 });
+      const { points } = bentWire(hook.round, hook.seed);
+      const { x, y, z } = placeAt(hook, OUT.hook, 0, HOOK_UP);
+      hanger.position.set(x, y, z);
+      hanger.rotation.y = facing(hook);
+      const { strap, plates } = beltHook(points[0]);
+      hanger.add(new THREE.Mesh(crookedWire(points, BELT_WIRE), brass), new THREE.Mesh(plates, brass), new THREE.Mesh(strap, new THREE.MeshStandardMaterial({ color: LEATHER, roughness: 0.9 })),
+        new THREE.Mesh(crookedWire(points, BELT_WIRE + EDGE * 2), new THREE.MeshStandardMaterial({ color: 0x1c130c, roughness: 1, side: THREE.BackSide })));
+      lightInRoom(hanger, light, dressed.roomNumbers.get(places.room)!, 0.1);
+      object.add(hanger);
+    }
     // The things of whoever is to be sprung from here, in their own colour, on the gaoler's table.
     const { frees } = dressed.storeys.plan.recipe;
     const bundle = frees && places.hasTable ? new THREE.Mesh(bundleShape(COLOURS_OF[frees]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true })) : undefined;
@@ -90,7 +112,8 @@ export const dungeon = feature({
     }
     let inSight: ReadonlySet<string> = new Set();
     const showKeys = () => {
-      ring.visible = !keys.isTaken && inSight.has(places.room);
+      ring.visible = !keys.isTaken && !keys.isInPlay && inSight.has(places.room);
+      if (hanger) hanger.visible = !keys.isInPlay && inSight.has(places.room);
       if (bundle) bundle.visible = !play.things.isGone && inSight.has(places.room);
     };
     const loose = play.cells.find(({ breach }) => breach)?.breach;
