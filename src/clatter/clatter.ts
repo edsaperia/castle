@@ -9,7 +9,7 @@ import { pushOut, type Player } from '../player/movement';
 import { createRng, type Rng } from '../rng';
 import { FALLS, type FallKind } from './kinds';
 import { fallOf, type Lying, type Strewn } from './pieces';
-import { ROCK, TOUCH } from './measures';
+import { OUTSIDE, ROCK, TOUCH } from './measures';
 
 export interface Vec { readonly x: number; readonly y: number; readonly z: number }
 
@@ -20,7 +20,12 @@ export interface Placed {
   readonly turn: number;
   /** The room it stands in, whose lamps light it. */
   readonly room?: string;
+  /** Whether that is under the sky, where a crash is heard further. */
+  readonly isOutside?: boolean;
 }
+
+/** How far its crash is heard, in grid units: further under the sky. */
+export const carriesOf = ({ kind, isOutside }: Pick<Placed, 'kind' | 'isOutside'>): number => FALLS[kind].carries * (isOutside ? OUTSIDE : 1);
 
 /** Something to be heard, seen on a face, and counted. */
 export interface ClatterEvent {

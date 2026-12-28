@@ -13,6 +13,8 @@ export interface Setting {
   /** Its card: groups of choices, each under a heading of its own if there is more than one. With none, a press does `open`. */
   groups?(): readonly { readonly name: string; readonly choices: readonly Choice[] }[];
   open?(): void;
+  /** It opens nothing here: it is the way out of the tavern, and is drawn as one. */
+  readonly isWayOut?: true;
 }
 
 export interface Menu {
@@ -43,7 +45,7 @@ export function createMenu(into: HTMLElement, settings: readonly Setting[], spot
   let opened: Setting | undefined;
 
   const words = settings.map((setting) => {
-    const button = make('button', `tavern-words by-${setting.by}`);
+    const button = make('button', `tavern-words by-${setting.by}${setting.isWayOut ? ' is-way-out' : ''}`);
     button.type = 'button';
     const [name, now] = [make('span', 'tavern-name', setting.name), make('span', 'tavern-now')];
     button.append(name, now);

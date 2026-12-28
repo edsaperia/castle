@@ -89,6 +89,8 @@ export interface CastleView {
   addFigure(object: THREE.Object3D, material: THREE.MeshLambertMaterial): void;
   /** Makes the next `draw` draw, even if nothing has changed: for a picture that must be copied as it is drawn. */
   redrawNext(): void;
+  /** The triangles, nine numbers each, of the furnishings near a place in the castle shown. */
+  furnishingsNear(at: { x: number; y: number; z: number }, reach: number): Float32Array;
   /** Which light the player carries, from the next picture on. */
   hold(light: HeldLight): void;
   readonly effort: Effort;
@@ -413,6 +415,8 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       stoodAt = '';
       changed = true;
     },
+
+    furnishingsNear: (at, reach) => new Float32Array((shown?.props ?? []).flatMap((one) => one.near(at, reach))),
 
     async furnish({ dressed, snuffed }, store) {
       const into = shown;
