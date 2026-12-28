@@ -21,8 +21,8 @@ const BAR = { high: metres(0.16), deep: metres(0.12), lift: metres(0.5), at: 0.4
 
 interface SwingingLeaf { readonly hinge: THREE.Group; readonly shut: Pose; readonly open: Pose }
 
-/** How thick a window's shutters are, and how far they swing back into the room, opened. */
-const SHUTTER = { thick: metres(0.05), swing: Math.PI * 0.6 };
+/** How thick a window's shutters are, and how far they swing back, opened: to the wall beside it, for a board that stands out into the room was before the camera, which keeps clear of the walls and knows nothing of these. */
+const SHUTTER = { thick: metres(0.05), swing: Math.PI * 0.96 };
 
 /** A lock plate, how high it is on the door and how far in from its edge; a key, big as castle keys are, in bright brass to be seen. */
 const LOCK = { wide: metres(0.13), high: metres(0.2), thick: metres(0.015), at: metres(1.0), in: metres(0.13) };
