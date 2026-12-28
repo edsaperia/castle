@@ -1,9 +1,11 @@
 // Whoever is asleep in a castle by day (docs/ASLEEP.md): where, behind what, and how each of the ways of sleeping stirs and wakes.
 import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CASTLES } from '../src/campaign/castles';
 import { buildStone, planFor, type Stone } from '../src/castle/createCastle';
 import { ASLEEP } from '../src/castle/sleepers';
+import { curtainsInTheSun, SUN_LINE } from '../src/castle/sleepersInTheSun';
 import { createSnuffed } from '../src/castle/snuffed';
 import { settle } from '../src/castle/wish';
 import { readModel } from '../src/crew/storybook/readModel';
@@ -136,5 +138,26 @@ describe('without a heist, a castle asleep by day', () => {
     expect(day.dressed.storeys.plan.rooms).toEqual(awake.dressed.storeys.plan.rooms);
     expect(day.dressed.windows.map(({ isCurtained: _, ...one }) => one)).toEqual(awake.dressed.windows);
     expect(awake.dressed.sleepers).toEqual({ models: [], pieces: [], asleep: [] });
+  });
+  it('is dark where they sleep, and as light as ever everywhere else', () => {
+    /** How much of the sky's light a room's stone has, at the mean of its corners. */
+    const mean = ({ dressed }: Stone, room: string) => { const [sum, count] = dressed.rooms.get(room)!.reduce(([sum, count], { light }) => { for (let i = 3; i < light.length; i += 4) { sum += light[i]; count++; } return [sum, count]; }, [0, 0]); return sum / count; };
+    const asleep = new Set(day.dressed.sleepers.asleep.map(({ room }) => room));
+    for (const room of asleep) expect(mean(day, room), room).toBeLessThan(mean(awake, room) * 0.35);
+    const others = [...day.dressed.rooms.keys()].filter((room) => !asleep.has(room));
+    const [now, before] = [day, awake].map((one) => others.reduce((sum, room) => sum + mean(one, room), 0));
+    expect(now).toBeGreaterThan(before * 0.97);
+  });
+  it('has two cloths before each drawn window for the sun, with a line between them and nothing beyond the window', () => {
+    const drawn = day.dressed.windows.filter(({ isCurtained }) => isCurtained);
+    const cloths = curtainsInTheSun(day.dressed);
+    expect(cloths).toHaveLength(drawn.length * 2);
+    drawn.forEach(({ width, foot, top }, k) => {
+      const [a, b] = cloths.slice(k * 2, k * 2 + 2).map((one) => { one.computeBoundingBox(); return one.boundingBox!; });
+      expect(a.distanceToPoint(b.clampPoint(a.getCenter(new THREE.Vector3()), new THREE.Vector3()))).toBeCloseTo(SUN_LINE, 1);
+      expect([a.min.y, a.max.y]).toEqual([expect.closeTo(foot - 0.12, 5), expect.closeTo(top + 0.12, 5)]);
+      expect(Math.hypot(a.max.x - a.min.x, a.max.z - a.min.z)).toBeGreaterThan(width / 2 - SUN_LINE);
+    });
+    expect(curtainsInTheSun(awake.dressed)).toEqual([]);
   });
 });
