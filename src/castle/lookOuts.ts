@@ -2,7 +2,7 @@
 // she comes through on that floor, by a wall from which the thing is seen, and out in its own room. So she sees by a crack
 // what she is coming for (`src/minigames/walls/glimpse.ts`). Only the holes are made for it. Plain data, in plan coordinates.
 import type { HeistStop } from '../heist/ask';
-import { placeOn } from '../heist/loot';
+import { placeOn } from '../heist/placeOn';
 import type { Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { metres } from '../scale';

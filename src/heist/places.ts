@@ -8,7 +8,7 @@ import type { Furnishing, FurnishingKind, Model } from '../castle/furnish';
 import type { LampKind } from '../castle/lamps';
 import type { Room } from '../floorplan/floorPlan';
 import type { ThingKind } from '../play/carry';
-import { placeOn } from './loot';
+import { placeOn } from './placeOn';
 import type { Sign } from './signs';
 
 /** Something to be picked up that a room has, on what, and where its foot is in the drawing's coordinates. */
