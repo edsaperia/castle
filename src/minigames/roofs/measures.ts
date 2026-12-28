@@ -15,8 +15,8 @@ export const KIT = {
   climb: { up: m(2.7), aside: m(1.6), down: m(3.4), over: m(1), off: m(3.4) },
   /** The hook on its rope. */
   hook: { least: m(2.5), most: m(18), under: m(0.8), top: m(1.6), falls: m(9.8), push: m(4.5), bends: 0.04, slack: 0.92, clear: m(1.1), flies: 0.22, off: 1.1, lift: m(1.2), climbs: m(2.4), over: m(0.5), looks: 0.12 },
-  /** Down the rope from an edge: so fast while the button is held, and so far out from the stone. */
-  down: { speed: m(4.6), out: m(0.42), drop: m(2.6), reach: m(2.4) },
+  /** Down the rope from an edge: so fast while the button is held, and so far out from the stone. One that hangs there is taken from so near. */
+  down: { speed: m(4.6), out: m(0.42), drop: m(2.6), reach: m(2.4), near: m(1.1) },
   /** On his wings. */
   glide: { speed: m(8.2), slowest: m(5.5), fastest: m(14), sinks: 0.19, dives: 0.85, flares: 0.42, turns: 1.75, leans: 0.75, answers: 3.5, drag: 0.55 },
   /** Falling faster than this with the ground so near, his wings catch him: no height hurts him. */
