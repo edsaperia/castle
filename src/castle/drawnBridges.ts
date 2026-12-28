@@ -106,6 +106,9 @@ function distanceToSegment([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): num
   return Math.hypot(ax + dx * k - x, ay + dy * k - y);
 }
 
+/** The machines that a castle's recipe asked for: all but its high bridges, which any heist's castle can have. */
+export const askedMachines = ({ machines }: { readonly machines: readonly Machine[] }): Machine[] => machines.filter(({ parts }) => !parts.some(({ id }) => id === WINCH));
+
 /** The same bridge, come to from its other side. */
 export const fromBehind = ({ near, far, nearRoom, farRoom, cells, sides: [here, there], ...own }: DrawnBridge): DrawnBridge => ({ ...own, sides: [there, here], near: far, far: near, nearRoom: farRoom, farRoom: nearRoom, cells: [...cells].reverse() });
 

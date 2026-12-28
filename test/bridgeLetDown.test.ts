@@ -11,6 +11,7 @@ import { buildNavGraph, type NavGraph } from '../src/guards/navigation';
 import { offBridges } from '../src/guards/play';
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
+import { withRopeKept, type BatRope } from '../src/heist/batRope';
 import { withRopeWalk } from '../src/heist/games/balance';
 import type { Plan } from '../src/heist/plan';
 import { routeTo } from '../src/heist/route';
@@ -176,5 +177,14 @@ describe('Bat’s rope over it, and Fox’s walk', () => {
     expect(withRopeWalk(others, dressed, graph)).toBe(others);
     const first = { ...told, beats: told.beats.map((beat, i) => (i === 0 ? { ...beat, route: told.beats[rope!.for].route } : beat)) };
     expect(withRopeWalk(first, dressed, graph).rope?.for).not.toBe(rope!.for);
+  });
+  it('keeps the rope that Bat comes in to string, whatever else the plan would put in before Fox', () => {
+    const { rope } = plan;
+    const way = { bridge: rope!.bridge, over: {}, seed: 1, node: undefined } as unknown as BatRope;
+    expect(withRopeKept(told, { ...told }, way, dressed, graph)).not.toBe(told);
+    const early = { ...told, beats: told.beats.map((beat, i) => (i === 0 ? { ...beat, route: told.beats[rope!.for].route } : beat)) };
+    expect(withRopeKept(told, early, way, dressed, graph)).toBe(told);
+    // With no rope of his over a bridge it is as it is told.
+    expect(withRopeKept(told, early, undefined, dressed, graph)).toBe(early);
   });
 });
