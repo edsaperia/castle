@@ -1,7 +1,6 @@
 // What a heist in the campaign came to: won or not, and how many stars (#161). All of it is `verdictOn`, so that a change of
 // the rules is a change of one function.
 import type { CrewName } from '../heist/ask';
-import { LOOT } from '../heist/loot';
 import type { Plan } from '../heist/plan';
 import type { HeistEnd } from '../heist/rounds';
 import type { ThingKind } from '../play/carry';
@@ -13,39 +12,39 @@ export interface SetOut {
   readonly crew: readonly CrewName[];
   readonly loot: readonly { readonly kind: ThingKind; readonly round: number }[];
 }
-export const setOutOf = ({ crew, beats }: Pick<Plan, 'crew' | 'beats'>): SetOut => ({
-  crew, loot: beats.flatMap(({ item, round = 1 }) => (item ? [{ kind: item.kind, round }] : [])),
+export const setOutOf = ({ crew, beats, set }: Pick<Plan, 'crew' | 'beats' | 'set'>): SetOut => ({
+  crew, loot: [...beats.flatMap(({ item, round = 1 }) => (item ? [{ kind: item.kind, round }] : [])), ...(set?.pieces.map(() => ({ kind: set.kind, round: set.round })) ?? [])],
 });
 
 export interface Verdict {
   /** It opens the next castle. */
   readonly isWon: boolean;
   readonly stars: Stars;
-  /** What the next star would take, or why it was not won. */
-  readonly next?: string;
+  /** Why it was not won. */
+  readonly why?: string;
 }
 
-/** The shares of the loot, by its worth and the crown aside, that the second and the third star ask for. */
-export const SHARES = { second: 0.25, third: 0.75 } as const;
-
-const worthOf = (loot: SetOut['loot']) => loot.reduce((sum, { kind }) => sum + (LOOT[kind]?.worth ?? 0), 0);
+/** What the next star would take, by how many a castle has. The stars are the map's, and nobody in the story knows of them (Ed, 2026-12-28: "the stars aren't diegetic; just UI on the map"). */
+export const NEXT_STAR: Readonly<Record<Stars, string>> = {
+  0: 'Bring everybody home: one star.',
+  1: 'Bring something out from deeper in: two stars.',
+  2: 'Bring everything out: three stars.',
+  3: 'Everybody is home, and everything is out.',
+};
 
 /**
  * **Won**, and one star: everybody is home, however early they left (Ed, 2026-12-27: "Winning a castle is the lowest level of
- * not pushing your luck"). Nobody is while the plan is blown, or with one of them left behind. **Two**: deeper than the
- * first round, with the crown or a quarter of the rest. **Three**: the crown, and three quarters of the rest. `freed` is
- * whether the friend who is locked up there was sprung, where the heist can tell: without them it is not won.
+ * not pushing your luck"). Nobody is while the plan is blown, or with one of them left behind. **Two**: with something from
+ * deeper than the first round. **Three**: with everything there was to take, each piece of a set. `freed` is whether the friend who is locked up
+ * there was sprung, where the heist can tell: without them it is not won.
  */
 export function verdictOn({ crew, loot }: SetOut, { kind, escapes }: HeistEnd, freed?: boolean): Verdict {
-  if (kind === 'blown') return { isWon: false, stars: 0, next: 'Leave while there is time, and the castle is won.' };
-  if (crew.some((who) => !escapes.some((one) => one.who === who))) return { isWon: false, stars: 0, next: 'Somebody was left behind. Everybody home, and it is won.' };
-  if (freed === false) return { isWon: false, stars: 0, next: 'Your friend is still behind bars. Bring them home, and it is won.' };
-  const out = new Set(escapes.flatMap(({ carrying }) => carrying));
-  const carried = loot.filter((one) => out.has(one.kind));
-  const [all, own] = [loot, carried].map((some) => worthOf(some.filter((one) => one.kind !== 'Crown')));
-  if (out.has('Crown')) return own >= all * SHARES.third ? { isWon: true, stars: 3 } : { isWon: true, stars: 2, next: 'The crown and nearly all the rest: three stars.' };
-  const isDeeper = carried.some(({ round }) => round > 1);
-  return isDeeper && own >= all * SHARES.second
-    ? { isWon: true, stars: 2, next: 'With the crown and nearly all the rest: three stars.' }
-    : { isWon: true, stars: 1, next: 'Go deeper, and bring more: two stars.' };
+  if (kind === 'blown') return { isWon: false, stars: 0, why: 'Leave while there is time, and the castle is won.' };
+  if (crew.some((who) => !escapes.some((one) => one.who === who))) return { isWon: false, stars: 0, why: 'Somebody was left behind. Everybody home, and it is won.' };
+  if (freed === false) return { isWon: false, stars: 0, why: 'Your friend is still behind bars. Bring them home, and it is won.' };
+  const out = escapes.flatMap(({ carrying }) => carrying);
+  // A thing for a thing: of a set, as many as came out.
+  const carried = loot.filter(({ kind: one }, i) => out.filter((had) => had === one).length > loot.slice(0, i).filter((before) => before.kind === one).length);
+  if (!carried.some(({ round }) => round > 1)) return { isWon: true, stars: 1 };
+  return { isWon: true, stars: carried.length === loot.length ? 3 : 2 };
 }

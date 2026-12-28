@@ -10,6 +10,7 @@ import { placePlayer, type Player } from '../src/player/movement';
 import { TARGETS } from '../src/prototypes/hits';
 import { GUARDS } from '../src/guards/tuning';
 import { flatGround } from './helpers/castleChecks';
+import { expectWithin } from './helpers/pace';
 
 let graph: NavGraph;
 let patrols: Patrol[];
@@ -151,11 +152,7 @@ describe('guards’ speed', () => {
     const runner = { ...placePlayer(near.x + 1, near.y, near.z + 1), vx: 1.75, standing: true };
     const awake = { ...GUARDS, awakeReach: 1000 };
     const busy = createGuards({ graph, patrols, level, daylight: 1 }, awake);
-    const began = performance.now();
-    for (let k = 0; k < 600; k++) busy.advance(1 / 60, runner);
-    const each = (performance.now() - began) / 600;
-    console.log(`guards: ${each.toFixed(3)} ms a picture, ${patrols.length} guards`);
     expect(patrols).toHaveLength(6);
-    expect(each).toBeLessThan(1);
+    expectWithin('six guards, a picture', 1, () => { for (let k = 0; k < 600; k++) busy.advance(1 / 60, runner); }, 600);
   });
 });

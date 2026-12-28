@@ -65,7 +65,7 @@ describe('out of the corner behind a door that stands open', () => {
   const run = [-0.5, Math.sqrt(3) / 2] as const;
   const wall = [-Math.sqrt(3) / 2, -0.5] as const;
   const hinge = [-0.02, 0.02] as const;
-  const leaf: OpenLeaf = { hinge, run, length: 0.55, wall, base: 0 };
+  const leaf: OpenLeaf = { hinge, run, length: 0.55, wall, shuts: [1, 0], base: 0 };
   const leafSolid = new THREE.BoxGeometry(0.04, 1.5, 0.55).translate(0, 0.75, 0.275).rotateY(Math.atan2(run[0], run[1])).translate(hinge[0] - wall[0] * 0.02, 0, hinge[1] - wall[1] * 0.02);
   const stone = [floor, box(-3, 0, -0.2, 0, 2, 0), box(0.5, 0, -0.2, 3, 2, 0), leafSolid];
   // In the corner: 0.3 along the leaf from its hinge and 0.17 behind it, walking at the wall.

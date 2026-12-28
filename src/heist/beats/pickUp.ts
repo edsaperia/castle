@@ -1,4 +1,4 @@
-// Pick up a thing in a room: a goblet from a long table, a book from a reading table, the crown from its stand. Done once
+// Pick up a thing in a room: a goblet from a long table, a book from a reading table, the great prize from its stand. Done once
 // it is in the player's hands.
 import type { ThingKind } from '../../play/carry';
 import { LOOT } from '../loot';

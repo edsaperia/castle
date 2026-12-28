@@ -32,7 +32,20 @@ export interface GaolerSetting {
   /** How soundly he sleeps, 0 to 1. At 1 nothing wakes him: he only stirs. */
   readonly soundness: number;
   readonly hasKeys?: boolean;
+  /** How he sleeps: at a table, unless it is said. */
+  readonly how?: HowAsleep;
 }
+
+/** How one of a house sleeps, by the names of his movements: asleep, disturbed, woken, and off again. */
+export interface HowAsleep { readonly asleep: string; readonly stirs: string; readonly wakes: string; readonly nods: string; /** How far he turns to and fro as he is disturbed, where no movement of his shows that. */ readonly sways?: number; readonly isAtTable?: true }
+export const HOW_ASLEEP = {
+  /** On a stool, his head on the table. */
+  seated: { asleep: 'seated asleep', stirs: 'stirs', wakes: 'snorts', nods: 'nods off', isAtTable: true },
+  /** Flat on his back, on a floor or a bed. Woken, he is on his feet beside himself. */
+  lying: { asleep: 'asleep', stirs: 'asleep', wakes: 'get up', nods: 'fall', sways: 0.12 },
+  /** The bats, upside down from a bar. */
+  hanging: { asleep: 'asleep hanging', stirs: 'asleep hanging', wakes: 'habit', nods: 'asleep hanging', sways: 0.35 },
+} as const satisfies Record<string, HowAsleep>;
 
 /** He stirs at half of what wakes him. */
 const STIRS_AT = 0.5;
@@ -52,9 +65,9 @@ export function loudnessOf({ at, carries }: Noise, to: { readonly x: number; rea
   return far < carries ? 1 - (0.6 * far) / carries : 0;
 }
 
-export function createGaoler({ at, soundness, hasKeys: carries = false }: GaolerSetting): Gaoler {
+export function createGaoler({ at, soundness, hasKeys: carries = false, how = HOW_ASLEEP.seated }: GaolerSetting): Gaoler {
   let state: GaolerState = 'asleep';
-  let clip = 'seated asleep';
+  let clip: string = how.asleep;
   let [roused, since, hasKeys] = [0, 0, carries];
   const go = (to: GaolerState, does: string) => { [state, clip, since] = [to, does, 0]; };
   return {
@@ -64,8 +77,8 @@ export function createGaoler({ at, soundness, hasKeys: carries = false }: Gaoler
     get hasKeys() { return hasKeys; },
     get body(): GuardBody {
       return {
-        x: at.x, y: at.y, z: at.z, yaw: at.yaw, state: state === 'down' ? 'stunned' : 'patrolling', awareness: roused, stride: 0, speed: 0, down: 0,
-        hasLantern: false, isByCandle: true, isBareheaded: true, hasKeys, act: { clip },
+        x: at.x, y: at.y, z: at.z, yaw: at.yaw + (state === 'stirring' ? (how.sways ?? 0) * Math.sin(since * 7) * (1 - since / GAOLER_TAKES.stirs) : 0), state: state === 'down' ? 'stunned' : 'patrolling', awareness: roused, stride: 0, speed: 0, down: 0,
+        hasLantern: false, isByCandle: how.isAtTable ?? false, isBareheaded: true, ...(!how.isAtTable && { isUnarmed: true }), hasKeys, act: { clip },
       };
     },
     hears(loud) {
@@ -74,21 +87,21 @@ export function createGaoler({ at, soundness, hasKeys: carries = false }: Gaoler
       // The sounder he sleeps, the less of it he has; a crash beside him stirs anybody, but one who sleeps like a stone never wakes.
       const most = soundness >= 1 ? STIRS_AT + 0.25 : 1;
       roused = Math.min(most, roused + Math.max(0, loud) * Math.max(0.6, 1.25 - soundness));
-      if (roused >= 1) go('awake', 'snorts');
-      else if (roused >= STIRS_AT && state === 'asleep') go('stirring', 'stirs');
+      if (roused >= 1) go('awake', how.wakes);
+      else if (roused >= STIRS_AT && state === 'asleep') go('stirring', how.stirs);
     },
-    knockDown() { if (state !== 'down') go('down', state === 'awake' ? 'slumps' : state === 'up' ? 'fall' : 'seated asleep'); },
+    knockDown() { if (state !== 'down') go('down', state === 'awake' ? 'slumps' : state === 'up' ? 'fall' : how.asleep); },
     takeKeys() { hasKeys = false; },
     rise() { if (state === 'awake') go('up', 'rises'); },
     tick(seconds) {
       since += seconds;
       if (state === 'asleep' || state === 'stirring') roused = Math.max(0, roused - FORGETS * seconds);
       // Stirred, he is asleep again; if the noise goes on he wakes the next time.
-      if (state === 'stirring' && since >= GAOLER_TAKES.stirs) go('asleep', 'seated asleep');
-      if (state === 'awake' && since >= NODS_AFTER) { go('asleep', 'nods off'); roused = 0; }
+      if (state === 'stirring' && since >= GAOLER_TAKES.stirs) go('asleep', how.asleep);
+      if (state === 'awake' && since >= NODS_AFTER) { go('asleep', how.nods); roused = 0; }
     },
     reset() {
-      go('asleep', 'seated asleep');
+      go('asleep', how.asleep);
       [roused, hasKeys] = [0, carries];
     },
   };

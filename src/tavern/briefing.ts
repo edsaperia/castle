@@ -2,15 +2,14 @@
 // the castle it is for. Everything said is so: the rooms and what is in them are named as the heist itself names them.
 import type { FloorPlan } from '../floorplan/floorPlan';
 import { CREW_NAMES, type CrewName } from '../heist/ask';
-import { CROWNED, NAMES } from '../heist/crewNames';
+import { NAMES } from '../heist/crewNames';
 import { thingName } from '../heist/beats/pickUp';
 import { everyBreakLine } from '../heist/dogBreaks';
 import { everyShiftLine } from '../heist/dogsPlace';
 import { clockFace } from '../heist/countdown';
 import { darkDoes, doorDoes, keyDoes, passDoes } from '../heist/links';
-import { LOOT } from '../heist/loot';
 import type { HeistPlay } from '../heist/play';
-import { worth } from '../heist/rounds';
+import { won } from '../heist/rounds';
 import { behind, lateness, type Clock } from '../heist/clock';
 import { time } from '../heist/hud';
 import { insteadWords } from '../heist/scenes/wentWrong';
@@ -92,7 +91,7 @@ export function whoDoesWhat(plan: Plan, why?: string): Line[] {
 
 /**
  * How a heist went, once it is over. With its `story` (`HeistPlay.story`), as the rounds ended it: what came of it, what
- * was carried out and its worth, and what each of the crew did, after a scramble too.
+ * was carried out, and what each of the crew did, after a scramble too.
  */
 export function outcomeOf(plan: Plan, clock: Clock, names: ReadonlyMap<string, NamedRoom>, story?: HeistPlay['story']): Outcome {
   // It was thought of, and not tried: there is nothing to add up.
@@ -100,12 +99,12 @@ export function outcomeOf(plan: Plan, clock: Clock, names: ReadonlyMap<string, N
   const late = lateness(behind(plan, clock));
   const told = story && {
     words: `${story.headline} ${story.left > 0 ? `${clockFace(story.left)} to spare` : 'The time ran out'}.`,
-    haul: { things: story.carried.map((kind) => ({ name: capital(thingName(kind)), worth: LOOT[kind]?.worth ?? 0 })), worth: worth(story.carried) },
+    haul: story.carried.map((kind) => capital(thingName(kind))),
     deeds: story.deeds,
   };
   return {
     ...told,
-    words: told?.words ?? (clock.state === 'done' ? `${CROWNED} ${capital(late)}.` : `The plan is blown: ${late}.`),
+    words: told?.words ?? (clock.state === 'done' ? `${won(plan.beats.flatMap(({ item }) => item?.kind ?? []))} ${capital(late)}.` : `The plan is blown: ${late}.`),
     beats: stopsOf(plan, clock.took).map(({ beat: { where }, target, took }) => {
       const place = names.get(where.room);
       return { where: capital(place ? called(place) : 'a room'), took: took === undefined ? undefined : time(took), target: time(target), isLate: took !== undefined && took > target };

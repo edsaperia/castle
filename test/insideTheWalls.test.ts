@@ -68,6 +68,9 @@ describe('the boots outside', () => {
     // A cupboard in the middle: only the longer part, beyond it.
     const [part] = bootsBeside(maze, { ...open, nearest: (_, z) => (Math.abs(-z - 2) < 0.4 ? { distance: 0, dx: 0, dz: 0 } : undefined) });
     expect(part.to[1]).toBeGreaterThan(2.4);
+    // Nor where she could not see him, for a cupboard between the wall and his way.
+    const hidden = { ...open, cast: (_x: number, _y: number, z: number) => (Math.abs(-z - 2) < 0.4 ? { distance: 0.1 } as never : undefined) };
+    expect(bootsBeside(maze, hidden)[0].to[1]).toBeGreaterThan(2.4);
     expect(bootsBeside(maze, { ...open, nearest: () => ({ distance: 0, dx: 0, dz: 0 }) })).toEqual([]);
   });
 
@@ -127,10 +130,14 @@ describe('somebody going by', () => {
 
   it('hears one who goes on, and bangs on the wall: she cowers till he goes on, whatever is pushed', () => {
     const run = begin();
+    expect(run.sinceBang).toBe(Infinity);
     for (let i = 0; i < 600 && !run.beside?.isBanging; i++) run.tick(TICK, { ...NOTHING_ASKED, up: 1 });
     expect(saysNow(run)).toBe('Bang! He heard her.');
+    // From then the wall jumps and crumbles, as it is drawn.
+    expect(run.sinceBang).toBeCloseTo(0, 6);
     const at = run.at;
     go(run, HEARS.listens * 0.8, 1);
+    expect(run.sinceBang).toBeCloseTo(HEARS.listens * 0.8, 1);
     expect(run.at).toEqual(at);
     // And with the stick held on she goes on, and he hears no more.
     go(run, HEARS.listens + 2, 1);
@@ -210,7 +217,7 @@ describe('Dog’s nose', () => {
   it('is told in place of a turn, from the way there; and back from a wrong way the turn is told', () => {
     const lost = lostAt(withDog, { fork: 1 });
     expect(lost.get(1)).toBe('nose');
-    expect(wayIn(forksFrom(withDog, lost, 0, 1))).toBe(`Where Dog’s nose is, then right at the ${lost.get(2)}.`);
+    expect(wayIn(forksFrom(withDog, lost, 0, 1))).toBe(`Where the dog’s nose is, then right at the ${lost.get(2)}.`);
     expect(forksFrom(withDog, lost, 5, 1)[0]).toEqual({ turn: 'left' });
   });
 

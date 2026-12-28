@@ -13,6 +13,7 @@ import { fittedRoseWindow, greatWindow, lancetRow } from '../src/props/tallWindo
 import { wallTapestry } from '../src/props/wallTapestry';
 import { greatWindowPlan, lancetRowPlan, roseWindowPlan, TRACERIES, type WindowPlan } from '../src/props/windowPlans';
 import { createSky } from '../src/sky/sky';
+import { expectWithin } from './helpers/pace';
 
 const library = createMaterialLibrary(5);
 const sizeOf = (piece: THREE.Object3D | undefined) => propBounds(piece!).getSize(new THREE.Vector3());
@@ -276,8 +277,8 @@ describe('the largest of each', () => {
   });
 
   it('is made in under 4 seconds in all, its pictures included [timed]', () => {
-    const start = performance.now();
-    const times = ([
+    const times: string[] = [];
+    const largest = [
       ['great window', () => greatWindow(fresh, { width: 40, height: 40 }, { tracery: 'Quatrefoils' })],
       ['lancet row', () => lancetRow(fresh, { width: 12, height: 6 })],
       ['rose window', () => fittedRoseWindow(fresh, { width: 9, height: 9 })],
@@ -286,13 +287,14 @@ describe('the largest of each', () => {
       ['tapestry', () => wallTapestry(fresh, { width: 12, height: 6 }, { design: 'Hunting scenes' })],
       ['fireplace', () => fireplace(fresh, { width: 12, height: 6 })],
       ['bookshelf', () => bookshelf(fresh, { width: 12, height: 6 })],
-    ] as const).map(([name, make]) => {
-      const from = performance.now();
-      make();
-      return `${name} ${Math.round(performance.now() - from)} ms`;
+    ] as const;
+    expectWithin('the largest furnishings', 4000, () => {
+      for (const [name, make] of largest) {
+        const from = performance.now();
+        make();
+        times.push(`${name} ${Math.round(performance.now() - from)} ms`);
+      }
     });
-    const taken = performance.now() - start;
     console.info(`The largest: ${times.join(', ')}`);
-    expect(taken).toBeLessThan(4000);
   });
 });

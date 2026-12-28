@@ -4,8 +4,12 @@
 import './blown.css';
 
 export const SCRAMBLE = {
-  /** It lasts no longer than this, in seconds. */
-  seconds: 22,
+  /**
+   * It lasts no longer than this, in seconds: the word, the bell and a few steps, and then the guard has them by the
+   * collar (coordinator, 2026-12-28: four strangers took 22 s of it, with nothing to run to, for the game frozen, and it
+   * is the first ending a new player sees). There is no getting away from a plan that is blown.
+   */
+  seconds: 3,
   /** The bell is struck so often, and its first is with the word. */
   tolls: 1.6,
   /** The word is there for so long. */

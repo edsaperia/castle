@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
-import { castleSolids, type Planned } from '../src/castle/createCastle';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { castleNamed } from '../src/campaign/castles';
+import { castleSolids, planFor, type Planned } from '../src/castle/createCastle';
+import { settle } from '../src/castle/wish';
 import { dressCastle } from '../src/castle/dressCastle';
 import { isRoom } from '../src/castle/storeys';
 import { buildNavGraph, clearJoins } from '../src/guards/navigation';
@@ -42,4 +44,28 @@ describe('Dog’s push on a crossing', () => {
       expect(work.moves).toBeLessThanOrEqual(DOG_MOVES[1]);
     }
   });
+});
+
+// Of the places where Dog's way and the other's meet, the one the other comes to soonest in their scene (#350): in
+// Bearbridge 12 there is one at the start of Mouse's beat after Dog's first, and her crossing 220 m into a later one.
+describe('Dog’s push in Bearbridge 12', () => {
+  let [planned, level, graph] = [] as unknown as [Planned, ReturnType<typeof createMeshLevel>, ReturnType<typeof buildNavGraph>];
+  const recipe = settle(castleNamed('bearbridge')!.recipe, 12);
+  beforeAll(() => { planned = planFor(recipe, 12, true); }, 60_000);
+  beforeAll(() => { planned = { ...planned, dressed: planned.dressed ?? dressCastle(planned.plan) }; }, 60_000);
+  beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(planned.dressed!)]); }, 60_000);
+  beforeAll(() => { graph = buildNavGraph(planned.dressed!.storeys); while (!clearJoins(graph, level)(1000)); }, 60_000);
+
+  it('is where the one it is for comes soonest in their scene', () => {
+    const { storeys } = planned.dressed!;
+    const heist = planFromAnswer(planned.dressed!, graph, level)!.plan;
+    const work = dogsWorkIn(heist, storeys, graph)!;
+    const { path } = heist.beats[work.forBeat].route;
+    const on = new Set(work.board.cells.map(({ id }) => id));
+    const at = path.findIndex((node) => graph.floor[node] === work.floor && on.has(storeys.cellAt(graph.x[node], graph.y[node]) ?? ''));
+    const far = path.slice(1, at + 1).reduce((sum, node, k) => sum + Math.hypot(graph.x[node] - graph.x[path[k]], graph.y[node] - graph.y[path[k]]), 0);
+    // In metres, two to a grid unit: at the very start, where it was 219 m on.
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(far * 2).toBeLessThan(10);
+  }, 30_000);
 });
