@@ -6,7 +6,9 @@
 //     `right` is what another does meanwhile, one after another: `tap x,y`, `hold x,y 0.8`, `drag x,y>x,y 0.5`, `wait 0.3`; with ; between
 //     either can be left out: `for=2` alone waits. `pictures=6` gives more on the way than the usual 2, for something quick
 // It answers with the path of a picture of the screen as it is after, one of what came between, and every word that was on
-// the screen meanwhile. The log (log.json in the folder) has besides where the player was, and the heist's clock.
+// the screen meanwhile. The log (log.json in the folder) has besides where the player was, and the heist's clock. Whatever
+// a turn sets making, another page (the map, a castle from it) or another castle, is waited for with the clock running,
+// and the turn ends with it made.
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -33,9 +35,29 @@ page.on('pageerror', (error: Error) => errors.push(error.message));
 await page.clock.install();
 await page.addInitScript(() => { window.requestAnimationFrame = (act) => setTimeout(() => act(performance.now()), 50) as unknown as number; window.cancelAnimationFrame = (id) => clearTimeout(id); });
 await page.goto(`http://localhost:${port + 1}/heist/?castle=${castle}&seed=${seed}${more}`);
-await page.waitForFunction(() => (window as any).castleChecks?.heist.plan, null, { timeout: 400_000 });
-await page.waitForTimeout(3000);
-await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000));
+
+/**
+ * Whether the page is making something that a stranger would only wait for, which needs the clock to run: another page
+ * (the map, or a castle's from it), or another castle in this one ("Play another castle"). A page being left is too.
+ */
+const isMaking = () => page.evaluate(() => {
+  const checks = (window as any).castleChecks;
+  if (document.readyState !== 'complete') return true;
+  if (!checks) return !location.pathname.endsWith('map.html');
+  return !checks.heist.plan || document.body.classList.contains('drawing');
+}).catch(() => true) as Promise<boolean>;
+/** Until it is made, with the clock running as it would; then it stands still again between turns, as at the start. */
+async function settle() {
+  if (!(await isMaking())) return;
+  await page.clock.resume();
+  for (const until = Date.now() + 400_000; await isMaking();) {
+    if (Date.now() > until) throw new Error('the page was still being made after 400 s');
+    await page.waitForTimeout(500);
+  }
+  await page.waitForTimeout(3000);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000));
+}
+await settle();
 
 const touch = await context.newCDPSession(page);
 interface Finger { id: number; x: number; y: number }
@@ -77,6 +99,8 @@ const words = () => page.evaluate(() => {
   return lines.join(' ');
 }) as Promise<string>;
 const where = () => page.evaluate(() => {
+  // The map has none of a castle's.
+  if (!(window as any).castleChecks) return { page: location.pathname.split('/').at(-1) };
   const { castle, player, heist, minigames, scenes, opening } = (window as any).castleChecks;
   const me = player();
   const { storeys } = castle().dressed;
@@ -107,11 +131,14 @@ async function play(own: URLSearchParams): Promise<string> {
     if (fresh.length) await fingers(now.map((one) => (fresh.includes(one) ? { id: one.id, x: right[one.id - 2].from[0], y: right[one.id - 2].from[1] } : one)));
     await fingers(now);
     await page.clock.runFor(STEP * 1000);
+    // A page left in the middle of a turn: the rest of it is the waiting for the next.
+    if (await isMaking()) break;
     if ((i + 1) % Math.max(1, Math.floor(steps / pictures)) === 0 && i < steps - 1) { const path = join(folder, `${name}-${seen.length + 1}.jpg`); await page.screenshot({ path, type: 'jpeg', quality: 70 }); seen.push(path); }
     if (i % 3 === 0 || i === steps - 1) { const now = await words(); if (now !== read.at(-1)) read.push(now); }
   }
-  await fingers([]);
-  await page.clock.runFor(50);
+  await fingers([]).catch(() => { down = []; });
+  if (await isMaking()) await settle();
+  else await page.clock.runFor(50);
   played += seconds;
   const path = join(folder, `${name}.jpg`);
   await page.screenshot({ path, type: 'jpeg', quality: 80 });
