@@ -806,7 +806,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     }
   }
   if (plan.recipe.household === 'on the lake') leaveBehind(GEESE.tall.length);
-  if (plan.recipe.asleep === 'until spring') putUpForWinter();
+  if (plan.recipe.household === 'asleep until spring') putUpForWinter();
 
   /**
    * What those have left who are out for their swim (docs/HEIST.md, *Who is at home*), where a heist's crew comes by it: a table

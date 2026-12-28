@@ -11,11 +11,11 @@ const AT = { x: 0, y: 0, z: 0, yaw: 0 };
 const someone = (far: number, speed = 0, crouching = false) => ({ ...placePlayer(far, 0, 0), standing: true, vx: 0, vz: speed, crouching });
 
 /** What is told in so many seconds of somebody so far off, going at a speed there; and when. */
-function told(seconds: number, far: number, speed: number, { crouching = false, soundness = SLEEPER.soundness as number, isClear = true, then = speed } = {}) {
+function told(seconds: number, far: number, speed: number, { crouching = false, soundness = SLEEPER.soundness as number, isClear = true, isHidden = false, then = speed } = {}) {
   const [gaoler, sleeper] = [createGaoler({ at: AT, soundness }), createLightSleeper()];
   const all: [SleeperTells, number][] = [];
   for (let t = 0; t < seconds; t += 1 / 60) {
-    const tells = sleeper.tick(1 / 60, gaoler, someone(far, all.some(([what]) => what === 'wakes') ? then : speed, crouching), () => isClear);
+    const tells = sleeper.tick(1 / 60, gaoler, someone(far, all.some(([what]) => what === 'wakes') ? then : speed, crouching), () => isClear && !(isHidden && all.some(([what]) => what === 'wakes')));
     if (tells) all.push([tells, t]);
     gaoler.tick(1 / 60);
   }
@@ -56,9 +56,27 @@ describe('the gaoler who sleeps lightly', () => {
   });
 
   it('has nobody up whom he cannot see, and falls asleep again', () => {
-    const { what, gaoler } = told(20, metres(2), FAST_SPEED, { isClear: false, then: 0 });
+    const { what, gaoler } = told(20, metres(2), FAST_SPEED, { isHidden: true, then: 0 });
     expect(what).toEqual(['stirs', 'wakes']);
     expect(gaoler.state).toBe('asleep');
+  });
+
+  it('hears nobody run behind a wall, for they could not know whom they had woken', () => {
+    expect(told(20, metres(2), FAST_SPEED, { isClear: false }).what).toEqual([]);
+  });
+
+  it('is told of from the far end of his own room, for light wakes him from there, but not from as far off elsewhere', () => {
+    for (const [isInHisRoom, says] of [[true, ['stirs', 'wakes']], [false, []]] as const) {
+      const [gaoler, sleeper] = [createGaoler({ at: AT, soundness: SLEEPER.soundness }), createLightSleeper()];
+      const heard: SleeperTells[] = [];
+      for (let t = 0; t < 4; t += 1 / 60) {
+        if (gaoler.state !== 'awake') gaoler.hears(0.8 / 60);
+        const tells = sleeper.tick(1 / 60, gaoler, someone(metres(11)), () => true, isInHisRoom);
+        if (tells) heard.push(tells);
+        gaoler.tick(1 / 60);
+      }
+      expect(heard).toEqual(says);
+    }
   });
 
   it('is not to be woken where the jail is met first, nor by anybody on another floor', () => {

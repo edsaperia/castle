@@ -329,8 +329,12 @@ export interface HeistNow {
   shutNow: readonly ShutWay[];
   hasSeenPrize: boolean;
   cameFrom: { who: CrewName; at: Spot } | undefined;
-  isWarned: boolean;
+  /** Whoever is asleep whom they have been told of, as they came to them. */
+  warnedOf: Set<Gaoler>;
+  /** When the day was last let in on them, by the clock. */
+  litAt: Map<Gaoler, number>;
   isCurtainTold: boolean;
+  isSunTold: boolean;
   tolls: number;
   seekingRescue: Generator<void, void> | undefined;
   rescue: Rescue | undefined;
@@ -481,8 +485,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** Whoever is asleep at the dungeon's table, where he can be woken; and whether they have been told so. */
   /** Of each who can be woken, what they have heard and seen. */
   const sleepers = new Map<Gaoler, LightSleeper>();
-  heist.isWarned = false;
+  heist.warnedOf = new Set();
+  heist.litAt = new Map();
   heist.isCurtainTold = false;
+  heist.isSunTold = false;
   const scramble = createScramble();
   heist.tolls = 0;
   /** While a scene past the guards is played: who would come if they were caught there, once that is known. */
@@ -554,7 +560,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [heist.game, heist.owed, heist.isOver] = [undefined, 0, false];
     missed.clear();
     slips.clear();
-    [heist.hasSeenPrize, heist.cameFrom, heist.isWarned, heist.isCurtainTold] = [false, undefined, false, false];
+    [heist.hasSeenPrize, heist.cameFrom, heist.isCurtainTold, heist.isSunTold] = [false, undefined, false, false];
+    heist.warnedOf.clear();
+    heist.litAt.clear();
     sleepers.clear();
     scramble.stop();
     heist.tolls = 0;
@@ -670,29 +678,37 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const gaoler = dungeon && gaolerOf(dressed);
     for (const { room: theirs, own, says, curtains } of [...(gaoler ? [{ room: dungeon.room, own: gaoler, says: undefined, curtains: undefined }] : []), ...asleepIn(dressed)]) if (own.canWake) {
       if (curtains) {
-        const { light, isBrushed } = stirCurtains(curtains, player, seconds);
-        if (light > 0) own.hears(light);
+        const { light, isBrushed, isLit } = stirCurtains(curtains, player, seconds);
+        if (light > 0) {
+          own.hears(light);
+          heist.litAt.set(own, heist.clock.elapsed);
+        }
         if (isBrushed && !heist.isCurtainTold) speak(heist.playing, SLEEPER_SAYS.curtain, true);
+        else if (isLit && !heist.isSunTold) speak(heist.playing, SLEEPER_SAYS.sun, true);
         heist.isCurtainTold ||= isBrushed;
+        heist.isSunTold ||= isLit;
       }
-      pastOne(own, theirs, player, room, seconds, says);
+      pastOne(own, theirs, player, room, seconds, says, curtains !== undefined, curtains?.some(({ sun }) => sun));
     }
   }
-  function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number, says: SleeperSays = SLEEPER_SAYS) {
-    if (!heist.isWarned && room === theirs) {
-      heist.isWarned = true;
-      speak(heist.playing!, says.near);
+  function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number, says: SleeperSays = SLEEPER_SAYS, isInBedroom = false, isInSun = false) {
+    if (!heist.warnedOf.has(asleep) && room === theirs) {
+      heist.warnedOf.add(asleep);
+      speak(heist.playing!, isInSun ? SLEEPER_SAYS.nearSun : says.near);
     }
     const { x, y, z } = asleep.body;
     const isClear = () => {
+      // In a sleeper's own room only one who crouches has anything to be hidden by: what stands there is counted as high as its highest.
+      if (isInBedroom && room === theirs && !player.crouching) return true;
       const [dx, dy, dz] = [player.x - x, player.y + (player.crouching ? 0.3 : 0.55) - (y + 0.65), player.z - z];
       const far = Math.hypot(dx, dy, dz);
       return heist.castle!.level.cast?.(x, y + 0.65, z, dx / far, dy / far, dz / far, far - 0.1) === undefined;
     };
     if (!sleepers.has(asleep)) sleepers.set(asleep, createLightSleeper());
-    const tells = sleepers.get(asleep)!.tick(seconds, asleep, player, isClear);
+    const tells = sleepers.get(asleep)!.tick(seconds, asleep, player, isClear, room === theirs);
     if (!tells) return;
-    speak(heist.playing!, says[tells], true);
+    const isByDay = tells === 'stirs' && heist.clock.elapsed - (heist.litAt.get(asleep) ?? -Infinity) < 1;
+    speak(heist.playing!, isByDay ? SLEEPER_SAYS.stirsByDay : says[tells], true);
     if (tells !== 'sees') return;
     heist.clock = { ...heist.clock, elapsed: heist.clock.elapsed + SLEEPER.costs };
     heist.countdown = loseTime(heist.countdown, SLEEPER.costs);
