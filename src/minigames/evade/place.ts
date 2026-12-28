@@ -46,8 +46,8 @@ export interface Watch {
   /** Seconds a way past takes, whenever it is begun, on the whole; and seconds for the same walk with nobody there. */
   readonly takes: number;
   readonly walk: number;
-  /** They hear nobody walk or run: they make more noise themselves. */
-  readonly isDeaf?: true;
+  /** One who is there for his dinner: he waits for it, or has it, and then hears nobody walk or run for his own noise. */
+  readonly dinner?: 'hungry' | 'fed';
 }
 
 /** How far apart the places looked at are, and the furthest two that are next to each other. */

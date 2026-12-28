@@ -17,6 +17,7 @@ import { goalOf } from '../src/heist/scenes/goals';
 import { withScenes } from '../src/heist/watches';
 import { startMachine } from '../src/machines/run';
 import { startEvade, type EvadeRun } from '../src/minigames/evade/evade';
+import { saysNow } from '../src/minigames/evade/words';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { Level } from '../src/player/level';
 import { playEvade } from './helpers/playEvade';
@@ -79,6 +80,8 @@ describe.each([1, 4, 5, 7, 9, 10, 13])('the guard who waits for his dinner, Mous
 
   it('has his back to whoever walks straight through once he has it, and never turns round', () => {
     const { fed } = plan.beats.find(isHis)!.game!;
+    const said = [plan.beats.find(isHis)!.game!.watch!, fed!].map((one) => { const run = startEvade(one, level); while (run.isLooking) run.tick(1 / 60, { right: 0, up: 0, press: false, isHeld: false }); return saysNow(run); });
+    expect(said).toEqual(['He’s waiting for his dinner. It’s late.', 'He has his dinner. Slip by behind him.']);
     const run = walkStraight(startEvade(fed!, level));
     expect([run.result !== undefined, run.wentRound, run.happenings.filter(({ kind }) => kind === 'unsure' || kind === 'caught')]).toEqual([true, false, []]);
   });

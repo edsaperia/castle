@@ -60,7 +60,7 @@ export function fedWatch(watch: Watch, hatch: Hatch): Watch {
   const own = before(hatch, 0, EATS_AT);
   const at: Post = { ...own, y: watch.guards[0].posts[0].y, yaw: yawTowards(own, hatch.part.at), stands: EATS };
   const beside: Post = { ...at, x: at.x + 0.01 };
-  return { ...watch, guards: [{ posts: [at, beside], pace: watch.guards[0].pace }], begins: 0, takes: watch.walk, isDeaf: true };
+  return { ...watch, guards: [{ posts: [at, beside], pace: watch.guards[0].pace }], begins: 0, takes: watch.walk, dinner: 'fed' };
 }
 
 /** Whether what brings the dinner up is going: then whoever waits for it has it. */
@@ -96,7 +96,7 @@ export function* placeDinner(plan: Plan, dressed: DressedCastle, level: Level, n
       if (k === by) return { ...one, dinner: { for: beat.who }, ...(one.who !== beat.who && { links: [...(one.links ?? []), { words: cook.who === 'fox' ? `I get${words.slice(4)}.` : `${NAMES[cook.who]} ${words}.`, for: beat.who, kind: 'dinner', beat: i, at: { x, y, z } }] }) };
       if (k !== i) return one;
       return {
-        ...one, game: { name: 'evade', round: ROUND, seed, room: hall, watch, fed: fedWatch(watch, hatch) }, target: one.target + Math.max(0, parOf(watch) - watch.walk),
+        ...one, game: { name: 'evade', round: ROUND, seed, room: hall, watch: { ...watch, dinner: 'hungry' }, fed: fedWatch(watch, hatch) }, target: one.target + Math.max(0, parOf(watch) - watch.walk),
         words: `${one.words} In ${place ? called(place) : 'a room on the way'}: past a guard who waits for his dinner, unseen.`,
       };
     }) };
