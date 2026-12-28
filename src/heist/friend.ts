@@ -118,8 +118,8 @@ export const GREETS: Readonly<Record<CrewName, 'hug' | 'bow'>> = { fox: 'bow', m
 
 /** What they say when they first see who has come, and once they are out. */
 export const WHISPERS: Readonly<Record<CrewName, string>> = {
-  fox: '“Psst. Over here,” I whisper.', mouse: '“Psst! In here!” whispers Mouse.', bat: '“Finally. Down here,” whispers Bat.', dachshund: '“Is it supper?” whispers Dog.',
+  fox: '“Psst. Over here,” I whisper.', mouse: '“Psst! In here!” whispers the mouse.', bat: '“Finally. Down here,” whispers the bat.', dachshund: '“Is it supper?” whispers the dog.',
 };
 export const THANKS: Readonly<Record<CrewName, string>> = {
-  fox: '“I was about to leave,” I say.', mouse: '“You came! I knew you would,” says Mouse.', bat: '“You took your time,” says Bat.', dachshund: '“I had a hole nearly done,” says Dog.',
+  fox: '“I was about to leave,” I say.', mouse: '“You came! I knew you would,” says the mouse.', bat: '“You took your time,” says the bat.', dachshund: '“I had a hole nearly done,” says the dog.',
 };

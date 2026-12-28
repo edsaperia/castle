@@ -71,7 +71,7 @@ export function stopping(place: SluicePlace, run: TugRun, mill: MachineRun): Pla
       const now = isLookingDown() ? RUNS_OFF : saysNow(run);
       return { task: taskOf(run), ...(now && { now }) };
     },
-    intro: 'And Dog stops the mill.',
+    intro: 'And the dog stops the mill.',
     get button() { return run.phase === 'heaves all' ? 'LET GO' : run.dug === undefined ? 'Dig in' : run.phase === 'rests' ? 'Heave' : 'Hold'; },
     meter: undefined,
     meterName: '',

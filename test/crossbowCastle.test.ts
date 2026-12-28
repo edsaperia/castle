@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AFTER, BENCH, crossbowIn, LEAST_CLEAR, MOUSE, puttingTogether } from '../src/minigames/fit/crossbow/onPage';
+import { AFTER, BENCH, crossbowIn, LEAST_CLEAR, MOUSE, puttingTogether, TASK, TASK_WHOLE } from '../src/minigames/fit/crossbow/onPage';
 import { metresPerHand } from '../src/minigames/fit/crossbow/view';
 import { NOTHING_ASKED, type Asked } from '../src/minigames/frame';
 import { fits } from '../src/play/body';
@@ -30,16 +30,18 @@ describe.each([1, 6])('the long shot put together in castle %i', (seed) => {
     const own = puttingTogether(playing.place, 3, 5);
     const { run, place } = own;
     for (let i = 0; i < 120; i++) own.tick(TICK, { ...NOTHING_ASKED, wide: 2 });
+    expect(own.says.task).toBe(TASK);
+    expect(own.meter).toBeUndefined();
     const eye = own.camera(0);
-    // From over Mouse's shoulder, 2.6 m up and 0.3 + 1.6 + 0.15 = 2.05 m back across the roof from what it looks at, and
-    // 0.3 m aside: tipped atan(2.6 / √(2.05² + 0.3²)) = 51.4° down. Mouse herself is drawn, a step back from the cloth's
-    // foot, before the eye.
+    // From over Mouse's shoulder, 2.6 m up and 1.9 + 0.15 = 2.05 m back across the roof from what it looks at, and 0.3 m
+    // aside: tipped atan(2.6 / √(2.05² + 0.3²)) = 51.4° down. Mouse herself is drawn straight under it, so that only the
+    // top of her hood is at the foot of the picture (#382).
     expect(eye.distance).toBeUndefined();
     expect(eye.pitch).toBeCloseTo(-Math.atan2(2.6, Math.hypot(2.05, 0.3)), 2);
     const mouse = own.body;
     const ahead = (one: { x: number; z: number }) => (one.x - place.at.x) * place.away.x + (one.z - place.at.z) * place.away.z;
     expect(ahead(mouse)).toBeCloseTo(-MOUSE.back, 6);
-    expect(ahead(eye)).toBeLessThan(ahead(mouse));
+    expect(ahead(eye)).toBeCloseTo(ahead(mouse), 6);
     const perHand = metres(metresPerHand(run));
     /** Where a place in the run's hands is on the picture, found by the eye's own three ways, as the page would draw it. */
     const onPicture = ({ x, y }: { x: number; y: number }) => {
@@ -75,18 +77,26 @@ describe.each([1, 6])('the long shot put together in castle %i', (seed) => {
     // Dog winds it only while it is held: nothing in a second let go, and all of it in 1 / 0.7 = 1.43 s held.
     expect(own.after).toBe('winds');
     expect(own.button).toBe('Wind');
+    // Whole, the task is no longer the pieces, and the meter shows how far it is wound, as a thing done (#382).
+    expect(own.says.task).toBe(TASK_WHOLE);
+    expect(own.meterIs).toBe('done');
+    expect(own.meterName).toBe('Wound');
     wait(1);
     expect(own.wound).toBe(0);
+    expect(own.meter).toBe(0);
     for (let i = 0; i < Math.round(1.2 / TICK); i++) own.tick(TICK, { ...NOTHING_ASKED, wide: 2, isHeld: true });
     expect(own.wound).toBeCloseTo(0.84, 1);
+    expect(own.meter).toBe(own.wound);
     expect(own.friends!.find(({ who }) => who === 'dachshund')!.doing.play).toBe('pull');
     for (let i = 0; i < Math.round(0.3 / TICK); i++) own.tick(TICK, { ...NOTHING_ASKED, wide: 2, isHeld: true });
     expect(own.wound).toBe(1);
+    expect(own.meter).toBe(1);
     // Then Fox comes behind the neck and puts the umbrella in; and only when the eye has gone back is it over.
     wait(AFTER.bolt);
     expect(own.after).toBe('back');
     const fox = own.friends!.find(({ who }) => who === 'fox')!;
     expect(own.result).toBeUndefined();
+    expect(own.meter).toBeUndefined();
     wait(AFTER.back + 0.1);
     expect(own.after).toBe('done');
     expect(own.result).toMatchObject({ grade: 'well', clean: 4, mistakes: 0 });

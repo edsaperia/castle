@@ -2,7 +2,7 @@
 
 What is heard in the castle besides the music ([MUSIC.md](MUSIC.md)): the player's own paws, climbing, the hook, the crossbow, things picked up, fires and torches near by, rain and thunder, water, the wind, birds, and the guards. All of it is made by code: no recordings. It has its own switch and volume, *Sounds* in the cog, kept on the device and on at first. The tavern's fire and voices follow it too.
 
-An iPhone lets no sound out before the first tap, and none of this is heard with its silent switch on.
+An iPhone lets no sound out before the first tap. From then on it is heard in silent mode too, as a video is (Ed, 2026-12-28): the heist is told by a voice. The switches in the cog turn it off.
 
 ## What is heard
 

@@ -32,6 +32,20 @@ describe('the glow of what there is to take', () => {
     expect(count(5, () => false)).toBe(0);
     glow.dispose();
   });
+
+  it('goes with a thing into the paws that take it, with no light left on the table', () => {
+    const glow = createLootGlow();
+    const own = thing('Ruby collar', 0);
+    const { geometry } = glow.object as THREE.Mesh<THREE.InstancedBufferGeometry>;
+    const [place, light] = ['place', 'own'].map((name) => geometry.getAttribute(name));
+    glow.show([own], () => true, 1);
+    expect([place.getX(0), place.getY(0)]).toEqual([0, expect.closeTo(0.4)]);
+    expect(light.getW(0)).toBeGreaterThan(0);
+    glow.show([{ ...own, held: { x: 0.3, y: 0.7, z: 0 } }], () => true, 1.1);
+    expect([place.getX(0), place.getY(0)]).toEqual([expect.closeTo(0.3), expect.closeTo(0.7)]);
+    expect(light.getW(0)).toBe(0);
+    glow.dispose();
+  });
 });
 
 it('the best bedchamber has a casket in some heists and a bracelet in others, and never both', () => {

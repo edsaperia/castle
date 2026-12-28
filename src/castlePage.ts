@@ -1,6 +1,6 @@
 import { createBlownWord } from './heist/blown';
 import { HEIST_LIGHT, USUAL_LIGHT } from './castle/carriedLight';
-import { NAMES } from './heist/crewNames';
+import { labelOf } from './heist/crewNames';
 import { ducksAt, setGreatDoorsInPlay } from './castle/greatDoors';
 import { setStrongroomInPlay } from './castle/strongroom';
 import { createHoleEyes, holeEyesInPlay, holeSpots, peepFrom, setHoleEyesInPlay } from './castle/holeEyes';
@@ -78,6 +78,9 @@ import { setUpSoundControls } from './sounds/soundSwitch';
 import { createTavernAir } from './sounds/tavernAir';
 import { createSmallSounds } from './sounds/smallSounds';
 import { createWorldSounds } from './sounds/world';
+import { GIVES, hasGiven, pushedAgainst, pushTick, type Pushing } from './castle/shutPush';
+import { shutWaysIn } from './castle/shutWays';
+import { setShutGive } from './castle/shutGive';
 import type { CrewName } from './heist/ask';
 import { aloud, beginning, WARNINGS } from './heist/spoken';
 import { createNarrator, setUpNarratorControls } from './narrator/narrator';
@@ -165,7 +168,7 @@ if (SITE.isHeist) element('#heist-switch').closest('label')!.remove();
 // The heist comes first and its castle is built round it, so with it and without it a seed's castles differ.
 heistMode.listen(() => void build(seedNow));
 /** The heist's music (src/music/). An iPhone lets no sound out before the first tap. */
-const speaker = createSpeaker({ onSilent: 'quiet' });
+const speaker = createSpeaker();
 const tavernAir = createTavernAir(speaker);
 const heistMusic = createHeistMusic(deviceStore, createMusicPlayer({ speaker }), tavernAir);
 /** The sounds of the world (src/sounds/): the player's own, fires and torches, the wind and the birds. */
@@ -243,6 +246,8 @@ function ourDoor(): { x: number; y: number; z: number } | undefined {
 }
 /** Seconds until the walk turns with a spiral stair's steps again, after a turn by hand. */
 let windsFrom = 0;
+/** Whoever is played pushing at something shut, and for how long (castle/shutPush.ts). */
+let pushing: Pushing = { since: 0 };
 let rideShot: RideShot | undefined;
 /** The cuts between the crew in a heist, over the picture; and whether the last copy of the picture had anything in it. */
 const cutView = createCutView(canvas);
@@ -901,8 +906,8 @@ function walkAndDraw(now: number) {
   setMachinesPace(isHeld || isPause ? 0 : minigames.isPlaying ? minigames.pace : 1);
   sayTheirOwn();
   if (opening.advance(shown, seconds)) {
-    // The heist's plan is made while the crew talk.
-    if (walk) heistPlay.advance(0, walk.player, '');
+    // The heist's plan is made while the crew talk, with more of each picture, for nothing can be played (#267).
+    if (walk) heistPlay.advance(0, walk.player, '', 0, true);
     return;
   }
   // The picture has stopped, with a paw on somebody's collar: it stays as it is, and nothing goes on but Fox's voice.
@@ -934,6 +939,18 @@ function walkAndDraw(now: number) {
       if (settings.view === 'third' && Math.hypot(wish.right, wish.forward) > 0.2) walk.look(follow?.takeAside() ?? 0, 0);
       abilities.advance(walk, seconds, wish);
     }
+    // Pushing at something shut: it gives a little, with dust and a rattle, and it is said what it wants. One rule for all.
+    const isTrying = !isInMinigame && !isClimbing && !scenes.isPlaying && Math.hypot(wish.right, wish.forward) > 0.2;
+    const goes = { ...walk.player, yaw: walk.player.yaw - Math.atan2(wish.right, wish.forward) };
+    pushing = pushTick(pushing, castle && isTrying ? pushedAgainst(shutWaysIn(castle.level), goes) : undefined, isTrying, seconds);
+    if (castle && pushing.gives) {
+      const { way, at } = pushing.gives;
+      const side = Math.sign((walk.player.x - way.at[0]) * way.out[0] + (-walk.player.z - way.at[1]) * way.out[1]) || 1;
+      setShutGive({ dressed: castle.dressed, at, toward: { x: way.out[0] * side, z: -way.out[1] * side }, top: way.at[2] + way.high });
+      sounds.hear([{ ...GIVES[way.stuff ?? 'wood'], at }]);
+    }
+    // Said from its first give, and for as long as they go on pushing, and a little after.
+    if (pushing.way && hasGiven(pushing)) heistPlay.pushedAt(pushing.way, walk.player);
     // Caught by a guard: back to the start.
     if (!isInMinigame && !isClimbing && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
     const hadTaken = heistPlay.taken.length;
@@ -1037,7 +1054,7 @@ function walkAndDraw(now: number) {
       cutCopied = cutView.capture(canvas);
       endSceneCut();
       heistPlay.beginCut();
-      cutView.play(cut.kind, NAMES[cut.to], cut.side);
+      cutView.play(cut.kind, labelOf(cut.to), cut.side);
     } else if (sceneCut) {
       cutCopied = cutView.capture(canvas);
       cutView.play(sceneCut.kind, sceneCut.name, sceneCut.side);

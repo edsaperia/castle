@@ -4,7 +4,7 @@ import type { Fork } from './inside';
 import type { Glimpse } from './glimpse';
 import type { WallsRun } from './walls';
 
-export const INTRO = 'In at the hole goes Mouse. She remembers the way.';
+export const INTRO = 'In at the hole goes our mouse. She remembers the way.';
 export const TASK = 'Through the walls to the other hole.';
 const SAID_FOR = 2.6;
 
