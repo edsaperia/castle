@@ -21,6 +21,7 @@ import { CLOSET, layRoomsOnRoutes } from './routeRooms';
 import { withDungeon } from './dungeon';
 import { digUnderground } from './underground';
 import { vary } from './vary';
+import { withPassages } from './passages';
 import { addWalkways } from './walkways';
 import { makeWalls, NoWall, type Walls } from './walls';
 import { raiseWings } from './wings';
@@ -185,7 +186,8 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
   return withAnswer(createFloorPlan({ ...recipe, criticalRoute: null }, seed, { radius, searches, edge }), createTopology({ ...recipe, criticalRoute: null }, seed));
 
   function withAnswer(dug: FloorPlan, topology: Topology): FloorPlan {
-    const plan = asked.dungeon || asked.stops.some(({ purpose }) => purpose === 'dungeon') ? withDungeon(dug) : dug;
+    const dungeoned = asked.dungeon || asked.stops.some(({ purpose }) => purpose === 'dungeon') ? withDungeon(dug) : dug;
+    const plan = withPassages({ ...dungeoned, recipe });
     const critical = answerCritical(plan, asked, topology, dropped);
     // Each is answered as it was asked. The tower is no part of the answer, and changes none of it.
     const answered: FloorPlan = { ...plan, recipe, critical: { ...critical, stops: critical.stops.map((stop, i) => ({ ...stop, asked: original.stops[i] })) } };

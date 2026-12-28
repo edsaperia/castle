@@ -13,6 +13,7 @@ import { fitPortcullis } from '../../doorFitting';
 import type { FloorPlan } from '../../floorplan/floorPlan';
 import type { CastleMaterials } from '../castleMaterials';
 import { DECK } from '../entranceStone';
+import { MILL_PARTS, WATER_PARTS, WATER_WORKS } from './drawnWater';
 import { archOf, bridgeOf } from './gateWorks';
 
 export interface DrawnPart {
@@ -48,8 +49,9 @@ const upright = ({ what }: Part) => (object: THREE.Group) => { if (what === 'upr
 const SWING = 0.085;
 
 export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
-  cog: (part) => turning(cog(part.size, part.what === 'steel' ? METAL.steel : METAL.brass, part.reach), upright(part)),
-  shaft: (part) => turning(shaft(part.size), upright(part)),
+  ...WATER_PARTS,
+  cog: (part, materials) => MILL_PARTS[part.what ?? '']?.(part, materials) ?? turning(cog(part.size, part.what === 'steel' ? METAL.steel : METAL.brass, part.reach), upright(part)),
+  shaft: (part, materials) => MILL_PARTS[part.what ?? '']?.(part, materials) ?? turning(shaft(part.size), upright(part)),
 
   /** For a rope, with that running up from it, `reach` high. Another is drawn with what turns it. */
   drum({ size, what, reach = 0 }) {
@@ -100,7 +102,10 @@ export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
   },
 
   treadwheel: (_, { library }) => { const { object, turn } = treadwheel(library); return { object, show: turn }; },
-  works(part, { library }, plan) {
+  works(part, materials, plan) {
+    const { library } = materials;
+    const wet = MILL_PARTS[part.what ?? ''] ?? WATER_WORKS[part.what ?? ''];
+    if (wet) return wet(part, materials);
     if (part.what === 'drawbridge') {
       const { halfWidth, arch } = bridgeOf(plan);
       return drawbridge(library, { halfWidth, long: part.size, deck: DECK, chains: { aside: arch.half + 0.12, high: arch.top + 0.13 } });

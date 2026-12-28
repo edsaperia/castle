@@ -1,6 +1,7 @@
 // The way from one place to another on the guards' navigation graph (src/guards/navigation.ts), and the rooms it passes.
 import { findPathToAny, pathLength, type NavGraph } from '../guards/navigation';
-import type { PlanRoute } from './plan';
+import type { PassageTaken } from '../floorplan/floorPlan';
+import type { PlanRoute, Stretch } from './plan';
 
 /** The places of the graph in a room on a floor that can be got to from `from`. */
 export const placesIn = (graph: NavGraph, room: string, reachable: ReadonlySet<number>): number[] =>
@@ -32,3 +33,43 @@ export function wayThrough(graph: NavGraph, { path }: PlanRoute, room: string): 
 /** The place of the graph where the castle's front gate is, or -1. */
 export const gatePlace = (graph: NavGraph, { cell, floor }: { cell: string; floor: number }): number =>
   graph.cell.findIndex((own, id) => own === cell && graph.floor[id] === floor && graph.kind[id] === 'cell');
+
+/** The graph as it is for one who goes by these passages, each joined to the rooms at its ends. */
+export function withPassages(graph: NavGraph, ids: readonly string[]): NavGraph {
+  const own = (graph.passages ?? []).filter(({ id }) => ids.includes(id));
+  if (!own.length) return graph;
+  const next = [...graph.next];
+  for (const { places, ends: [from, to] } of own) {
+    const all = [from, ...places, to];
+    all.forEach((id, i) => { next[id] = [...next[id], ...(i > 0 ? [all[i - 1]] : []), ...(i + 1 < all.length ? [all[i + 1]] : [])]; });
+  }
+  return { ...graph, next };
+}
+
+/** How a way is gone along: its own stretches, or walked from end to end. */
+export const stretchesOf = ({ path, stretches }: PlanRoute): readonly Stretch[] => stretches ?? [{ kind: 'walked', from: 0, to: path.length - 1 }];
+
+/** The way from a place by these passages, one after the other, to the nearest of some others: walked between them as `routeTo` walks it. */
+export function routeBy(graph: NavGraph, from: number, taken: readonly PassageTaken[], to: readonly number[], avoid?: ReadonlySet<number>, isStrict = false): PlanRoute | undefined {
+  const path = [from];
+  const stretches: Stretch[] = [];
+  const walk = (ends: readonly number[]) => {
+    const leg = routeTo(graph, path.at(-1)!, ends, avoid, isStrict);
+    if (!leg) return false;
+    if (leg.path.length > 1) stretches.push({ kind: 'walked', from: path.length - 1, to: path.length + leg.path.length - 2 });
+    path.push(...leg.path.slice(1));
+    return true;
+  };
+  for (const { passage, kind, isBackwards } of taken) {
+    const own = graph.passages?.find(({ id }) => id === passage);
+    if (!own) return undefined;
+    const line = [own.ends[0], ...own.places, own.ends[1]];
+    if (isBackwards) line.reverse();
+    if (!walk([line[0]])) return undefined;
+    stretches.push({ kind, passage, from: path.length - 1, to: path.length + line.length - 2 });
+    path.push(...line.slice(1));
+  }
+  if (!walk(to)) return undefined;
+  const rooms = path.reduce<string[]>((all, id) => (graph.room[id] && all.at(-1) !== graph.room[id] ? [...all, graph.room[id]] : all), []);
+  return { path, length: pathLength(graph, path), through: rooms.slice(1, -1), stretches };
+}

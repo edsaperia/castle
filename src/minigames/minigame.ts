@@ -11,7 +11,7 @@ import type { HeardAt } from '../sounds/ears';
 import type { ClubKind } from './bonk/view';
 import type { MinigameStage } from './stage';
 
-export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'brew' | 'tug' | 'sweep';
+export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'roofs' | 'brew' | 'tug' | 'sweep';
 
 /** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is; `body` is how much of it is, from 0 to 1, for a camera that comes close to it. */
 export type Seen = View & { readonly distance?: number; readonly body?: number };
@@ -51,6 +51,8 @@ export interface Playing {
   readonly says: Says;
   /** What is said first when a heist begins it, for the player was walking a moment ago. */
   readonly intro?: string;
+  /** What Fox says aloud as it begins, in a heist, where the page has it already as the task. */
+  readonly told?: string;
   /** What the button does now. Empty for one that has no use for it. */
   readonly button: string;
   /** It is walked, crouched too, and has a button besides. */
@@ -122,7 +124,7 @@ export interface MinigameLeaves {
   /** And each sack, on the castle's own cells. */
   readonly sacks?: readonly { readonly x: number; readonly y: number; readonly z: number }[];
   readonly plates: readonly { readonly at: { readonly x: number; readonly y: number; readonly z: number }; readonly held: boolean }[];
-  readonly fact?: 'grille up' | 'way clear' | 'step built' | 'floor safe' | 'box open' | 'clock runs' | 'potion made';
+  readonly fact?: 'grille up' | 'way clear' | 'step built' | 'floor safe' | 'box open' | 'clock runs' | 'potion made' | 'has keys';
 }
 
 /**

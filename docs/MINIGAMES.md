@@ -120,7 +120,7 @@ A bolt wasted costs twice, as a mistake and a noise. A mark left when the bolts 
 
 ## The bank shot (`src/minigames/bank/`)
 
-Fox's, from billiards ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and no sounds yet. Ropes with sacks on them hang round a corner or behind a pillar, where no straight shot goes, and shields hang on the walls. Each rope is shown for a moment, and after that it is seen through the stone as a gold line.
+Fox's, from billiards ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and sounds borrowed from the others. Ropes with sacks on them hang round a corner or behind a pillar, where no straight shot goes, and shields hang on the walls. Each rope is shown for a moment, and after that it is seen through the stone as a gold line.
 
 **The skill:** point at a shield, and a dotted line shows the way in and only some of the way out, through the stone as well. Hold the button and the picture closes in and the bow turns finely; let go and the bolt flies. It leaves a shield as a ball leaves a cushion, with no fall. The picture rides behind it, off the shield and on to the rope. Let go with no shield before it, nothing is shot.
 
@@ -137,7 +137,7 @@ Fox's, from billiards ([issue #222](https://github.com/edsaperia/castle/issues/2
 | 4 | 3 | 1 | 1 | 2 | 2 m | 16 cm |
 | 5 | 3 | 2 | 2 | 2 | 1.5 m | 14 cm |
 
-**What it needs of a castle:** a room with 3.5 m to a wall, and a ceiling 2.7 m up or more within about 15 m that is out of sight from there. It is found in all of castles 1 to 40 at every round; where there is nowhere for three ropes, there are two.
+**What it needs of a castle:** a room with 3.5 m to a wall, and a ceiling 2.7 m up or more within about 15 m that is out of sight from there. It is found in all of castles 1 to 40 at every round; where there is nowhere for three ropes, there are two. What can be reckoned is reckoned before a line is looked along, and a room has so many looks and no more.
 
 | File | |
 |---|---|
@@ -150,7 +150,7 @@ Fox's, from billiards ([issue #222](https://github.com/edsaperia/castle/issues/2
 
 ## The steady paw (`src/minigames/paw/`)
 
-Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and no sounds yet. A guard is asleep at his table with his head on his arms, and his keys hang on a crooked hook behind him. Fox brings the ring along the hook, over every bend and off its end.
+Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and sounds borrowed from the others. A guard is asleep at his table with his head on his arms, and his keys hang on a crooked hook behind him. Fox brings the ring along the hook, over every bend and off its end.
 
 **The skill:** hold the button to lift the ring off the wire, move it with the stick, and let go to hang it on the wire again. **The hook heaves with each of his breaths**: a ring that hangs on it goes with it, and one that is held up is struck by it. So it is brought from dip to dip, a breath to each; the wire reddens for 0.8 s before the breath comes. Let go on a slope, the ring slides back to a dip.
 
@@ -172,7 +172,7 @@ Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsap
 
 ## The sweep (`src/minigames/sweep/`)
 
-Fox's, from *Frogger* ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and no sounds yet. Lanterns swing on their chains down a long floor, each throwing a pool of light to and fro. Fox goes from dark to dark, to the gold line at the far end.
+Fox's, from *Frogger* ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and sounds borrowed from the others. Lanterns swing on their chains down a long floor, each throwing a pool of light to and fro. Fox goes from dark to dark, to the gold line at the far end.
 
 **The skill:** a dash goes to the next dark strip between two rows, which no light ever reaches. The stick to the left or right chooses the side to land on; up, it goes over two rows at once; down, it only changes sides. A paw print shows where it lands, and the dots on the way are red where there is light just now. Hold the button to crouch, and let go to dash as the light leaves. In the light for a tenth of a second, Fox is seen and is back in the last dark strip, 0.9 s the poorer; after that the pools are a little smaller.
 
@@ -290,6 +290,18 @@ Bat's fifth, and rough like *One swoop* (#222): a flight from memory, along his 
 - **Style:** each thing gone by is worth as much as the row is long, and three times that when he changed only just before it.
 - **Where** (`course.ts`): a level stretch of at least 12 m; under an arch lower than 3.1 m there is nothing.
 - **Rough:** plain shapes, borrowed sounds, and in most castles it is short.
+
+## Over the roofs (`src/minigames/roofs/`)
+
+Bat's kit, to find its feel ([#269](https://github.com/edsaperia/castle/issues/269)): no task, no clock, and nothing to win. `?bat` in the castle's address sets him down on a roof, with a seed (`?bat&seed=8`) or a campaign's castle (`?bat&castle=belfry-crag`) if one is wanted. It is in no heist yet.
+
+- **Two thumbs.** The stick is where he goes, and one button is always the next thing. It says what that is (`Kit.next`): *Leap*, *Along* (a wall), *Up* (it), *Hook*, *Wings*, and *Let go* while it is held. A swipe turns the view, which goes back behind him 0.9 s after.
+- **He never has to stop.** What is no higher than 1.2 m he vaults with no press. A wall met in the air is taken while the button is held; a swing that meets a wall goes on up it or along it.
+- **The hook** is thrown at the best thing over him within 18 m, looked for eight times a second in seven directions (`findHold`): something overhead, by the prototype hook's own aim (`src/play/grapple.ts`), or else the top of a wall. A ring shows where it would hold. The rope is a pendulum, and the stick drives it.
+- **Nothing hurts him.** Falling fast near the ground, his wings catch him.
+- ***Rope down*** is offered wherever a drop is just before him, over a battlement too: down while the button is held, and the rope stays hanging. ***Back up*** is offered when he stands 6 m or more under where he began.
+
+Every number is in `measures.ts`. `kit.ts` is plain rules over a `Level`; `view.ts` draws the rope, the hook and the ring.
 
 ## The push (`src/minigames/push/`)
 

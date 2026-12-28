@@ -3,6 +3,7 @@ import type { Minigame, Playing } from '../minigame';
 import { metres } from '../../scale';
 import { CAMERA, DASH } from './measures';
 import { findGallery, placeAt, yawOf, type Gallery } from './place';
+import { createSweepEars } from './sounds';
 import { startSweep, type SweepRun } from './sweep';
 import { createSweepView, type SweepView } from './view';
 import { resultWords, saysNow, TASK } from './words';
@@ -56,6 +57,7 @@ function play(gallery: Gallery): Playing & { run: SweepRun } {
     get verdict() { return run.result && resultWords(run.result, run.isAcross); },
     get ends() { return { ...placeAt(gallery, run.fox), yaw }; },
     others: [],
+    heard: createSweepEars(run, gallery),
     draw(stage, seconds) { (view ??= createSweepView(stage, gallery)).draw(run, seconds); },
     dispose() {
       view?.dispose();
