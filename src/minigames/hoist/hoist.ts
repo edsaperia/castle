@@ -98,6 +98,8 @@ export function startHoist(run: Pick<MachineRun, 'movedOf' | 'speedOf' | 'faultO
       if (phase === 'over') return;
       seconds += step;
       since += step;
+      // A heist that begins meanwhile puts everything back on.
+      run.bare(HOIST, true);
       const was = isHeld;
       isHeld = asked.isHeld && phase !== 'stuck';
       if (isHeld !== was) tell(isHeld ? 'holds' : 'lets go');

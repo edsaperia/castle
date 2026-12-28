@@ -51,7 +51,7 @@ export function* findHoistPlace(castle: { readonly dressed: Pick<OpenCastle['dre
   const [near, end] = [HAULS.from - HAULS.shifts, HAULS.from + HAULS.shifts];
   const up = place.rises * 2;
   const marks = [dog(near, 0.75), dog(end, 0.75), by(0.3, 0, 0.6), by(0.3, 0, 1.5), by(0.3, 0, up + 1.2), by(0.75, 0.45, 0.3)];
-  const framed = [dog(end + metres(0.3), 1.2), dog(end + metres(0.3), 0.1), by(0.2, 0, up + 2), by(0.2, 0, 0), by(1.1, 0, 1.4)];
+  const framed = [dog(end + metres(0.3), 1.2), dog(end + metres(0.3), 0.1), by(0.2, 0, up + 2), by(0.2, 0, 0), by(HIS.works[0] + 0.9, HIS.works[1] - 0.6, 0.2)];
   const middle = { x: (dog(HAULS.from, 0).x + rope.x) / 2, z: (dog(HAULS.from, 0).z + rope.z) / 2 };
   let best: { worth: number; view: View } | undefined;
   for (let i = 0; i < SEEN.turns; i++) {
