@@ -3,6 +3,7 @@ long ragged cloak, her own fur at the thighs, strips wound round shins and forea
 lantern. `make(F, step)` gives the shape's `make` for that outfit.
 """
 import math
+import os
 import numpy as np
 from crewkit import *
 import rogue as R
@@ -12,10 +13,16 @@ import painted
 
 OWN = ('#8a5a12', '#d99a28', '#ffd879')       # her yellow, as a cut stone
 YELLOW, YELLOW_D, YELLOW_L = '#b98426', '#8a601b', '#d5a040'
-CLOAKS = ByStep({1: ('#91866c', '#6f654f'), 3: ('#6c6748', '#4b4833'), 5: ('#45433a', '#2e2d28')})
+CLOAKS = ByStep({1: ('#91866c', '#6f654f'), 3: ('#4a382e', '#32251e'), 5: ('#352822', '#241b17')})
 STUFFS.update({YELLOW, YELLOW_D, YELLOW_L, *(c for pair in CLOAKS.values() for c in pair)})
 HEAD = .80
-REST = dict(up=7, low=-46, tilt=13, look=(.44, 0), browL=-2, browR=2, browtilt=-17, browbend=0, smile=-.1, skew=.5)        # fierce: she has seen the lock before you have
+# At rest she is sharp and busy, and not cross (Ed, 2026-12-28: "Mouse eyebrows make her look angry, is that intentional?"). Three to choose from.
+RESTS = {
+    'intent': dict(up=16, low=-46, tilt=0, look=(.44, 0), browL=-6, browR=-6, browtilt=3, browbend=0, smile=.15, skew=.3),
+    'sceptical': dict(up=14, low=-46, tilt=0, look=(.44, 0), browL=16, browR=-5, browtilt=1, cock=4, browbend=3, smile=.05, skew=-.5),
+    'careful': dict(up=26, low=-46, tilt=-5, look=(.44, 0), browL=2, browR=2, browtilt=12, browbend=2, smile=.1, skew=.2),
+}
+REST = RESTS[os.environ.get('MOUSE_REST', 'intent')]
 SKIN = dict(fur='#a59a96', deep='#6b5a54', light='#a48a78', pale='#efe7dc', lid='#7d706c')
 ROWS = [(.175, .095, .080, .090), (.215, .120, .104, .110), (.27, .118, .105, .104), (.33, .104, .094, .092), (.385, .102, .088, .086), (.445, .088, .074, .074), (.50, .062, .055, .055)]
 WEIGHTS = [{'hips': 1}, {'hips': 1}, {'hips': .6, 'spine': .4}, {'spine': .7, 'chest': .3}, {'spine': .1, 'chest': .9}, {'chest': 1}, {'chest': .4, 'neck': .6}]
@@ -24,7 +31,7 @@ FURRY, FURRY_D = '#94796a', '#7d6457'
 
 
 def make(F, step):
-    F.FACES = faces.feelings(F, REST, sly=dict(up=30))
+    F.FACES = faces.feelings(F, REST, sly=dict(up=30), straining=dict(up=7, tilt=13, browL=-2, browR=2, browtilt=-18))
     def made(face='neutral', curl=(.3, .3), face_extra=None, folds=None):
         M = Model(F.RIG0, folds)
         f = {**FACE, **(F.FACES[face] if isinstance(face, str) else face)}

@@ -132,11 +132,13 @@ def eyes(h, f, at, size, *, aside=.35, bulge=.35, iris=('#b8691c', '#5a2b10'), l
         # The iris goes to its corner, up under the lid, and is cut off by both.
         lx, lz = f['look']
         cx = float(np.clip(lx * side, -.62, .62))
+        reach = max(.1, .95 - iris_r * f['iris'] * 1.13)
+        cx = float(np.clip(cx, -reach, reach))        # all of it within the eye, across
         line = float(up + tilt * cx) if not shut else float(foot(np.array(cx)))
         r = iris_r * f['iris'] * (.55 + .45 * min(1, f['iris']))
         # As far under the lid on both sides, however the lid slants, so that the two are of a size from straight before it.
         cy = max(line - r * peep / ratio, -low * max(-lo_, .3) + r * .5 / ratio) + lz
-        for rr, out, col, m in ((r * 1.13, .0064, INK, 9), (r, .0076, iris[1], 9), (r * .80, .0088, iris[0], 7), (pupil_r * f['iris'] * f['pupil'] / max(f['iris'], .1) ** .5, .0100, '#0e080a', 7)):
+        for rr, out, col, m in ((r * 1.13, .0064, INK, 13), (r, .0076, iris[1], 13), (r * .80, .0088, iris[0], 7), (pupil_r * f['iris'] * f['pupil'] / max(f['iris'], .1) ** .5, .0100, '#0e080a', 7)):
             t = np.linspace(math.pi, 0, m)
             x = np.clip(cx + rr * np.cos(t), -.97, .97)
             y0, y1 = cy - (0 if col != iris[0] else .06) - rr / ratio * np.sin(t), cy + (0 if col != iris[0] else -.10) + rr / ratio * np.sin(t)
@@ -242,7 +244,7 @@ def mouse(M, o, k, f, C):
     jaw(M, A(*o) + A(0, -.085, -.092) * k, [(x * k, w * k, d * k, u * k) for x, w, d, u in ((-.01, .046, .008, 0), (.045, .036, .010, .010), (.08, .028, .009, .018), (.100, .016, .005, .022))], f['jaw'] - 3, pale, '#5c1f28', '#c9686c', .006 * k, cols=5)
     for sd in (1, -1):
         up = sm + sk * sd
-        way = [(.70, .05), (.90, .8), (1.15, 1.3), (1.45, 1.5 + .3 * up), (1.8, 1.55 + .8 * up)]
+        way = [(.80, .05), (.92, .8), (1.08, 1.35), (1.25, 1.75 + .4 * up), (1.42, 2.0 + 1.0 * up)]
         h.ribbon([(r, c if sd > 0 else 20 - c) for r, c in way], .0036, INK)
         for j, (dz, l) in enumerate(((.12, .21), (-.03, .24), (-.18, .21))):
             p = h.at(2.2 + .25 * j, (4.4 - .5 * j) if sd > 0 else 20 - (4.4 - .5 * j))
@@ -250,5 +252,5 @@ def mouse(M, o, k, f, C):
             v = [M.vert(q, 'head') for q in (p + A(0, 0, .0034) * k, p - A(0, 0, .0034) * k, p + d * l * k)]
             M.tri(*v, '#f6efe2', EYE, 0)
     shade(h, C['deep'])
-    eyes(h, f, (.086, .012), (.070, .054), aside=.34, iris=('#5e2d15', '#1d0d09'), iris_r=.66, pupil_r=.42, lid=C['lid'], roll=8, spikes=1, lash=.20)
+    eyes(h, f, (.086, .012), (.070, .054), aside=.34, iris=('#5e2d15', '#1d0d09'), iris_r=.66, pupil_r=.42, lid=C['lid'], roll=8, spikes=1, lash=.18, brow_t=.25, brow_long=(-.86, .92))
     return h

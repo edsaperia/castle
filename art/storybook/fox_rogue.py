@@ -13,13 +13,13 @@ from rogue import *
 
 OWN = ('#0f5a58', '#1f9c94', '#6fe3d6')       # his teal, as a cut stone: dark, itself, and where it catches the light
 SCARF, SCARF_D, SCARF_L = '#2e7472', '#205556', '#44908b'
-OLIVE, OLIVE_D = '#5b6140', '#3f442d'
+HOOD, HOOD_D = '#32343c', '#22242b'       # blue-black: each of them has a dark cloth of their own (Ed, 2026-12-28)
 COAT, COAT_L, EDGE = '#43352c', '#53423a', '#80633f'
 GOLD = '#b98438'
 FURRY, PAWS = '#b9521f', '#8a4322'       # his thighs, and his paws
-HOODS = ByStep({1: (SACK, SACK_D), 3: (OLIVE, OLIVE_D), 5: ('#3d4231', '#2b2f24')})
+HOODS = ByStep({1: (SACK, SACK_D), 3: (HOOD, HOOD_D), 5: ('#26272e', '#1a1b21')})
 COATS = ByStep({1: (SACK, SACK_D), 3: (COAT, COAT_L), 5: (SOOT, UMBER)})
-STUFFS.update({OLIVE, OLIVE_D, COAT, COAT_L, EDGE, SCARF, SCARF_D, SCARF_L, *HOODS[5]})
+STUFFS.update({HOOD, HOOD_D, COAT, COAT_L, EDGE, SCARF, SCARF_D, SCARF_L, *HOODS[5]})
 ROWS = [(.50, .118, .098, .110), (.56, .134, .112, .124), (.63, .136, .114, .124), (.71, .114, .098, .100), (.79, .108, .092, .092), (.87, .130, .105, .106),
         (.94, .142, .106, .108), (1.02, .116, .088, .092), (1.09, .066, .058, .06)]
 WEIGHTS = [{'hips': 1}, {'hips': 1}, {'hips': .8, 'spine': .2}, {'hips': .3, 'spine': .7}, {'spine': .8, 'chest': .2}, {'spine': .25, 'chest': .75}, {'chest': 1}, {'chest': 1},
