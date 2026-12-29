@@ -23,14 +23,14 @@ import type { CrewName } from '../../heist/ask';
 import { clatterInPlay } from '../../clatter/live';
 import { shotOf } from '../bonk/shot';
 import { byTheScarf, HOLDS, ledOff } from './caught';
-import { startEvade, type EvadeRun } from './evade';
+import { isRoused, startEvade, type EvadeRun } from './evade';
 import { watchIn, type Watch } from './place';
 import { roomiest } from './sideView';
 import { isClearIn } from './sight';
 import { withPeople } from './solid';
 import { createLanternLight, type LanternLight } from './lanternLight';
 import { EVADE } from './measures';
-import { besideOf, DINNER, habitOf, IN_THE_DARK, resultWords, saysNow, saysOfBells, taskOf, wayOutOf, type Sight } from './words';
+import { besideOf, DINNER, DRAUGHT, habitOf, IN_THE_DARK, resultWords, saysNow, saysOfBells, taskOf, wayOutOf, type Sight } from './words';
 
 /** The camera keeps a guard in view who is no further off than this. */
 const KEEPS = metres(12);
@@ -136,8 +136,18 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
     const turned = k * k * (3 - 2 * k);
     return { x: from.x + (door.x - from.x) * near, y: from.y, z: from.z + (door.z - from.z) * near, yaw: from.from === undefined ? from.yaw : from.yaw + turnBetween(from.yaw, from.from) * (1 - turned), pitch: Math.atan2(door.y - from.y, far) - (from.hasGuard ? 0.1 : 0) };
   }
+  /** On the one who drinks, from close by, and down with him as he drops. */
+  let low = 0;
+  function onHim(): View {
+    const { by, eye } = watch.cup!;
+    const { x, y, z, down } = run.guards[by];
+    low += (down - low) * 0.09;
+    // His head is under the words, not behind them.
+    const at = { x, y: y + metres(1.5 - 0.85 * low), z };
+    return { ...eye!, yaw: yawTowards(eye!, at), pitch: Math.atan2(at.y - eye!.y, Math.hypot(at.x - eye!.x, at.z - eye!.z)) };
+  }
   // One who has his dinner has no round to be told by.
-  const habit = watch.dinner === 'fed' ? undefined : habitOf(watch, sightsIn(castle, watch.room));
+  const habit = watch.dinner === 'fed' || watch.cup ? undefined : habitOf(watch, sightsIn(castle, watch.room));
   const by = besideOf(watch, sightsIn(castle, watch.room));
   const isEater = houseOf(castle.plan.seed) === 'crumb';
   const underfoot = underfootIn(castle);
@@ -173,7 +183,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   };
   globalThis.addEventListener?.('heist-noise', hearNoise);
 
-  const feeling = (): Feeling => (run.heldFor !== undefined || run.guards.some(({ state }) => state !== 'patrolling') ? 'afraid' : 'sly');
+  const feeling = (): Feeling => (run.heldFor !== undefined || run.guards.some(isRoused) ? 'afraid' : 'sly');
   return {
     round: watch.round,
     tick(seconds, asked) {
@@ -182,7 +192,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       walked += Math.hypot(vx, vz) * seconds;
     },
     joins: run.joins,
-    ...(isDarkFrom ? { told: IN_THE_DARK } : watch.dinner && { told: DINNER[watch.dinner] }),
+    ...(isDarkFrom ? { told: IN_THE_DARK } : watch.cup ? { told: DRAUGHT.waits } : watch.dinner && { told: DINNER[watch.dinner] }),
     isCutTo: true,
     get body() {
       const { x, y, z, yaw, pitch, vx, vz, vy, standing, crouching = false } = run.player;
@@ -190,6 +200,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
     },
     camera(seconds) {
       if (run.isLooking) return glance();
+      if (run.isOnHim) return onHim();
       const { x, y, z, yaw, pitch, crouching } = run.player;
       // While they hang there, from the side, where both of them can be seen.
       if (run.heldFor === undefined) {
@@ -220,10 +231,12 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
         }
       }
       // What the clock does is the more pressing.
-      const isCalm = !saysOfBells(bells) && run.heldFor === undefined && run.guards.every(({ state }) => state === 'patrolling');
+      const isCalm = !saysOfBells(bells) && run.heldFor === undefined && !run.guards.some(isRoused);
       const now = (darkAt !== undefined && isCalm && run.time - darkAt < DARK.said ? IN_THE_DARK : undefined) ?? saysNow(run, company?.who, bells, late) ?? (run.time < HABIT + late ? habit : undefined);
       if (run.time - where.at > SAID_ANEW) where = { words: wayOutOf(watch, run.player), at: run.time };
-      return { task: taskOf(watch, to, where.words, by), ...(now && { now }) };
+      const task = taskOf(watch, to, where.words, by);
+      // Nobody is left to see them, once the only one of them is asleep.
+      return { task: run.guards.every(({ state }) => state === 'stunned') ? task.replace(', unseen,', ',') : task, ...(now && { now }) };
     },
     button: '',
     isSteered: true,
@@ -241,6 +254,8 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
     },
     // Whoever has his dinner is at it, until something is the matter.
     get others() { return watch.dinner === 'fed' && isEater ? run.guards.map((guard) => (!guard.act && (guard.state === 'patrolling' || run.isLookingRound) ? { ...guard, head: run.isLookingRound ? guard.head : 0, act: EATS, hasCheese: true } : guard)) : run.guards; },
+    // One who has drunk what was in his cup sleeps on where he dropped.
+    get stays() { return run.guards.filter(({ state }) => state === 'stunned'); },
     heard(animal): readonly HeardAt[] {
       const { x, y, z, vx, vz, vy, standing, crouching = false } = run.player;
       const seconds = run.time - listened;

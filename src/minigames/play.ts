@@ -150,7 +150,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     }
   }
   /** Its own small buttons, and the way out of a rough one. */
-  const actionsOf = (own: Playing): NonNullable<Playing['actions']> => [...(own.actions ?? []), ...(isRough && playedFor > LEAVE_AFTER ? [LEAVE] : [])];
+  const actionsOf = (own: Playing): NonNullable<Playing['actions']> => [...(own.actions ?? []), ...(isRough && !own.isDone && playedFor > LEAVE_AFTER ? [LEAVE] : [])];
 
   // The button is held for as long as any of them is: a finger on the right half, the mouse, the round button or Space.
   const press = (by: string) => button.press(by, playing !== undefined && !playing.result && !isHeld);

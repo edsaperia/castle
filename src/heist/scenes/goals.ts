@@ -8,6 +8,7 @@ import type { LaidSluice } from '../../minigames/sluice/onPage';
 import { breakDoes } from '../dogBreaks';
 import { createRng } from '../../rng';
 import { dinnerDoes, ridesDoes } from '../dinnerWords';
+import { draughtDoes } from '../draughtWords';
 import { waterDoes } from '../fountainWords';
 import { CLOCK_DOES, liftDoes, ridesLift } from '../liftWords';
 import { darkDoes, doorDoes, everyWindowDoes, keyDoes, passDoes, windowDoes } from '../links';
@@ -80,6 +81,8 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
       ...SET_KINDS.map(gathers),
       // The water turned off under the guard who looks after a fountain (fountain.ts).
       ...(who === 'mouse' ? CREW_NAMES.map((other) => waterDoes(other)) : []),
+      // A sleeping draught brewed for the next guard's cup (draught.ts).
+      ...(who === 'mouse' ? CREW_NAMES.map((other) => draughtDoes(other)) : []),
     ];
     return [
       ...JOINS.filter((joins) => joins !== 'Last of all,').flatMap((joins) => does.flatMap((one) => everyForm(said(joins, who, one)))),
@@ -116,6 +119,8 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, '
   // Of a walk in two parts, what the whole of it is for.
   const beat: Beat = plan.beats[endsWith(plan, i)];
   const { who, item, where } = beat;
+  // But for a pot on the way, which is told of for whoever it is brewed for.
+  const draught = plan.beats[i].draught ?? beat.draught;
   const rng = createRng(plan.seed * 31 + i * 7 + 5);
   rng();
   const any = (all: readonly string[]) => all[Math.floor(rng() * all.length)];
@@ -148,6 +153,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, '
     : beat.dinner?.rides ? ridesDoes(beat.dinner.for)
     : beat.dinner ? dinnerDoes(who, beat.dinner.for)
     : beat.water ? waterDoes(beat.water.for)
+    : draught && !isPrize(beat) && !beat.friend ? draughtDoes(draught.for)
     : beat.kind === 'out' ? 'gets out'
     : beat.friend ? springing(beat.friend.who)
     : beat.comesIn && plan.windows?.some(({ for: need }) => need === endsWith(plan, i)) ? any(AT_THE_WINDOW)

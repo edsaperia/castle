@@ -81,7 +81,7 @@ export function createLanternLight({ group }: MinigameStage, level: Level, count
     else colour.copy(UNSURE).lerp(SURE, (sight.noticed - 0.5) * 2);
     const louder = fan.edge ? 1 + NOTICING * sight.noticed : 1;
     // Down, his lantern lies beside him, and lights only what is round it.
-    const up = fan.edge ? 1 - body.down : 1;
+    const up = fan.edge ? 1 - body.down : body.state === 'stunned' ? 0 : 1;
     for (let i = 0; i <= ACROSS; i++) {
       const across = i / ACROSS;
       const { x, z } = facing(sight.yaw + sight.halfAngle * (2 * across - 1));

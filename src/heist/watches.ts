@@ -23,6 +23,7 @@ import { HEIST_GAMES } from './games/list';
 import { withClockwork } from './clockwork';
 import { withDogsWork } from './dogsPlace';
 import { placeDinner } from './dinner';
+import { withDraught } from './draught';
 import { placeFountain } from './fountain';
 import { kindOf } from './beats';
 import { linesAlong, turningsOf } from './guide';
@@ -86,9 +87,11 @@ export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, n
   const tried = isShort && !rough?.wants ? settled : yield* placeRough(settled, own, dressed, level, names, { ...rough, graph });
   yield tried;
   const played = isShort ? tried : yield* placeInstead(tried, dressed, level, names, { ...rough, graph });
-  yield played;
+  // Once every guard has his place: which of them has what Mouse brews in his cup.
+  const poured = withDraught(played, level);
+  yield poured;
   // The guard on a stairwell's landing is besides all those.
-  return yield* placeStairGuards(played, dressed, level, graph);
+  return yield* placeStairGuards(poured, dressed, level, graph);
 }
 
 /** The same all at once, for a page that has nothing else to do. */
