@@ -5,8 +5,10 @@ import { CASTLES, castleNamed } from '../src/campaign/castles';
 import { placeBetween } from '../src/heist/between';
 import { isKeptClear, placeGames, placeRough } from '../src/heist/games';
 import type { GamePlace, HeistGame } from '../src/heist/games/game';
+import { LINK_KINDS, withLinks } from '../src/heist/links';
+import { clearOf, marksOf } from '../src/heist/places';
 import type { Plan } from '../src/heist/plan';
-import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
+import { firstHeistInHooks, heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
 const all = <Found>(search: Generator<unknown, Found>): Found => {
   for (;;) {
@@ -46,5 +48,23 @@ describe('a heist whose friend is freed first', () => {
     expect(castle.plan.beats.some((beat) => isKeptClear(castle.dressed, beat))).toBe(true);
     expect(placed.beats.filter((beat) => isKeptClear(castle.dressed, beat)).map(({ game }) => game?.name)).toEqual(placed.beats.filter((beat) => isKeptClear(castle.dressed, beat)).map(() => undefined));
     expect(placed.beats.filter((beat) => beat.round === 2 && beat.game).length).toBeGreaterThan(0);
+  });
+
+});
+
+describe('the links of a heist whose friend is freed first', () => {
+  /** Of each of Mousehold's castles, the first round's beats once every link that it can have is in (play.ts): what each does and needs. */
+  let firsts: readonly { kind: string; links: number; needs: number }[][];
+  firstHeistInHooks({ what: 'a heist of Mousehold', id: 'mousehold', least: 6, among: 6, has: ({ plan, graph, dressed, names, level }) => {
+    const linked = withLinks(plan, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, plan.signs) }, dressed.doors, clearOf(dressed, level), undefined, { dressed, level });
+    return linked.beats.filter(({ round }) => round === 1).map(({ kind, links = [], needs }) => ({ kind, links: links.length, needs: needs.length }));
+  } }, (_, __, all) => { firsts = all; });
+
+  // Without it, a door that Fox passes on his way down was unbarred for our mouse in six castles of fourteen, and a new player lost two tries to it (#161).
+  it('has none done in the first round, nor needed there: no barred door, key or window on the way to the jail', () => {
+    for (const first of firsts) {
+      expect(first.filter(({ links, needs }) => links + needs > 0)).toEqual([]);
+      expect(first.some(({ kind }) => LINK_KINDS.has(kind))).toBe(false);
+    }
   });
 });

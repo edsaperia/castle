@@ -361,7 +361,7 @@ describe('the words of a link', () => {
     expect(lines).toContain('Our bat brings me the key.');
     expect(lines).toContain('The key hangs on the wall, behind us.');
     expect(lines).toContain('Our dog opens a window, so that the bat can come in.');
-    expect(lines.slice(lines.indexOf('We unbar the door.')).slice(0, 9)).toEqual(['We unbar the door.', 'In at the tiny door in the big one.', 'We take the key.', 'So the key comes to me.', 'So the key goes to our mouse.', 'So the key goes to our bat.', 'So the key goes to our dog.', 'We unlock the door.', 'We open the window.']);
+    expect(lines.slice(lines.indexOf('We unbar the door.')).slice(0, 9)).toEqual(['We unbar the door.', 'In at the tiny door in the big one.', 'We take the key.', 'So the key comes over to me, just here.', 'So the key goes over to our mouse, just here.', 'So the key goes over to our bat, just here.', 'So the key goes over to our dog, just here.', 'We unlock the door.', 'We open the window.']);
   });
 });
 
