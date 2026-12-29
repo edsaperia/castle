@@ -913,7 +913,8 @@ function walkAndDraw(now: number) {
     clearLeaves(castle?.level, eye ?? seen, !eye && fox.object.visible && !scenes.isPlaying ? own : undefined, shown, ourDoor());
     view.draw(eye ?? seen, seconds, isThird && !eye ? bodyEye : undefined, zoom);
     // Looked down on from outside a room whose lid is off (`sightFrom`), there is none of the castle before what is in it.
-    if (!isPause) deeds.picture({ view: eye ?? seen, zoom, isClear: (place) => (eye ?? seen).sightFrom !== undefined || isInSight(castle?.level, eye ?? seen, place) }, shown);
+    // A thing is in sight that whoever is played sees from where they stand, though a pier be before the camera behind them.
+    if (!isPause) deeds.picture({ view: eye ?? seen, zoom, isClear: (place) => (eye ?? seen).sightFrom !== undefined || isInSight(castle?.level, eye ?? seen, place) || (!isInMinigame && !eye && isInSight(castle?.level, own, place)) }, shown);
     if (cut && !cut.isPlaying) {
       cutCopied = cutView.capture(canvas);
       endSceneCut();
