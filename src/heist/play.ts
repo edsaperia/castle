@@ -24,7 +24,6 @@ import { atTheGate, startClock, tick, type Clock } from './clock';
 import { beginScene, loseTime, runDown, sceneSeconds, startCountdown, warningBetween, type Countdown } from './countdown';
 import { createHeistHud } from './hud';
 import { chestBy, type ChestAt } from './chestBy';
-import { isInJump } from './climbOut';
 import { holeFor, HOLE_SAYS } from './holeWords';
 import type { HoleSpot } from '../castle/holeEyes';
 import { heistInPlay, setHeistInPlay, type DoorInPlay, type KeyInPlay, type Carried, type ThingToTake, type WindowInPlay } from './live';
@@ -1662,8 +1661,6 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const tower = !heist.leaving && heist.plan.beats.findIndex(({ where }) => where.room === heist.castle!.dressed.bells?.room) === beat + 1 ? towerOf(heist.castle!.dressed.bells!, heist.plan.beats[beat + 1], heist.graph) : undefined;
       return {
         ...(tower && { tower }),
-        // Out of the chest that she came in, the first time that she is seen, if she is there still.
-        ...(heist.chest && to === 'mouse' && !heist.leaving && !heist.met.has(to) && at && isInJump(heist.chest, at) && { climbsOutOf: heist.chest }),
         from: heist.playing, to, side: at ? wipeFrom(wayFrom(to, beat + 1) - at.yaw) : 'right', isLate: heist.countdown.left < HURRIED, before: heist.changes,
         // Leaving, straight on to the next who is still inside.
         kind: heist.choice !== 'moment' ? heist.choice : heist.leaving ? 'straight' : chooseCut({ to, isFirstMeeting: !heist.met.has(to), left: heist.countdown.left, isSudden: false }),

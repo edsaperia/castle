@@ -49,11 +49,6 @@ describe('when each part of a change is', () => {
     expect([0, 1, 2, 5, 9].map((before) => Number(total(before).toFixed(2)))).toEqual([10.25, 9.74, 9.22, 7.69, 7.38]);
     expect(total(5, { isOffer: true })).toBeCloseTo(total(0, { isOffer: true }), 6);
   });
-  it('gives whoever climbs out of a chest 1.6 seconds more to be found in', () => {
-    const [own, out] = [{}, { climbsOut: true }].map((more) => timelineOf({ hasThing: true, isLate: false, ...more }).pieces.map(({ seconds }) => seconds));
-    // 2.2 usually.
-    expect(out).toEqual([...own.slice(0, -1), expect.closeTo(3.8, 6)]);
-  });
   it('waits on the plan for a line that takes long to say', () => {
     const long = timelineOf({ hasThing: true, isLate: false, plan: 6 });
     expect(long.pieces[1].seconds).toBe(6);

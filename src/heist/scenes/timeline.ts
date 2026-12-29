@@ -13,8 +13,6 @@ export const FREED = 5.4;
 /** Between two who are getting out, one who is still inside is gone on to at once. */
 /** With no plan between, whoever is next is seen for a little longer, and who they are is said. */
 const STRAIGHT_ON = 3;
-/** And one who first climbs out of what she rode in by, for so much longer. */
-const CLIMBS_OUT = 1.6;
 const [OUT_NEXT, FINISHED] = [1.5, 3.4];
 /** What one has made so for another, told on the plan: a key pushed over, a rope let down, a friend's pawn put there; and somebody led off. */
 export const TOLD = { gives: 1.7, leadsOff: 2.6 } as const;
@@ -103,15 +101,13 @@ export interface TimelineAsk {
   readonly isFlown?: boolean;
   /** Whoever is next goes on where this one left off: only a cut to them. */
   readonly isStraightOn?: boolean;
-  /** Whoever is next climbs out of a chest as they are found (climbOut.ts). */
-  readonly climbsOut?: boolean;
   /** Out with a thing in their paws: their face is seen, and what is said of it. */
   readonly isKept?: boolean;
   /** Nobody is next: it ends with the plan. */
   readonly isEnd?: boolean;
 }
 
-export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, told = 0, rubs = 0, plan = 0, isBend = false, isStopped = false, hasBells = false, isTake = false, escapes = [], isSeen = false, isOffer = false, hasStake = false, isAnswered = false, isStill = false, isFlown = false, isStraightOn = false, isEnd = false, isKept = false, climbsOut = false }: TimelineAsk): Timeline {
+export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, told = 0, rubs = 0, plan = 0, isBend = false, isStopped = false, hasBells = false, isTake = false, escapes = [], isSeen = false, isOffer = false, hasStake = false, isAnswered = false, isStill = false, isFlown = false, isStraightOn = false, isEnd = false, isKept = false }: TimelineAsk): Timeline {
   const pace = isLate ? HURRIED : isEnd || isOffer ? 1 : Math.max(HURRIED, 1 - before * SHORTER);
   const one = (part: Exclude<Part, 'escape'>, seconds = SECONDS[part]): Piece => ({ part, seconds: seconds * pace, which: 0 });
   const isOut = escapes.length > 0;
@@ -119,7 +115,7 @@ export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, to
     ...((isOut && !hasThing && !isKept) || isSeen ? [] : [one('closing', hasFriend ? FREED : hasThing || isKept ? SECONDS.closing : WALKED)]),
     ...escapes.map((seconds, which): Piece => ({ part: 'escape', seconds: seconds * pace, which })),
     ...(isEnd ? [one('plan', FINISHED + told)] : isOut ? [one('opening', OUT_NEXT)] : ([...(hasStake && isOffer && !isAnswered ? (['stake'] as const) : []), 'plan', ...(isStill ? [] : (['down', 'above'] as const)), ...(hasBells && !isFlown && !isLate ? (['bells'] as const) : []), 'opening'] as const).filter((part) => part !== 'opening' || !isFlown).map((part) => one(part, part === 'plan' ? (isAnswered ? GOES_ON : planFor(isOffer, told) + told + rubs) : SECONDS[part]))),
-  ]).map((piece) => (piece.part === 'opening' && climbsOut ? { ...piece, seconds: piece.seconds + CLIMBS_OUT } : piece)).map((piece) => (piece.part === 'plan' ? { ...piece, seconds: Math.max(piece.seconds, plan) } : piece));
+  ]).map((piece) => (piece.part === 'plan' ? { ...piece, seconds: Math.max(piece.seconds, plan) } : piece));
   const starts = pieces.map((_, i) => pieces.slice(0, i).reduce((sum, { seconds }) => sum + seconds, 0));
   const total = pieces.reduce((sum, { seconds }) => sum + seconds, 0);
   return {
