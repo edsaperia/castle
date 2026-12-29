@@ -8,6 +8,7 @@ import type { HoleSpot } from '../../castle/holeEyes';
 import type { DoorInPlay, KeyInPlay, Carried, ThingToTake, WindowInPlay } from '../live';
 import type { ShutWay } from '../../castle/shutWays';
 import type { HeardAt } from '../../sounds/ears';
+import type { LatchedInPlay } from '../latched';
 import type { keysHeld } from './links';
 import type { GuardBody } from '../../guards/guards';
 import type { CaptureView } from '../capture';
@@ -71,6 +72,16 @@ export interface HeistPlay {
   readonly things: readonly ThingToTake[];
   /** The links' doors (links.ts), and how far each is open, for the checks. */
   readonly doors: readonly DoorInPlay[];
+  /** The doors that are only shut (latched.ts), and how far each is open. */
+  readonly latched: readonly LatchedInPlay[];
+  /** For the browser checks: the door of this beat is found shut, though they stand by it already. */
+  shutNow(): void;
+  /** Something looked for in the castle with all of those open. */
+  asOpen<T>(work: () => T): T;
+  /** Whether whoever is played stands at one: the camera leans to show it past them. */
+  isAtDoor(player: Player): boolean;
+  /** What is to be heard of them since last asked. */
+  heardOfDoors(): readonly HeardAt[];
   /** The links' keys (links.ts), and how many hands each has reached, for the checks. */
   readonly keys: readonly KeyInPlay[];
   /** Those of them that somebody has, and who. */

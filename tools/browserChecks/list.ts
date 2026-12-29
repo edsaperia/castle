@@ -46,6 +46,8 @@ export const CHECKS: readonly Check[] = [
   { run: 'hudRoom - 6/6', minutes: 3.5 },
   { run: 'iphone - heist', minutes: 2 },
   { run: 'minigames -', minutes: 6 },
+  { run: 'latchedDoors -', minutes: 1.5 },
+  { run: 'latchedDoors - guard', minutes: 3 },
   { run: 'lootFilm -', minutes: 3 },
   { run: 'mouse -', minutes: 2.5 },
   { run: 'menuPause', minutes: 2.5 },

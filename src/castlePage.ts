@@ -811,6 +811,7 @@ function walkAndDraw(now: number) {
     if (tookThing) narrator.own(fox.animal.name as CrewName, 'taken');
     castleTick.doors(castle, walk.player, seconds);
     sounds.hear(heistPlay.jingled(isTrying ? goes.yaw : undefined));
+    sounds.hear(heistPlay.heardOfDoors());
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
     blownWord.show(heistPlay.scramble);
     castleTick.household(castle, walk.player, seconds, fox.animal.name, { isInMinigame, isInScene: scenes.isPlaying });
@@ -847,7 +848,7 @@ function walkAndDraw(now: number) {
     const ducks = !isInMinigame && castle !== undefined && (ducksAt(castle.greatDoors, fox.animal.name, walk.player) || (!scenes.isPlaying && holeEyesInPlay(castle.dressed)?.stoopsTo !== undefined));
     motion!.advance({ ...walk.player, x: own.x, z: own.z, ...(ducks && { crouching: true }) }, shown, isInMinigame ? minigames.facing : isThird ? (scenes.isPlaying ? scenes.facing : undefined) : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(clatter.feels && !isInMinigame && !scenes.isPlaying && { feels: clatter.feels }), ...(took && !scenes.isPlaying && { took }) });
     if (follow) follow.tall = tallOf(fox.animal.name);
-    const behind = isThird ? follow!.follow(own, shown, doing.aim !== undefined, !isInMinigame && !scenes.isPlaying && (clatter.isBefore(walk.player) || heistPlay.isBeforePrize(walk.player))) : { ...own, distance: 0, isFirstPerson: true };
+    const behind = isThird ? follow!.follow(own, shown, doing.aim !== undefined, !isInMinigame && !scenes.isPlaying && (clatter.isBefore(walk.player) || heistPlay.isBeforePrize(walk.player) || heistPlay.isAtDoor(walk.player))) : { ...own, distance: 0, isFirstPerson: true };
     // A lift that takes them is seen from beside its way, and Mouse at a mousehole from beside that.
     const peeps = castle && holeEyesInPlay(castle.dressed)?.stoopsTo;
     const ownView = opening.view(isThird && !isAiming && !isInMinigame && !isClimbing && !scenes.isPlaying ? rideShot!.view(behind, walk.player, shown, peeps && peepFrom(castle!.level, peeps)) : behind);

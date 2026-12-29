@@ -149,8 +149,8 @@ export function createClatterPlay(page: HTMLElement): ClatterPlay {
       }
       if (placing) {
         const until = performance.now() + 3;
-        let now = placing.next();
-        while (!now.done && performance.now() < until) now = placing.next();
+        let now = heist.asOpen(() => placing!.next());
+        heist.asOpen(() => { while (!now.done && performance.now() < until) now = placing!.next(); });
         if (!now.done) return [];
         placing = undefined;
         things = now.value;

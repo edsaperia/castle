@@ -1,6 +1,6 @@
 # Doors, gates and portcullises
 
-Doors stand open in the ways that people walk. Closed ones of wood decorate walls that lead nowhere, and closed ones of iron stand between two spaces, to be seen through (Ed, 2026-12-26: "where it makes sense they should have open doors. Big double doors are cool, as are big doors with small doors set in them. Raised and lowered portcullis. Gates. The closed ones act as decorations on walls", and of gates and portcullises, "I intended these to be placed on walls where there are rooms on the other side so both sides can see through"). Nothing opens or closes yet. They are in the walkable castle, and one at a time on `furnishings.html`.
+Doors stand open in the ways that people walk. Closed ones of wood decorate walls that lead nowhere, and closed ones of iron stand between two spaces, to be seen through (Ed, 2026-12-26: "where it makes sense they should have open doors. Big double doors are cool, as are big doors with small doors set in them. Raised and lowered portcullis. Gates. The closed ones act as decorations on walls", and of gates and portcullises, "I intended these to be placed on walls where there are rooms on the other side so both sides can see through"). In a heist a few of them are shut, for whoever is played to open ([heist/latched.md](heist/latched.md)), or barred or locked ([heist/links.md](heist/links.md)). They are in the walkable castle, and one at a time on `furnishings.html`.
 
 | File | What it does |
 |---|---|

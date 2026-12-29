@@ -78,6 +78,7 @@ Each case of the review in #612, groups B to E, is written out as data in `test/
 | *Unlock* | a door with the key to it in hand, a link's or a cell's | press |
 | *Pull* | a machine's lever | dragged over; then they hang on it, as ever |
 | *Open* | a window from inside | its shutters dragged aside |
+| *Open* | a door that is only shut ([heist/latched.md](heist/latched.md)), at its handle | dragged the way it swings, slowly or not; let go half way, it stays so; a tap is a shove. The rim is how much quiet is left in it, where somebody would hear |
 | *Lift* | a door's bar | held, on the walk and in its scene; the rim is how far up it is |
 | *Glide* | over the edge that Bat goes over ([WAYS.md](WAYS.md)); and under the thumb while he is in the air | press; held in the air |
 | *Jump* | on what there is to get over or on to | press; for Bat, held is his wings |

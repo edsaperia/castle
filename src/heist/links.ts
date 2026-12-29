@@ -55,10 +55,16 @@ export const LINK_DOOR = { thick: 0.12, slower: 30, farthest: 45 } as const;
 export const keyOf = (floor: number, x: number, y: number) => `${floor} ${x.toFixed(3)} ${y.toFixed(3)}`;
 
 /** One crossing of a doorway on a beat's way: the way's place, and the rooms before and after it. */
-interface Crossing { way: number; from: string; to: string; opening: FloorPlan['openings'][number] }
+export interface Crossing { way: number; from: string; to: string; opening: FloorPlan['openings'][number] }
+
+/** A floor plan's doorways that can be gone through, by where they are on the graph (`keyOf`). */
+export const doorwaysOf = (floorPlan: Pick<FloorPlan, 'openings' | 'walledUp'>): Map<string, FloorPlan['openings'][number]> => new Map(floorPlan.openings.filter((opening) => opening.kind === 'doorway' && !isWalledUp(floorPlan, opening)).map((opening) => {
+  const [[ax, ay], [bx, by]] = opening.edge;
+  return [keyOf(opening.floor, (ax + bx) / 2, (ay + by) / 2), opening] as const;
+}));
 
 /** The doorways a way goes through, between two rooms that are not stairs, in order. */
-function crossings(graph: NavGraph, doorways: ReadonlyMap<string, FloorPlan['openings'][number]>, path: readonly number[]): Crossing[] {
+export function crossings(graph: NavGraph, doorways: ReadonlyMap<string, FloorPlan['openings'][number]>, path: readonly number[]): Crossing[] {
   const found: Crossing[] = [];
   for (let k = 1; k < path.length - 1; k++) {
     const way = path[k];
@@ -77,10 +83,7 @@ function crossings(graph: NavGraph, doorways: ReadonlyMap<string, FloorPlan['ope
  * it at all. The nearest such pair is taken, so that one scene leads straight to the other. Undefined if there is none.
  */
 export function findDoorLink(plan: Plan, graph: NavGraph, floorPlan: Pick<FloorPlan, 'openings' | 'walledUp'>): LinkDoor | undefined {
-  const doorways = new Map(floorPlan.openings.filter((opening) => opening.kind === 'doorway' && !isWalledUp(floorPlan, opening)).map((opening) => {
-    const [[ax, ay], [bx, by]] = opening.edge;
-    return [keyOf(opening.floor, (ax + bx) / 2, (ay + by) / 2), opening] as const;
-  }));
+  const doorways = doorwaysOf(floorPlan);
   withoutBarred(doorways, plan);
   const passes = plan.beats.map((beat) => crossings(graph, doorways, beat.route.path));
   for (let need = 1; need < plan.beats.length; need++) {
@@ -99,7 +102,7 @@ export function findDoorLink(plan: Plan, graph: NavGraph, floorPlan: Pick<FloorP
 }
 
 /** Those that a ledge goes round are barred already (`fromAnswer.ts`). */
-function withoutBarred(doorways: Map<string, unknown>, { doors = [] }: Plan): void {
+export function withoutBarred(doorways: Map<string, unknown>, { doors = [] }: Plan): void {
   for (const { at: [x, y, z] } of doors) doorways.delete(keyOf(Math.round(z / 2) + 1, x, y));
 }
 
@@ -184,10 +187,7 @@ export const doorFact = (door: LinkDoor): string => `door open ${door.at[0].toFi
  * foot, and she goes in by it to the bar. So the castle needs no second way round for her.
  */
 export function findUnbarLink(plan: Plan, graph: NavGraph, floorPlan: Pick<FloorPlan, 'openings' | 'walledUp'>, doors?: OwnDoors, holes?: Guide['holes'], crew: Plan['crew'] = plan.crew): { door: LinkDoor; route: PlanRoute; who: Beat['who']; at: number; to: number } | undefined {
-  const doorways = new Map(floorPlan.openings.filter((opening) => opening.kind === 'doorway' && !isWalledUp(floorPlan, opening)).map((opening) => {
-    const [[ax, ay], [bx, by]] = opening.edge;
-    return [keyOf(opening.floor, (ax + bx) / 2, (ay + by) / 2), opening] as const;
-  }));
+  const doorways = doorwaysOf(floorPlan);
   withoutBarred(doorways, plan);
   const passes = plan.beats.map((beat) => crossings(graph, doorways, beat.route.path));
   // The castle's own leaf there is the door (`leavesFor`): those that it fits best come first.

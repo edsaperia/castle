@@ -27,6 +27,9 @@ import { resetFloorLevers } from '../castle/floorLevers';
 import { isPrizes, type Table } from '../minigames/paw/place';
 import { keysHeld, LINK_KINDS } from './play/links';
 import { createGliding } from './play/gliding';
+import type { EvadeRun } from '../minigames/evade/evade';
+import { createLatched } from './play/latched';
+import { LATCHED_WORDS } from './latchedWords';
 import { createCaught } from './play/caught';
 import { createLeaving } from './play/leaving';
 import { createSaid } from './play/said';
@@ -100,6 +103,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** Whoever is behind bars, and springing them (`play/jail.ts`). */
   const { whispered, emptyCells, sprung, lookOut, doorFrom, placeToSpring, isPicking, springs, behindBars, atTheirBars } = createJail(heist, { speak, minigames, hud });
 
+  /** The doors that are only shut (`play/latched.ts`). */
+  const latched = createLatched(heist, { noise: () => noise(), show: () => { heist.latched = latched.all; showLatched(); showInPlay(); } });
+  /** Those of them that are not wholly open are drawn as they move; the rest are the castle's own again. */
+  const showLatched = () => takeDown('latched', heist.castle?.dressed, latched.all.flatMap(({ door, share }) => (share < 1 ? door.leaves.map(({ piece }) => piece) : [])));
   /** Bat's ways down on his wings (`play/gliding.ts`). */
   const gliding = createGliding(heist, { speak, playAs });
 
@@ -157,6 +164,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     resetFloorLevers();
     // Those of the castle's own are drawn as they move, and not twice.
     takeDown('heist', heist.castle?.dressed, heist.doors.flatMap(({ door: { leaves = [] } }) => leaves.map(({ piece }) => piece)));
+    latched.again();
+    heist.latched = latched.all;
+    showLatched();
     showInPlay();
     standThings();
     toTheStart(isAgain);
@@ -186,6 +196,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     for (const kind of LINK_KINDS) kind.clear?.(heist, linksNow());
     machinesAgain();
     takeDown('heist', undefined);
+    latched.again();
+    heist.latched = latched.all;
+    takeDown('latched', undefined);
     setHeistInPlay(undefined);
     standThings();
     hud.hide();
@@ -215,9 +228,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** The countdown, as it runs (`play/counting.ts`). */
   const { count, showCountdown, noise } = createCounting(heist, { comeUp, keptNow, isRiding, minigames, setPhase, scramble, leave, hud });
   /** A beat as it is played, and what comes of its end (`play/beat.ts`). */
-  const { playBeat, endBeat } = createBeatPlay(heist, { beginGame, playAt, linksNow, throwLever, goUp, springs, goOnWith, setPhase, takeSet, isWellIn, isToGoUp, leverLeft, walkItOut, nodOff, count, missed, slips, getAway, offerAfter, goHome });
+  const { playBeat, endBeat } = createBeatPlay(heist, { beginGame: (...asked) => { latched.asOpen(() => beginGame(...asked)); latched.rouse((at, carries) => (minigames.playing as { run?: Partial<Pick<EvadeRun, 'noise'>> } | undefined)?.run?.noise?.(at, carries)); }, isShutBefore: latched.isBefore, playAt, linksNow, throwLever, goUp, springs, goOnWith, setPhase, takeSet, isWellIn, isToGoUp, leverLeft, walkItOut, nodOff, count, missed, slips, getAway, offerAfter, goHome });
   /** What is said in a picture of play, and when (`play/said.ts`). */
-  const { tell, tellChange, tellCut } = createSaid(heist, { roomOf, hud, showCountdown, doorFrom, isGameToCome, isToGoUp, leverLeft, waysFor, linksNow, ending, isGliding: () => gliding.isFlying });
+  const { tell, tellChange, tellCut } = createSaid(heist, { roomOf, hud, showCountdown, doorFrom, isGameToCome, isToGoUp, leverLeft, waysFor, linksNow, latchedSays: latched.says, ending, isGliding: () => gliding.isFlying });
 
   const play: HeistPlay = {
     get isOn() { return mode.isOn(); },
@@ -234,6 +247,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get names() { return heist.names; },
     // As the castle draws them: what it was never told of is not there for a check either.
     get doors() { return (heist.castle && heistInPlay(heist.castle.dressed)?.doors) ?? []; },
+    get latched() { return latched.all; },
+    shutNow: latched.shutNow,
+    asOpen: latched.asOpen,
+    isAtDoor: latched.isAt,
+    heardOfDoors: latched.heard,
     get keys() { return heist.keys; },
     get keysHeld() { return keysHeld(heist); },
     get windows() { return heist.windows; },
@@ -297,6 +315,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get atBars() { return atTheirBars(); },
     pushedAt(way, from) {
       if (!heist.plan || !heist.graph) return;
+      if (latched.isOne(way)) return void (heist.shutSaid = { words: LATCHED_WORDS.pushed, left: SHUT_SAID, way });
       const beat = !heist.leaving && heist.clock.state === 'running' ? heist.plan.beats[heist.clock.beat] : undefined;
       // The door that somebody is sprung from is on the way, though the route ends before it; with the keys had it is about to open.
       const cell = beat?.friend && heist.castle?.dungeon?.cells[beat.friend.cell].door;
@@ -348,10 +367,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (!heist.plan) return;
       tendBridge();
       for (const kind of LINK_KINDS) kind.swing?.(linksNow(), seconds);
-      placeMore(share);
+      latched.swing(player, seconds);
+      latched.asOpen(() => placeMore(share));
       shutThings();
       standOnStairs(seconds);
-      placeRide(share);
+      latched.asOpen(() => placeRide(share));
       heist.isCounting = false;
       // To the beat with the minigame that the address asks for, once it is placed; nobody sets out before.
       if (tried.wants && !heist.placing && heist.gone === 'not yet') goToTried(tried.wants);

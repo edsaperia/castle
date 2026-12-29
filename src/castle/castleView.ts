@@ -21,6 +21,7 @@ import { createFurnishingsView, type FurnishingsView, type ModelStore } from './
 import type { HeldLight } from './carriedLight';
 import type { CastleMaterials } from './castleMaterials';
 import type { CastleShape } from './createCastle';
+import { heistInPlay } from '../heist/live';
 import { turnSky } from './ground';
 import { glassSheetTexture, tileTexture } from './glassSheet';
 import { SHEET } from './glassTiles';
@@ -102,6 +103,7 @@ const FIGURE_INDOORS = 0.55;
 
 /** One castle, as it is drawn. */
 interface Shown {
+  dressed: CastleShape['dressed'];
   object: THREE.Group;
   rooms: Map<string, THREE.Object3D>;
   outside: THREE.Object3D;
@@ -224,6 +226,8 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   let stoodAt = '';
   const lookedFrom = new THREE.Vector3();
   let changed = true;
+  /** How far open the doors were that are only shut (src/heist/latched.ts), all of them together, and how many wide open, in the last picture. */
+  let [doorsWere, wideWere] = [0, 0];
   let isResized = true;
   let last: View | undefined;
   let sharpness = SHARPEST;
@@ -406,7 +410,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       shafts.object.matrixWorldAutoUpdate = true;
       object.add(shafts.object);
       const next: Shown = {
-        object, rooms, outside, sheets, sightlines, storeys: dressed.storeys, stone, shafts, land, tufts, features, props: [],
+        dressed, object, rooms, outside, sheets, sightlines, storeys: dressed.storeys, stone, shafts, land, tufts, features, props: [],
         drawSunlight() {},
         dispose() {
           object.traverse((one) => {
@@ -506,6 +510,11 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const same = last && (Object.keys(view) as (keyof View)[]).every((key) => view[key] === last![key]);
       if (!shown) return;
       time += Math.min(seconds, PAUSE);
+      // A door on its hinges moves in every picture, though nobody else does.
+      const doors = heistInPlay(shown.dressed)?.latched ?? [];
+      const doorsNow = doors.reduce((sum, { share }) => sum + share, doors.length);
+      const wide = doors.filter(({ share }) => share === 1).length;
+      if (doorsNow !== doorsWere) changed = true;
       // Standing still, only the flames, the cloths and the dust move, which needs fewer pictures. It spares a phone's battery.
       if (same && !changed && time - drawnAt < STILL_PICTURE) return;
       const isStill = same && !changed;
@@ -525,7 +534,10 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(Math.max(FIELD_OF_VIEW, fov) / 2)) * camera.aspect);
       const turned = Math.max(Math.abs(Math.atan2(Math.sin(view.yaw - lookedAlong.yaw), Math.cos(view.yaw - lookedAlong.yaw))), Math.abs(view.pitch - lookedAlong.pitch));
       const playedIn = shown.storeys.under(carrier.x, carrier.y - EYE_HEIGHT, carrier.z);
-      const isOld = stoodAt === '' || playedIn !== lookedIn || isResized || view.sightFrom !== lookedFromInside || view.alsoFrom !== lookedFromToo || turned > TURN_AGAIN / 2 || Math.hypot(view.x - lookedFrom.x, view.y - lookedFrom.y, view.z - lookedFrom.z) > LOOK_AGAIN;
+      // A door that is shut has nothing behind it to draw, and one that begins to open has; and once it is wide open it is drawn with the castle's others.
+      const isDoorMoved = shown.sightlines.shut(doors.flatMap(({ door, share }) => (share === 0 ? [door] : []))) || wide !== wideWere;
+      [doorsWere, wideWere] = [doorsNow, wide];
+      const isOld = isDoorMoved || stoodAt === '' || playedIn !== lookedIn || isResized || view.sightFrom !== lookedFromInside || view.alsoFrom !== lookedFromToo || turned > TURN_AGAIN / 2 || Math.hypot(view.x - lookedFrom.x, view.y - lookedFrom.y, view.z - lookedFrom.z) > LOOK_AGAIN;
       if (isOld) {
         lookedFrom.set(view.x, view.y, view.z);
         Object.assign(lookedAlong, { yaw: view.yaw, pitch: view.pitch });
