@@ -8,7 +8,7 @@ import type { HoleSpot } from '../../castle/holeEyes';
 import type { DoorInPlay, KeyInPlay, Carried, ThingToTake, WindowInPlay } from '../live';
 import type { ShutWay } from '../../castle/shutWays';
 import type { HeardAt } from '../../sounds/ears';
-import type { keysHeld } from '../linksInPlay';
+import type { keysHeld } from './links';
 import type { GuardBody } from '../../guards/guards';
 import type { CaptureView } from '../capture';
 import type { OpeningClimb } from '../openingClimb';

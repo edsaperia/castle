@@ -10,7 +10,7 @@ import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigati
 import { planFromAnswer, startsOf } from '../src/heist/fromAnswer';
 import { findOpeningClimb, OPENING_ROUND, startsOver } from '../src/heist/openingClimb';
 import { findBatsWayIn, isByRope, startsIn, withWayIn } from '../src/heist/batRope';
-import { notHeld } from '../src/heist/leavingInPlay';
+import { notHeld } from '../src/heist/play/leaving';
 import { withLinks } from '../src/heist/links';
 import { floorName, clearOf, marksOf, nameRooms, standingPlaces } from '../src/heist/places';
 import type { Plan, Start } from '../src/heist/plan';

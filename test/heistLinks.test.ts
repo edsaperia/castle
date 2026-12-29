@@ -2,7 +2,7 @@
 // castles, the door is on both their ways, barred on the opener's side, gone through by nobody before the opener; and,
 // walked as the player walks, it lets the opener up to it while it is shut and stops the other until it is open.
 import { anyTurn } from './helpers/anyTurn';
-import { metIn } from '../src/heist/linksInPlay';
+import { metIn } from '../src/heist/play/links';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstHeistPlan } from '../src/castle/createCastle';
 import { roomsWithHoles } from '../src/castle/mouseholes';

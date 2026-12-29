@@ -1,25 +1,24 @@
 // What is said in a heist, in play, and when: in a picture of play, once all else in it is done, the line for the beat
-// whoever is played is on, or what is near to be done instead, as it is read on the screen and heard (#386: moved out
-// of play.ts as it was). `createHeistPlay` gives it the heist as it is now.
-import type { NavGraph } from '../guards/navigation';
-import { machinesInPlay } from '../machines/live';
-import type { Player } from '../player/movement';
-import { kindOf } from './beats';
-import { cooksNow, isDinnerUp } from './dinner';
-import { LEVER_LINE } from './dinnerWords';
-import { onwardFrom } from './goingOn';
-import { DOOR_LINES } from './links';
-import { cue, guideOn, type Guiding } from './guide';
-import { isShutStill } from './shutInPlay';
-import type { HeistHud } from './hud';
-import { createLeverLooks, leverBefore, LEVER_SAID, leverSays } from './leverWords';
-import { lineAtClock, lineAtLift } from './liftLink';
-import { KEYS, LINK_KINDS, type LinksNow } from './linksInPlay';
-import type { Beat, Plan } from './plan';
-import type { HeistNow } from './play/now';
-import { RUN } from './scenes/wentWrong';
-import { forTheEye, guided, READS } from './spoken';
-import { WAITER_WORDS } from './waiterScene';
+// whoever is played is on, or what is near to be done instead, as it is read on the screen and heard. `createHeistPlay` gives it the heist as it is now.
+import type { NavGraph } from '../../guards/navigation';
+import { machinesInPlay } from '../../machines/live';
+import type { Player } from '../../player/movement';
+import { kindOf } from '../beats';
+import { cooksNow, isDinnerUp } from '../dinner';
+import { LEVER_LINE } from '../dinnerWords';
+import { onwardFrom } from '../goingOn';
+import { DOOR_LINES } from '../links';
+import { cue, guideOn, type Guiding } from '../guide';
+import { isShutStill } from './shut';
+import type { HeistHud } from '../hud';
+import { createLeverLooks, leverBefore, LEVER_SAID, leverSays } from '../leverWords';
+import { lineAtClock, lineAtLift } from '../liftLink';
+import { KEYS, LINK_KINDS, type LinksNow } from './links';
+import type { Beat, Plan } from '../plan';
+import type { HeistNow } from './now';
+import { RUN } from '../scenes/wentWrong';
+import { forTheEye, guided, READS } from '../spoken';
+import { WAITER_WORDS } from '../waiterScene';
 
 /** What telling needs of the rest of the heist's play, besides the heist itself. */
 export interface SaidTools {
@@ -82,7 +81,7 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
       if (heist.clock.state === 'running') for (const one of told.cues) if (one !== 'arrived') cue(one);
     }
     showCountdown();
-    // What is said near a link, in place of the way's line: the first kind of them that has a line (linksInPlay.ts).
+    // What is said near a link, in place of the way's line: the first kind of them that has a line (play/links.ts).
     const atLinks = new Map(LINK_KINDS.map((kind) => [kind, kind.near?.(heist, linksNow(), player, room)]));
     const atLink = [...atLinks.values()].find((one) => one !== undefined);
     const first = LINK_KINDS.map((kind) => kind.first?.(heist, linksNow(), player, room)).find((one) => one !== undefined);
@@ -110,3 +109,5 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
 
   return { tell };
 }
+
+export type Said = ReturnType<typeof createSaid>;

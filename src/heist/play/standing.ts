@@ -2,7 +2,7 @@
 // that this shuts meanwhile; and what the castle is told to draw of the heist (../live.ts), the links' doors and keys with it.
 import type { NavGraph } from '../../guards/navigation';
 import { setHeistInPlay } from '../live';
-import type { LinksNow } from '../linksInPlay';
+import type { LinksNow } from './links';
 import { minigameNamed } from '../../minigames/minigames';
 import { setStanding } from '../../minigames/standing';
 import { roundOf } from '../rounds';
@@ -17,7 +17,7 @@ export function createStandings(heist: HeistNow, { roomOf }: StandingsTools) {
   /** The rooms the links have left dark so far: their lamps shot out. */
   const dark = new Set<string>();
 
-  /** What the links are played with, just now (`linksInPlay.ts`). */
+  /** What the links are played with, just now (`play/links.ts`). */
   const linksNow = (): LinksNow => ({ plan: heist.plan, castle: heist.castle, graph: heist.graph, doors: heist.doors, keys: heist.keys, windows: heist.windows, dark, clock: heist.clock, playing: heist.playing, spots: heist.spots });
 
   /** Tells the castle all of the heist's that it draws. There is one place for it, for what is left out is not drawn. */

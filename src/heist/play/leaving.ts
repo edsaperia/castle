@@ -1,22 +1,22 @@
 // Leaving a heist, in play: the offer after a round, to leave or go deeper; leaving, and blown, the scramble out, with
-// Dog's ride down on her way; and the end, with what was got away with (#386: moved out of play.ts as it was).
+// Dog's ride down on her way; and the end, with what was got away with.
 // `createHeistPlay` gives it the heist as it is now.
-import type { MinigamePlay } from '../minigames/play';
-import type { LaidTray } from '../minigames/tray/onPage';
-import type { ThingKind } from '../play/carry';
-import type { Player } from '../player/movement';
-import type { CrewName } from './ask';
-import type { Scramble } from './blown';
-import { takenOn } from './countdown';
-import { HEIST } from './measures';
-import { called } from './places';
-import { LINK_KINDS } from './linksInPlay';
-import type { HeistNow } from './play/now';
-import { laden, RIDE_NAME, RIDER, rideFrom, seekRide } from './ride';
-import { routeTo } from './route';
-import { endingWords, furtherIn, inHandWords, leavingBeats, DEEPER, nextRoundThings, offerHeld, offerNext, offerWords, outByWords, roundOf, springerOf, TO_THE_VAULT, vaultNext } from './rounds';
-import type { Tried } from './tried';
-import { outByRope, zipLineOf } from './zipLine';
+import type { MinigamePlay } from '../../minigames/play';
+import type { LaidTray } from '../../minigames/tray/onPage';
+import type { ThingKind } from '../../play/carry';
+import type { Player } from '../../player/movement';
+import type { CrewName } from '../ask';
+import type { Scramble } from '../blown';
+import { takenOn } from '../countdown';
+import { HEIST } from '../measures';
+import { called } from '../places';
+import { LINK_KINDS } from './links';
+import type { HeistNow } from './now';
+import { laden, RIDE_NAME, RIDER, rideFrom, seekRide } from '../ride';
+import { routeTo } from '../route';
+import { endingWords, furtherIn, inHandWords, leavingBeats, DEEPER, nextRoundThings, offerHeld, offerNext, offerWords, outByWords, roundOf, springerOf, TO_THE_VAULT, vaultNext } from '../rounds';
+import type { Tried } from '../tried';
+import { outByRope, zipLineOf } from '../zipLine';
 
 /** Dog's ride keeps so far from what stands on either side, 1.1 m. */
 const RIDE_WIDE = 0.55;
@@ -185,3 +185,5 @@ export function notHeld(further: readonly ThingKind[], held: readonly ThingKind[
     return false;
   });
 }
+
+export type Leaving = ReturnType<typeof createLeaving>;

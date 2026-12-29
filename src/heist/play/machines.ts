@@ -2,7 +2,7 @@
 // one throws, the high bridge that a rope is left over, and the guard who goes his round on the landing of a lift.
 import { metres } from '../../scale';
 import type { Player } from '../../player/movement';
-import { SLEEPS_IN } from '../caughtInPlay';
+import { SLEEPS_IN } from './caught';
 import { createLevers } from '../../machines/levers';
 import { LEVERS, WINCH } from '../../castle/drawnBridges';
 import { throwingLever } from '../leverScene';

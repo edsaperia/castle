@@ -9,7 +9,7 @@ import { isFountainOff, pipesIn, turnBack } from '../castle/machines/pipeWall';
 import { openAgain } from '../machines/live';
 import { buildNavGraph, clearJoins, findPath } from '../guards/navigation';
 import { toldOf, wantsOf } from '../castle/shutPush';
-import { isOnRoute, SHUT_SAID } from './shutInPlay';
+import { isOnRoute, SHUT_SAID } from './play/shut';
 import { metres } from '../scale';
 import { SHUT_WORDS } from './shutWords';
 import { type Player } from '../player/movement';
@@ -41,11 +41,11 @@ import { TO_HIS_CUP } from './draughtWords';
 import { outWords } from './carryOut';
 import { isPrizes, type Table } from '../minigames/paw/place';
 import { withDarkLink } from './links';
-import { keysHeld, LINK_KINDS, type LinkScene } from './linksInPlay';
+import { keysHeld, LINK_KINDS, type LinkScene } from './play/links';
 import { isInReach } from './inReach';
-import { createCaught } from './caughtInPlay';
-import { createLeaving } from './leavingInPlay';
-import { createSaid } from './saidInPlay';
+import { createCaught } from './play/caught';
+import { createLeaving } from './play/leaving';
+import { createSaid } from './play/said';
 import { meetsGuard } from './stairGuard';
 import { WAITER_TRY } from './waiterScene';
 import { hatchOf, isDinnerUp } from './dinner';
@@ -315,7 +315,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     hud.countdown(isShown ? { left: heist.countdown.left, added: heist.countdown.added, lost: heist.countdown.lost, isFirst: heist.countdown.scenes.length === 1 } : undefined);
   }
 
-  /** A scene begun at a link (linksInPlay.ts): the beat's clock stands while it is played, and goes on by what it took. */
+  /** A scene begun at a link (play/links.ts): the beat's clock stands while it is played, and goes on by what it took. */
   function playAt({ make, notBegun, isAside }: LinkScene): boolean {
     const before = heist.game;
     const own = { beat: isAside ? -1 : heist.clock.beat, isOver: false };
@@ -465,7 +465,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     else own.isOver = true;
   }
 
-  /** Being caught, led off, come for and sprung (`caughtInPlay.ts`). */
+  /** Being caught, led off, come for and sprung (`play/caught.ts`). */
   const { lookForRescue, forgetCapture, setPhase, captureView, lockUp, ledAway, goOnWith, comeUpBehind } = createCaught(heist, { hardness, minigames, hud, slips, ridden, whispered, whereEach, wayFrom, spotAt, placeOf, linksNow });
 
   /** Whoever came goes back to where they waited, once the player is gone from there: their own next scene begins where the plan has them. */
@@ -640,9 +640,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   // Chosen at the table, where the plan may be ready already: its times are of the hardness it is played at.
   hardness.listen(() => { if (heist.made && heist.clock.state === 'waiting') heist.plan = paced(heist.made, hardness.times); });
 
-  /** The offer after a round, leaving, and the end (`leavingInPlay.ts`). */
+  /** The offer after a round, leaving, and the end (`play/leaving.ts`). */
   const { offerAfter, leave, goDeeper, getAway, ranOut, ending, isRiding, scrambleOn, placeRide } = createLeaving(heist, { minigames, tried, scramble, held, sprung, keptNow, placeOf, whereEach, roomOf });
-  /** What is said in a picture of play, and when (`saidInPlay.ts`). */
+  /** What is said in a picture of play, and when (`play/said.ts`). */
   const { tell } = createSaid(heist, { hud, showCountdown, doorFrom, isGameToCome, isToGoUp, waysFor, linksNow, ending });
 
   const play: HeistPlay = {
@@ -1258,7 +1258,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const atWaiter = i === heist.clock.beat ? placeToGoUp(y) : undefined;
       if (atWaiter) return atWaiter;
       const stand = beat.item?.stand;
-      // At a link: a door to unbar, a window to open, or where a link's key is to be had next (linksInPlay.ts).
+      // At a link: a door to unbar, a window to open, or where a link's key is to be had next (play/links.ts).
       const atLink = LINK_KINDS.map((kind) => kind.endOf?.(heist, beat, i, y)).find((one) => one !== undefined);
       if (atLink) return atLink;
       return stand ? { x: stand.x, y, z: -stand.y } : { x: heist.graph.x[end], y, z: -heist.graph.y[end] };

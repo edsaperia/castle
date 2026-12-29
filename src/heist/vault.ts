@@ -12,7 +12,7 @@ import { machinesInPlay } from '../machines/live';
 import { pathLength } from '../guards/navigation';
 import { isVaultInHeists } from '../recipe/recipe';
 import { HAND_WHEEL, millIn } from '../minigames/sluice/place';
-import type { LinkKind } from './linksInPlay';
+import type { LinkKind } from './play/links';
 import type { HeistNow } from './play/now';
 import { metres } from '../scale';
 import { HEIST } from './measures';

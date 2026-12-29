@@ -1,27 +1,27 @@
-// The plan's links as they are played (#386: moved out of play.ts as they were): a link's door opens for whoever comes up
+// The plan's links as they are played: a link's door opens for whoever comes up
 // to it from the side it is barred on and swings open, its key is taken from its nail and handed on, its window's
 // shutters swing back, and its room goes dark once its lamps are shot out. What they are made of is in `links.ts`; play.ts
 // holds how far each has got, and asks these in each picture.
-import { usedHere } from './usedWords';
-import type { OpenCastle } from '../castle/createCastle';
-import type { NavGraph } from '../guards/navigation';
-import type { MinigamePlay } from '../minigames/play';
-import { turnBetween } from '../guards/senses';
-import { EYE_HEIGHT } from '../player/measures';
-import { type Player } from '../player/movement';
-import type { Clock } from './clock';
-import type { CrewName } from './ask';
-import { cue, sideFrom, type From } from './guide';
-import type { DoorInPlay, KeyInPlay, WindowInPlay } from './live';
-import { BEEN_HERE } from './dogBreaks';
-import type { LaidCells } from '../minigames/push/cellsOnPage';
-import { DOOR_LINES, doorLine, KEY_LINES, LINK_KEY, LINK_WINDOW, WINDOW_LINES } from './links';
-import { HEIST } from './measures';
-import { liftingBar, throughMouseDoor } from './mouseDoor';
-import type { Beat, LinkDoor, Plan } from './plan';
-import type { HeistNow, Spot } from './play/now';
-import { VAULT } from './vault';
-import { givingKey, standsBefore } from './keyScene';
+import { usedHere } from '../usedWords';
+import type { OpenCastle } from '../../castle/createCastle';
+import type { NavGraph } from '../../guards/navigation';
+import type { MinigamePlay } from '../../minigames/play';
+import { turnBetween } from '../../guards/senses';
+import { EYE_HEIGHT } from '../../player/measures';
+import { type Player } from '../../player/movement';
+import type { Clock } from '../clock';
+import type { CrewName } from '../ask';
+import { cue, sideFrom, type From } from '../guide';
+import type { DoorInPlay, KeyInPlay, WindowInPlay } from '../live';
+import { BEEN_HERE } from '../dogBreaks';
+import type { LaidCells } from '../../minigames/push/cellsOnPage';
+import { DOOR_LINES, doorLine, KEY_LINES, LINK_KEY, LINK_WINDOW, WINDOW_LINES } from '../links';
+import { HEIST } from '../measures';
+import { liftingBar, throughMouseDoor } from '../mouseDoor';
+import type { Beat, LinkDoor, Plan } from '../plan';
+import type { HeistNow, Spot } from './now';
+import { VAULT } from '../vault';
+import { givingKey, standsBefore } from '../keyScene';
 
 /** A link's door is opened by coming within this of it, in grid units (1.2 m), and swings open in so many seconds. */
 export const [DOOR_REACH, DOOR_OPENS] = [0.6, 0.8];
