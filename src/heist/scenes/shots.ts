@@ -195,21 +195,33 @@ const FOUND: Readonly<Record<CrewName, { readonly high: readonly number[]; reado
 
 /**
  * Into the next scene: the room with them in it, from as far off as it lets one stand, their face to be seen; then in and
- * round behind their shoulder, to end exactly at `to`, where the page's own camera takes over.
+ * round behind their shoulder, to end exactly at `to`, where the page's own camera takes over. One who first comes out of
+ * something beside there, `from` a place, until a share of it, is seen there too, and the picture stays wide until then.
  */
-export function openingShot(level: Level, subject: Subject, to: View): Shot {
+export function openingShot(level: Level, subject: Subject, to: View, comes?: { readonly from: Spot; readonly until: number }): Shot {
   const about = faceOf(subject, 0.9);
   const end = roundOf(to, about);
-  const { high: heights, far, stays } = FOUND[subject.who];
+  const { high: heights, far, stays: usual } = FOUND[subject.who];
+  const stays = comes?.until ?? usual;
+  /** Whether the place that they come from is seen from there, and is no nearer to the camera than they are to be, but for a little. */
+  const seesComing = (round: number, high: number, free: number) => {
+    if (!comes) return 0;
+    const { x, y, z } = viewOf({ about, round, high, far: free });
+    const [dx, dy, dz] = [comes.from.x - x, comes.from.y - y, comes.from.z - z];
+    const long = Math.hypot(dx, dy, dz);
+    return (level.cast?.(x, y, z, dx / long, dy / long, dz / long, long) ? 0 : 2) + Math.min(0, long - metres(2));
+  };
+  // The way that their face is while it is wide.
+  const front = comes ? Math.atan2(comes.from.x - about.x, comes.from.z - about.z) : subject.facing;
   let best: { round: number; high: number; far: number } | undefined;
   let most = -Infinity;
   for (const high of heights) {
     for (let i = 0; i < 24; i++) {
       const off = ((i - 12) / 12) * Math.PI;
-      const free = clearTo(level, about, subject.facing + off, high, far);
+      const free = clearTo(level, about, front + off, high, far);
       // From before them, or from the side: whom it is of is the first thing to be seen.
-      const worth = free / far + 0.45 * Math.cos(off * 0.8) - (Math.abs(off) < 0.25 ? 0.15 : 0) - heights.indexOf(high) * 0.08;
-      if (worth > most) [best, most] = [{ round: subject.facing + off, high, far: free }, worth];
+      const worth = free / far + 0.45 * Math.cos(off * 0.8) - (Math.abs(off) < 0.25 ? 0.15 : 0) - heights.indexOf(high) * 0.08 + seesComing(front + off, high, free);
+      if (worth > most) [best, most] = [{ round: front + off, high, far: free }, worth];
     }
   }
   const start = best!;
@@ -227,7 +239,7 @@ export function openingShot(level: Level, subject: Subject, to: View): Shot {
   return (share) => {
     const k = ease((share - stays) / (1 - stays));
     // It is never quite still, even while it is wide.
-    const creep = Math.min(share, stays) * 0.35 * Math.sign(turn || 1);
+    const creep = Math.min(share, stays) * (usual / stays) * 0.35 * Math.sign(turn || 1);
     const [round, high] = [start.round + creep * (1 - k) + turn * k, mix(start.high, end.high, k) + over * Math.sin(Math.PI * k)];
     const want = mix(start.far * (1 - 0.1 * Math.min(1, share / stays)), end.far, k);
     const far = k >= 1 ? end.far : Math.min(clearTo(level, about, round, high, Math.max(want, 1e-3)), want);

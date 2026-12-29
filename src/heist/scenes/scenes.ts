@@ -29,6 +29,8 @@ import type { Answer } from '../offering';
 import { canAnswer, wayMeant, type Asks } from './offerButtons';
 import { createPlanView, type Inked } from './planView';
 import type { Progress } from './progress';
+import type { ChestAt } from '../chestBy';
+import { climbOut, comesOutOf } from '../climbOut';
 import { downTheTower, type Tower } from './bellTower';
 import { shotOfThing, type LootShot, type Seen } from './lootShots';
 import { clearTo, closingShot, ease, openingShot, shotOfTwo, type Shot } from './shots';
@@ -58,6 +60,8 @@ export interface Change {
   readonly isFlown?: boolean;
   /** Whoever is next goes on at once where this one left off: a cut to them, and no plan. */
   readonly isStraightOn?: boolean;
+  /** Whoever is next is in this chest as they are found, and climbs out of it to where they begin. */
+  readonly climbsOutOf?: ChestAt;
   /** What the scene was for, if that is a thing: it is taken now, and seen to be. */
   readonly thing?: ThingToTake;
   /** Or if it is a friend, who comes out now. */
@@ -295,7 +299,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   /** Asked of the device each time, for it can be changed. */
   const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const stakeSeen = ({ seen, kind, turn }: NonNullable<Change['stake']>): Seen => ({ ...seen, ...(kind && page.aboutThing?.(kind, seen.at, turn)) });
-  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, hasStake: own.stake !== undefined, isAnswered: followsAnswer, isStill: isStill(), told: toldIn(own.progress), rubs: rubsFor(own.progress), isBend: own.isBend ?? false, isStopped: own.isStopped ?? false, isTake: own.isTake ?? false, hasBells: own.tower !== undefined, isFlown: own.isFlown ?? false, isStraightOn: own.isStraightOn ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined, isKept: own.says !== undefined });
+  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, hasStake: own.stake !== undefined, isAnswered: followsAnswer, isStill: isStill(), told: toldIn(own.progress), rubs: rubsFor(own.progress), isBend: own.isBend ?? false, isStopped: own.isStopped ?? false, isTake: own.isTake ?? false, hasBells: own.tower !== undefined, isFlown: own.isFlown ?? false, isStraightOn: own.isStraightOn ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined, isKept: own.says !== undefined, climbsOut: own.climbsOutOf !== undefined && !isStill() });
 
   /** Nothing of an escape is left in the picture. */
   function putAway() {
@@ -340,6 +344,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     body.classList.remove('in-change', 'heist-ended', 'heist-stopped', 'change-opens');
     [change, timeline, part, closing, opening, cut, start, stand, arms, grip, doing, facing, own] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, {}, undefined, undefined];
     holding = { out: 0, up: 0, away: 0 };
+    begins = undefined;
   }
 
   function finish() {
@@ -356,6 +361,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       return;
     }
     goOn();
+    // Hurried on before they were out.
+    if (begins && change.to && here && Math.hypot(here.x - begins.x, here.y - begins.y, here.z - begins.z) > 0.01) page.become(change.to, begins);
     const from: FollowView | undefined = change.isFlown ? { ...over(NEARER), distance: 10, isFirstPerson: false } : undefined;
     stop();
     left = from;
@@ -490,6 +497,17 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       const far = AHEAD[escape.who];
       own.carried = { x: paws.x - Math.sin(at.yaw) * far, y: paws.y, z: paws.z - Math.cos(at.yaw) * far, turn: at.yaw, size: 1 };
     } else own.carried = { x: load.x, y: load.y, z: load.z, turn: load.yaw, size: 1 };
+  }
+
+  /** Where whoever is in a chest begins, once they are out of it: in it until then. */
+  let begins: Player | undefined;
+  /** Out of the chest, seen from where the picture has begun: it was worked out for where they are to stand. */
+  function comeOut(walk: Walk, chest: ChestAt, share: number, seconds: number) {
+    const to = begins ??= walk.player;
+    const at = climbOut(chest, to, share);
+    facing = at?.facing;
+    doing = at ? { feels: at.standing ? 'sly' : 'delighted' } : {};
+    walk.advance(seconds, STAND_STILL, () => (at ? { ...to, x: at.x, y: at.y, z: at.z, vx: 0, vz: 0, vy: at.vy, standing: at.standing, crouching: at.crouching } : to));
   }
 
   /** The end of a plan that is blown: he has them, and at the height of it the picture stops. */
@@ -681,6 +699,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       if (part === 'closing' && (change.isTake || change.thing)) say(now.share > SAID_AT ? change.words[0] : '');
       else if (part === 'closing' && change.says) say(change.says);
       else if (part === 'escape') getAway(walk(), (time - timeline.startOf(index)) / (timeline.pieces[index].seconds / escape!.seconds), seconds);
+      else if (part === 'opening' && change.climbsOutOf && opening && !isStill()) comeOut(walk(), change.climbsOutOf, now.share, seconds);
       // Whoever is next finds their feet while nobody sees.
       else walk().advance(seconds, STAND_STILL);
       if (part === 'escape') say(shots[timeline.pieces[index].which].words, escape?.who);
@@ -716,7 +735,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       if (part === 'stake') return from((stake ??= shotOfThing(level, stakeSeen(change.stake!), 1, change.stake!.isPrize))(isStill() ? 0.5 : share));
       if (part === 'bells') return from((tower ??= downTheTower(level, change.tower!))(isStill() ? 1 : share));
       if (!here) return own;
-      opening ??= openingShot(level, { who: change.to ?? change.from, at: here, facing: here.yaw }, own);
+      opening ??= openingShot(level, { who: change.to ?? change.from, at: here, facing: here.yaw }, own, change.climbsOutOf && !isStill() ? comesOutOf(change.climbsOutOf) : undefined);
       const view = opening(isStill() ? 1 : share);
       return from(view, own.isFirstPerson && share > 0.93 ? 0 : 10);
     },
