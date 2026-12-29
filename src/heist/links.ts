@@ -157,11 +157,11 @@ export const DOOR_LINES = { near: 'We unbar the door.', mouses: 'In at the tiny 
 export const doorLine = (beyond: NamedRoom | undefined): string => (beyond ? `We unbar the door to ${called(beyond).replace(/ (on|under) the .*$/, '')}.` : DOOR_LINES.near);
 /**
  * And near a key, near whoever it goes to with it, and near its door with it: told, as Fox tells the plan, and ordering
- * nobody (#335): "We take the key.", "So the key goes to our dog.", "We unlock the door."
+ * nobody (#335): "We take the key.", "So the key goes over to our dog, just here.", "We unlock the door."
  */
 /** And by the window to open, in its room, told as the door's is. */
 export const WINDOW_LINES = { near: 'We open the window.' } as const;
-export const KEY_LINES = { near: 'We take the key.', /** Before it is seen, in its room. */ hangs: (side: string) => `The key hangs on the wall, ${side}.`, give: (to: Beat['who']) => (to === 'fox' ? 'So the key comes to me.' : `So the key goes to ${our(to)}.`), open: 'We unlock the door.' } as const;
+export const KEY_LINES = { near: 'We take the key.', /** Before it is seen, in its room. */ hangs: (side: string) => `The key hangs on the wall, ${side}.`, give: (to: Beat['who']) => (to === 'fox' ? 'So the key comes over to me, just here.' : `So the key goes over to ${our(to)}, just here.`), open: 'We unlock the door.' } as const;
 
 /** Every line that the links can say, for whoever records them (the narrator's builder, #171). */
 export function everyLinkLine(): string[] {

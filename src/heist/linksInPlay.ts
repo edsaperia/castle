@@ -154,7 +154,7 @@ function hasInView({ castle }: Pick<LinksNow, 'castle'>, { x, y, z, yaw }: Playe
 
 /**
  * What is done with a link's key, given in place of the way's own line once it is before their eyes: "We take the key.",
- * "So the key goes to Dog.", "We unlock the door." Said sooner, it sent strangers to a wrong door and round a room for a key
+ * "So the key goes over to our dog, just here.", "We unlock the door." Said sooner, it sent strangers to a wrong door and round a room for a key
  * (#429): till then it is the way there that is told, or in the key's own room where it hangs, from where they face (`from`).
  * Once seen it stays said for as long as they are by it, whichever way they turn.
  */
