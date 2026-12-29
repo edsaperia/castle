@@ -35,5 +35,8 @@ the run's `browser-checks-<part>` for seven days. The words are in the machine's
 
 - It waits for what it looks at, and not for a time: a picture can come four times as slowly there, or faster.
 - It asks the page or the plan for what it needs, a door, a guard, a scene, and not for the third door of a castle by name,
-  for a castle changes whenever a piece rule does. `?heist&try=<name>` looks on through the next seeds for a castle that has it.
+  for a castle changes whenever a piece rule does. `?heist&try=<name>` looks on through the next seeds for a castle that has it;
+  but making two castles may not fit in a check's minutes, so a check that asks for one names a seed that has it at once.
+  If the page is sent on (its address then has `looked=`), the check fails at once and names the castle it came to
+  (`test/helpers/sentOn.ts`), and `test/triedSeeds1.test.ts` and `2` hold every `tried` line's seed to a plan that has its game.
 - Said by a scene that may be cut short, a line is kept as it is said (`heist-says`), and looked for afterwards.
