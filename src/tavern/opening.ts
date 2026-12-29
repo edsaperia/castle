@@ -83,7 +83,7 @@ export interface OpeningPage {
   /** In the campaign: the castle chosen on the map. Its hour, weather and hardness are its own. */
   readonly campaign?: { readonly name: string; readonly castle: { readonly jobs: readonly string[]; readonly opensWithSet?: true }; toMap(): void; isWon(): boolean; wasBlown(): boolean; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
   /** The heist being played, or to be. */
-  readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isChanging' | 'isLastLooking' | 'story'>;
+  readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isChanging' | 'isLastLooking' | 'story' | 'beginsInside'>;
 }
 
 export interface Opening {
@@ -388,6 +388,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
    */
   function goInside(climb: Climb) {
     isTryingAgain = false;
+    page.heist.beginsInside();
     waiting?.dispose();
     waiting = undefined;
     close();
