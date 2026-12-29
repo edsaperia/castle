@@ -27,10 +27,10 @@ function walked(castle: OpenCastle) {
   return {
     board,
     get isCrouching() { return isCrouching; },
-    next(pictures = 1, { isHigh = false, isLoaded = false, others = [] as Parameters<typeof board.offer>[0][] } = {}) {
+    next(pictures = 1, { isHigh = false, isLoaded = false, isAtEdge = false, others = [] as Parameters<typeof board.offer>[0][] } = {}) {
       let [jump, isHeld, words] = [false, false, [] as string[]];
       for (let i = 0; i < pictures; i++) {
-        const asked = walk.offer(castle, { ...me, crouching: isCrouching }, 0, isHigh, isLoaded, 1 / 60);
+        const asked = walk.offer(castle, { ...me, crouching: isCrouching }, 0, isHigh, isLoaded, 1 / 60, isAtEdge);
         [jump, isHeld] = [jump || asked.jump, asked.isHeld];
         others.forEach((one) => board.offer(one));
         words = board.picture(frame, 1 / 60).map(({ deed }) => deed.word);
@@ -90,6 +90,15 @@ describe('a jump', () => {
     const own = walked(table());
     const take = { id: 'take', at: { x: 0, y: 0.4, z: -0.8 }, word: 'Take', gesture: { kind: 'press' } } as const;
     expect(own.next(20, { others: [take] }).words).toEqual(['Take']);
+  });
+
+  it('is not there for one picture where the bat goes over an edge by a button of his own, on the same key', () => {
+    const own = walked(table());
+    const over = { id: 'over', at: { x: 0, y: 0.5, z: -0.8 }, word: 'Glide', gesture: { kind: 'press' }, key: 'Space' } as const;
+    // From the very first picture, when nothing else has been drawn yet: it took the press then, and was gone.
+    for (let i = 0; i < 20; i++) expect(own.next(1, { isAtEdge: true, others: [over] }).words).toEqual(['Glide']);
+    own.board.key('Space', true);
+    expect(own.board.offer(over).isPressed).toBe(true);
   });
 
   it('is his wings, under the thumb, for the bat high in the air', () => {

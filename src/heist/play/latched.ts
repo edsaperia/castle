@@ -99,6 +99,12 @@ export function createLatched(heist: HeistNow, { noise, show }: LatchedTools) {
     show();
   }
 
+  /** Whether the walk that is being played goes through it: one that somebody left shut on theirs is in nobody else's way who comes in by another. */
+  const isOnTheirWay = ({ at: [x, y, z] }: LatchedDoor): boolean => {
+    const { graph } = heist;
+    return graph !== undefined && beatNow()?.route.path.some((k) => Math.abs(graph.height[k] - z) < 0.1 && Math.hypot(graph.x[k] - x, graph.y[k] - y) < 0.1) === true;
+  };
+
   const farFrom = ({ at: [x, y, z] }: LatchedDoor, at: { readonly x: number; readonly y: number; readonly z: number }) => (Math.abs(at.y - z) < metres(1.2) ? Math.hypot(at.x - x, at.z + y) : Infinity);
 
   function sounds(one: LatchedInPlay, what: 'creaks' | 'bangs') {
@@ -196,7 +202,7 @@ export function createLatched(heist: HeistNow, { noise, show }: LatchedTools) {
       try { return work(); } finally { settle(); }
     },
     /** Whether a scene waits for the door of its room to be opened: they are still on this side of it. */
-    isBefore(room: string, here: string | undefined): boolean { return here !== room && all.some((one) => one.door.room === room && isShutYet(one)); },
+    isBefore(room: string, here: string | undefined): boolean { return here !== room && all.some((one) => one.door.room === room && isShutYet(one) && isOnTheirWay(one.door)); },
     /** The guards of a scene that has just begun have heard the door go: `hears` tells them. That they were near enough is settled already, wherever on their round they are by now. */
     rouse(hears: (at: { x: number; y: number; z: number }, carries: number) => void) {
       if (!roused) return;

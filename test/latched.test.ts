@@ -176,6 +176,16 @@ describe.each(CASTLES.map(({ id }) => id))('the doors that are only shut in %s',
       expect(offered.map(({ word, at }) => [word, at])).toEqual([['Open', handleOf(latched.all[0], 0)]]);
       expect(latched.says(before(0.6))).toBe(LATCHED_WORDS.nobody);
     });
+    it('holds back the guards of its room for whoever has it on their way, and for nobody who comes in by another', () => {
+      const { room, other, beat } = latched.all[0].door;
+      expect([latched.isBefore(room, other), latched.isBefore(room, room)]).toEqual([true, false]);
+      // In Mousehold 760328 one left shut on our mouse's walk kept the guard from ever being met on Fox's.
+      const { plan } = heist;
+      const beats = plan!.beats.map((one, i) => (i === beat ? { ...one, route: { ...one.route, path: [] } } : one));
+      Object.assign(heist, { plan: { ...plan, beats } });
+      expect(latched.isBefore(room, other)).toBe(false);
+      Object.assign(heist, { plan });
+    });
     it('has its button under the thumb where the handle is not to be seen, for nobody is to be shut in', () => {
       does = { isShown: false };
       for (let t = 0; t < 1.2; t += STEP) latched.swing(before(0.4), STEP);

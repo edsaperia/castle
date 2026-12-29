@@ -179,7 +179,9 @@ try {
   if (pictures) console.log(alone.map((words) => `      ${words.replace(/\n/g, ' / ')}`).join('\n'));
   assert.ok(alone.length > 5 && read.length > alone.length, `${alone.length} of ${read.length} lines were read while he was alone`);
   assert.deepEqual(alone.filter((words) => /\b(?:we|us|ours)\b|\bour\b(?! (?:mouse|bat|dog)\b)/i.test(words.replace(/“[^”]*”/g, ''))), []);
-  assert.ok(alone.some((words) => words.includes('I have the keys')), 'the keys are his');
+  // The guard with the keys may sleep so near to her door that it is open before anybody could read that he has them.
+  assert.ok(alone.some((words) => /I have the keys|the keys first/.test(words)), `the keys are told of while he is alone: ${JSON.stringify(alone.slice(-6))}`);
+  assert.ok(alone.some((words) => /\bI\b/.test(words)), 'and he is I');
   step('till then Fox was by himself, and said so');
 
   await page.tap('.tavern-outcome button:has-text("On to Belfry Crag")');
@@ -306,7 +308,14 @@ try {
           assert.ok(Date.now() < end && state === 'running', `${id}, seed ${await tried()}: beat ${i} never comes to its guards; ${JSON.stringify(await page.evaluate(() => { const { heist, player } = (window as any).castleChecks; return { beat: heist.clock.beat, state: heist.clock.state, isLeaving: heist.isLeaving, story: heist.story?.ending, room: heist.room, line: heist.stage, at: player() }; }))}`);
           if (isInMinigame && !await letBatIn(page)) break;
           if (isOffered) await goDeeper(page);
-          else if (beat === i) await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.plan.beats[i].game.watch.start; placePlayer(x, y + 0.02, z); }, i);
+          else if (beat === i) await page.evaluate((i: number) => {
+            const { heist, placePlayer, player } = (window as any).castleChecks;
+            // A door into the guards' room that is still shut, as one is that somebody was put past, is opened first, as a player opens it (helpers/pressDeeds.ts): put before it once, or it is never taken hold of.
+            const shut = heist.latched.find(({ door, share }: any) => door.room === heist.plan.beats[i].game.room && share < 1)?.door;
+            const [x, y, z] = shut ? [shut.at[0] - shut.out[0] * 0.8, shut.at[2], -(shut.at[1] - shut.out[1] * 0.8)] : (({ x, y, z }) => [x, y, z])(heist.plan.beats[i].game.watch.start);
+            const at = player();
+            if (!shut || Math.hypot(at.x - x, at.y - y, at.z - z) > 0.4) placePlayer(x, y + 0.02, z, shut ? Math.atan2(-shut.out[0], shut.out[1]) : undefined);
+          }, i);
           await page.waitForTimeout(200);
         }
       }

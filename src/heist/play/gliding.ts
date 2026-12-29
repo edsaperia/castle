@@ -7,7 +7,7 @@ import type { CrewName } from '../ask';
 import { WINGS } from '../friend';
 import { SLACK } from '../../deeds/deed';
 import { glideDeed } from '../walkDeeds';
-import { BACK_UP, farFromOver, GLIDE, hasLanded, isToGoOver, placesBy, waysFor, wishInFlight, type GlideDown } from '../glides';
+import { BACK_UP, farFromOver, GLIDE, hasLanded, placesBy, waysFor, wishInFlight, type GlideDown } from '../glides';
 import type { HeistNow, Spot } from './now';
 
 /** Longer than this in the air, in seconds, he has flown off somewhere. */
@@ -30,10 +30,10 @@ export function createGliding(heist: HeistNow, { speak, playAs }: GlidingTools) 
   return {
     get isFlying() { return flight !== undefined; },
     again() { flight = undefined; },
-    /** Whether the button takes him over from where he stands. */
+    /** Whether the button takes him over from where he stands: then there is no *Jump* besides, not for one picture, or it had the press (2026-12-29). */
     isAtEdge(player: Player): boolean {
       const glide = glideNow();
-      return glide !== undefined && isToGoOver(glide, player);
+      return glide !== undefined && !flight && farFromOver(glide, player) <= SLACK;
     },
     /** The player's wish, as it is at the edge and in the air. There a jump is the same as its button. */
     wish(player: Player, wish: Wish): Wish {

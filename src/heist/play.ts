@@ -298,6 +298,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     carries,
     get isGliding() { return gliding.isFlying; },
     glides: gliding.wish,
+    isAtEdge: gliding.isAtEdge,
     jingled,
     get isBlown() { return heist.leaving?.isBlown === true; },
     get scramble() { return heist.clock.state === 'running' && !heist.changing ? scramble.left : undefined; },

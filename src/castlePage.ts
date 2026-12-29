@@ -778,7 +778,7 @@ function walkAndDraw(now: number) {
     // In a heist nothing stands in the corner: a jump and a crouch come up where they are of use.
     document.body.classList.toggle('walks-by-deeds', heistPlay.isOn);
     const isOnWalk = heistPlay.isOn && !minigames.isPlaying && !scenes.isPlaying && !opening.hasPlayer && !isCutting && !isPause;
-    const jumps = isOnWalk && castle ? walkDeeds.offer(castle, walk.player, walk.player.yaw - (Math.hypot(pushed.right, pushed.forward) > 0.2 ? Math.atan2(pushed.right, pushed.forward) : 0), hasWings && isHigh && !heistPlay.isGliding, heistPlay.isCarryingOut !== undefined, seconds) : undefined;
+    const jumps = isOnWalk && castle ? walkDeeds.offer(castle, walk.player, walk.player.yaw - (Math.hypot(pushed.right, pushed.forward) > 0.2 ? Math.atan2(pushed.right, pushed.forward) : 0), hasWings && isHigh && !heistPlay.isGliding, heistPlay.isCarryingOut !== undefined, seconds, heistPlay.isAtEdge(walk.player)) : undefined;
     // Round a corner or over a rail, at whoever is there: only where there is somebody, and it is only the picture that goes.
     const isPeeking = isOnWalk && castle !== undefined && peeksOnWalk(castle, walk.player, seconds);
     if (!isOnWalk) peek?.stop();

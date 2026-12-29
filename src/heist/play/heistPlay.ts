@@ -110,6 +110,8 @@ export interface HeistPlay {
   /** Bat's way down on his wings (docs/WAYS.md, *Over the edge*): whether he is in the air, and what the player wishes, as it is at the edge and in the air. */
   readonly isGliding: boolean;
   glides(player: Player, wish: Wish): Wish;
+  /** Whether a jump from here is his going over the edge, which has its own button, on the same key. */
+  isAtEdge(player: Player): boolean;
   /** Where the player was at the last picture. */
   readonly player: Player | undefined;
   /** For the browser checks: where a player stands to end a beat; where there are keys to fetch first, by them until they are taken; and for a beat in which a link's key comes to somebody, where it is to be had next. */

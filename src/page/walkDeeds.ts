@@ -56,8 +56,8 @@ export function createWalkDeeds({ deeds, isCrouching, toggleCrouch }: WalkDeedsP
   }
 
   return {
-    /** In a picture of a walk, before anybody moves. `yaw` is the way that they go, or face; `isHigh`, that they are in the air, well over the floor, with wings; and `isLoaded`, that they carry what jingles unless they creep. */
-    offer(castle: OpenCastle, player: Player, yaw: number, isHigh: boolean, isLoaded: boolean, seconds: number): JumpAsked {
+    /** In a picture of a walk, before anybody moves. `yaw` is the way that they go, or face; `isHigh`, that they are in the air, well over the floor, with wings; `isAtEdge`, that a jump from here is another button's, with the same key; and `isLoaded`, that they carry what jingles unless they creep. */
+    offer(castle: OpenCastle, player: Player, yaw: number, isHigh: boolean, isLoaded: boolean, seconds: number, isAtEdge = false): JumpAsked {
       if ((looked -= seconds) <= 0) {
         looked = LOOKS;
         look(castle, player, yaw);
@@ -81,7 +81,7 @@ export function createWalkDeeds({ deeds, isCrouching, toggleCrouch }: WalkDeedsP
         jump.deed = { ...jump.deed, at: { x: at.x + (to.x - at.x) * k, y: at.y + (to.y - at.y) * k, z: at.z + (to.z - at.z) * k } };
       }
       // Where something else can be done, that is what they are there for.
-      if (!jump || isCrouching() || deeds.offered.some(({ deed: { id }, isShown }) => isShown && !['jump', 'crouch'].includes(id))) return NO_JUMP;
+      if (!jump || isAtEdge || isCrouching() || deeds.offered.some(({ deed: { id }, isShown }) => isShown && !['jump', 'crouch'].includes(id))) return NO_JUMP;
       last = deeds.offer(jump.deed);
       return { jump: last.isPressed, isHeld: last.isHeld };
     },
