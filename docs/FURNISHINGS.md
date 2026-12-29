@@ -56,7 +56,7 @@ A recipe says what its house can afford (`means`; in an address `&means=poor`), 
 - **The house's colours** are, in the poorest, only on what is painted: the shields at the doors, and the flags over its towers. Nothing hangs outside, or overhead.
 - **What its rooms are called** goes by what it has: *a corridor with the brooms*, *a bedchamber with straw beds*, *a dairy*, *a room with a spinning wheel* (`src/heist/places.ts`).
 - **New things for it** are in `src/props/homely.ts`: straw bed, bench, plain table, spinning wheel, chained book, churns; and on the wall brooms, herbs, cloaks and drawings. Their loose cloth is `src/materials/yarn.ts`.
-- **It is lighter:** Mousehold has a third less to draw than before, and a fifth of the pictures to paint.
+- **It is lighter:** Mousehold’s furnishings have two fifths fewer triangles than before, and a fifth of the pictures to paint.
 - **Would want new things:** whitewash, a plain cross and hand bells for Belfry Crag; antlers, leads, dog baskets and a chewed hanging for Houndsmoor. Shutters for Mousehold's windows.
 
 `test/means.test.ts` holds Mousehold to it.
