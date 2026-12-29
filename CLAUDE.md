@@ -41,6 +41,7 @@ Shared rules: `edsaperia/dev-ops` (AGENTS.md, owner/PROFILE.md, CONVENTIONS.md).
 - **Small calls are made, and not asked.** A builder decides what is easily changed again and says so in a line. The coordinator asks Ed, in its session and one at a time, only what a player would notice and he would mind; and records the answer on the discussion's issue. There is no page of choices any more.
 - **New players before more building.** Two people who have not seen a thing try it before it is polished; a finding is mended if it stopped or misled somebody, and otherwise goes in the register.
 - **At most five builders at once,** each with a part that no other is at.
+- **A new piece of work gets a fresh builder,** with a short brief and the documents to look up. One that has gone on for days carries all of it into every step, which costs far more than reading this file again. The old one is archived when its last pull request has landed.
 - **Merging to `main` is Ed's word,** and every push to `main` deploys. A documents-only change rides with the next batch.
 - **Pictures never go on `main`:** they go on the orphan branch `frames-store`, under `frames/pr<number>/`, and a pull request shows them by raw URL.
 - **After a batch lands,** its pull requests are closed with a line that says so.
