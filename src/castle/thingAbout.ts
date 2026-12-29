@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { Size } from '../heist/scenes/lootShots';
 import { THING_SIZES, type ThingKind } from '../play/carry';
+import { FACED } from '../props/lootThings';
 import { thingShape } from '../props/playThings';
 import { metres } from '../scale';
 import type { CastleView } from './castleView';
@@ -14,12 +15,12 @@ export function sizeOf(kind: ThingKind): Omit<Size, 'turn'> {
   const known = sizes.get(kind);
   if (known) return known;
   const { height, radius } = THING_SIZES[kind];
-  let size = { wide: radius * 2, deep: radius * 2, high: height };
+  let size: Omit<Size, 'turn'> = { wide: radius * 2, deep: radius * 2, high: height };
   if (kind !== 'Crown') {
     const shape = thingShape(kind);
     const { x: wide, z: deep, y: high } = new THREE.Box3().setFromBufferAttribute(shape.getAttribute('position') as THREE.BufferAttribute).getSize(new THREE.Vector3());
     shape.dispose();
-    size = { wide, deep, high };
+    size = { wide, deep, high, ...(FACED.has(kind) && { isFaced: true }) };
   }
   sizes.set(kind, size);
   return size;

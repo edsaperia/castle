@@ -1,8 +1,11 @@
 // The tokens on the plan (../telling/board.ts), drawn small: a coin for what there is to take, and for everything else a round
 // piece of slate with a few strokes on it. Each in a box from -1 to 1, its foot at the middle below.
+import type { ThingKind } from '../../play/carry';
+import { COIN, LOOT_COINS } from '../lootCoins';
 import type { Token } from '../telling/telling';
 
 /** Whoever is in the way is on red. */
+const PALE = '#fbf1d6';
 const [GOLD, DARK, SLATE, CHALK, ALARM] = ['#ffd257', '#7a4a10', '#16283b', '#eaf3fa', '#a3271c'] as const;
 type Pen = CanvasRenderingContext2D;
 type Stroke = readonly (readonly [number, number])[];
@@ -47,11 +50,21 @@ const DRAWN: Readonly<Record<Exclude<Token, 'treasure' | 'friend'>, (pen: Pen) =
   bridge(pen) { lines(pen, [[-0.62, 0.36], [0.62, 0.36]], [[-0.62, 0.36], [-0.62, -0.4]], [[0.62, 0.36], [0.62, -0.4]], [[-0.62, -0.4], [0.3, 0.36]], [[0.62, -0.4], [-0.3, 0.36]]); },
 };
 
-/** What there is to take is a coin with a cut stone on it, the great prize a larger one with a crown. */
-function coin(pen: Pen, isPrize: boolean) {
+/** Each thing's own drawing, for the pen (../lootCoins.ts). */
+const drawings = new Map<ThingKind, readonly { readonly path: Path2D; readonly fill: string }[]>();
+/** What there is to take is a coin with the thing itself on it, or a cut stone; the great prize a larger one, or with a crown. */
+function coin(pen: Pen, isPrize: boolean, kind?: ThingKind) {
+  const own = kind && LOOT_COINS[kind];
   pen.beginPath(); pen.arc(0, 0, 0.92, 0, 7);
-  [pen.fillStyle, pen.strokeStyle, pen.lineWidth] = [GOLD, DARK, 0.12];
+  [pen.fillStyle, pen.strokeStyle, pen.lineWidth] = own ? [PALE, isPrize ? GOLD : '#d9a93c', isPrize ? 0.2 : 0.14] : [GOLD, DARK, 0.12];
   pen.fill(); pen.stroke();
+  if (own) {
+    if (!drawings.has(kind)) drawings.set(kind, own.map(({ d, fill }) => ({ path: new Path2D(d), fill })));
+    pen.scale(0.94 / COIN.radius, 0.94 / COIN.radius);
+    pen.translate(-COIN.middle, -COIN.middle);
+    for (const { path, fill } of drawings.get(kind)!) { pen.fillStyle = fill; pen.fill(path); }
+    return;
+  }
   [pen.fillStyle, pen.lineWidth] = [DARK, 0.1];
   pen.beginPath();
   if (isPrize) { pen.moveTo(-0.5, 0.34); pen.lineTo(-0.56, -0.32); pen.lineTo(-0.26, 0.02); pen.lineTo(0, -0.46); pen.lineTo(0.26, 0.02); pen.lineTo(0.56, -0.32); pen.lineTo(0.5, 0.34); }
@@ -60,7 +73,7 @@ function coin(pen: Pen, isPrize: boolean) {
 }
 
 /** One of them, its middle at a place, so large to each side: `lit` where it is used now, `alpha` how strong. */
-export function drawToken(pen: Pen, token: Exclude<Token, 'friend'>, [x, y]: readonly [number, number], size: number, { alpha = 1, isPrize = false, lit = 0 }: { readonly alpha?: number; readonly isPrize?: boolean; readonly lit?: number } = {}) {
+export function drawToken(pen: Pen, token: Exclude<Token, 'friend'>, [x, y]: readonly [number, number], size: number, { alpha = 1, isPrize = false, kind, lit = 0 }: { readonly alpha?: number; readonly isPrize?: boolean; readonly kind?: ThingKind; readonly lit?: number } = {}) {
   if (size <= 0 || alpha <= 0) return;
   pen.save();
   pen.translate(x, y);
@@ -75,7 +88,7 @@ export function drawToken(pen: Pen, token: Exclude<Token, 'friend'>, [x, y]: rea
     glow.addColorStop(0, `rgb(255 226 130 / ${0.85 * lit})`); glow.addColorStop(1, 'rgb(255 226 130 / 0%)');
     pen.beginPath(); pen.arc(0, 0, 2, 0, 7); pen.fillStyle = glow; pen.fill();
   }
-  if (token === 'treasure') coin(pen, isPrize);
+  if (token === 'treasure') coin(pen, isPrize, kind);
   else {
     pen.beginPath(); pen.arc(0, 0, 0.95, 0, 7);
     [pen.fillStyle, pen.strokeStyle, pen.lineWidth] = [token === 'guard' || token === 'asleep' ? ALARM : SLATE, lit > 0.4 ? GOLD : CHALK, 0.1];

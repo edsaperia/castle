@@ -235,7 +235,7 @@ if (first !== 'fox') {
   await picture('from-the-wall-1-the-fox');
   // Played through, and not put on to where the next one is pointed at: the plan's first picture can take a second to draw,
   // and with little of the plan left the line was then never due.
-  const said = await (await page.waitForFunction(() => { const said: string[] = (window as any).firstSaid; return said.some((words) => /^(Next,|Then|Here) (?:the|our) (?:mouse|bat|dog)(?: friend)? will .+\.$/.test(words)) && said; }, null, limit).catch(async () => {
+  const said = await (await page.waitForFunction(() => { const said: string[] = (window as any).firstSaid; return said.some((words) => /^(First,|Next,|Then|Here|Meanwhile,) (?:the|our) (?:mouse|bat|dog)(?: friend)? will .+\.$/.test(words)) && said; }, null, limit).catch(async () => {
     throw new Error(`the first scene is never told of: ${JSON.stringify(await page.evaluate(() => { const { scenes, heist } = (window as any).castleChecks; return { said: (window as any).firstSaid, parts: (window as any).parts, time: scenes.time, isPlaying: scenes.isPlaying, isChanging: heist.isChanging }; }))}`);
   })).jsonValue() as string[];
   await picture('from-the-wall-2-the-plan');
@@ -285,7 +285,7 @@ assert.equal(await page.locator('.tavern-outcome ol li').count(), beats);
 await page.waitForFunction(() => /^“.+” says (old fox|the (mouse|bat|dog))\.$/.test((window as any).castleChecks.narrator.voice.last), null, { timeout: 40_000 });
 step(`home: ${await page.evaluate(() => (window as any).castleChecks.narrator.voice.last)}`);
 // What was carried out; a line for what each of the crew did, and one that nothing was knocked over.
-assert.match((await page.textContent('.tavern-haul'))!, /(Golden cheese|Jewelled bell|Golden hunting cup|Golden egg|Golden honey pot|Orrery)$/);
+assert.match((await page.textContent('.tavern-haul'))!, /(Vintage cheese|Jewelled bell|Duke’s hunting cup|Golden egg|Golden honey pot|Sun and planets)$/);
 assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length + 1);
 assert.equal(await page.locator('.tavern-deeds p').last().textContent(), 'Nobody knocked anything over.');
 assert.equal(await page.isVisible('#heist'), false);

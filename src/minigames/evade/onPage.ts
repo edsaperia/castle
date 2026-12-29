@@ -14,6 +14,8 @@ import { houseOf } from '../../houses';
 import { heistInPlay } from '../../heist/live';
 import { called, marksOf, nameRooms } from '../../heist/places';
 import { createFollowCamera } from '../../player/followCamera';
+import { createPeek } from '../../player/peek';
+import type { Deed } from '../../deeds/deed';
 import { CROUCH_DROP, EYE_HEIGHT } from '../../player/measures';
 import type { View } from '../../player/walk';
 import { metres } from '../../scale';
@@ -38,6 +40,8 @@ const KEEPS = metres(12);
 const TURNS_TO_HIM = 1.5;
 /** What the guards of House Crumb do as a habit is eat (docs/GUARDS.md): halberd and lantern down, and both paws to it. */
 const EATS = { clip: 'habit begins' } as const;
+/** How high on a guard one looks, leaning out. */
+const EYES_ON = metres(1.1);
 /** Steps for each grid unit walked, as heard. */
 const STEPS = 2.6;
 /** The habit is said until then, after the rule about his light where that is told. */
@@ -183,14 +187,27 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   };
   globalThis.addEventListener?.('heist-noise', hearNoise);
 
+  /** From where they stand hidden, an eye round the corner at whoever is there (#612). */
+  const peek = createPeek(level);
+  let eye: Deed | undefined;
+  const canPeek = () => !run.isLooking && !run.isOnHim && run.heldFor === undefined && !run.guards.some(isRoused);
+  function peeps(seconds: number) {
+    const { x, y, z, yaw, vx, vz, crouching } = run.player;
+    if (!canPeek()) peek.stop();
+    eye = canPeek() ? peek.look({ head: { x, y: y + EYE_HEIGHT - (crouching ? CROUCH_DROP : 0), z }, yaw, speed: Math.hypot(vx, vz), seen: run.guards.filter(({ state }) => state !== 'stunned').map((one) => ({ x: one.x, y: one.y + EYES_ON, z: one.z })) }, seconds) : undefined;
+  }
+
   const feeling = (): Feeling => (run.heldFor !== undefined || run.guards.some(isRoused) ? 'afraid' : 'sly');
   return {
     round: watch.round,
     tick(seconds, asked) {
-      run.tick(seconds, asked);
+      // Leaning out, nobody walks: they are where they were, and as hidden.
+      peek.hold(asked.deeds?.get('peek')?.isHeld === true);
+      run.tick(seconds, peek.isHeld ? { ...asked, right: 0, up: 0, turnLeft: 0, turnUp: 0 } : asked);
       const { vx, vz } = run.player;
       walked += Math.hypot(vx, vz) * seconds;
     },
+    get deeds() { return eye ? [eye] : []; },
     joins: run.joins,
     ...(isDarkFrom ? { told: IN_THE_DARK } : watch.cup ? { told: DRAUGHT.waits } : watch.dinner && { told: DINNER[watch.dinner] }),
     intro: (company?.isLoud ? AFTER_A_CRASH : SOMEBODY)[run.guards.length > 1 ? 'more' : 'one'],
@@ -200,6 +217,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       return { x, y, z, yaw, standing, vy, walks: { vx, vz, pitch, crouching }, ...(run.isLooking && { faces: yaw }), doing: { feels: feeling() } };
     },
     camera(seconds) {
+      peeps(seconds);
       if (run.isLooking) return glance();
       if (run.isOnHim) return onHim();
       const { x, y, z, yaw, pitch, crouching } = run.player;
@@ -219,7 +237,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
         aside += (from - aside) * (1 - Math.exp(-5 * seconds));
       }
       const { distance: _, isFirstPerson, ...at } = follow.follow({ x, y: y + EYE_HEIGHT - (crouching ? CROUCH_DROP : 0), z, yaw: yaw + aside, pitch }, seconds, false, false, run.heldFor === undefined ? kept() : []);
-      return isFirstPerson ? { ...at, distance: 0 } : at;
+      return peek.view(isFirstPerson ? { ...at, distance: 0 } : at, seconds);
     },
     get says() {
       if (isDarkFrom && !run.isLooking) darkAt ??= run.time;

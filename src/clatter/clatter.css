@@ -9,9 +9,10 @@
   padding: 7px 14px 8px;
   transform: translateX(-50%);
   border-radius: 8px;
-  background: rgb(36 32 28 / 78%);
-  color: #ffe2b8;
-  font: bold 17px/1.3 Georgia, 'Times New Roman', serif;
+  background: var(--leather-sheet);
+  box-shadow: var(--box-rim);
+  color: var(--cream);
+  font: 22px/1.05 var(--hand);
   pointer-events: none;
 }
 

@@ -8,7 +8,7 @@ it('begins a minigame with its own first words, and one with none in silence: a 
   vi.stubGlobal('addEventListener', () => {});
   const said: string[] = [];
   const minigames: { isPlaying: boolean; playing: unknown } = { isPlaying: true, playing: undefined };
-  const telling = createTelling({ heistPlay: { isOn: true }, opening: { hasPlayer: false }, narrator: { begin: (line: string) => said.push(line) }, minigames, animal: () => 'fox' } as unknown as TellingTools);
+  const telling = createTelling({ heistPlay: { isOn: true, tells: (line: string) => line }, opening: { hasPlayer: false }, narrator: { begin: (line: string) => said.push(line) }, minigames, animal: () => 'fox' } as unknown as TellingTools);
   for (const playing of [{ intro: 'There’s a lock.' }, { intro: 'On the page.', told: 'Aloud.' }, { says: { task: 'So the key goes to our mouse.' } }]) {
     minigames.playing = playing;
     telling.ofGame(true);

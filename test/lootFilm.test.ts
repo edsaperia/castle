@@ -17,17 +17,17 @@ import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 const names = new Map(['hall', 'chapel', 'study', 'bath room', 'library', 'games room', 'best bedchamber', 'crown room'].map((name) => [name, { name, isOnly: name !== 'study', ...(name === 'crown room' && { kind: 'topRoom' }) } as NamedRoom]));
 const THE_CROWN = 'And the crown, at the very top.';
 const beat = (round: number, room: string, kind?: ThingKind) => ({ round, kind: 'pick up', where: { room, floor: 1 }, ...(kind && { item: { kind } }) }) as Beat;
-const FEW = [beat(1, 'hall', 'Salt cellar'), beat(1, 'study'), beat(2, 'chapel', 'Reliquary'), beat(2, 'crown room', 'Crown')];
-const MANY = [beat(1, 'hall', 'Silver ewer'), beat(1, 'library', 'Salt cellar'), beat(2, 'games room', 'Golden king'), beat(2, 'chapel', 'Reliquary'), beat(3, 'bath room', 'Scent bottle'), beat(3, 'study', 'Jewel casket'), beat(3, 'crown room', 'Crown')];
+const FEW = [beat(1, 'hall', 'Silver dog bowl'), beat(1, 'study'), beat(2, 'chapel', 'Jewelled hat'), beat(2, 'crown room', 'Crown')];
+const MANY = [beat(1, 'hall', 'Silver ewer'), beat(1, 'library', 'Silver dog bowl'), beat(2, 'games room', 'Marble king'), beat(2, 'chapel', 'Jewelled hat'), beat(3, 'bath room', 'Scent bottle'), beat(3, 'study', 'Jewel box'), beat(3, 'crown room', 'Crown')];
 const words = (beats: Beat[], seed = 0) => toSee({ beats, seed }, names).map((one) => one.words);
 
 describe('what there is to take, counted off', () => {
   it('is each thing by what it is made of or whose it is, with its room, in the order of the plan, and the crown last', () => {
-    expect(words(FEW)).toEqual(['First up, a salt cellar made from solid gold, in the hall.', 'Second, the bishop’s own reliquary, covered in gold, in the chapel.', THE_CROWN]);
+    expect(words(FEW)).toEqual(['First up, a dog bowl made from pure silver, in the hall.', 'Second, the bishop’s best hat, with jewels all over it, in the chapel.', THE_CROWN]);
     // A room that is not the only one of its name is "a" one; and a dry word comes after the room.
-    expect(words([beat(1, 'study', 'Astrolabe')])).toEqual(['First up, the astronomer’s own astrolabe, in a study.']);
-    expect(WANTED['Ruby collar']).toEqual(['a collar of rubies. Somebody was a good dog']);
-    expect(words([beat(1, 'best bedchamber', 'Jewel casket')])).toEqual(['First up, a jewel casket belonging to the lady of the house, hidden in the best bedchamber.']);
+    expect(words([beat(1, 'study', 'Telescope')])).toEqual(['First up, the astronomer’s own telescope, in a study.']);
+    expect(WANTED['Ruby collar']).toEqual(['a dog collar set with rubies. Somebody was a good dog']);
+    expect(words([beat(1, 'best bedchamber', 'Jewel box')])).toEqual(['First up, a jewel box belonging to the lady of the house, too full to shut, hidden in the best bedchamber.']);
   });
 
   it('has a dry word for one thing in a heist at the most', () => {
@@ -35,7 +35,7 @@ describe('what there is to take, counted off', () => {
   });
 
   it('is what is deepest in of each round, and the crown, where there is no time for all of it', () => {
-    expect(toSee({ beats: MANY, seed: 0 }, names).map((one) => one.kind)).toEqual(['Salt cellar', 'Reliquary', 'Jewel casket', 'Crown']);
+    expect(toSee({ beats: MANY, seed: 0 }, names).map((one) => one.kind)).toEqual(['Silver dog bowl', 'Jewelled hat', 'Jewel box', 'Crown']);
     expect(toSee({ beats: MANY.slice(2), seed: 0 }, names).length).toBe(MOST);
   });
 
@@ -58,7 +58,7 @@ describe('what there is to take, counted off', () => {
   });
 
   it('is at the offer what is deepest in of the round that would be next', () => {
-    expect(atStake({ beats: MANY, seed: 0 }, 2, names)?.words).toBe('The bishop’s own reliquary, covered in gold, in the chapel.');
+    expect(atStake({ beats: MANY, seed: 0 }, 2, names)?.words).toBe('The bishop’s best hat, with jewels all over it, in the chapel.');
     expect(atStake({ beats: FEW, seed: 0 }, 2, names)?.words).toBe('The crown, at the very top.');
     expect(atStake({ beats: FEW, seed: 0 }, 4, names)).toBeUndefined();
   });
@@ -151,6 +151,13 @@ describe('a shot of a thing, by what is in sight of it', () => {
     for (const turn of [0, 0.7, 2, -1.3]) for (const nth of [0, 1, 2, 3]) {
       const shot = shotOfThing(open, { at, size: { wide: 0.14, deep: 0.02, high: 0.095, turn } }, nth);
       for (const share of [0, 0.5, 1]) expect(Math.abs(Math.cos(roundOf(shot(share)) - turn)), `turned ${turn}`).toBeGreaterThan(0.85);
+    }
+  });
+
+  it('is from before a thing that has a front, however it is turned: a music box from behind is its lid', () => {
+    for (const turn of [0, 0.7, 2, -1.3]) for (const nth of [0, 1, 2, 3]) {
+      const shot = shotOfThing(open, { at, size: { wide: 0.12, deep: 0.09, high: 0.09, turn, isFaced: true } }, nth);
+      for (const share of [0, 0.5, 1]) expect(-Math.cos(roundOf(shot(share)) - turn), `turned ${turn}`).toBeGreaterThan(0.7);
     }
   });
 

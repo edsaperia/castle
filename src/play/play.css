@@ -129,12 +129,12 @@
   width: 56px;
   height: 56px;
   padding: 0;
-  border: 2px solid rgb(250 247 240 / 75%);
+  border: 3px solid var(--brass-bright);
   border-radius: 50%;
-  background: rgb(47 43 38 / 35%);
-  color: #faf7f0;
-  font: inherit;
-  font-size: 13px;
+  background: var(--leather-round);
+  box-shadow: var(--round-rim);
+  color: var(--cream);
+  font: 17px/1 var(--hand);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -144,10 +144,10 @@
 
 .play-button.pressed,
 .play-button.held {
-  background: rgb(232 201 122 / 70%);
-  color: #2f2b26;
+  background: var(--brass-face);
+  color: var(--ink);
 }
 
 .play-fire {
-  border-width: 3px;
+  border-width: 4px;
 }

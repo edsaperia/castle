@@ -1,5 +1,6 @@
 // A guard's round in the scene past the guards: up and down a line, standing at each end and looking about. It is the same
 // each time, so that it can be watched and learnt. Plain data and one function of the time.
+import type { GuardBody } from '../../guards/guards';
 import { facing, turnBetween, yawTowards } from '../../guards/senses';
 import { EVADE } from './measures';
 
@@ -71,6 +72,12 @@ export function poseAt(round: GuardRound, time: number): Pose {
   }
   return { ...round.posts[0], head: 0, speed: 0, stride };
 }
+
+/** The guards of a scene so many seconds before it begins, for whoever sees them through a gap: on their rounds, and troubled by nothing. */
+export const guardsOnRound = ({ guards, begins, dinner }: { readonly guards: readonly GuardRound[]; readonly begins: number; readonly dinner?: string }, seconds: number): GuardBody[] => guards.map((round) => {
+  const { x, y, z, yaw, head, stride, speed } = poseAt(round, begins + seconds);
+  return { x, y, z, yaw, head, stride, speed, ...(dinner && { hasNapkin: true }), state: 'patrolling', awareness: 0, down: 0, hasLantern: true };
+});
 
 /** Which way he looks. */
 export const lookOf = ({ yaw, head }: Pose): number => yaw + head;

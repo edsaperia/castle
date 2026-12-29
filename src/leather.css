@@ -1,0 +1,51 @@
+/* Dark leather with a brass rim (Ed, 2026-12-29, issue #612): the colours, shades and lettering of everything drawn over the
+   castle. walkPage.css brings them to every page that is walked in. No picture files, no filters and no wide shadows: a
+   phone draws all of this again in every picture. docs/LEATHER.md says what is for what. */
+@font-face {
+  font-family: 'Fell hand';
+  font-style: italic;
+  src: url('./campaign/fell-italic.woff2') format('woff2');
+  font-display: swap;
+  /* Its letters and stops only. Its figure 1 is an I, so figures are the upright's, as is what it does not have (… — “ ” é). */
+  unicode-range: U+20-2F, U+3A-7E, U+2013, U+2018-2019;
+}
+
+:root {
+  /* Leather, lit from the top left; and as a thin sheet over the picture. */
+  --leather-light: #5a3a22;
+  --leather: #432916;
+  --leather-dark: #2a180e;
+  --leather-round: radial-gradient(circle at 38% 30%, var(--leather-light), #2c1a0e 70%);
+  --leather-sheet: linear-gradient(rgb(67 41 22 / 94%), rgb(42 24 14 / 94%));
+  --leather-thin: rgb(44 26 14 / 40%);
+
+  /* Brass: a rim, one that is pressed or stands out, and the dark groove that a meter fills. */
+  --brass: #b98a3a;
+  --brass-bright: #d9a441;
+  --brass-faint: rgb(185 138 58 / 47%);
+  --brass-face: radial-gradient(circle at 38% 30%, #f3d184, #b57f2a 85%);
+  --brass-sheet: linear-gradient(#ecc672, #bd8832);
+  --groove: #57380f;
+  --gold: #ffd257;
+
+  /* Words on leather, quieter ones, words on brass, and the line round everything that keeps it apart from pale stone. */
+  --cream: #ffe9b8;
+  --cream-quiet: #dcc79c;
+  --ink: #2a1608;
+  --edge: rgb(20 10 4 / 80%);
+
+  /* What has gone well, badly, and is nearly up. */
+  --well: #c3e6a6;
+  --badly: #ffb9a0;
+  --low: #ff7a55;
+  --low-sheet: linear-gradient(#922811, #5e1507);
+
+  /* A box of words has its rim inside, so that it is as large as its words and their padding. */
+  --box-rim: inset 0 0 0 1.5px var(--brass), inset 0 0 0 3px var(--leather-dark), inset 0 0 0 4px var(--brass-faint), 0 0 0 1px var(--edge);
+  --round-rim: 0 0 0 1.5px var(--edge);
+  --engraved: 0 1px 2px #000;
+
+  /* The hand is for 17 px and up, as it is small for its size; below that, and for figures, the upright. */
+  --upright: Palatino, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif;
+  --hand: 'Fell hand', var(--upright);
+}

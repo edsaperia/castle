@@ -50,6 +50,8 @@ export interface ClatterPlay {
 
 /** What is kept clear for something else, round each of its places. */
 const NEEDS = metres(1.5);
+/** The middle of where a door's leaf swings is so far beyond its doorway. */
+const SWINGS = metres(0.8);
 /** What is before somebody: so far ahead, and so far to each side. */
 const BEFORE = { far: metres(4), wide: metres(0.7) };
 /** A wince lasts so long, and a held breath. */
@@ -84,6 +86,8 @@ export function createClatterPlay(page: HTMLElement): ClatterPlay {
   let madeFor = 0;
   /** And the bridge that is let down, round whose rope and levers room has been made. */
   let ropeFor: string | undefined;
+  /** And how many doors, where their leaves swing. */
+  let swingFor = 0;
 
   function keepOff(places: readonly Kept[]) {
     clatter?.clear((at) => places.some(({ x, y, z }) => Math.abs(y - at.y) < 1 && Math.hypot(x - at.x, z - at.z) < NEEDS));
@@ -149,13 +153,13 @@ export function createClatterPlay(page: HTMLElement): ClatterPlay {
       }
       if (placing) {
         const until = performance.now() + 3;
-        let now = placing.next();
-        while (!now.done && performance.now() < until) now = placing.next();
+        let now = heist.asOpen(() => placing!.next());
+        heist.asOpen(() => { while (!now.done && performance.now() < until) now = placing!.next(); });
         if (!now.done) return [];
         placing = undefined;
         things = now.value;
         clatter = createClatter(things, castle.level, plan.seed);
-        [madeFor, ropeFor] = [0, undefined];
+        [madeFor, ropeFor, swingFor] = [0, undefined, 0];
         show(true);
       }
       if (!clatter) return [];
@@ -164,6 +168,11 @@ export function createClatterPlay(page: HTMLElement): ClatterPlay {
       if (watches.length + tables.length !== madeFor) {
         madeFor = watches.length + tables.length;
         keepOff([...watches.flatMap(keptClear), ...tables.flatMap(roundTable)]);
+      }
+      // Nor where a door swings that is found shut (heist/latched.ts): each comes with its beat.
+      if (heist.latched.length !== swingFor) {
+        swingFor = heist.latched.length;
+        keepOff(heist.latched.map(({ door: { at: [x, y, z], out } }) => ({ x: x + out[0] * SWINGS, y: z, z: -(y + out[1] * SWINGS) })));
       }
       // The rope over the bridge is in the plan only once its scenes are placed.
       if (plan.rope && plan.rope.bridge !== ropeFor) {

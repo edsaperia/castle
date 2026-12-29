@@ -9,7 +9,7 @@ import { lieOf, type Ropes } from '../../ropes/ropes';
 import { metres } from '../../scale';
 import type { Friend } from '../minigame';
 
-const COMERS = [{ who: 'fox', called: 'Fox' }, { who: 'mouse', called: 'Mouse' }, { who: 'dachshund', called: 'Dog' }] as const;
+const COMERS = [{ who: 'fox', called: 'Old fox' }, { who: 'mouse', called: 'The mouse' }, { who: 'dachshund', called: 'The dog' }] as const;
 /** They stand so far apart at the top, and take so long to step aside. */
 const APART = metres(0.9);
 const STEPS_ASIDE = 0.5;

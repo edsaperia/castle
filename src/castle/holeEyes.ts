@@ -41,8 +41,8 @@ export interface HoleEyes {
   readonly stoopsTo: HoleSpot | undefined;
   /** The one that Mouse has just tried, once each time that she comes to it. */
   takeTried(): HoleSpot | undefined;
-  /** Lets time pass, with the player there as one of the crew, and says what is to be heard. `isTheWay`: that hole is what she is there for, and is left to that. */
-  advance(seconds: number, player: Pick<Player, 'x' | 'y' | 'z' | 'vx' | 'vz' | 'yaw'>, who: string, isTheWay?: (spot: HoleSpot) => boolean): readonly HeardAt[];
+  /** Lets time pass, with the player there as one of the crew, and says what is to be heard. `isTheWay`: that hole is what she is there for, and is left to that. `peeks`: asked of one that somebody lives in, while she stands before it, whether she looks in: then it is the player's to do (#612). */
+  advance(seconds: number, player: Pick<Player, 'x' | 'y' | 'z' | 'vx' | 'vz' | 'yaw'>, who: string, isTheWay?: (spot: HoleSpot) => boolean, peeks?: (spot: HoleSpot) => boolean): readonly HeardAt[];
 }
 
 export function createHoleEyes(spots: readonly HoleSpot[]): HoleEyes {
@@ -57,7 +57,7 @@ export function createHoleEyes(spots: readonly HoleSpot[]): HoleEyes {
       tried = undefined;
       return one;
     },
-    advance(seconds, { x, y, z, vx, vz, yaw }, who, isTheWay = () => false) {
+    advance(seconds, { x, y, z, vx, vz, yaw }, who, isTheWay = () => false, peeks) {
       const heard: HeardAt[] = [];
       const pace = Math.hypot(vx, vz);
       // Pushing at a wall, one has a pace and gets nowhere.
@@ -83,9 +83,12 @@ export function createHoleEyes(spots: readonly HoleSpot[]): HoleEyes {
         if (isAwake && (gets > RUNS || (who !== 'mouse' && (pace > RUNS || far < HOLE_EYES.shy)))) own.isGone = true;
         else if (own.stood > HOLE_EYES.stands) {
           if (!own.isTried) [own.isTried, own.looked, tried] = [true, 0, spot];
-          own.looked += seconds;
-          if (own.looked <= (own.isGone ? HOLE_EYES.empty : HOLE_EYES.looks)) stoopsTo = spot;
-          else if (!own.isGone) [own.isGone, own.looked] = [true, HOLE_EYES.empty];
+          // Where somebody lives it is for the player to look in; into one where nobody is she looks by herself, for that is her answer.
+          if (own.isGone || !peeks || peeks(spot)) {
+            own.looked += seconds;
+            if (own.looked <= (own.isGone ? HOLE_EYES.empty : HOLE_EYES.looks)) stoopsTo = spot;
+            else if (!own.isGone) [own.isGone, own.looked] = [true, HOLE_EYES.empty];
+          }
         }
         if (own.isGone && isNear) heard.push({ name: 'claws', loud: 0.5, pitch: 1.6, at: { x: spot.x, y: spot.y + HOLE_EYES.up, z: spot.z }, near: 2, room: spot.room });
         const isBlinking = own.since % HOLE_EYES.blinks > HOLE_EYES.blinks - HOLE_EYES.blink;

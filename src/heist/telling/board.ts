@@ -6,13 +6,14 @@ import type { CrewName } from '../ask';
 import { crewAfter, type Plan } from '../plan';
 import type { SignColour } from '../signColours';
 import type { NamedRoom } from '../places';
+import type { ThingKind } from '../../play/carry';
 import { fromTheSide, heightOfFloor, onSheet, onThePage, type OnSheet, type SideStroke } from './strokes';
 import { tellingOf, type Shown, type SoFar, type Spot, type Telling, type Token, type ToldPlan, type Ways } from './telling';
 
 /** Where something is, on the sheet and on which floor. */
 export interface OnBoard { readonly at: OnSheet; readonly floor: number }
 /** A token as it lies there. `id` is one for as long as it does. */
-export interface Lying extends OnBoard { readonly token: Token; readonly id: string; readonly state: 'there' | 'set up' | 'used'; /** For a treasure, whether it is the great one. */ readonly isPrize?: boolean }
+export interface Lying extends OnBoard { readonly token: Token; readonly id: string; readonly state: 'there' | 'set up' | 'used'; /** For a treasure, which it is, and whether it is the great one. */ readonly kind?: ThingKind; readonly isPrize?: boolean }
 
 /** One phrase, as it is drawn. */
 export interface Step {
@@ -49,6 +50,8 @@ export interface Board {
 export const floorAt = (y: number): number => Math.floor(y / 2 + 0.2) + 1;
 const placed = ({ x, y, z }: Spot): OnBoard => ({ at: onSheet(x, -z), floor: floorAt(y) });
 const isGreat = (id: string, plan: Pick<Plan, 'beats'>) => `thing ${plan.beats.at(-1)?.item?.kind}` === id;
+/** By its token's name: a thing, or a piece of the set. */
+const kindOf = (id: string, set: Plan['set']): ThingKind | undefined => (id.startsWith('piece ') ? set?.kind : (id.slice('thing '.length) as ThingKind));
 
 /** Out of the sky, from so far to the side and over the highest roof, in grid units. */
 const [ASIDE, OVER] = [9, 3];
@@ -83,7 +86,7 @@ export function stepsOf({ phrases }: Pick<Telling, 'phrases'>, plan: ToldPlan & 
     return {
       words, who, side, line: page?.floor === 'roofs' ? flight : line, isWhole, ...(air && { isAir: true }),
       ...(page && { page: { floor: page.floor, ...(room !== undefined && { room }), ...(name && { name }), ...(sign && { shield: { at: onSheet(sign.door.x, sign.door.y), colour: sign.colour } }) } }),
-      tokens: shown.flatMap((one): Lying[] => (one.is === 'token' ? [{ token: one.token, id: one.id, state: one.state, ...placed(one.at), ...(one.token === 'treasure' && { isPrize: isGreat(one.id, plan) }) }] : [])),
+      tokens: shown.flatMap((one): Lying[] => (one.is === 'token' ? [{ token: one.token, id: one.id, state: one.state, ...placed(one.at), ...(one.token === 'treasure' && { isPrize: isGreat(one.id, plan), kind: kindOf(one.id, plan.set) }) }] : [])),
       ...(ring && { ring: placed(ring.at) }),
       ...(rooms.length && { rooms }),
     };
@@ -98,7 +101,7 @@ const KEPT: ReadonlySet<Token> = new Set(['key', 'rope', 'window', 'door', 'wall
 /** What is there before beat `done`, with everything before it done. */
 export function liesOf(plan: Plan, done: number, names: ReadonlyMap<string, NamedRoom>, graph: Ways, soFar: SoFar = {}): Lying[] {
   const left = new Map<string, Lying>();
-  for (const { kind, item } of plan.beats) if (kind !== 'out' && item && !soFar.isTaken?.(item.at)) left.set(`thing ${item.kind}`, { token: 'treasure', id: `thing ${item.kind}`, state: 'there', ...placed(item.at), isPrize: isGreat(`thing ${item.kind}`, plan) });
+  for (const { kind, item } of plan.beats) if (kind !== 'out' && item && !soFar.isTaken?.(item.at)) left.set(`thing ${item.kind}`, { token: 'treasure', id: `thing ${item.kind}`, state: 'there', ...placed(item.at), kind: item.kind, isPrize: isGreat(`thing ${item.kind}`, plan) });
   // In the order that they were done: set up, and gone again once it is used.
   for (let i = 0; i < done;) {
     const { beats, phrases, later } = tellingOf(plan, i, names, graph, soFar);

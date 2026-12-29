@@ -217,12 +217,12 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     pen.restore();
   }
   /** Something put down at a place: a coin or a slate with strokes on it, or a guard, who is a pawn himself. */
-  function putDown({ token, isPrize = false, state }: Pick<Lying, 'token' | 'isPrize' | 'state'>, [x, y]: OnPicture, metre: number, size: number, { alpha = 1, lit = state === 'used' ? 1 : 0, k = 1 } = {}) {
+  function putDown({ token, isPrize = false, kind, state }: Pick<Lying, 'token' | 'isPrize' | 'kind' | 'state'>, [x, y]: OnPicture, metre: number, size: number, { alpha = 1, lit = state === 'used' ? 1 : 0, k = 1 } = {}) {
     const grown = pops(k);
     if (grown <= 0 || alpha <= 0) return;
     const drop = (1 - Math.min(1, k)) * size * metre * 2;
     if (token === 'friend') return;
-    drawToken(pen, token, [x, y - drop], size * metre * grown * (isPrize ? 1.35 : 1), { alpha, isPrize, lit });
+    drawToken(pen, token, [x, y - drop], size * metre * grown * (isPrize ? 1.35 : 1), { alpha, isPrize, lit, ...(kind && { kind }) });
   }
 
   /** The castle from the front, on the sheet's left, or over all of it where there is no page. */

@@ -80,7 +80,10 @@ export interface OuterDoor {
 }
 
 /** `foot` and `top` are the heights it is open between. */
-interface Way { from: Point; to: Point; foot: number; top: number; room: string | null; cell: string }
+interface Way { from: Point; to: Point; foot: number; top: number; room: string | null; cell: string; /** A door is shut in it for now, and there is nothing to see through. */ isShut?: boolean }
+
+/** A doorway with a door shut in it: the middle of its foot, in plan and its height. */
+export interface ShutToSight { readonly at: readonly [x: number, y: number, z: number] }
 
 /** A light well: its middle, how far its corners are from there, and the height of its shaft's lower edge. */
 interface SeenWell { room: string; cell: string; at: Point; reach: number; foot: number; extent: Extent; /** Its right and left end, as seen from a place beside it. */ sides(x: number, y: number): [Point, Point] }
@@ -133,6 +136,9 @@ export class Sightlines {
   readonly doorsAt: readonly Extent[];
   /** The ways out of each cell of each room, on all of the room's floors. */
   private readonly ways = new Map<string, Way[]>();
+  /** The ways that a door is shut in now, and what was last said to be. */
+  private shutNow: readonly Way[] = [];
+  private shutFor: readonly ShutToSight[] = [];
   /** What of the outside is in sight from where it was last looked from. */
   readonly outlook: Outlook;
 
@@ -202,6 +208,17 @@ export class Sightlines {
     });
   }
 
+  /** Says which doorways have a door shut in them now: nothing is seen through those, nor drawn that is only seen so. Whether that is news. */
+  shut(doors: readonly ShutToSight[]): boolean {
+    if (doors.length === this.shutFor.length && doors.every((door, i) => door === this.shutFor[i])) return false;
+    this.shutFor = [...doors];
+    for (const way of this.shutNow) way.isShut = false;
+    const all = doors.length ? [...this.ways.values()].flat() : [];
+    this.shutNow = doors.flatMap(({ at: [x, y, z] }) => all.filter(({ from, to, foot }) => Math.abs((from[0] + to[0]) / 2 - x) < 0.01 && Math.abs((from[1] + to[1]) / 2 - y) < 0.01 && Math.abs(foot - z) < 0.01));
+    for (const way of this.shutNow) way.isShut = true;
+    return true;
+  }
+
   /** From an eye at a place in plan, with its feet at a height, and itself at another. `outlook` then says what is seen outside, all round or only one way. */
   from(x: number, y: number, feet: number, eye = feet + EYE_HEIGHT, facing: Facing | null = null): Sight {
     const { storeys } = this;
@@ -242,6 +259,7 @@ export class Sightlines {
         }
       }
       for (const way of this.ways.get(key)!) {
+        if (way.isShut) continue;
         const seen = clip([way.from[0] - x, way.from[1] - y], [way.to[0] - x, way.to[1] - y], right, left);
         if (!seen) continue;
         const [a, b] = seen;
@@ -258,7 +276,8 @@ export class Sightlines {
     };
     const lookFrom = (room: string, id: string) => {
       look(room, id, null, null, -Infinity, Infinity);
-      for (const { from, to, room: next, cell: beyond } of this.ways.get(`${room} ${id}`)!) {
+      for (const { from, to, room: next, cell: beyond, isShut } of this.ways.get(`${room} ${id}`)!) {
+        if (isShut) continue;
         const { length } = frameOf(from, to, 0);
         if (cross([(to[0] - from[0]) / length, (to[1] - from[1]) / length], [x - from[0], y - from[1]]) > ON_THE_WAY) continue;
         if (next === null) outside = isAllRound = true;

@@ -81,15 +81,16 @@ export const offered = (ways: readonly string[], still: number): ToSay => ({ wor
 
 /**
  * A line of the plan or the table as Fox says it: without the sums, which are for the eye. "We leave now with nothing, or we go
- * deeper for the book and the astrolabe. 40 seconds, and more with each scene." is "We leave now, or we go deeper, for the book, and the
- * astrolabe."; and at home, "We have the crown. 1:05 to spare." is its first sentence.
+ * deeper for the book and the telescope. 40 seconds, and more with each scene." is "We leave now, or we go deeper, for the book, and the
+ * telescope."; and at home, "We have the crown. 1:05 to spare." is its first sentence.
  */
 export function aloud(line: string): string {
   const offer = line.match(/^(We|I) leave now .*?, or (?:we|I) (go deeper|try the vault)(?: for (.*?))?\. (?=\d)/);
   if (!offer) return line.replace(/ \d+:\d\d to spare\.$/, '');
   const [, who, further] = offer;
   const begins = `${who} leave now, or ${who.replace('We', 'we')} ${further}`;
-  const things = offer[3]?.split(/, | and /) ?? [];
+  // One thing has an *and* of its own: the sun and planets.
+  const things = offer[3]?.split(/, (?:and )?| and (?=the |one |two |three |four |five |six )/) ?? [];
   if (!things.length) return `${begins}.`;
   return `${begins}, for ${things.map((thing, i) => (i && i === things.length - 1 ? `and ${thing}` : i ? `for ${thing}` : thing)).join(', ')}.`;
 }
