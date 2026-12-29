@@ -17,6 +17,8 @@ export async function playOut(page: Page & Parameters<typeof playShotOut>[0] & P
   }
   // Over by itself, there or before it was looked at here: what the plan has now is the next beat's, which nobody has begun.
   if (!(await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying))) return;
+  // Mouse in the dumb waiter, which she is in once the kitchen's lever is thrown: the cheese is nudged along while his paw is out.
+  if (await page.evaluate(() => { const { playing } = (window as any).castleChecks.minigames; return playing.run === undefined && playing.others?.[0]?.hasNapkin === true; })) return handTheCheese(page);
   // Mouse at the lock of somebody's cell, which a beat with a game of its own on the way has too: left alone, it fills itself in the end.
   if (await page.evaluate(() => { const { heist, minigames } = (window as any).castleChecks; return heist.plan?.beats[heist.clock.beat]?.friend?.by === 'lock' && (!heist.plan.beats[heist.clock.beat].game?.isRough || /^Fill the lock/.test(minigames.playing.says?.task)) && minigames.playing.run.hitAt === undefined && minigames.playing.run.watch === undefined; })) return;
   // Fox behind the gaoler, for the keys: with nothing done he rolls over in the end, and they are had all the same.
@@ -30,6 +32,24 @@ export async function playOut(page: Page & Parameters<typeof playShotOut>[0] & P
   if (await page.evaluate(() => { const { heist } = (window as any).castleChecks; return heist.plan?.beats[heist.clock.beat]?.game?.name === 'wheel'; })) return walkTheWheel(page);
   const isWatched = await page.evaluate(() => (window as any).castleChecks.minigames.playing.run.watch !== undefined);
   await (isWatched ? playEvadeOut(page) : playShotOut(page));
+}
+
+/** Holds the button for as long as the guard's paw is out, a picture at a time in the page itself, for a slow machine has few. */
+async function handTheCheese(page: any): Promise<void> {
+  await page.evaluate(() => {
+    const { minigames } = (window as any).castleChecks;
+    const own = minigames.playing;
+    let isHeld = false;
+    const hold = (is: boolean) => { if (is !== isHeld) window.dispatchEvent(new KeyboardEvent(is ? 'keydown' : 'keyup', { code: 'Space', bubbles: true })); isHeld = is; };
+    const look = () => {
+      const isOver = !minigames.isPlaying || minigames.playing !== own;
+      const { act } = own.others[0] ?? {};
+      hold(!isOver && act?.clip === 'begs' && (act.at ?? 1) > 0.9);
+      if (!isOver) requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, { timeout: 180_000 });
 }
 
 async function keysInTheEnd(page: any): Promise<void> {
