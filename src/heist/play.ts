@@ -35,11 +35,9 @@ import { CUT_CHOICES, CUT_NAMES, cutFromAddress, type CutChoice } from './cuts';
 import type { CrewName } from './ask';
 import { WINGS } from './friend';
 import type { PlanRoute } from './plan';
-import { crewDeeds, endingHeadline, endOf, roundOf } from './rounds';
 import { createScramble } from './blown';
 import { createOfferChoice } from './offering';
 import { createSlips } from './slips';
-import { NOTHING_LOST } from './scenes/wentWrong';
 import { createWhere } from './play/where';
 import { createAsleep } from './play/asleep';
 import { createPrize } from './play/prize';
@@ -52,6 +50,7 @@ import { createGoToTried } from './play/goToTried';
 import { createMaking } from './play/making';
 import { createBetween } from './play/between';
 import { createBeatPlay } from './play/beat';
+import { createStory } from './play/story';
 import { heistNow, type HeistMinigames, type Spot } from './play/now';
 import type { HeistPlay } from './play/heistPlay';
 
@@ -232,6 +231,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   /** The offer after a round, leaving, and the end (`play/leaving.ts`). */
   const { offerAfter, standsAtOffer, answer, leave, getAway, ranOut, ending, isRiding, scrambleOn, placeRide } = createLeaving(heist, { hud, minigames, tried, scramble, held, sprung, keptNow, placeOf, whereEach, roomOf, faceTheWay, gather });
+  /** What a heist came to, once it is over (`play/story.ts`). */
+  const { endNow, storyNow } = createStory(heist, { held, ending, sprung, ranOut });
   /** What `?try=` goes to (`play/goToTried.ts`). */
   const { goToTried } = createGoToTried(heist, { tried, spotAt, playAs, standThings, flyIn, levers, leave });
   /** The countdown, as it runs (`play/counting.ts`). */
@@ -293,19 +294,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get scramble() { return heist.clock.state === 'running' && !heist.changing ? scramble.left : undefined; },
     get tolls() { return heist.tolls; },
     isBeforePrize: (player) => heist.clock.state === 'running' && !heist.leaving && !!heist.castle && isBeforePrize(heist.plan?.beats[heist.clock.beat], player, heist.castle.level),
-    get end() {
-      if (!heist.plan || heist.clock.state !== 'done') return undefined;
-      const rounds = heist.leaving?.rounds ?? new Set(heist.plan.beats.map(roundOf)).size;
-      const kind = !heist.leaving ? 'prize' : heist.leaving.isBlown ? 'blown' : 'left early';
-      return endOf(heist.plan, heist.clock.took.length, held(), kind, heist.leaving?.round ?? rounds, heist.leaving?.blownOn);
-    },
-    get story() {
-      const words = ending();
-      if (!heist.plan || words === undefined) return undefined;
-      const rounds = heist.leaving?.rounds ?? new Set(heist.plan.beats.map(roundOf)).size;
-      const headline = endingHeadline(held(), heist.leaving?.isBlown ?? false, heist.leaving?.round ?? rounds, rounds, sprung());
-      return { ending: words, headline, ...(heist.plan.friend ? { freed: sprung() !== undefined } : {}), ...(heist.leaving?.isBlown && { isBlown: true }), carried: held(), deeds: heist.leaving?.isBlown ? [ranOut(), NOTHING_LOST] : [...crewDeeds(heist.plan, heist.clock.took.length, held(), heist.leaving?.blownOn), ...heist.toldToo()], left: heist.countdown.left };
-    },
+    get end() { return endNow(); },
+    get story() { return storyNow(); },
     get offerWays() {
       if (!heist.offer || !heist.graph) return undefined;
       const { x, y: north, height, floor } = heist.graph;
