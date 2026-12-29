@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { untilBegunHere } from '../helpers/sentOn.ts';
 import { playOut } from '../helpers/playOut.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -37,6 +38,8 @@ try {
 
   await page.goto(`http://localhost:4405/heist/?castle=owlscar&seed=${seed}&tavern=no&try=vault&slack=900&time=noon`);
   await until('heist?.plan', 300_000);
+  // Castle `seed` has its vault, or this fails at once, naming the castle the page was sent on to (helpers/sentOn.ts).
+  await untilBegunHere(page, 240_000);
   await until(`heist.clock.state === 'running' && !heist.isCutting && !scenes.isPlaying && castle()?.strongroom`, 240_000);
   const words = () => page.evaluate(() => document.querySelector('#heist')?.textContent ?? '');
   const says = (what: string) => page.waitForFunction((what: string) => document.querySelector('#heist')?.textContent?.includes(what), what, { timeout: 60_000, polling: 100 });

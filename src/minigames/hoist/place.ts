@@ -71,7 +71,7 @@ export function* findHoistPlace(castle: { readonly dressed: Pick<OpenCastle['dre
     yield;
   }
   if (!best) return undefined;
-  // From beside him, on her side of the rope if it can be, looking up a little; and never from under the stones, whose timbers are open to a look but fill the picture.
+  // From beside him, for his face and his paws are towards the stones, on her side of the rope if it can be, looking up a little; and never from under the stones, whose timbers are open to a look but fill the picture.
   const him = [by(0.25, 0, up + 1.75), by(0.25, 0, up + 0.1), by(0.25, 0.5, up + 1), by(0.25, -0.5, up + 1)];
   let then: { worth: number; view: View } | undefined;
   for (let i = 0; i < SEEN.turns; i++) {
@@ -81,7 +81,7 @@ export function* findHoistPlace(castle: { readonly dressed: Pick<OpenCastle['dre
     for (const far of [2.2, 2.7, 3.2].map(metres)) {
       const from = { x: rope.x + Math.cos(turn) * far, y: rope.y + metres(1.5), z: rope.z + Math.sin(turn) * far };
       const view = viewFrom(level, from, by(0.2, 0, up + 0.85), him);
-      const worth = view ? view.zoom / far + 0.2 * beside - 0.4 * Math.max(0, inside - 0.3) : 0;
+      const worth = view ? view.zoom / far + 0.1 * beside - 1.2 * Math.max(0, inside - 0.15) : 0;
       if (view && (!then || worth > then.worth) && him.slice(0, 2).every(sightFrom(level, from))) then = { worth, view };
     }
   }

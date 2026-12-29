@@ -15,7 +15,7 @@ export const TRIES = ['looks up', 'looks round', 'comes near'] as const;
 export type HoistPhase = 'works' | 'wonders' | 'comes' | (typeof TRIES)[number] | 'lays down' | 'takes hold' | 'hauls' | 'gives up' | 'it goes' | 'rides' | 'drops off' | 'let down' | 'stuck' | 'over';
 /** Seconds that each takes; those of 0 last as long as something else does. */
 export const TAKES: Readonly<Record<HoistPhase, number>> = {
-  works: 0, wonders: 1, comes: 1.2, 'looks up': 1.2, 'looks round': 1.2, 'comes near': 1.1, 'lays down': 0.9, 'takes hold': 0.6, hauls: 0, 'gives up': 1.1, 'it goes': 1.4, rides: 0, 'drops off': 1.8, 'let down': 1.2, stuck: 2.8, over: 0,
+  works: 0, wonders: 1, comes: 1, 'looks up': 1.2, 'looks round': 1.2, 'comes near': 1.1, 'lays down': 0.9, 'takes hold': 0.6, hauls: 0, 'gives up': 1.1, 'it goes': 1.4, rides: 0, 'drops off': 1.8, 'let down': 1.2, stuck: 2.8, over: 0,
 };
 /** How long he hangs on it, the first time and after: always longer than the river takes to come. */
 export const HAULS_FOR: Readonly<Record<Round, readonly [number, number]>> = { 1: [5.4, 4.2], 2: [4.2, 3.6], 3: [3.8, 3.3], 4: [3.5, 3.1], 5: [3.3, 3] };
@@ -29,8 +29,8 @@ const KICKS_FROM = 0.4;
 const RUNS_ON = 1.85;
 /** It goes, or stands, by its own pace. */
 const [GOES, STANDS] = [0.3, 0.03] as const;
-/** So long it has stood before he wonders; and so much longer each time it has gone wrong, up to three. */
-const [NOTICES, SLOWER] = [0.4, 0.4] as const;
+/** So long after the sluice has dropped he wonders, as he hears it all run down; and so much longer each time it has gone wrong, up to three. */
+const [NOTICES, SLOWER] = [0.9, 0.4] as const;
 /** He slides the rope down to him so fast, wherever it had stopped. */
 const COMES_DOWN = 1.2;
 
@@ -75,10 +75,10 @@ export function startHoist(run: Pick<MachineRun, 'part' | 'movedOf' | 'speedOf' 
     if (next === 'works') stood = 0;
     tell(next);
   }
-  /** Two of the three, never first what he ended with last time; or fewer, once he has been here before. */
+  /** One of the three the very first time, for whoever has not seen it yet waits for it; else one or two, never first what he ended with last. */
   function plans(): HoistPhase[] {
     const all = [...TRIES].map((one) => ({ one, by: one === last ? 2 : rng() })).sort((a, b) => a.by - b.by).map(({ one }) => one);
-    const own = all.slice(0, times === 0 ? 2 : 1 + Math.floor(rng() * 2));
+    const own = all.slice(0, times === 0 && round === 1 ? 1 : 1 + Math.floor(rng() * 2));
     last = own.at(-1);
     return own;
   }
@@ -114,7 +114,7 @@ export function startHoist(run: Pick<MachineRun, 'part' | 'movedOf' | 'speedOf' 
       const [goes, stands] = [run.speedOf(HOIST) > GOES, run.speedOf(HOIST) < STANDS];
 
       if (phase === 'works') {
-        stood = stands ? stood + step : 0;
+        stood = isHeld ? 0 : stood + step;
         if (stood >= NOTICES + SLOWER * Math.min(3, mistakes)) to('wonders');
         return;
       }
@@ -138,7 +138,8 @@ export function startHoist(run: Pick<MachineRun, 'part' | 'movedOf' | 'speedOf' 
         if (!goes && moved !== floor) run.put(HOIST, moved + Math.sign(floor - moved) * Math.min(Math.abs(floor - moved), COMES_DOWN * step));
         if (goes && phase === 'hauls') { run.put(HOIST, 0); return to('rides'); }
         if (goes) { again(); return to('it goes'); }
-      } else if (goes && phase !== 'it goes' && phase !== 'drops off' && phase !== 'let down') {
+      } else if (goes && phase !== 'it goes' && phase !== 'drops off' && phase !== 'let down' && (phase !== 'wonders' || isHeld)) {
+        // Still running down as he wonders, it is not going again.
         if (phase !== 'wonders') again();
         return to('it goes');
       }

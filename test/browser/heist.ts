@@ -335,7 +335,7 @@ async function keyScene(i: number, isTold: boolean) {
       const near = { x: there.x + ((me.x - there.x) / far) * 2.5, y: there.y, z: there.z + ((me.z - there.z) / far) * 2.5 };
       await placeAt(near, facing(near, there));
       if (isTold && playing === hands[k - 1].who) {
-        await page.waitForFunction((line: string) => document.querySelector('#heist .heist-line')?.textContent === line, other === 'fox' ? 'So the key comes to me.' : `So the key goes to ${({ dachshund: 'our dog', mouse: 'our mouse', bat: 'our bat' } as Record<string, string>)[other]}.`, { timeout: 10_000 });
+        await page.waitForFunction((line: string) => document.querySelector('#heist .heist-line')?.textContent === line, other === 'fox' ? 'So the key comes over to me, just here.' : `So the key goes over to ${({ dachshund: 'our dog', mouse: 'our mouse', bat: 'our bat' } as Record<string, string>)[other]}, just here.`, { timeout: 10_000 });
         if (pictures && k === hands.length - 1) {
           await page.waitForTimeout(800);
           await picture('heist-link-key-given');
@@ -720,7 +720,8 @@ await page.evaluate((seconds: number) => { const { heist } = (window as any).cas
 const warnings = await page.evaluate(() => (window as any).added.filter((one: { warning?: number }) => one.warning).map((one: { warning: number }) => one.warning));
 assert.deepEqual(warnings.slice(-2), [30, 10], `the warnings: ${JSON.stringify(warnings)}`);
 await page.waitForFunction(() => document.querySelector('#heist-countdown')!.classList.contains('is-low'), null, { timeout: 10_000 });
-await page.waitForTimeout(400);
+// It grows into that, slower where pictures are few.
+await page.waitForFunction((big: number) => parseFloat(getComputedStyle(document.querySelector('#heist-countdown')!).fontSize) > big, big, { timeout: 5_000 }).catch(() => undefined);
 const low = await page.evaluate(() => ({ face: document.querySelector('#heist-countdown .heist-time')!.textContent, size: parseFloat(getComputedStyle(document.querySelector('#heist-countdown')!).fontSize) }));
 assert.match(low.face!, /^0:0\d$/);
 assert.ok(low.size > big, `larger in the last ten seconds: ${low.size} px against ${big} px`);
