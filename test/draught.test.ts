@@ -66,14 +66,14 @@ describe.each(['belfry-crag', 'owlscar'])('a heist in which she brews, in %s', (
     expect(plan.beats[by].draught).toEqual({ for: who });
     // Unless she is there to spring somebody: then it is told once they are out.
     const ends = endsWith(plan, by);
-    if (plan.beats[ends].friend) expect(doneWords(plan, ends, nameRooms(dressed))).toMatch(who === 'mouse' ? /with us\.$/ : /with us\. (The|Our) mouse brews a sleeping draught/);
+    if (plan.beats[ends].friend) expect(doneWords(plan, ends, nameRooms(dressed))).toMatch(who === 'mouse' ? /with us\.$/ : /with us\. (The|Our) mouse( friend)? brews a sleeping draught/);
     else expect(goalOf(plan, by, nameRooms(dressed)).does).toMatch(/^brews a sleeping draught, (so that .* can|to) slip past the guard$/);
     const link = plan.beats[by].links?.find(({ kind }) => kind === 'draught');
     expect(link?.beat).toBe(who === 'mouse' ? undefined : at);
     if (!link) return;
-    expect(link.words).toMatch(/^(The|Our) mouse brews a sleeping draught, so that .* can slip past the guard\.$/);
+    expect(link.words).toMatch(/^(The|Our) mouse( friend)? brews a sleeping draught, so that .* can slip past the guard\.$/);
     const { x, z } = watch.start;
-    expect(usedHere({ ...plan, beats: plan.beats.map((beat) => ({ ...beat, links: beat.links?.filter(({ kind }) => kind === 'draught') })) }, at, x, -z)).toMatch(/^(The|Our) mouse has seen to the guard’s cup\.$/);
+    expect(usedHere({ ...plan, beats: plan.beats.map((beat) => ({ ...beat, links: beat.links?.filter(({ kind }) => kind === 'draught') })) }, at, x, -z)).toMatch(/^(The|Our) mouse( friend)? has seen to the guard’s cup\.$/);
     // But not where she left the pot as it was.
     expect(String(usedHere(plan, at, x, -z, ({ kind }) => kind !== 'draught'))).not.toMatch(/cup/);
     expect(doneWords(untilBrewed(plan), ends, nameRooms(dressed))).not.toMatch(/draught/);
@@ -111,6 +111,21 @@ describe.each(['belfry-crag', 'owlscar'])('a heist in which she brews, in %s', (
     run.noise(him, 9);
     goStraight(run, true);
     expect([run.result !== undefined, run.wentRound, run.timesCaught, run.happenings.some(({ kind }) => kind === 'unsure')]).toEqual([true, false, 0, false]);
+  });
+});
+
+describe('a guard who stands in the only way', () => {
+  it('is stepped over once he is down', () => {
+    // A passage 1.2 m wide, on a flat floor, with him in the middle of it.
+    const at = (x: number, z: number) => ({ x, y: 0, z });
+    const flat: Level = { surfaceBelow: (_x, _z, top, bottom) => (top >= 0 && bottom <= 0 ? 0 : undefined), nearest: (x, _z, _low, _high, reach) => (Math.abs(x) + reach > 0.3 ? { x: Math.sign(x) * 0.3, z: _z, distance: 0.3 - Math.abs(x) } as never : undefined), cast: () => undefined };
+    const him = { posts: [{ ...at(0, 0), yaw: Math.PI, stands: 5 }, { ...at(0, 0.5), yaw: Math.PI, stands: 5 }] as const, pace: 0.4 };
+    const straight = Array.from({ length: 13 }, (_, i) => at(0, -3 + i * 0.5));
+    const watch = { round: 1, seed: 1, room: 'passage', guards: [him], period: 20, start: at(0, -3), exit: at(0, 3), out: { x: 0, z: 1 }, hides: [at(0, -3)], begins: 0, glance: { ...at(0, -3), yaw: Math.PI }, places: straight, way: [], straight, takes: 10, walk: 5, cup: { by: 0, post: 0 } } as unknown as Watch;
+    const run = startEvade(watch, flat);
+    wait(run, EVADE.looksFor + EVADE.cup.waits + EVADE.cup.drinks + 1);
+    expect(run.cup).toBe('asleep');
+    expect(goStraight(run).result).toBeDefined();
   });
 });
 

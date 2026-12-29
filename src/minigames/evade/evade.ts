@@ -142,7 +142,8 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
     return { ...pose, look: lookOf(pose) + aside[i] };
   });
 
-  const peopled = withPeople(level, lookers);
+  // Down, he is stepped over: he may lie where there is no way round him.
+  const peopled = withPeople(level, () => lookers().filter((_, i) => !isOutOfIt(i) || sipped! < EVADE.cup.drinks));
   /** How light it is where each of them looks, which is how large his light is. */
   let [lights, looked] = [[] as number[], 0];
   const look = () => { lights = lookers().map((guard) => lightBefore({ x: guard.x, y: guard.y, z: guard.z, yaw: guard.look }, howLit, isClear, tuning)); };

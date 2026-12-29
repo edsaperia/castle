@@ -10,7 +10,8 @@ import { fits } from '../src/play/body';
 import { metres } from '../src/scale';
 import { heistsWithInHooks, type HeistCastle } from './helpers/heistCastles';
 
-const having = heistsWithInHooks(3, inHeist);
+// The pot is asked for by itself here, with no guards in the plan yet: that there is one to drink it is `draught.test.ts`'s.
+const having = heistsWithInHooks(3, { ...inHeist, place: (castle, { beats: _, ...asked }) => inHeist.place(castle, asked) });
 
 describe.each([0, 1, 2])('the recipe in a heist, the one %i after the first that has it', (nth) => {
   let castle: HeistCastle;
