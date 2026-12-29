@@ -1,3 +1,4 @@
+import { createTelling } from './page/telling';
 import { createCastleTick } from './page/castleTick';
 import { createBlownWord } from './heist/blown';
 import { HEIST_LIGHT, USUAL_LIGHT } from './castle/carriedLight';
@@ -83,9 +84,8 @@ import { createTavernAir } from './sounds/tavernAir';
 import { createSmallSounds } from './sounds/smallSounds';
 import { createWorldSounds } from './sounds/world';
 import type { CrewName } from './heist/ask';
-import { aloud, beginning, WARNINGS } from './heist/spoken';
+import { aloud, WARNINGS } from './heist/spoken';
 import { createNarrator, setUpNarratorControls } from './narrator/narrator';
-import { speakerAt } from './narrator/crew';
 import { createVoice } from './narrator/voice';
 import narratorsFirst from './narrator/recordings.pack?url';
 import narratorsLater from './narrator/later.pack?url';
@@ -469,8 +469,6 @@ function shutForTheNight() {
   castle.greatDoors.put(timeOfDayAt(hour, season) === 'night');
 }
 
-/** When Fox began to say at home how it went, on the page's clock. */
-let toldAtHome: number | undefined;
 const opening = createOpening({
   mode: heistMode, hardness, campaign,
   sky: {
@@ -513,15 +511,9 @@ const opening = createOpening({
   why: atHome?.why,
   get isSpeaking() { return narrator.voice.isSpeaking; },
   tell(line) {
-    toldAtHome = line && opening.stage === 'home' ? performance.now() : undefined;
+    telling.tellsAtHome(Boolean(line) && opening.stage === 'home');
     narrator.tell(line && aloud(line));
   },
-});
-// The lines of the plan between scenes (src/heist/scenes/), which the plan waits for; then the way again.
-addEventListener('heist-says', (event) => {
-  const { words, hold } = (event as CustomEvent<{ words: string; hold(seconds: number): void }>).detail;
-  // The last of the plan's lines is taken away after Fox has begun to say, at home, how it went.
-  if (words || toldAtHome === undefined) narrator.tell(aloud(words), hold);
 });
 // In the air, that the tavern's night is over, where it is day here; and what the first of them is to do, where there is a wall for it.
 addEventListener('castle opening', (event) => {
@@ -534,12 +526,8 @@ const isDayNow = () => {
   const { hour, season } = skyOver(seedNow, asked.sky);
   return ['morning', 'noon', 'afternoon'].includes(timeOfDayAt(hour, season));
 };
-// A guard has one of the crew (src/heist/capture.ts).
-addEventListener('heist-capture', (event) => {
-  const { who, phase } = (event as CustomEvent<{ who: CrewName; phase: string } | undefined>).detail ?? {};
-  if (who && phase === 'led off') narrator.own(who, 'caught', isDayNow());
-  if (who && phase === 'freed on the way') narrator.own(who, 'rescued');
-});
+/** What is told of a heist, besides its way (page/telling.ts). */
+const telling = createTelling({ heistPlay, opening, narrator, minigames, table, animal: () => fox.animal.name as CrewName, isDayNow });
 // At the table nothing of the castle is heard.
 addEventListener('castle opening', (event) => { if (['table', 'home'].includes((event as CustomEvent<string>).detail)) sounds.quiet(); });
 const isDrawing = () => document.body.classList.contains('drawing');
@@ -918,35 +906,6 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
     sounds.hear([...heard, ...smallSounds({ seconds, animal: fox.animal.name, at: { x, y, z }, vy, standing, heard })]);
   } else sounds.hear(smallSounds({ seconds, animal: fox.animal.name, at: { x, y, z }, vy, standing, heard: [] }));
 }
-/** Who has had a word of their own as they were first played in this heist, and as they sat down; and how often the table has been sat down at. */
-const greeted = new Set<string>();
-let tables = 0;
-/** What the crew say for themselves (src/narrator/crew.ts) at the table, and as each is first played. */
-function sayTheirOwn() {
-  if (!heistPlay.isOn) return;
-  const { stage } = opening;
-  if (stage === 'table' || stage === 'home') {
-    const { clock, plan, taken } = heistPlay;
-    // Nobody has a word to say of what never happened.
-    if (stage === 'home' && heistPlay.end?.kind === 'blown') return;
-    const moment = stage === 'table' ? 'table' : clock.state === 'done' && taken.length ? 'home' : 'nothing';
-    // Once Fox has said how it went.
-    if (greeted.has(stage) || (stage === 'home' && (toldAtHome === undefined || performance.now() - toldAtHome < 1000 || narrator.voice.isSpeaking))) return;
-    const who = speakerAt(stage === 'home' && plan ? plan.crew : table.crew, moment, tables);
-    if (!who || !narrator.own(who, moment)) return;
-    greeted.add(stage);
-    tables++;
-  } else if (heistPlay.clock.state === 'waiting') greeted.clear();
-  else if (stage === 'over' && heistPlay.clock.state === 'running' && !heistPlay.isChanging && !minigames.isPlaying) {
-    const who = fox.animal.name as CrewName;
-    // Not as they come out of a cell: "In I go" is of a way in.
-    if (heistPlay.capture?.who === who) greeted.add(who);
-    if (!greeted.has(who) && narrator.own(who, 'first', isDayNow())) greeted.add(who);
-  }
-}
-addEventListener('castle opening', ({ detail }: CustomEventInit<string>) => { if (detail === 'table' || detail === 'home') greeted.clear(); });
-/** The minigame that had the player in the picture before: a guard's captive is led off in the same picture that the scene past him ends in. */
-let lastGame: typeof minigames.playing;
 function walkAndDraw(now: number) {
   // Held, the fox still turns to where it faces and the camera comes round behind it: only the walk and the clocks stop.
   // A phone that was locked, or a page out of sight, comes back with one picture long after the last: only a second of that is played.
@@ -957,7 +916,7 @@ function walkAndDraw(now: number) {
   const told = isPause ? 0 : shown;
   before = now;
   setMachinesPace(isHeld || isPause ? 0 : minigames.isPlaying ? minigames.pace : 1);
-  sayTheirOwn();
+  telling.sayTheirOwn();
   if (opening.advance(shown, seconds)) {
     // The heist's plan is made while the crew talk, with more of each picture, for nothing can be played (#267).
     if (walk) heistPlay.advance(0, walk.player, '', 0, true);
@@ -1029,16 +988,11 @@ function walkAndDraw(now: number) {
     }
     heistMusic.follow(heistPlay, fox.animal.name);
     narrator.follow(seconds, isInMinigame || opening.hasPlayer ? undefined : heistPlay.toSay);
-    // One line as each minigame begins, but for the opening's climb; and one as it ends, of what came of it (#161: a game
-    // that began and ended with no word of how it went), which its page shows the while.
-    if (isInMinigame && minigames.playing !== lastGame && heistPlay.isOn && !opening.hasPlayer) narrator.begin(beginning(minigames.playing?.told ?? minigames.playing?.intro));
-    if (!isInMinigame && lastGame?.verdict && heistPlay.isOn && !opening.hasPlayer) narrator.begin(lastGame.verdict);
     // Back from one that another of them was needed for, to whoever's scene it is: a cut, as that one was.
-    if (!isInMinigame && lastGame?.who && heistPlay.isOn && !opening.hasPlayer && heistPlay.playing && heistPlay.playing !== fox.animal.name) {
+    if (telling.ofGame(isInMinigame) && heistPlay.playing) {
       fox.become(animalNamed(heistPlay.playing));
       minigames.cutAway();
     }
-    lastGame = isInMinigame ? minigames.playing : undefined;
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
     const isThird = settings.view === 'third' || isInMinigame || isClimbing || scenes.isPlaying;
