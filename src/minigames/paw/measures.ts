@@ -38,6 +38,8 @@ export const WHISKER = { within: 0.5, gives: 1, slow: 0.35, lasts: 0.5 } as cons
 /** After each stirring the ring is so much wider. */
 export const HELPS = { by: 1.14, most: 1.5 } as const;
 export const LINGERS = 1.5;
+/** In a heist it can be left after so long: sooner than other games, for it stopped a new player who had not found that it takes both thumbs (#429). */
+export const LEAVE_AFTER = 12;
 /** The crown stays longer in the picture: just as it is free the cousin stirs, for `STIRS`, and Fox keeps still; then it is held up in the light. */
 export const CROWN_LINGERS = 4.4;
 

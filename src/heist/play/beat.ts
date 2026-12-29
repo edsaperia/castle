@@ -26,13 +26,13 @@ import type { Leaving } from './leaving';
 import type { Between } from './between';
 
 /** What this needs of the rest of the heist's play, besides the heist itself. */
-export interface BeatPlayTools extends Pick<Begins, 'beginGame' | 'playAt'>, Pick<Standings, 'linksNow'>, Pick<Machines, 'throwLever' | 'goUp' | 'isToGoUp'>, Pick<Jail, 'springs'>, Pick<Caught, 'goOnWith' | 'setPhase'>, Pick<Prize, 'takeSet' | 'isWellIn' | 'walkItOut'>, Pick<Asleep, 'nodOff'>, Pick<Counting, 'count'>, Pick<Leaving, 'getAway' | 'offerAfter'>, Pick<Between, 'goHome'> {
+export interface BeatPlayTools extends Pick<Begins, 'beginGame' | 'playAt'>, Pick<Standings, 'linksNow'>, Pick<Machines, 'throwLever' | 'goUp' | 'isToGoUp' | 'leverLeft'>, Pick<Jail, 'springs'>, Pick<Caught, 'goOnWith' | 'setPhase'>, Pick<Prize, 'takeSet' | 'isWellIn' | 'walkItOut'>, Pick<Asleep, 'nodOff'>, Pick<Counting, 'count'>, Pick<Leaving, 'getAway' | 'offerAfter'>, Pick<Between, 'goHome'> {
   /** The beats done whose minigame was never met, or was gone round. */
   missed: Set<number>;
   slips: Slips;
 }
 
-export function createBeatPlay(heist: HeistNow, { beginGame, playAt, linksNow, throwLever, goUp, springs, goOnWith, setPhase, takeSet, isWellIn, isToGoUp, walkItOut, nodOff, count, missed, slips, getAway, offerAfter, goHome }: BeatPlayTools) {
+export function createBeatPlay(heist: HeistNow, { beginGame, playAt, linksNow, throwLever, goUp, springs, goOnWith, setPhase, takeSet, isWellIn, isToGoUp, leverLeft, walkItOut, nodOff, count, missed, slips, getAway, offerAfter, goHome }: BeatPlayTools) {
   /**
    * A beat, in a picture of it: what begins as its player comes to it, whoever is let out, what is taken, and whether it is
    * done by now. Whether that is all of the picture: a minigame has begun, or something is to be seen.
@@ -72,7 +72,8 @@ export function createBeatPlay(heist: HeistNow, { beginGame, playAt, linksNow, t
     if (thing && !thing.isTaken && (isLifted || isInReach(player, thing.at, heist.castle.level))) {
       thing.isTaken = true;
       // It is seen to be taken as a beat ends. Where there is more to do in the same one, now.
-      if (beat.dinner?.rides) {
+      if (beat.dinner?.rides || leverLeft()) {
+        thing.isShown = true;
         // There still, until paws are on it.
         thing.carried = { ...thing.at, turn: thing.turn ?? 0, size: 1 };
         heist.changing = { beat: heist.clock.beat, player, isOn: false, isTake: true };
@@ -85,7 +86,8 @@ export function createBeatPlay(heist: HeistNow, { beginGame, playAt, linksNow, t
     const handed = LINK_KINDS.map((kind) => kind.handed?.(heist)).find((one) => one !== undefined);
     // Out with the great prize, not in its doorway, but once they are well in.
     const isInDoorway = heist.jingling !== undefined && beat.kind === 'out' && !isWellIn(player, room === beat.where.room, seconds);
-    const isDone = !isToGoUp() && !isInDoorway && kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false, opened: LINK_KINDS.some((kind) => kind.isOpened?.(heist)), handed, isGameOver: heist.game?.beat === heist.clock.beat && heist.game.isOver && !heist.game.isMeeting, isFree }) && (beat.hand === undefined || (handed ?? 0) >= beat.hand);
+    // Nor is the kitchen's before the dinner's lever is thrown: one player was sent for it, took what lay on the table, and was somebody else (#574).
+    const isDone = !leverLeft() && !isToGoUp() && !isInDoorway && kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false, opened: LINK_KINDS.some((kind) => kind.isOpened?.(heist)), handed, isGameOver: heist.game?.beat === heist.clock.beat && heist.game.isOver && !heist.game.isMeeting, isFree }) && (beat.hand === undefined || (handed ?? 0) >= beat.hand);
     if (isDone) walkItOut(thing, player, room);
     heist.clock = tick(heist.plan, heist.clock, seconds, isDone, Infinity);
     // Once the beat with a link's shot is done, its room's lamps are out, and stay out.
@@ -133,7 +135,7 @@ export function createBeatPlay(heist: HeistNow, { beginGame, playAt, linksNow, t
     }
     // Taken, and straight on: what one came for is seen to be taken, though nobody else is next.
     const got = wasRunning && heist.clock.state === 'running' && heist.clock.beat > beatBefore && !heist.offer && heist.plan.beats[heist.clock.beat]?.who === heist.playing ? heist.plan.beats[beatBefore].item : undefined;
-    if (got && heist.things.some((one) => one.at === got.at && one.isTaken)) {
+    if (got && heist.things.some((one) => one.at === got.at && one.isTaken && !one.isShown)) {
       heist.changing = { beat: beatBefore, player, isOn: false, isTake: true };
       return true;
     }

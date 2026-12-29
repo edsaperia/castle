@@ -2,14 +2,13 @@
 // whoever is played is on, or what is near to be done instead, as it is read on the screen and heard.
 // `createHeistPlay` gives it the heist as it is now.
 import type { NavGraph } from '../../guards/navigation';
-import { machinesInPlay } from '../../machines/live';
+import type { Part } from '../../machines/machine';
 import type { Player } from '../../player/movement';
 import { kindOf } from '../beats';
-import { cooksNow, isDinnerUp } from '../dinner';
 import { LEVER_LINE } from '../dinnerWords';
 import { onwardFrom } from '../goingOn';
 import { DOOR_LINES } from '../links';
-import { cue, guideOn, type Guiding } from '../guide';
+import { cue, guideOn, sideFrom, type Guiding } from '../guide';
 import { isShutStill } from './shut';
 import type { HeistHud } from '../hud';
 import { createLeverLooks, leverBefore, LEVER_SAID, leverSays } from '../leverWords';
@@ -30,12 +29,13 @@ export interface SaidTools {
   doorFrom(beat: Beat, player: Player): string | undefined;
   isGameToCome(beat: Beat, room: string | undefined): boolean;
   isToGoUp(): boolean;
+  leverLeft(): Part | undefined;
   waysFor(beat: number): NavGraph;
   linksNow(): LinksNow;
   ending(): string | undefined;
 }
 
-export function createSaid(heist: HeistNow, { roomOf, hud, showCountdown, doorFrom, isGameToCome, isToGoUp, waysFor, linksNow, ending }: SaidTools) {
+export function createSaid(heist: HeistNow, { roomOf, hud, showCountdown, doorFrom, isGameToCome, isToGoUp, leverLeft, waysFor, linksNow, ending }: SaidTools) {
   const leverLooks = createLeverLooks();
   /** The first line, told before they set out: it stays so while they look round, and as they go. It is of the way, and not of the plan, which is a new one as its minigames are placed. */
   let waiting: { of: Plan['beats'][number]['route']; state: Guiding } | undefined;
@@ -90,8 +90,9 @@ export function createSaid(heist: HeistNow, { roomOf, hud, showCountdown, doorFr
     const first = LINK_KINDS.map((kind) => kind.first?.(heist, linksNow(), player, room)).find((one) => one !== undefined);
     const after = (words: string) => (first ? `${first} ${words}` : words);
     // And in the kitchen of a dinner that somebody waits for, the lever is told of until it is pulled.
-    const cooks = cooksNow(heist.plan, heist.clock);
-    const isToPull = !heist.leaving && cooks !== undefined && room === cooks.where.room && !isDinnerUp(machinesInPlay(heist.castle.dressed));
+    const toPull = room !== undefined && room === heist.plan.beats[heist.clock.beat]?.where.room ? leverLeft() : undefined;
+    // On which side, as they look.
+    const pullSide = toPull && sideFrom({ x: player.x, y: -player.z, facing: player.yaw + heist.looksAside }, { x: toPull.at.x, y: -toPull.at.z });
     const atLift = !heist.leaving && heist.clock.state === 'running' && heist.plan.beats[heist.clock.beat] ? lineAtLift(heist.plan.beats[heist.clock.beat], heist.castle.dressed, room, player) : undefined;
     const atClock = !heist.leaving && heist.clock.state === 'running' && heist.plan.beats[heist.clock.beat] ? lineAtClock(heist.plan.beats[heist.clock.beat], room, player, heist.guiding?.room === room ? heist.guiding?.from : undefined) : undefined;
     // The key's own is kept, for the page.
@@ -103,11 +104,12 @@ export function createSaid(heist: HeistNow, { roomOf, hud, showCountdown, doorFr
     // And a lever that they stop before, which is none of this scene's: what it is for.
     const lever = heist.clock.state === 'running' && !heist.leaving ? leverLooks.look(leverBefore(heist.castle.dressed, player), seconds) : undefined;
     if (lever) heist.shutSaid = { words: leverSays(heist.plan, heist.clock.beat, lever), left: LEVER_SAID };
-    const near = atLink ?? heist.shutSaid?.words ?? (isToPull ? LEVER_LINE : isToGoUp() ? WAITER_WORDS.near : undefined) ?? atClock ?? atLift;
+    const near = atLink ?? heist.shutSaid?.words ?? (toPull ? LEVER_LINE : isToGoUp() ? WAITER_WORDS.near : undefined) ?? atClock ?? atLift;
+    const side = near === LEVER_LINE && pullSide ? `${pullSide[0].toUpperCase()}${pullSide.slice(1)}.` : near === undefined || near === DOOR_LINES.mouses ? heist.guiding?.side : undefined;
     const words = heist.guiding && (near ?? after(read(heist.guiding, seconds)));
     const shown = setting ?? (heist.clock.state === 'running' ? heist.guiding : undefined);
     if (shown) heist.toSay = guided(shown, near ?? after(shown.words), player.y);
-    hud.show(heist.plan, heist.clock, (setting && { words: setting.way ?? setting.words, mood: setting.mood, side: setting.side }) ?? (heist.guiding && { words: words!, mood: heist.guiding.mood, ...((near === undefined || near === DOOR_LINES.mouses) && { side: heist.guiding.side }), ticked: heist.guiding.ticked?.words, arrived: heist.arrived?.words, pieces: heist.arrived?.pieces, isThere: heist.clock.state === 'running' && heist.here === heist.plan.beats[heist.clock.beat].where.room }), before, ending());
+    hud.show(heist.plan, heist.clock, (setting && { words: setting.way ?? setting.words, mood: setting.mood, side: setting.side }) ?? (heist.guiding && { words: words!, mood: heist.guiding.mood, side, ticked: heist.guiding.ticked?.words, arrived: heist.arrived?.words, pieces: heist.arrived?.pieces, isThere: heist.clock.state === 'running' && heist.here === heist.plan.beats[heist.clock.beat].where.room }), before, ending());
   }
 
   /** While the plan is on the screen between two scenes: nothing, but for the first of the way once the picture opens on whoever goes on. */

@@ -1,14 +1,15 @@
 import * as THREE from 'three';
-import { INTRO, resultWords } from '../src/minigames/paw/words';
+import { INTRO, resultWords, saysNow } from '../src/minigames/paw/words';
 import type { MinigameResult } from '../src/minigames/frame';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import type { OpenCastle } from '../src/castle/createCastle';
 import type { Playing } from '../src/minigames/minigame';
-import { paw as pawGame } from '../src/minigames/paw/onPage';
+import { paw as pawGame, pawing } from '../src/minigames/paw/onPage';
+import { LEAVE_AFTER } from '../src/minigames/play';
 import { NOTHING_ASKED, ROUNDS } from '../src/minigames/frame';
-import { BREATH, PAW, WHISKER } from '../src/minigames/paw/measures';
+import { BREATH, LEAVE_AFTER as LEAVES_PAW, PAW, WHISKER } from '../src/minigames/paw/measures';
 import { parOf, startPaw, type PawRun } from '../src/minigames/paw/paw';
 import { findTable, placeAt, type Table } from '../src/minigames/paw/place';
 import type { MinigameStage } from '../src/minigames/stage';
@@ -50,6 +51,15 @@ describe('the steady paw', () => {
     };
     expect(late(1)).toBe(0);
     expect(late(2)).toBeGreaterThan(0);
+  });
+
+  it('says that one thumb holds and the other steers, before and while it is held, and can be left sooner than another rough one (#429)', () => {
+    const run = startPaw(1, 3);
+    expect(saysNow(run)).toBe('One thumb holds, to lift the ring. The other steers it.');
+    pass(run, 0.3, HOLD);
+    expect(saysNow(run)).toMatch(/^Keep holding, and steer with the other thumb\./);
+    expect(pawing(castle, table).leaveAfter).toBe(LEAVES_PAW);
+    expect(LEAVES_PAW).toBeLessThan(LEAVE_AFTER / 2);
   });
 
   it('slides back to a dip when it is let go on a slope', () => {
