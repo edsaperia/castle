@@ -4,6 +4,7 @@
 //
 // The page tells it what is being made, asks it each picture whether the table has the page's time, and lets it have the
 // camera and the paws until the fox is over the wall.
+import { byHimself, isFoxAlone } from '../heist/alone';
 import { our } from '../heist/crewNames';
 import type { ThingKind } from '../play/carry';
 import type * as THREE from 'three';
@@ -36,7 +37,7 @@ import { TIMES_OF_DAY, WEATHERS, type SkySettings, type TimeOfDay, type Weather 
 import { FLIES_FOR, flightTo, onPicture, overhead, thenLookDown, type Flight } from './flight';
 import { climbOn, climbView, findFoothold, type Foothold } from './foothold';
 import { INSTEAD_OF_THAT } from '../heist/scenes/wentWrong';
-import { itsMachines, outcomeOf, theJob, whoDoesWhat, type Line } from './briefing';
+import { itsMachines, outcomeOf, begins, whoDoesWhat, type Line } from './briefing';
 import { createMenu, type Menu, type Setting } from './menu';
 import { narrate, showOutcome, type Narration, type Outcome } from './narration';
 import { sheetScale } from './planSheet';
@@ -358,7 +359,11 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     };
     const usual = outcomeOf(plan, clock, names, story);
     const free = isUntried ? [{ ...INSTEAD_OF_THAT, choose: another }, { label: 'Tell that one again', note: 'The same castle', choose: again }] : [{ label: 'Again', choose: again }, { label: 'Plan another', choose: another }];
-    const { told, choices } = campaign?.home(usual, another) ?? { told: usual, choices: free };
+    const at = campaign?.home(usual, another) ?? { told: usual, choices: free };
+    // A plan that was not tried let nobody out, and he sits there by himself still.
+    const tells = isFoxAlone(plan.crew) && (isUntried || !story?.freed) ? byHimself : (line: string) => line;
+    const told = { ...at.told, words: tells(at.told.words), ...(at.told.deeds && { deeds: at.told.deeds.map(tells) }) };
+    const choices = at.choices.map((one) => ({ ...one, label: tells(one.label) }));
     const show = () => {
       page.tell(told.words);
       outcome = showOutcome(whole!, told, choices);
@@ -439,7 +444,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     go('briefing');
     whole.classList.add('is-briefing');
     menu?.offerWhole(false);
-    const told: Line[] = isWhole ? [] : [{ words: AGAIN, goesOn: FILM.reads }];
+    const told: Line[] = isWhole ? [] : [{ words: isFoxAlone((page.table?.() ?? ANY_TABLE).crew) ? byHimself(AGAIN) : AGAIN, goesOn: FILM.reads }];
     /** What is still to be told: of what there is to take, and of the rest. */
     let left: { loot: Line[]; rest: Line[] } | undefined;
     let waits: number | undefined;
@@ -448,7 +453,8 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (!isWhole) return undefined;
       // What sort of job it is can be told as soon as the castle is planned, and the rest once the heist is.
       if (!floors) return 'wait';
-      if (!told.length) { const words = theJob(seed, floors, campaign?.castle.jobs); return { words, goesOn: goesOn(words) }; }
+      const first = begins(seed, floors, campaign?.castle.jobs)[told.length];
+      if (first) return { words: first, goesOn: goesOn(first) };
       const { plan, names } = page.heist;
       if (!castle || !plan || !names) return 'wait';
       // Only whoever is at the table is spoken to.

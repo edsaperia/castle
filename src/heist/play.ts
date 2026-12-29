@@ -2,6 +2,7 @@
 // walked in, the clock from the gate, things picked up by walking up to them, and the one line at a time. Its things
 // are drawn by the `heist` feature (live.ts joins the two). Its parts are in `play/`, each with its own state; here is the
 // order that they go in, in each picture (`advance`), and how a heist begins and begins again (`start`, `reset`).
+import { byHimself, isFoxAlone, toldBy } from './alone';
 import { putTogether, trainIn } from '../castle/machines/clockTrain';
 import { pipesIn, turnBack } from '../castle/machines/pipeWall';
 import { openAgain } from '../machines/live';
@@ -89,10 +90,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   const { passThePrize, isWellIn, walkItOut, jingle, held, loadOf, takeSet, carries, jingled } = createPrize(heist, { speak, placeOf });
   /** Whoever is asleep by the way (`play/asleep.ts`). */
   const { asleepAgain, settleHouse, nodOff, pastSleepers } = createAsleep(heist, { speak });
+  /** As it is told just now: by Fox to himself, till whoever is locked up here is out (alone.ts). */
+  const tells = (line: string): string => (heist.plan && isFoxAlone(heist.plan.crew) && sprung() === undefined ? byHimself(line) : line);
   const hud = createHeistHud(page, () => heist.names, () => {
     again();
     reset();
-  });
+  }, tells);
   /** From a castle to its plan, with its minigames placed as it goes on (`play/making.ts`). */
   const { seekPlan, placeMore } = createMaking(heist, { hud, tried, hasSetOut, reset, hardness, standThings, minigames, showInPlay });
   /** The castle's machines on the way: the dinner's lift, the levers, the bridge, the lift with a guard by it (`play/machines.ts`). */
@@ -244,14 +247,15 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get things() { return heist.things; },
     get room() { return heist.here; },
     get stage() { return heist.guiding?.words; },
-    get toSay() { return heist.toSay; },
+    get toSay() { return heist.toSay && { ...heist.toSay, words: tells(heist.toSay.words), ...(heist.toSay.brief !== undefined && { brief: tells(heist.toSay.brief) }) }; },
+    tells,
     get guiding() { return heist.guiding; },
     get player() { return heist.seen; },
     get isPrizeOnStand() { return playStage.prizeOnStand?.visible; },
     get cut() { return heist.cut; },
     get isCutting() { return heist.cut !== undefined || (heist.changing !== undefined && !heist.changing.end?.isOver); },
     get isChanging() { return heist.changing !== undefined; },
-    changeWith,
+    changeWith(extent) { const change = changeWith(extent); return change && toldBy(change, tells); },
     goOn,
     changed,
     get asleep() { return heist.asleep; },
@@ -314,7 +318,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (heist.lineLeft > 0) return undefined;
       const said = heist.lines.shift();
       if (said) heist.lineLeft = secondsToRead(said.words);
-      return said;
+      return said && { ...said, words: tells(said.words) };
     },
     open(next) {
       [heist.castle, heist.isShort] = [next, false];

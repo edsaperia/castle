@@ -1,11 +1,23 @@
 // The land that the campaign's castles stand in, as the maps in the front of old books have it: mountains in rows, woods of
-// small trees, a coast, a river, and names along all of it. Each thing belongs to the castle nearest to it, and is drawn only
-// once that castle is known: what is not known yet is bare parchment, some cloud, and what the mapmaker has heard.
+// small trees, a coast, a river, and names along all of it. All of it is drawn from the first (#161). Each thing belongs to the
+// castle nearest to it: till the road has reached that castle it is in plain ink, and what has a name does not say it.
 import { chance, curve, filled, pen, smooth, sweep, type Place } from './pen';
 import { at, bend, blob, faint, faintBend, line, path, places, ring, shape, wash } from './shapes';
 
-/** How the land is told of the castles: how many are known, whose land a place is in, and where nothing may stand. */
-export interface Lie { readonly known: number; whose(place: Place): number; isClear(place: Place, room: number): boolean }
+/** How the land is told of the castles: the last that is known, whose land a place is in, and where nothing may stand. */
+export interface Lie {
+  readonly known: number;
+  whose(place: Place): number;
+  isClear(place: Place, room: number): boolean;
+  /** While the crew are on their way to the last one: how much of the road, from 0 to 1, is behind them as the colour reaches a place of its land. */
+  reachedAt?(place: Place): number;
+}
+
+/** Something of a castle's land: in its colours once that is known, before that in plain ink, and changing as the crew walk there. */
+export function inked(lie: Lie, whose: number, place: Place, drawn: string): string {
+  if (whose > lie.known) return `<g class="is-plain">${drawn}</g>`;
+  return whose === lie.known && lie.reachedAt ? `<g class="is-plain" data-at="${lie.reachedAt(place).toFixed(3)}">${drawn}</g>` : drawn;
+}
 
 /** Seen from the front, its shadow on the right; `snow` on some. */
 function mountain([x, y]: Place, high: number, snow: boolean): string {
@@ -54,36 +66,39 @@ const HILLS = [[718, 500, 66, 34], [1176, 500, 50, 30], [430, 560, 10, 30], [125
 
 /** The coast, from the foot of the sheet to the foot of the sheet, with two bays. */
 const COAST = places(424, 723, 452, 712, 500, 706, 560, 712, 612, 692, 646, 646, 660, 596, 694, 562, 742, 550, 788, 570, 804, 616, 816, 664, 860, 692, 930, 686, 1000, 694, 1062, 688, 1094, 650, 1086, 606, 1112, 560, 1166, 540, 1218, 558, 1240, 608, 1232, 656, 1246, 694, 1300, 704, 1360, 712, 1392, 723);
-/** The river, from the snow to the sea, under the bridge that a castle is on. */
+/** The river, from the snow to the sea, under the bridge that a castle is on: which that is, and so whose the river is. */
+export const ON_THE_RIVER = 4;
 const RIVER = places(1062, 214, 1052, 262, 1068, 310, 1046, 366, 1052, 416, 1010, 462, 981, 512, 984, 546, 1016, 566, 1066, 586, 1095, 606);
 
-/** Which of it is known: a drawing for each, and its place. */
+/** All that has room to stand, the furthest off first: a drawing for each, and its place. */
 const seen = (lie: Lie, all: readonly Place[], draw: (place: Place, i: number) => string, room: number) => all
-  .filter((place) => lie.whose(place) <= lie.known && lie.isClear(place, room)).sort((a, b) => a[1] - b[1]).map(draw).join('');
+  .filter((place) => lie.isClear(place, room)).sort((a, b) => a[1] - b[1]).map((place, i) => inked(lie, lie.whose(place), place, draw(place, i))).join('').replaceAll('</g><g class="is-plain">', '');
+
+/** How far along the coast the sea has its colour, with so many castles known. */
+const seaTo = (lie: Lie, known: number) => { const far = Math.max(0, ...COAST.filter((place) => lie.whose(place) <= known).map(([x]) => x)); return far === COAST[COAST.length - 1][0] ? far + FADES : far; };
+/** Over how much of the way the colour fades out. */
+const FADES = 130;
+/** The sea's colour as far as a place: from where it begins to fade to where it is gone. */
+export const seaEdge = (x: number): readonly [from: number, to: number] => [x - FADES, x];
 
 function water(lie: Lie): string {
   // Bitten at, as coasts are, more in some places than in others.
   const even = smooth(COAST, 7);
   const coast = even.map(([x, y], i): Place => { const deep = 3 + 7 * chance(even[Math.floor(i / 9) * 9], 2); return [x + (chance([x, y], 11) - 0.5) * deep, Math.min(723, y + (chance([x, y], 12) - 0.5) * deep)]; });
-  const own = coast.map((place) => lie.whose(place) <= lie.known);
-  /** The stretches of it that are known. */
-  const runs: Place[][] = [];
-  coast.forEach((place, i) => { if (own[i]) { if (i === 0 || !own[i - 1]) runs.push([]); runs[runs.length - 1].push(place); } });
-  const drawn = runs.map((run) => {
-    const isWhole = run[run.length - 1] === coast[coast.length - 1];
-    const [a, b] = [run[0], run[run.length - 1]];
-    const below = (deep: number) => run.map(([x, y]): Place => [x, Math.min(724, y + deep)]);
-    const sea = path(filled([...run, [b[0], 724], [a[0], 724]]), 'sea') + path(sweep(run, 3, 9), 'ink')
-      + [6, 13, 22].map((deep, n) => path(below(deep).flatMap((_, i, all) => (i % 7 === 0 && i + 5 < all.length && all[i][1] < 722 ? [sweep(all.slice(i, i + 5 - n), 1.2, 9)] : [])).join(''), 'ink is-water')).join('');
-    // Where the mapmaker turned back, it fades out.
-    return isWhole ? sea : `<linearGradient id="turned-back" gradientUnits="userSpaceOnUse" x1="${b[0] - 130}" x2="${b[0]}" y1="0" y2="0"><stop stop-color="#fff"/><stop offset="1"/></linearGradient><mask id="unsailed" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="740"><rect width="1600" height="740" fill="url(#turned-back)"/></mask><g mask="url(#unsailed)">${sea}</g>`;
-  }).join('');
-  const river = smooth(RIVER, 9).map((place, i, all) => ({ place, wide: 2.4 + (9 * i) / all.length })).filter(({ place }) => lie.whose(place) <= lie.known);
-  if (river.length < 4) return drawn;
+  const [a, b] = [coast[0], coast[coast.length - 1]];
+  const below = (deep: number) => coast.map(([x, y]): Place => [x, Math.min(724, y + deep)]);
+  const sea = path(filled([...coast, [b[0], 724], [a[0], 724]]), 'sea') + path(sweep(coast, 3, 9), 'ink')
+    + [6, 13, 22].map((deep, n) => path(below(deep).flatMap((_, i, all) => (i % 7 === 0 && i + 5 < all.length && all[i][1] < 722 ? [sweep(all.slice(i, i + 5 - n), 1.2, 9)] : [])).join(''), 'ink is-water')).join('');
+  // Its colour goes as far as the road has, and fades out there, over the plain ink of all of it.
+  const [now, was] = [seaTo(lie, lie.known), lie.reachedAt ? seaTo(lie, lie.known - 1) : undefined];
+  const isWhole = lie.known >= lie.whose(b) && was === undefined;
+  const [from, to] = seaEdge(was ?? now);
+  const drawn = isWhole ? sea : `<g class="is-plain">${sea}</g>` + (now ? `<linearGradient id="sea-edge" data-to="${now}" data-from="${was ?? now}" gradientUnits="userSpaceOnUse" x1="${from}" x2="${to}" y1="0" y2="0"><stop stop-color="#fff"/><stop offset="1"/></linearGradient><mask id="sailed" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="740"><rect width="1600" height="740" fill="url(#sea-edge)"/></mask><g mask="url(#sailed)">${sea}</g>` : '');
+  const river = smooth(RIVER, 9).map((place, i, all) => ({ place, wide: 2.4 + (9 * i) / all.length }));
   const bank = (side: number) => river.map(({ place: [x, y], wide }, i): Place => { const [a, b] = [river[Math.max(0, i - 1)].place, river[Math.min(river.length - 1, i + 1)].place]; const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [x - ((b[1] - a[1]) / long) * wide * side, y + ((b[0] - a[0]) / long) * wide * side]; });
   // Over the coast's line, so that its mouth is open; its banks stop where that line begins.
   const [bed, dry] = [filled([...bank(1), ...bank(-1).reverse()]), (side: number) => bank(side).filter(([x]) => x < 1088)];
-  return drawn + path(bed, 'paper') + path(bed, 'sea is-river') + path(sweep(dry(1), 2, 9) + sweep(dry(-1), 2.4, 9), 'ink');
+  return drawn + inked(lie, ON_THE_RIVER, [1010, 462], path(bed, 'paper') + path(bed, 'sea is-river') + path(sweep(dry(1), 2, 9) + sweep(dry(-1), 2.4, 9), 'ink'));
 }
 
 /** A serpent, taking the air. */
@@ -123,14 +138,7 @@ const NAMES: readonly (readonly [whose: number, words: string, kind: string, alo
   [6, 'Somebody Else’s Mountains', 'land-name is-small', [1336, 203, 1460, 210, 1588, 200]],
 ];
 
-/** What is said of those not known yet. */
-const HEARSAY = ['', 'Squeaking, after dark', 'No dogs? Ask again', 'Here be geese', 'Do not wake it', 'Something that says hoo', 'The mapmaker did not come back'];
-const cloud = (x: number, y: number, size: number) => at(x, y, blob(-46, 4, -52, -8, -40, -18, -28, -17, -18, -30, 2, -32, 14, -21, 28, -25, 42, -15, 50, -4, 42, 6, 20, 4, 0, 8, -22, 4) + faintBend(-20, -14, -10, -20, -2, -14, -8, -8) + faintBend(14, -8, 24, -13, 31, -7, 25, -2), size);
-/** Where a castle will be: cloud, and a rumour. */
-export const rumour = (i: number, [x, y]: Place): string => cloud(x - 30, y - 62, 0.9) + cloud(x + 36, y - 44, 0.8) + cloud(x - 6, y - 16, 1) + `<text class="rumour" x="${x}" y="${y + 24}">${HEARSAY[i]}</text>`;
-
 export function land(lie: Lie): string {
-  const mine = (place: Place) => lie.whose(place) <= lie.known;
   const mountains = RANGES.flatMap(([cx, cy, rx, ry, snow]) => spread(cx, cy, rx, ry, 44, 25).map((place) => ({ place, snow })));
   const snowy = new Set(mountains.filter(({ snow }) => snow).map(({ place }) => place));
   const pointed = new Set(WOODS.flatMap(([cx, cy, rx, ry, kind]) => (kind ? spread(cx, cy, rx, ry, 19, 14) : [])));
@@ -140,7 +148,7 @@ export function land(lie: Lie): string {
     + seen(lie, mountains.map(({ place }) => place), (place, i) => mountain(place, 34 + chance(place, i) * 18, snowy.has(place)), 30)
     + seen(lie, HILLS.flatMap(([cx, cy, rx, ry]) => spread(cx, cy, rx, ry, 40, 17)), (place) => hill(place, 13 + chance(place, 3) * 6), 24)
     + seen(lie, trees, (place) => tree(place, 21 + chance(place, 4) * 8, isPointed(place)), 17)
-    + (lie.known >= 3 ? at(728, 646, serpent(), 0.86) : '') + MILESTONES.filter(([whose]) => whose <= lie.known).map(([, x, y, says]) => at(x, y, milestone(says))).join('') + at(1168, 634, compass()) + at(148, 92, title()) + at(84, 698, scale())
-    + NAMES.filter(([whose]) => whose <= lie.known).map(([, words, kind, along], i) => `<path id="along-${i}" class="guide" d="${curve(places(...along))}"/><text class="${kind}"><textPath href="#along-${i}" startOffset="50%">${words}</textPath></text>`).join('')
-    + (mine([590, 712]) ? at(590, 718, ship(), 0.7) : '');
+    + inked(lie, 3, [728, 646], at(728, 646, serpent(), 0.86)) + MILESTONES.map(([whose, x, y, says]) => inked(lie, whose, [x, y], at(x, y, milestone(says)))).join('') + at(1168, 634, compass()) + at(148, 92, title()) + at(84, 698, scale())
+    + NAMES.filter(([whose]) => whose <= lie.known).map(([whose, words, kind, along], i) => inked(lie, whose, [along[2], along[3]], `<path id="along-${i}" class="guide" d="${curve(places(...along))}"/><text class="${kind}"><textPath href="#along-${i}" startOffset="50%">${words}</textPath></text>`)).join('')
+    + inked(lie, lie.whose([590, 712]), [590, 712], at(590, 718, ship(), 0.7));
 }

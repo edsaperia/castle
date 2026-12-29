@@ -1,6 +1,7 @@
 // What the next scene is for, in one short sentence over the plan (Ed, 2026-12-27: "we should get the high level goal of the
 // next scene": "First, Fox scales the wall", "Next, Bat glides onto the roof"). A joining word that is true to the plan, who,
 // and what they do, made from the beat, so that it never promises what the scene does not have. Plain data.
+import { isFoxAlone } from '../alone';
 import { shiftDoes } from '../dogsPlace';
 import { WORKS_FOR } from '../dogsWork';
 import type { LaidRam } from '../../minigames/ram/onPage';
@@ -106,16 +107,18 @@ const IN_TURN: ReadonlySet<string> = new Set(['lock', 'haul']);
 /** Whether a beat begins no later than the one before it, by the plan's own hours. Its targets would not do: a minigame on the way makes one longer, and nothing begins sooner for that. */
 export const isMeanwhile = (plan: Pick<Plan, 'beats'>, i: number): boolean => i > 0 && plan.beats[i].hour <= plan.beats[i - 1].hour && !IN_TURN.has(plan.beats[i].kind);
 
-function joining(plan: Pick<Plan, 'beats' | 'seed'>, i: number): string {
+function joining(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, 'crew'>>, i: number): string {
   const { beats, seed } = plan;
   // *First* was the climb over the wall: the first beat's goal is told only when that is not Fox's, after it.
   if (isPrize(beats[endsWith({ beats }, i)])) return 'Last of all,';
+  // For Fox alone there is nobody whose turn it was before.
+  if (i === 0 && plan.crew && isFoxAlone(plan.crew)) return 'First,';
   if (isMeanwhile(plan, i)) return 'Meanwhile,';
   // In turn, from one that the seed chooses, so that no two on end are the same.
   return ['Next,', 'Then', 'Here'][(seed + i) % 3];
 }
 
-export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, 'windows' | 'doors' | 'set'>>, i: number, names: ReadonlyMap<string, NamedRoom>): Goal {
+export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, 'crew' | 'windows' | 'doors' | 'set'>>, i: number, names: ReadonlyMap<string, NamedRoom>): Goal {
   // Of a walk in two parts, what the whole of it is for.
   const beat: Beat = plan.beats[endsWith(plan, i)];
   const { who, item, where } = beat;

@@ -12,8 +12,10 @@ import { at, bend, blob, dome, faint, faintBend, gate, hatch, keep, line, lit, l
 function flag(house: HouseName, x: number, y: number, size = 1): string {
   const colour = (rgb: readonly number[]) => `rgb(${rgb.join(' ')})`;
   const { field, metal } = HOUSE_ARMS[house];
-  return at(x, y, `${line(0, 0, 0, -20)}<path class="flag" style="fill:${colour(field)}" d="M0-20Q7-24 13-20T25-20L21-15L25-9Q19-6 13-9T0-9Z"/><path class="stripe" style="stroke:${colour(metal)}" d="M1-14.500Q7-18 13-14.500T22-14.500"/>`, size);
+  return at(x, y, `${line(0, 0, 0, -20)}<path class="flag" style="--field:${colour(field)}" d="M0-20Q7-24 13-20T25-20L21-15L25-9Q19-6 13-9T0-9Z"/><path class="stripe" style="--metal:${colour(metal)}" d="M1-14.500Q7-18 13-14.500T22-14.500"/>`, size);
 }
+/** What gives away whose castle it is: not to be seen till the road has reached it. */
+const tell = (drawn: string) => `<g class="tell" transform="translate(0 0)">${drawn}</g>`;
 const grass = (...on: readonly number[]) => Array.from({ length: on.length / 2 }, (_, i) => at(on[i * 2], on[i * 2 + 1], faint(-4, 0, -6, -6) + faint(0, 0, 0, -8) + faint(4, 0, 6, -6))).join('');
 
 /** Towers with pointed roofs, one after another: where, how wide, how high, and how high the roof is. */
@@ -76,7 +78,7 @@ const goosemere = () => {
     + [[-27, -30, 9], [-9, -28, 8], [10, -29, 9], [28, -30, 8]].map(([x, y, r]) => tree(x, y, r)).join('')
     + wall(0, -73, -19, -34, -23, 34, -23, 73, -19) + pair(67, 13, 32, 17) + pair(33, 13, 32, 16) + pair(12, 9, 27, 11) + gate(0, 0, 6, 20)
     + shape(-7, 0, 7, 0, 10, 26, -8, 26) + line(-7, 9, 8, 9) + line(-8, 18, 9, 18)
-    + waves(-86, 4, -46, 11, 46, 11, 86, 4, -30, 20) + goose(-94, 0, 0.7) + goose(-65, 14, 0.55);
+    + waves(-86, 4, -46, 11, 46, 11, 86, 4, -30, 20) + tell(goose(-94, 0, 0.7) + goose(-65, 14, 0.55));
 };
 /** A sign that means what it says. */
 const crossing = () => line(0, 1, 0, -18) + shape(-15, -18, 0, -44, 15, -18) + at(1, -20, blob(-6, -2, -3, -6, 3, -5, 6, -8, 6, -3, 3, 0, -4, 0) + bend(-5, -4, -6, -9, -4, -13) + line(-4, -13, -8, -12) + line(-1, 0, -1, 2) + line(2, 0, 2, 2)) + faint(-9, 2, 9, 2);

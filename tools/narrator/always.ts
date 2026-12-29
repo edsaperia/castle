@@ -3,10 +3,10 @@ import { CREW_NAMES } from '../../src/heist/ask';
 import { LEAVES_A_ROPE } from '../../src/heist/batRope';
 import { beforehand, doing, everyForm, our, the } from '../../src/heist/crewNames';
 import { ROPE_WORDS } from '../../src/heist/games/balance';
-import { overTheWall } from '../../src/tavern/opening';
+import { AGAIN, overTheWall } from '../../src/tavern/opening';
 import { EVERY_WORD } from '../../src/heist/places';
 import { everyGoal, NEXT_DAY } from '../../src/heist/scenes/goals';
-import { everyLootLine } from '../../src/heist/scenes/lootWords';
+import { everyLineAlone, everyLootLine } from '../../src/heist/scenes/lootWords';
 import type { ThingKind } from '../../src/play/carry';
 import { outWords } from '../../src/heist/carryOut';
 import { thingName } from '../../src/heist/beats/pickUp';
@@ -14,7 +14,12 @@ import { everyLastLine, oursWords } from '../../src/heist/scenes/words';
 import { CASTLES } from '../../src/campaign/castles';
 import { WARNINGS } from '../../src/heist/spoken';
 import { AT_HOME } from '../../src/campaign/atHome';
-import { CLOCK_LINE, everyWayIn, HER_OWN_DOOR, NO_TIME_LEFT } from '../../src/tavern/briefing';
+import { byHimself } from '../../src/heist/alone';
+import { MOUSE_SAYS } from '../../src/heist/lightSleeper';
+import { everyLineWrong } from '../../src/heist/scenes/wentWrong';
+import { everyShutLine } from '../../src/heist/shutWords';
+import { INTRO } from '../../src/minigames/paw/words';
+import { CLOCK_LINE, everyWayIn, HER_OWN_DOOR, IN_ALONE, NO_TIME_LEFT, OPENS_ALONE } from '../../src/tavern/briefing';
 import { everyTask } from '../../src/minigames/bonk/words';
 import { draughtDoes, TO_HIS_CUP } from '../../src/heist/draughtWords';
 import { AFTER_A_CRASH, DINNER, DRAUGHT, IN_THE_DARK, SOMEBODY } from '../../src/minigames/evade/words';
@@ -27,7 +32,7 @@ import { everyVaultLine } from '../../src/heist/vaultWords';
 import { everyLinkLine } from '../../src/heist/links';
 import { everyOutAct } from '../../src/heist/rounds';
 import { everyLastWord } from './endings';
-import { everyEnding, everyIntro } from './intros';
+import { everyEnding, everyIntro, everyPawEnding } from './intros';
 import { LOOT, SET_KINDS } from '../../src/heist/loot';
 import { everySetSaying } from '../../src/heist/sets';
 
@@ -54,7 +59,21 @@ const FOR_ANOTHER: readonly string[] = [
   ...CREW_NAMES.flatMap((other) => [...(other === 'mouse' ? [] : [doing('mouse', ridesDoes(other))]), doing('mouse', waterDoes(other)), doing('mouse', draughtDoes(other)), ...CREW_NAMES.map((who) => doing(who, dinnerDoes(who, other)))]).map((words) => `${words}.`), LEAVES_A_ROPE,
 ].flatMap(everyForm).flatMap((line) => [line, beforehand(line)]);
 
+/**
+ * What Fox may say by himself, till whoever is locked up is out (src/heist/alone.ts): at the table, his directions, the keys off
+ * the gaoler's hook, whoever stirs or sees him, what is shut, and a plan that is blown. Only those that are not as they are for all of them.
+ */
+export const ALONE: readonly string[] = [...new Set([
+  ...OPENS_ALONE, IN_ALONE['by a window']!, ...everyLineAlone(['Silver thimble', 'Bracelet', 'Golden teapot'], 'mouse'), 'First, I’ll spring our mouse from the dungeon.', 'First, I’ll spring the mouse from the dungeon.',
+  ...[
+    AGAIN, HER_OWN_DOOR.replace('The rest of us wait', 'I wait'), INTRO, ...everyPawEnding(['the jail’s keys']), 'Nothing there. We have the keys. Now the mouse’s door, the one with paws at the bars.',
+    'This is our floor.', 'The next landing is ours, by the door on the left as we come to it.', 'Not the one we tried: the door behind us.', 'The door by the red shield, behind us.',
+    ...Object.values(MOUSE_SAYS), ...everyShutLine(), ...everyLeverLine(), ...everyLineWrong(), ...Object.values(WARNINGS),
+  ].flatMap((line) => (byHimself(line) === line ? [] : [byHimself(line)])),
+])];
+
 export const ALWAYS: readonly string[] = [
+  ...ALONE,
   ...FOR_ANOTHER, NEXT_DAY,
   // And of the great prizes, which the verbs above are not said of: put together from these, as each thing is.
   ...VERBS, ...['take', 'swipe', 'lift'].flatMap((verb) => [`Will ${verb},`, `I’ll ${verb},`]), 'We take, for, and, then, here, last of all.',
@@ -93,6 +112,8 @@ export const ALWAYS: readonly string[] = [
 export const SOON: readonly string[] = [
   // In the air, of a castle by day.
   NEXT_DAY,
+  // And of Fox by himself, whose castle is the first that anybody plays.
+  ...ALONE,
   // Whoever is locked up here, and why we need them, told among the loot at the table.
   ...everyLootLine([]).filter((line) => /in the dungeon/.test(line)),
   ...CASTLES.flatMap(({ jobs }) => jobs), ...Object.values(AT_HOME).map(({ why }) => why), NO_TIME_LEFT, ...CREW_NAMES.map((who) => `Meanwhile, ${the(who)}.`), ...everyWayIn(), 'First, I’ll scale the wall.', 'Over the wall. The clock starts at the top.',
