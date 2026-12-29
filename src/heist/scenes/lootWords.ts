@@ -22,10 +22,10 @@ import type { Beat, Plan, PlanSet } from '../plan';
  * own hoard are here before the things themselves are, and a kind that is not here has its name.
  */
 export const WANTED: Readonly<Record<string, readonly string[]>> = {
-  // Mousehold: the baron, the baroness, and their daughter. Poor, and proud of what there is.
-  'Silver spoon': ['the baroness’s best spoon, and it’s silver'],
-  'Piggy bank': ['a piggy bank belonging to the baron’s daughter'],
-  'Copper teapot': ['the good teapot, copper, with a dent in it'],
+  // Mousehold: the pantry of a poor house, and all of it food. He is after his supper, and knows good food as elsewhere he knows good silver.
+  Sausages: ['a string of sausages, good fat ones'],
+  'Game pie': ['a game pie, still warm'],
+  'Honey cake': ['a honey cake, with the honey still running'],
   // Belfry Crag: the bishop, his sister, and the old bell-ringer.
   'Brass hand bell': ['a brass hand bell belonging to the old bell-ringer'],
   'Music box': ['a music box belonging to the bishop’s sister, with a dancer in it'],
@@ -121,7 +121,7 @@ const CANNOT: Readonly<Record<Exclude<CrewName, 'fox'>, string>> = {
   mouse: 'I can’t do locks. She can.', bat: 'I can’t fly. He can.', dachshund: 'I can’t go through walls. She can.',
 };
 const SWIPES = 'maybe I can swipe some goodies:';
-/** So he says what there is to take, one thing in each picture of the film, and all of it one sentence: "And while I’m there, maybe I can swipe some goodies: the baroness’s best spoon, and it’s silver," and then "and the good teapot, copper, with a dent in it." */
+/** So he says what there is to take, one thing in each picture of the film, and all of it one sentence: "And while I’m there, maybe I can swipe some goodies: a string of sausages, good fat ones," and then "and a game pie, still warm." */
 function goodies(things: readonly string[], hasFriend: boolean): string[] {
   return things.map((thing, i) => {
     const isLast = i === things.length - 1;

@@ -27,7 +27,7 @@ const ONLY_ON: Partial<Record<StopPurpose, readonly Height[]>> = {
 };
 /** The sort of thing that can be picked up in a room, as places.ts finds it there. What it is, is the castle's own (`dealLoot` in loot.ts), and so is the great prize that the crown stands for here. */
 const THINGS: Partial<Record<StopPurpose, ThingKind>> = {
-  kitchen: 'Silver ewer', 'great hall': 'Silver spoon',
+  kitchen: 'Silver ewer', 'great hall': 'Silver dog bowl',
   chapel: 'Jewelled hat', library: 'Jewelled book', 'games room': 'Marble king',
   study: 'Telescope', 'bath room': 'Scent bottle', 'best bedchamber': 'Jewel box',
 };
@@ -84,9 +84,9 @@ const OPENERS: Readonly<Record<VaultAsked, CrewName>> = { clock: MENDER, mill: '
 
 /** What a stop in each grand feature is for, how high it may be and what there may be to take there, the likeliest first, and the least that the feature is. */
 const GRAND: Record<RoomFeature, { purpose: StopPurpose; heights: readonly Height[]; things: readonly ThingKind[]; least?: CriticalPlace['least'] }> = {
-  'great hall': { purpose: 'great hall', heights: ['low', 'ground'], things: ['Silver spoon'], least: { high: 2 } },
+  'great hall': { purpose: 'great hall', heights: ['low', 'ground'], things: ['Silver dog bowl'], least: { high: 2 } },
   // On the lowest floor that there is over a river.
-  'hall over water': { purpose: 'great hall', heights: ['low'], things: ['Silver spoon'], least: { high: 2 } },
+  'hall over water': { purpose: 'great hall', heights: ['low'], things: ['Silver dog bowl'], least: { high: 2 } },
   'great tower': { purpose: 'bell tower', heights: ['low', 'ground'], things: ['Telescope', 'Jewelled book', 'Jewelled hat'], least: { high: 4 } },
   'great kitchen': { purpose: 'kitchen', heights: ['ground'], things: ['Silver ewer'] },
   cloister: { purpose: 'cloister', heights: ['ground'], things: ['Jewelled book', 'Jewelled hat', 'Marble king', 'Telescope', 'Silver ewer'] },
@@ -118,7 +118,7 @@ function placeFor(is: RoomFeature, stops: HeistStop[], passedOver = 0, isToMend 
 }
 
 /** What may lie on a mill's chest, the likeliest first. */
-const AT_MILL: readonly ThingKind[] = ['Silver ewer', 'Silver spoon', 'Marble king', 'Telescope', 'Scent bottle'];
+const AT_MILL: readonly ThingKind[] = ['Silver ewer', 'Silver dog bowl', 'Marble king', 'Telescope', 'Scent bottle'];
 
 /**
  * The mill of a castle by a river: a stop of Dog's, who stops it, on the ground floor, which is no other place's. If hers

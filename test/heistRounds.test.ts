@@ -53,7 +53,7 @@ describe('the heist in rounds', () => {
   it('lists things as they are said', () => {
     expect(listed([])).toBe('');
     expect(listed(['Jewelled hat'])).toBe('the bishop’s hat');
-    expect(listed(['Silver ewer', 'Silver spoon', 'Marble king'])).toBe('the swan-necked jug, the silver spoon and the big chess king');
+    expect(listed(['Silver ewer', 'Silver dog bowl', 'Marble king'])).toBe('the swan-necked jug, the silver dog bowl and the big chess king');
   });
 
   it('knows what the next round asks for, and what is further in altogether', () => {
@@ -99,7 +99,7 @@ describe('the heist in rounds', () => {
   });
 
   it('shows the offer plain at a glance: what leaving keeps, and what going deeper is for', () => {
-    expect(offerHeld(['Silver ewer', 'Silver spoon'])).toBe('We keep the swan-necked jug and the silver spoon');
+    expect(offerHeld(['Silver ewer', 'Silver dog bowl'])).toBe('We keep the swan-necked jug and the silver dog bowl');
     expect(offerHeld([])).toBe('We have nothing yet');
     expect(offerNext(['Jewelled hat'])).toBe('There’s still the bishop’s hat');
     expect(offerNext(['Jewelled hat', 'Amber necklace', 'Amber necklace'])).toBe('There’s still the bishop’s hat and two amber necklaces');

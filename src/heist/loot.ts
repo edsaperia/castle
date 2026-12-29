@@ -31,9 +31,10 @@ export interface Loot {
 const HOARD: Readonly<Record<Exclude<Hoard, 'mixed'>, { things: readonly (readonly [ThingKind, Omit<Loot, 'of'>])[]; prize: readonly [GreatPrize, Omit<Loot, 'of'>]; set?: readonly [ThingKind, Omit<Loot, 'of'>] }>> = {
   mousehold: {
     things: [
-      ['Silver spoon', { name: 'silver spoon', weight: 0.2, rooms: ['great hall'] }],
-      ['Piggy bank', { name: 'piggy bank', weight: 0.7, rooms: ['best bedchamber'] }],
-      ['Copper teapot', { name: 'copper teapot', weight: 0.9, rooms: ['kitchen'] }],
+      // All of it food (Ed, 2026-12-29: "everything they steal at Mousehold is just food"): he breaks into the poorest house for his supper.
+      ['Sausages', { name: 'string of sausages', weight: 0.9, rooms: ['kitchen'] }],
+      ['Honey cake', { name: 'honey cake', weight: 1.1, rooms: ['best bedchamber', 'kitchen'] }],
+      ['Game pie', { name: 'game pie', weight: 1.8, rooms: ['great hall'] }],
     ],
     prize: ['Vintage cheese', { name: 'vintage cheese', weight: 2.5 }],
   },

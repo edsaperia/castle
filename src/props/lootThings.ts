@@ -3,7 +3,6 @@
 import * as THREE from 'three';
 import type { ThingKind } from '../play/carry';
 import { metres } from '../scale';
-import { turned } from './parts';
 import { block, jewel, jewels, joined, lathe, orb, plate, ring, rod, type Shape, type Spot, tinted } from './tinted';
 
 /** Gold as warm as the castle's gilding, its light and its shade. */
@@ -11,8 +10,8 @@ const [GILT, PALE_GILT, DEEP_GILT] = [0xd8882a, 0xf0b24a, 0x9c5a16];
 const [SILVER, PALE_SILVER, DEEP_SILVER] = [0xa4acb6, 0xbcc6d0, 0x6d7580];
 const [RUBY, SAPPHIRE, EMERALD, AMBER, PEARL] = [0xc01f30, 0x2b55c8, 0x1f9a5c, 0xe07a10, 0xf3ece0];
 const [VELVET, NIGHT, JET, EBONY] = [0x7a1626, 0x23305e, 0x17151c, 0x2c211c];
-const [BRASS, PALE_BRASS, DEEP_BRASS, COPPER, PALE_COPPER, WALNUT, BLACK_MARBLE] = [0xc9a032, 0xe8c65a, 0x7d5d14, 0xb4562c, 0xd67a48, 0x5e3620, 0x1d1a24];
-const [PIG, PIG_DARK, HONEY] = [0xf29aa6, 0xdc7286, 0xffb23c];
+const [BRASS, PALE_BRASS, DEEP_BRASS, WALNUT, BLACK_MARBLE] = [0xc9a032, 0xe8c65a, 0x7d5d14, 0x5e3620, 0x1d1a24];
+const HONEY = 0xffb23c;
 const [FUR, CREAM, DARK] = [0xd4641e, 0xf6e8cc, 0x1a1113];
 
 const TURN = Math.PI * 2;
@@ -55,45 +54,52 @@ const ORRERY = (() => {
 
 const MADE = {
   // ------------------------------------------------------------- Mousehold
-  'Silver spoon': () => {
-    // A great one, leant on its end as the best one is.
-    const tip = (up: number, out = 0): Spot => [up * 0.55 - 0.06, 0.014 + up * 0.94, out];
+  Sausages: () => {
+    // A string of four long fat ones, hung between two posts on a board, as a butcher has them.
+    const twists: readonly (readonly [number, number])[] = [[-0.125, 0.245], [-0.096, 0.135], [0, 0.074], [0.096, 0.135], [0.125, 0.245]];
+    const [meat, shade, gleam] = [0xb8482a, 0x9a3a20, 0xf09a70];
     return [
-      block([0.12, 0.018, 0.06], [-0.03, 0.009, 0], EBONY), block([0.034, 0.012, 0.03], [-0.052, 0.022, 0], VELVET),
-      rod([tip(0.005), tip(0.05), tip(0.11), tip(0.165)], [0.012, 0.0095, 0.006, 0.0075], PALE_SILVER, 7),
-      orb([0, 0, 0], [0.032, 0.053, 0.014], PALE_SILVER, [16, 10]).rotateZ(-0.53).translate(...tip(0.212)),
-      // The hollow of it, darker, with a gleam.
-      orb([0, 0, 0], [0.027, 0.044, 0.008], DEEP_SILVER, [14, 8]).rotateZ(-0.53).translate(...tip(0.212, 0.0085)), orb([0, 0, 0], [0.006, 0.026, 0.003], 0xffffff, [6, 5]).rotateZ(-0.53).translate(tip(0.212)[0] - 0.013, tip(0.212)[1], 0.0155),
-      // The baroness's mark on its handle.
-      jewel(...tip(0.028, 0.009), SAPPHIRE, 0.008),
-    ].map((part) => part.scale(1.2, 1.2, 1.2));
+      block([0.31, 0.02, 0.1], [0, 0.01, 0], WALNUT), ...[-1, 1].flatMap((x) => [rod([[x * 0.135, 0.018, 0], [x * 0.135, 0.265, 0]], 0.0085, 0x7a4a2c, 6), orb([x * 0.135, 0.27, 0], 0.0135, 0x7a4a2c, [7, 4]), rod([[x * 0.137, 0.254, 0], [x * 0.123, 0.243, 0]], 0.0035, CREAM, 4)]),
+      ...twists.slice(1).flatMap(([x1, y1], k) => {
+        const [x0, y0] = twists[k];
+        const [dx, dy] = [x1 - x0, y1 - y0];
+        const long = Math.hypot(dx, dy);
+        const on = (along: number, out: number, z = 0): Spot => [x0 + dx * along + (dy / long) * out, y0 + dy * along - (dx / long) * out, z];
+        return [
+          rod([on(0.04, 0), on(0.13, 0.008), on(0.5, 0.017), on(0.87, 0.008), on(0.96, 0)], [0.006, 0.0225, 0.0235, 0.024, 0.024, 0.0235, 0.0225, 0.006], k % 2 ? shade : meat, 8),
+          rod([on(0.24, 0.004, 0.0215), on(0.76, 0.004, 0.0215)], 0.0035, gleam, 4),
+          ...(k ? [orb([x0, y0, 0], 0.0085, CREAM, [6, 4]), rod([[x0, y0, 0.004], [x0 + 0.004, y0 - 0.018, 0.012]], 0.0025, CREAM, 3)] : []),
+        ];
+      }),
+    ];
   },
-  'Piggy bank': () => [
-    orb([-0.004, 0.083, 0], [0.082, 0.062, 0.06], PIG, [15, 10]), orb([0.066, 0.094, 0], [0.04, 0.042, 0.042], PIG, [12, 9]),
-    tinted(new THREE.CylinderGeometry(0.021, 0.024, 0.026, 12).rotateZ(-Math.PI / 2).translate(0.11, 0.088, 0), PIG_DARK), ...[-1, 1].map((z) => orb([0.1235, 0.089, z * 0.0085], [0.002, 0.007, 0.0045], DARK, [6, 4])),
-    ...[-0.045, 0.04].flatMap((x) => [-1, 1].map((z) => tinted(new THREE.CylinderGeometry(0.017, 0.0135, 0.038, 8).translate(x, 0.019, z * 0.031), PIG_DARK))),
-    ...[-1, 1].flatMap((z) => [tinted(new THREE.ConeGeometry(0.018, 0.038, 5).scale(1, 1, 0.45).rotateX(z * 0.45).rotateZ(-0.35).translate(0.066, 0.144, z * 0.026), PIG_DARK), orb([0.092, 0.107, z * 0.0265], 0.0058, JET, [6, 5]), orb([0.0945, 0.109, z * 0.0285], 0.0018, 0xffffff, [4, 3])]),
-    // Its tail, and the baron's gold going in at the slot in its back.
-    rod([[-0.082, 0.1, 0], [-0.098, 0.112, 0.008], [-0.104, 0.098, 0.004], [-0.094, 0.098, -0.008], [-0.106, 0.118, -0.004]], [0.006, 0.005, 0.004], PIG_DARK, 5),
-    block([0.056, 0.006, 0.013], [-0.012, 0.1435, 0], DARK),
-    tinted(new THREE.CylinderGeometry(0.027, 0.027, 0.0055, 18).rotateX(Math.PI / 2).translate(-0.012, 0.162, 0), 0xffb52e), ...[-1, 1].map((z) => tinted(new THREE.CylinderGeometry(0.019, 0.019, 0.001, 14).rotateX(Math.PI / 2).translate(-0.012, 0.162, z * 0.003), DEEP_GILT)),
-  ],
-  'Copper teapot': () => {
-    // Somebody dropped it once.
-    const [round, dent] = [turned([[0, 0], [0.042, 0], [0.044, 0.008], [0.038, 0.013], [0.066, 0.034], [0.077, 0.064], [0.068, 0.096], [0.044, 0.113], [0.042, 0.118]], 0, 0, 0, 24), new THREE.Vector3(0.03, 0.07, 0.071)];
-    const place = round.getAttribute('position');
-    const deep = Array.from({ length: place.count }, (_, i) => Math.max(0, 1 - new THREE.Vector3().fromBufferAttribute(place, i).distanceTo(dent) / 0.036));
-    deep.forEach((own, i) => place.setXYZ(i, place.getX(i) * (1 - own * 0.42), place.getY(i), place.getZ(i) * (1 - own * 0.42)));
-    round.computeVertexNormals();
-    const shades = Array.from(round.index?.array ?? deep.keys(), (i) => 1 - deep[i] * 0.75);
-    const pot = tinted(round, COPPER);
-    const paint = pot.getAttribute('color');
-    shades.forEach((shade, i) => paint.setXYZ(i, paint.getX(i) * shade, paint.getY(i) * shade, paint.getZ(i) * shade));
+  'Game pie': () => {
+    // In its deep clay dish, with a rim that somebody pressed with a thumb, slits for the steam, and leaves of pastry.
+    const [clay, crust, gold, dark] = [0x8e3d20, 0xb86c22, 0xd9953c, 0x55280c];
     return [
-      pot, lathe([[0.046, 0.115], [0.047, 0.12], [0.034, 0.132], [0.012, 0.139], [0, 0.14]], PALE_COPPER, 16), orb([0, 0.149, 0], 0.012, EBONY),
-      rod([[0.064, 0.05, 0], [0.094, 0.062, 0], [0.104, 0.094, 0], [0.128, 0.116, 0]], [0.021, 0.015, 0.011, 0.0085], COPPER, 8), orb([0.129, 0.1175, 0], [0.007, 0.0035, 0.0065], DARK, [6, 4]),
-      ring([-0.068, 0.076, 0], 0.036, 0.0075, EBONY, [0, 0, Math.PI / 2], Math.PI, [6, 12]), ...[0.04, 0.112].map((y) => orb([-0.064, y, 0], 0.01, PALE_COPPER, [6, 5])),
-    ].map((part) => part.scale(1, 1.27, 1));
+      lathe([[0, 0], [0.09, 0], [0.095, 0.008], [0.125, 0.072], [0.128, 0.08], [0.1, 0.08]], clay, 18), lathe([[0.1105, 0.034], [0.1165, 0.041], [0.1155, 0.05]], 0xdd9468, 18),
+      lathe([[0.122, 0.078], [0.112, 0.104], [0.085, 0.128], [0.05, 0.143], [0, 0.149]], crust, 18),
+      ...round(16, (a) => orb(at(a, 0.122, 0.087), [0.0235, 0.0145, 0.0235], gold, [5, 3])),
+      ...round(5, (a) => rod([at(a, 0.034, 0.1475), at(a, 0.066, 0.1385), at(a, 0.094, 0.1225)], 0.0068, dark, 4)),
+      ...round(5, (a) => orb([0, 0, 0], [0.027, 0.005, 0.0125], gold, [5, 3]).rotateZ(-0.36).translate(0.064, 0.1435, 0).rotateY(-a), Math.PI / 5), orb([0, 0.151, 0], [0.0165, 0.01, 0.0165], gold, [8, 4]),
+    ];
+  },
+  'Honey cake': () => {
+    // Three rounds of it with cream between, a slice out, and the honey still going down its sides.
+    const [open, turn, wide, foot] = [0.95, 0.25, 0.09, 0.02];
+    const [sponge, cream, honey] = [0xb06a2c, 0xfff2d4, 0xf0980c];
+    const layer = (low: number, high: number, r: number, colour: number, isTop = false): Shape[] => [
+      tinted(new THREE.CylinderGeometry(r, r, high - low, 16, 1, !isTop, open / 2 + turn, TURN - open).translate(0, (low + high) / 2, 0), colour),
+      ...[open / 2 + turn, -open / 2 + turn].map((a, way) => tinted(new THREE.PlaneGeometry(r, high - low).rotateY(way ? Math.PI : 0).translate(r / 2, (low + high) / 2, 0).rotateY(a - Math.PI / 2), colour === sponge ? 0xe0a050 : colour)),
+    ];
+    const drip = (a: number, long: number): Shape => rod([[Math.sin(a) * 0.08, 0.2, Math.cos(a) * 0.08], [Math.sin(a) * 0.093, 0.196, Math.cos(a) * 0.093], [Math.sin(a) * 0.0945, 0.176 - long, Math.cos(a) * 0.0945]], [0.008, 0.009, 0.0105], honey, 5);
+    return [
+      lathe([[0, 0], [0.122, 0], [0.124, 0.008], [0.12, foot - 0.002], [0, foot - 0.002]], WALNUT, 16),
+      ...layer(foot, 0.067, wide, sponge), ...layer(0.067, 0.08, wide + 0.003, cream), ...layer(0.08, 0.127, wide, sponge), ...layer(0.127, 0.14, wide + 0.003, cream), ...layer(0.14, 0.19, wide, sponge), ...layer(0.19, 0.202, wide + 0.003, honey, true),
+      ...[[1.05, 0.03], [1.7, 0.075], [2.4, 0.02], [3.1, 0.055], [3.8, 0.03], [4.5, 0.08], [5.2, 0.025], [5.8, 0.055]].map(([a, long]) => drip(a, long)),
+      // Walnuts on top.
+      ...[1.2, 2.3, 3.4, 4.5, 5.6].map((a) => orb([Math.sin(a) * 0.06, 0.206, Math.cos(a) * 0.06], [0.0135, 0.009, 0.0115], 0x7a4520, [6, 4])),
+    ];
   },
   'Vintage cheese': () => {
     // A whole wheel but for a wedge, which lies before it: forty years of rind, and holes all round it, or from behind it is a cake.

@@ -76,7 +76,7 @@ const READINGS: readonly { fits(counts: Counts, room: Room): boolean; reading: R
   { fits: (c) => has(c, 'Kitchen hearth'), reading: { name: 'kitchen', landmark: 'the big hearth', take: { kind: 'Silver ewer', from: ['Work table'], on: 'the work table' } } },
   { fits: (c) => has(c, 'Stalls'), reading: { name: 'stables', landmark: 'the stalls and the straw' } },
   { fits: (c) => has(c, 'Bath'), reading: { name: 'bath room', landmark: 'the bath', take: { kind: 'Scent bottle', from: ['Console table', 'Vanity', 'Chest'], on: 'the console table' } } },
-  { fits: (c, { kind }) => kind === 'greatHall' || has(c, 'Trestle table'), reading: { name: 'great hall', landmark: 'the long tables', take: { kind: 'Silver spoon', from: ['Trestle table'], on: 'the long table' } } },
+  { fits: (c, { kind }) => kind === 'greatHall' || has(c, 'Trestle table'), reading: { name: 'great hall', landmark: 'the long tables', take: { kind: 'Silver dog bowl', from: ['Trestle table'], on: 'the long table' } } },
   { fits: (c) => has(c, 'Tall bookcase', 3), reading: { name: 'library', landmark: 'the tall bookcases', take: { kind: 'Jewelled book', from: ['Reading table', 'Desk'], on: 'the reading table' } } },
   { fits: (c) => has(c, 'Four-poster bed'), reading: { name: 'best bedchamber', landmark: 'the four-poster bed', take: { kind: 'Jewel box', or: 'Music box', from: ['Vanity', 'Chest', 'Desk'], on: 'the vanity' } } },
   { fits: (c) => has(c, 'Canopy bed'), reading: { name: 'canopied bedchamber', landmark: 'the canopy bed' } },

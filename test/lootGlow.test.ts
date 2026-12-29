@@ -21,7 +21,7 @@ describe('the glow of what there is to take', () => {
   it('is one draw, round what is there and in sight, and goes in a moment as a thing is taken', () => {
     const glow = createLootGlow();
     const mesh = glow.object as THREE.Mesh<THREE.InstancedBufferGeometry>;
-    const things = [thing('Silver ewer', 0), thing('Crown', 5), thing('Silver spoon', 9, true)];
+    const things = [thing('Silver ewer', 0), thing('Crown', 5), thing('Silver dog bowl', 9, true)];
     const count = (seconds: number, isSeen: (at: { x: number }) => boolean = () => true) => { glow.show(things, isSeen, seconds); return mesh.visible ? mesh.geometry.instanceCount : 0; };
     // What was taken before it was ever seen has none.
     expect(count(1)).toBe(2);

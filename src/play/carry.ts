@@ -12,7 +12,7 @@ export type GreatPrize = (typeof GREAT_PRIZES)[number];
 
 export type ThingKind = 'Goblet' | 'Book' | 'Candlestick' | 'Chess king' | 'Chess pawn' | GreatPrize
   // The rest of a heist's loot: Mousehold's, Belfry Crag's, Houndsmoor's, Goosemere's, Bearbridge's, Owlscar's and Foxhall's.
-  | 'Silver spoon' | 'Piggy bank' | 'Copper teapot'
+  | 'Sausages' | 'Game pie' | 'Honey cake'
   | 'Brass hand bell' | 'Music box' | 'Jewelled hat'
   | 'Silver dog bowl' | 'Hunting horn' | 'Ruby collar'
   | 'Silver ewer' | 'Scent bottle' | 'Jewelled book' | 'Silver frog' | 'Pearl fan'
@@ -35,9 +35,9 @@ export const THING_SIZES: Readonly<Record<ThingKind, { readonly height: number; 
   // As the castle draws it on its stand (src/castle/crown.ts).
   Crown: { height: 0.22, radius: 0.11 },
   // The loot that src/props/lootThings.ts makes.
-  'Silver spoon': { height: metres(0.314), radius: metres(0.114) },
-  'Piggy bank': { height: metres(0.189), radius: metres(0.125) },
-  'Copper teapot': { height: metres(0.204), radius: metres(0.136) },
+  Sausages: { height: metres(0.283), radius: metres(0.155) },
+  'Game pie': { height: metres(0.161), radius: metres(0.142) },
+  'Honey cake': { height: metres(0.215), radius: metres(0.124) },
   'Vintage cheese': { height: metres(0.148), radius: metres(0.170) },
   'Brass hand bell': { height: metres(0.200), radius: metres(0.069) },
   'Music box': { height: metres(0.189), radius: metres(0.130) },

@@ -327,7 +327,7 @@ describe('a camera round somebody', () => {
 
 describe('the goal of a scene', () => {
   const SEEDS = Array.from({ length: 48 }, (_, seed) => seed);
-  const KINDS = ['Silver ewer', 'Silver spoon', 'Jewelled hat', 'Jewelled book', 'Marble king', 'Telescope', 'Scent bottle', 'Jewel box', 'Music box'] as const;
+  const KINDS = ['Silver ewer', 'Silver dog bowl', 'Jewelled hat', 'Jewelled book', 'Marble king', 'Telescope', 'Scent bottle', 'Jewel box', 'Music box'] as const;
   /** What rooms are called in these heists, the way they are said. */
   const PLACES = [...new Set(SEEDS.flatMap((seed) => writeAsk(seed).stops.map(({ purpose }) => `the ${purpose === 'way' ? 'great hall' : purpose}`)))];
   const room = (name: string) => ({ room: name, kind: 'hall', name, isOnly: true }) as unknown as NamedRoom;

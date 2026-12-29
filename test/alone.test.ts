@@ -23,8 +23,8 @@ import { everyEnding, everyIntro } from '../tools/narrator/intros';
 const NAMES = new Map(['dungeon', 'great hall', 'kitchen', 'treasure room'].map((name) => [name, { room: name, name, isOnly: true, kind: name === 'treasure room' ? 'topRoom' : 'room' } as unknown as NamedRoom]));
 const beat = (round: number, room: string, more: object, who = 'fox') => ({ who, round, kind: 'pick up', hour: round, target: 60, where: { room, floor: 1 }, ...more }) as unknown as Beat;
 const ALL = [
-  beat(1, 'dungeon', { kind: 'spring', friend: { who: 'mouse', by: 'paw', cell: 0 } }), beat(2, 'great hall', { item: { kind: 'Piggy bank' } }, 'mouse'),
-  beat(2, 'kitchen', { item: { kind: 'Copper teapot' } }, 'mouse'), beat(2, 'treasure room', { item: { kind: 'Vintage cheese' } }),
+  beat(1, 'dungeon', { kind: 'spring', friend: { who: 'mouse', by: 'paw', cell: 0 } }), beat(2, 'great hall', { item: { kind: 'Sausages' } }, 'mouse'),
+  beat(2, 'kitchen', { item: { kind: 'Game pie' } }, 'mouse'), beat(2, 'treasure room', { item: { kind: 'Vintage cheese' } }),
 ];
 const plan = (crew: string[], beats = ALL) => ({ seed: 0, crew, beats, starts: [{ who: 'fox', by: 'by a window' }] }) as unknown as Plan;
 
@@ -61,7 +61,7 @@ describe('Fox by himself', () => {
   });
 
   it('has his offer said without its sums, as the others’ is', () => {
-    const offer = offerWords(['Piggy bank'], ['Copper teapot'], 40);
+    const offer = offerWords(['Sausages'], ['Game pie'], 40);
     expect(aloud(byHimself(offer))).toBe(byHimself(aloud(offer)));
     expect(aloud(byHimself(offer))).toMatch(/^I leave now, or I go deeper, for /);
   });
@@ -73,19 +73,19 @@ describe('at the table by himself', () => {
   it('he says whom he goes for, what he may take besides, how he gets in, and until when', () => {
     expect(told(plan(['fox']))).toEqual([
       'They have our mouse in the dungeon. I can’t do locks. She can.',
-      'And while I’m there, maybe I can swipe some goodies: a piggy bank belonging to the baron’s daughter,', 'And the good teapot, copper, with a dent in it.',
+      'And while I’m there, maybe I can swipe some goodies: a string of sausages, good fat ones,', 'And a game pie, still warm.',
       'And the big one, a vintage cheese, forty years old, at the very top.', 'In by an open window, high up.', 'They’re all in bed.',
     ]);
   });
 
   it('each thing is seen as he says it', () => {
-    expect(toSee(plan(['fox']), NAMES).map(({ shown }) => shown.map(({ kind, friend }) => kind ?? friend?.who))).toEqual([['mouse'], ['Piggy bank'], ['Copper teapot'], ['Vintage cheese']]);
+    expect(toSee(plan(['fox']), NAMES).map(({ shown }) => shown.map(({ kind, friend }) => kind ?? friend?.who))).toEqual([['mouse'], ['Sausages'], ['Game pie'], ['Vintage cheese']]);
   });
 
   it('what there is to take is one sentence, however many there are, and with nobody to fetch he is not “there” yet', () => {
     const things = ALL.slice(1);
-    expect(told(plan(['fox'], [things[0], ...things]))[1]).toBe('A piggy bank belonging to the baron’s daughter,');
-    expect(told(plan(['fox'], things))[0]).toBe('Maybe I can swipe some goodies: a piggy bank belonging to the baron’s daughter,');
+    expect(told(plan(['fox'], [things[0], ...things]))[1]).toBe('A string of sausages, good fat ones,');
+    expect(told(plan(['fox'], things))[0]).toBe('Maybe I can swipe some goodies: a string of sausages, good fat ones,');
   });
 
   it('begins with a word to himself, in three ways, and only where he goes alone for somebody', () => {

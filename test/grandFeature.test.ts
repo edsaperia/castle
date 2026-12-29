@@ -41,7 +41,7 @@ describe('the heist of a castle with a feasting hall', () => {
       const halls = ask.stops.filter(({ purpose }) => purpose === 'great hall') as HeistStop[];
       expect(halls, `seed ${seed}`).toHaveLength(1);
       const [{ id, who, where: { height }, sort, rank }] = halls;
-      expect({ sort, rank }).toEqual({ sort: 'Silver spoon', rank: 'must' });
+      expect({ sort, rank }).toEqual({ sort: 'Silver dog bowl', rank: 'must' });
       expect(['ground', 'low']).toContain(height);
       expect(ask.places).toEqual([{ id: 'feature', is: 'great hall', by: [{ who, at: id }], where: { height }, least: { high: 2 }, rank: 'must' }]);
     }
@@ -328,14 +328,14 @@ describe('the heist of a castle with a great kitchen', () => {
   });
 
   // In some a way goes along every row of the hall and it has no table, and in others nobody can reach it. Both are made so here, for they are rare.
-  describe.each([['no table', () => []], ['a table that nobody can reach', (piece: Furnishing) => [{ ...piece, at: [piece.at[0] + 100, piece.at[1], piece.at[2]] as Furnishing['at'] }]]] as const)('whose hall has %s for the silver spoon', (_, moved) => {
+  describe.each([['no table', () => []], ['a table that nobody can reach', (piece: Furnishing) => [{ ...piece, at: [piece.at[0] + 100, piece.at[1], piece.at[2]] as Furnishing['at'] }]]] as const)('whose hall has %s for the silver dog bowl', (_, moved) => {
     let { made, dressed, graph, level, told } = {} as { made: FloorPlan; dressed: DressedCastle; graph: NavGraph; level: Level; told: ToldPlan };
-    firstInHooks({ what: 'the silver spoon in the hall as they stand', among: 6, has: (seed) => {
+    firstInHooks({ what: 'the silver dog bowl in the hall as they stand', among: 6, has: (seed) => {
       const { made: own } = plans.mousehold[seed - 1];
       const castle = dressCastle(own);
       const hall = roomFor(own, 'great hall');
-      // What Mousehold has in the silver spoon's place.
-      const salt = own.critical?.stops.map(({ asked }) => asked as HeistStop).find(({ sort }) => sort === 'Silver spoon')?.thing;
+      // What Mousehold has in the silver dog bowl's place.
+      const salt = own.critical?.stops.map(({ asked }) => asked as HeistStop).find(({ sort }) => sort === 'Silver dog bowl')?.thing;
       if (!hall || !salt || !roomFor(own, 'kitchen') || nameRooms(castle).get(hall.id)!.source?.kind !== salt) return undefined;
       const { furnishings } = castle;
       const bare = { ...castle, furnishings: { ...furnishings, pieces: furnishings.pieces.flatMap((piece): readonly Furnishing[] => (piece.room === hall.id ? moved(piece) : [piece])) } };
@@ -350,7 +350,7 @@ describe('the heist of a castle with a great kitchen', () => {
       // And in the ewer's.
       const stops = dressed.storeys.plan.critical!.stops.map(({ asked }) => asked as HeistStop);
       const things = told.plan.beats.flatMap(({ round, where, item }) => (item ? [{ round, room: where.room, kind: item.kind, at: item.at }] : []));
-      const [salt, ewer] = ['Silver spoon', 'Silver ewer'].map((sort) => things.find((one) => one.kind === stops.find((stop) => stop.sort === sort)!.thing)!);
+      const [salt, ewer] = ['Silver dog bowl', 'Silver ewer'].map((sort) => things.find((one) => one.kind === stops.find((stop) => stop.sort === sort)!.thing)!);
       // Mousehold frees our mouse first: that is all of the first round, which is won by leaving with her, and the hall's thing is the next round's (#161, X241).
       expect([salt.round, salt.room]).toEqual([2, kitchen.id]);
       expect(ewer.room).toBe(kitchen.id);

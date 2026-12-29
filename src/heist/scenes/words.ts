@@ -21,7 +21,7 @@ export const caughtWords = (who: CrewName): string => `They have ${who === 'fox'
 /** Of a place got to with the scene on the way there gone round. It is what is said as a scene past the guards is left, too. */
 export const ANOTHER_WAY = 'Another way, then.';
 
-/** Of a thing as it is taken: "The silver spoon is ours.", "The emerald spectacles are ours." */
+/** Of a thing as it is taken: "The silver frog is ours.", "The emerald spectacles are ours." */
 export function oursWords(kind: ThingKind): string {
   const name = LOOT[kind]?.name ?? kind.toLowerCase();
   return LOOT[kind]?.says ?? `The ${name} ${isPlural(kind) ? 'are' : 'is'} ours.`;

@@ -97,7 +97,7 @@ A look is never that of the room before or after it on the same floor of any way
 
 ## No doubles
 
-Nothing that stands on the furniture of a room can be taken for the thing that a heist takes from it. So there is no jug on a kitchen's table beside the swan-necked jug, no pewter cup as large as the silver spoon, no bottle or box on a dressing table, no blue book by the jewelled one. `test/doubles.test.ts` keeps it: it measures every loose part of every piece found in a room with such a thing, and refuses what is of the thing's colour and within half to twice its size, or, for metal and china ware, any pot of nearly its size. A stick with a candle in it is a candle. A new piece, or a new thing to take (`src/heist/loot.ts`), is held to it too.
+Nothing that stands on the furniture of a room can be taken for the thing that a heist takes from it. So there is no jug on a kitchen's table beside the swan-necked jug, no loaf as large as the game pie, no bottle or box on a dressing table, no blue book by the jewelled one. `test/doubles.test.ts` keeps it: it measures every loose part of every piece found in a room with such a thing, and refuses what is of the thing's colour and within half to twice its size, or, for metal and china ware, any pot of nearly its size. A stick with a candle in it is a candle. A new piece, or a new thing to take (`src/heist/loot.ts`), is held to it too.
 
 ## Kitchens, stables, store rooms and libraries
 

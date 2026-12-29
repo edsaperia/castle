@@ -20,15 +20,15 @@ import type { FloorPlan } from '../src/floorplan/floorPlan';
 import type { DressedCastle } from '../src/castle/dressCastle';
 
 type Prize = Exclude<ThingKind, 'Crown'>;
-type Look = 'silver' | 'gold' | 'white' | 'dark metal' | 'brown wood' | 'blue' | 'glass';
-/** What the parts look like that might be taken for something. All else, such as bread, leather and red cloth, is like none of it. */
+type Look = 'silver' | 'gold' | 'white' | 'dark metal' | 'brown wood' | 'blue' | 'glass' | 'bread';
+/** What the parts look like that might be taken for something. All else, such as leather and red cloth, is like none of it. */
 const LOOKS: Record<string, Look> = {
   pewter: 'silver', Pewter: 'silver', gilding: 'gold', Gilding: 'gold', copper: 'gold', china: 'white', iron: 'dark metal', 'Wrought iron': 'dark metal',
-  oak: 'brown wood', walnut: 'brown wood', carved: 'brown wood', 'Rough timber': 'brown wood', 'blue velvet': 'blue', glass: 'glass',
+  oak: 'brown wood', walnut: 'brown wood', carved: 'brown wood', 'Rough timber': 'brown wood', 'blue velvet': 'blue', glass: 'glass', bread: 'bread',
 };
 const PRIZES: Partial<Record<ThingKind, Look>> = {
-  'Silver ewer': 'silver', 'Silver spoon': 'silver', 'Jewelled hat': 'white', 'Jewelled book': 'blue', 'Marble king': 'dark metal', Telescope: 'blue', 'Scent bottle': 'glass', 'Jewel box': 'brown wood',
-  'Copper teapot': 'gold', 'Brass hand bell': 'gold', 'Silver dog bowl': 'silver', 'Music box': 'brown wood', 'Hunting horn': 'brown wood', 'Silver frog': 'silver', 'Silver fish': 'silver', 'Little beehive': 'gold', 'Amber bear': 'gold', 'Star globe': 'blue',
+  'Silver ewer': 'silver', 'Jewelled hat': 'white', 'Jewelled book': 'blue', 'Marble king': 'dark metal', Telescope: 'blue', 'Scent bottle': 'glass', 'Jewel box': 'brown wood',
+  'Game pie': 'bread', 'Honey cake': 'bread', 'Brass hand bell': 'gold', 'Silver dog bowl': 'silver', 'Music box': 'brown wood', 'Hunting horn': 'brown wood', 'Silver frog': 'silver', 'Silver fish': 'silver', 'Little beehive': 'gold', 'Amber bear': 'gold', 'Star globe': 'blue',
   'Diamond hourglass': 'glass', 'Gold candlestick': 'gold', 'Ruby goblet': 'gold', 'Golden hen': 'gold',
 };
 /** Pots, cups and jugs are made of these, and look alike by their shape. */

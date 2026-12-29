@@ -91,7 +91,7 @@ export const piecesOf = (had: number, { kind, all }: { readonly kind: ThingKind;
 
 /**
  * For the offer on the screen, so that a stranger knows it at a glance (#94): what is ours by leaving, "We keep our mouse, the
- * silver spoon and one of six amber necklaces". The three sentences are the ones that three strangers of three put first.
+ * silver fish and one of six amber necklaces". The three sentences are the ones that three strangers of three put first.
  */
 export function offerHeld(held: readonly ThingKind[], friend?: CrewName, set?: { readonly kind: ThingKind; readonly all: number }): string {
   const pieces = held.filter((kind) => kind === set?.kind).length;
@@ -209,7 +209,7 @@ export function endingWords(out: readonly ThingKind[], left: readonly ThingKind[
 
 /**
  * What each of the crew did, for home: a line each, in the plan's order. `done` is how many of the plan's beats were done;
- * `taken`, the things that were picked up; `blownOn`, the beat the plan was blown on, if it was. "Old fox took the silver spoon, and got out by the gate."
+ * `taken`, the things that were picked up; `blownOn`, the beat the plan was blown on, if it was. "Old fox took the silver dog bowl, and got out by the gate."
  */
 export function crewDeeds(plan: Plan, done: number, taken: readonly ThingKind[], blownOn?: number): string[] {
   const locked = plan.friend && !crewAfter(plan, done, blownOn).includes(plan.friend) ? [`${ourFirst(plan.friend)} is still in the dungeon.`] : [];

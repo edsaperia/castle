@@ -17,13 +17,13 @@ import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 const names = new Map(['hall', 'chapel', 'study', 'bath room', 'library', 'games room', 'best bedchamber', 'crown room'].map((name) => [name, { name, isOnly: name !== 'study', ...(name === 'crown room' && { kind: 'topRoom' }) } as NamedRoom]));
 const THE_CROWN = 'And the crown, at the very top.';
 const beat = (round: number, room: string, kind?: ThingKind) => ({ round, kind: 'pick up', where: { room, floor: 1 }, ...(kind && { item: { kind } }) }) as Beat;
-const FEW = [beat(1, 'hall', 'Silver spoon'), beat(1, 'study'), beat(2, 'chapel', 'Jewelled hat'), beat(2, 'crown room', 'Crown')];
-const MANY = [beat(1, 'hall', 'Silver ewer'), beat(1, 'library', 'Silver spoon'), beat(2, 'games room', 'Marble king'), beat(2, 'chapel', 'Jewelled hat'), beat(3, 'bath room', 'Scent bottle'), beat(3, 'study', 'Jewel box'), beat(3, 'crown room', 'Crown')];
+const FEW = [beat(1, 'hall', 'Silver dog bowl'), beat(1, 'study'), beat(2, 'chapel', 'Jewelled hat'), beat(2, 'crown room', 'Crown')];
+const MANY = [beat(1, 'hall', 'Silver ewer'), beat(1, 'library', 'Silver dog bowl'), beat(2, 'games room', 'Marble king'), beat(2, 'chapel', 'Jewelled hat'), beat(3, 'bath room', 'Scent bottle'), beat(3, 'study', 'Jewel box'), beat(3, 'crown room', 'Crown')];
 const words = (beats: Beat[], seed = 0) => toSee({ beats, seed }, names).map((one) => one.words);
 
 describe('what there is to take, counted off', () => {
   it('is each thing by what it is made of or whose it is, with its room, in the order of the plan, and the crown last', () => {
-    expect(words(FEW)).toEqual(['First up, the baroness’s best spoon, and it’s silver, in the hall.', 'Second, the bishop’s best hat, with jewels all over it, in the chapel.', THE_CROWN]);
+    expect(words(FEW)).toEqual(['First up, a dog bowl made from pure silver, in the hall.', 'Second, the bishop’s best hat, with jewels all over it, in the chapel.', THE_CROWN]);
     // A room that is not the only one of its name is "a" one; and a dry word comes after the room.
     expect(words([beat(1, 'study', 'Telescope')])).toEqual(['First up, the astronomer’s own telescope, in a study.']);
     expect(WANTED['Ruby collar']).toEqual(['a dog collar set with rubies. Somebody was a good dog']);
@@ -35,7 +35,7 @@ describe('what there is to take, counted off', () => {
   });
 
   it('is what is deepest in of each round, and the crown, where there is no time for all of it', () => {
-    expect(toSee({ beats: MANY, seed: 0 }, names).map((one) => one.kind)).toEqual(['Silver spoon', 'Jewelled hat', 'Jewel box', 'Crown']);
+    expect(toSee({ beats: MANY, seed: 0 }, names).map((one) => one.kind)).toEqual(['Silver dog bowl', 'Jewelled hat', 'Jewel box', 'Crown']);
     expect(toSee({ beats: MANY.slice(2), seed: 0 }, names).length).toBe(MOST);
   });
 

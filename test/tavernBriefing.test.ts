@@ -103,10 +103,10 @@ describe('how it went', () => {
 
   it('after leaving or a scramble, says what came of it in a few words, what was carried out, and what each did', () => {
     // 45 of 50 and 70 of 60: 5 s behind.
-    const story = { ending: 'Out after round 2 of 3, away with the silver spoon and the bishop’s hat.', headline: 'Out after round 2 of 3.', left: 42.3, carried: ['Silver spoon', 'Jewelled hat'] as const, deeds: ['Old fox took the bishop’s hat.'] };
+    const story = { ending: 'Out after round 2 of 3, away with the silver dog bowl and the bishop’s hat.', headline: 'Out after round 2 of 3.', left: 42.3, carried: ['Silver dog bowl', 'Jewelled hat'] as const, deeds: ['Old fox took the bishop’s hat.'] };
     const { words, haul, deeds } = outcomeOf(PLAN, { state: 'done', beat: 2, elapsed: 0, took: [45, 70] }, NAMES, story);
     expect(words).toBe('Out after round 2 of 3. 0:43 to spare.');
-    expect(haul).toEqual(['Silver spoon', 'Bishop’s hat']);
+    expect(haul).toEqual(['Silver dog bowl', 'Bishop’s hat']);
     expect(deeds).toEqual(['Old fox took the bishop’s hat.']);
   });
 
