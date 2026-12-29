@@ -93,6 +93,7 @@ import { createVoice } from './narrator/voice';
 import narratorsFirst from './narrator/recordings.pack?url';
 import narratorsLater from './narrator/later.pack?url';
 import narratorsRest from './narrator/seldom.pack?url';
+import narratorsLast from './narrator/rare.pack?url';
 import { geeseInPlay } from './castle/geese';
 import { CLOCK_BELLS, clockAmong } from './machines/clock';
 import { carriersIn, moveCarriers } from './castle/machines/lift';
@@ -191,7 +192,7 @@ hits.onHit((struck, point) => sounds.at(struck === 'stone' ? 'bolt on stone' : '
 /** The narrator (src/narrator/): the heist's lines said aloud, with the music and the sounds going down under them. */
 const narrator = createNarrator(deviceStore, createVoice({
   speaker,
-  fetchPacks: [narratorsFirst, narratorsLater, narratorsRest].map((file) => async () => {
+  fetchPacks: [narratorsFirst, narratorsLater, narratorsRest, narratorsLast].map((file) => async () => {
     const answer = await fetch(file);
     if (!answer.ok) throw new Error(`The narrator’s recordings: ${answer.status}`);
     return answer.arrayBuffer();

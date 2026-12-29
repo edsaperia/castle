@@ -110,7 +110,8 @@ export function createVoice({ speaker, fetchPacks }: VoiceOptions): Voice {
       const audio = speaker.context;
       const recorded = pack && recordingsFor(line, pack);
       if (!audio || !recorded) {
-        if (pack && !unsaid.includes(line)) unsaid.push(line);
+        // Before the first tap nothing can be heard: that is not for want of a recording.
+        if (pack && !recorded && !unsaid.includes(line)) unsaid.push(line);
         // Whatever was being said is of a moment that is over.
         return this.hush();
       }

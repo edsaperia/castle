@@ -1,5 +1,5 @@
 // npx vitest run --config tools/narrator/vitest.config.ts choose
-// Writes tools/narrator/phrases.json, what Fox is to record, and later.json and seldom.json, which of them go in the second and the third file, from narrator-lines/ (lines.gather.ts).
+// Writes tools/narrator/phrases.json, what Fox is to record, and later.json, seldom.json and rare.json, which of them go in the second, the third and the fourth file, from narrator-lines/ (lines.gather.ts).
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { it } from 'vitest';
 import { recordingsFor } from '../../src/narrator/pack';
@@ -18,7 +18,7 @@ it('chooses the phrases', () => {
   writeFileSync('tools/narrator/phrases.json', `${JSON.stringify(phrases, undefined, 1)}\n`);
   const files = filesOf(phrases, castles, SOON, ALWAYS);
   for (const [name, own] of Object.entries(files)) writeFileSync(`tools/narrator/${name}.json`, `${JSON.stringify(own, undefined, 1)}\n`);
-  console.log(`${files.later.length} of them in the second file, ${files.seldom.length} in the third`);
+  console.log(`${files.later.length} of them in the second file, ${files.seldom.length} in the third and ${files.rare.length} in the fourth`);
   console.log(`${phrases.length} phrases, about ${Math.round(phrases.join('').length / 15 / 60)} minutes, from ${castles.length} castles`);
   // How well phrases chosen from all but the last few castles say those: how many of their lines would go unsaid.
   const last = Math.max(1, Math.floor(castles.length / 5));
