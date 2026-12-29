@@ -1,15 +1,18 @@
 // The snatch (docs/minigames/snatch.md): Bat goes round by himself, and a press as the light is green sends him down, first for the
 // keys and then to the lock. Its rules by hand, and players that are scripts.
 import { describe, expect, it } from 'vitest';
+import { NOTHING_DONE } from '../src/deeds/deed';
 import { NOTHING_ASKED, ROUNDS } from '../src/minigames/frame';
+import { pressed } from '../src/minigames/pressed';
 import { onRing, type Snatch } from '../src/minigames/snatch/lay';
 import { HELP, MEASURES, SWOOP } from '../src/minigames/snatch/measures';
-import { parOf, startSnatch, type SnatchRun } from '../src/minigames/snatch/snatch';
+import { parOf, startSnatch, SWOOPS, type SnatchRun } from '../src/minigames/snatch/snatch';
 import { resultWords, saysNow, taskOf } from '../src/minigames/snatch/words';
 import { snatcher, SNATCHERS } from './helpers/snatchers';
 
 const TICK = 1 / 60;
-const PRESS = { ...NOTHING_ASKED, press: true, isHeld: true };
+/** Pressed at any moment, though its button should be gone: what comes of it is asked here. */
+const PRESS = { ...NOTHING_ASKED, deeds: new Map([[SWOOPS, { ...NOTHING_DONE, isPressed: true }]]) };
 /** A ring of radius 0.5 round the middle, with the keys 1.25 off along x and the door 1.25 off along z: acos(0.5 / 1.25) = 1.1593 to either side. */
 const ring = (round: Snatch['round'] = 1, way: 1 | -1 = 1): Snatch => {
   const aside = Math.acos(0.4);
@@ -58,6 +61,26 @@ describe('the snatch', () => {
     expect(run.result).toMatchObject({ mistakes: 0, noises: 0 });
     expect(run.at.x).toBeCloseTo(0, 6);
     expect(run.at.z).toBeCloseTo(0.9, 6);
+  });
+
+  it('has its button on the keys before the light and just after it, its ring closing till then, and then on the lock', () => {
+    const run = startSnatch(ring());
+    const things: unknown[] = [];
+    while (!run.result && run.time < 60) {
+      const [one] = run.deeds;
+      if (one && one.at !== things.at(-1)) things.push(one.at);
+      // While it is green there is always something to press; and the ring is closed as he is at the light.
+      if (run.isGreen) expect((one.gesture as { in: number }).in).toBeLessThanOrEqual(MEASURES[1].near + 1e-9);
+      if (run.part !== 'round') expect(run.deeds).toEqual([]);
+      run.tick(TICK, run.isGreen ? { ...NOTHING_ASKED, deeds: pressed(run.deeds, SWOOPS) } : NOTHING_ASKED);
+    }
+    expect(things).toEqual([run.snatch.keys.thing, run.snatch.lock.thing]);
+    // Pressed too soon, it is gone till he has been past.
+    const hasty = startSnatch(ring());
+    until(hasty, () => hasty.deeds.length > 0);
+    hasty.tick(TICK, PRESS);
+    expect([hasty.misses, hasty.deeds]).toEqual([1, []]);
+    expect(until(hasty, () => hasty.deeds.length > 0)).toBe(true);
   });
 
   it('only goes round again for a press too soon or too late, and says which', () => {
