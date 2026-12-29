@@ -1,4 +1,6 @@
 import { createTelling } from './page/telling';
+import type { PageNow } from './page/now';
+import { createDrawCrew } from './page/drawCrew';
 import { createCastleTick } from './page/castleTick';
 import { createBlownWord } from './heist/blown';
 import { HEIST_LIGHT, USUAL_LIGHT } from './castle/carriedLight';
@@ -37,10 +39,9 @@ import { clearLeaves } from './castle/seeThrough';
 import { FLOOR } from './castle/measures';
 import { steerRound, WINDING, type Going, type OffAt } from './player/winding';
 import { tallOf } from './crew/tall';
-import { drawnBeside } from './crew/crowding';
-import { createPlayerFigure, type PlayerFigure } from './crew/figure';
+import { createPlayerFigure } from './crew/figure';
 import { createCutView } from './heist/cutView';
-import { AHEAD, WORN, createScenes } from './heist/scenes/scenes';
+import { createScenes } from './heist/scenes/scenes';
 import { createEscapeProps } from './heist/scenes/escapeProps';
 import { findEscapes, type Escapes } from './heist/scenes/escapes';
 import { escapesNow } from './heist/zipLine';
@@ -53,7 +54,7 @@ import { metres } from './scale';
 import { createMotion, type Motion } from './crew/motion';
 import { setUpPlayAs } from './crew/playAs';
 import { feelingOfGuards } from './crew/storybook/ofGuards';
-import { EYE_HEIGHT, FIELD_OF_VIEW } from './player/measures';
+import { EYE_HEIGHT } from './player/measures';
 import { placePlayer, type Player } from './player/movement';
 import type { Doing } from './crew/acts';
 import { deviceStore, LIMITS, type ViewKind } from './player/settings';
@@ -73,7 +74,6 @@ import { asksForCell, asksForCrown } from './minigames/names';
 import { createClub } from './minigames/bonk/view';
 import { createGlobes, globesOf, setGlobesInPlay } from './clatter/globes';
 import { createClatterPlay } from './clatter/play';
-import type { Friend } from './minigames/minigame';
 import { createMinigamePlay } from './minigames/play';
 import { createHallsAtRest } from './minigames/atRest';
 import { HEIST } from './heist/measures';
@@ -92,7 +92,6 @@ import narratorsLater from './narrator/later.pack?url';
 import narratorsRest from './narrator/seldom.pack?url';
 import { geeseInPlay } from './castle/geese';
 import { toHear } from './castle/toHear';
-import { carryKeys, type Holder } from './heist/carriedKeys';
 import { CLOCK_BELLS, clockAmong } from './machines/clock';
 import { createMachineEars } from './machines/ears';
 import { carriersIn, moveCarriers } from './castle/machines/lift';
@@ -253,6 +252,13 @@ const fox = createPlayerFigure(animalNamed(settings.playAs));
 setUpPlayAs(element('#play-as'), settings, set, fox);
 let motion: Motion | undefined;
 let follow: FollowCamera | undefined;
+/** What there is on the page now, for its parts in other files (src/page/). */
+const pageNow: PageNow = {
+  get castle() { return castle; },
+  get walk() { return walk; },
+  get view() { return view; },
+  get motion() { return motion; },
+};
 /** Where the heist's way leaves the spiral stair that the player is on. */
 function offAt(): OffAt | undefined {
   const { guiding, clock } = heistPlay;
@@ -272,18 +278,9 @@ let rideShot: RideShot | undefined;
 /** The cuts between the crew in a heist, over the picture; and whether the last copy of the picture had anything in it. */
 const cutView = createCutView(canvas);
 let cutCopied: boolean | undefined;
-/** Where a crown sits on the head of whoever is played, as drawn. */
-function crownOnHead() {
-  const at = fox.attach('head');
-  at.updateWorldMatrix(true, false);
-  const m = at.matrixWorld.elements;
-  // Down on to the head from the highest of it; the dachshund's is the candle on the front of its cap, and the crown goes behind that.
-  const [down, back] = (fox.animal.name === 'dachshund' ? [0.19, 0.05] : [0.03, 0]).map(metres);
-  return { x: m[12] - m[4] * down + m[8] * back, y: m[13] - m[5] * down + m[9] * back, z: m[14] - m[6] * down + m[10] * back, turn: motion!.facing };
-}
-/** The change from one scene of the heist to the next (src/heist/scenes/). */
 /** A guard of a house that was asleep a moment ago: with no helmet, and nothing in his hands but the lantern. */
 const JUST_UP = { isBareheaded: true, isUnarmed: true } as const;
+/** The change from one scene of the heist to the next (src/heist/scenes/). */
 const scenes = createScenes({
   table: planTableOf(table.at),
   level: () => castle?.level,
@@ -299,7 +296,7 @@ const scenes = createScenes({
     return [reachTo(fox, pose, 0, [at.x - Math.cos(facing) * beside, at.y, at.z + Math.sin(facing) * beside]), reachTo(fox, pose, 1, [at.x + Math.cos(facing) * beside, at.y, at.z - Math.sin(facing) * beside])];
   },
   can: (movement) => fox.animal.habits.clips?.()?.[movement] !== undefined,
-  head: () => crownOnHead(),
+  head: () => drawCrew.crownOnHead(),
   // Down the long shot's rope, for those whose way out it is after a hit.
   escapes: () => escapesNow(escapes, heistPlay.plan, castle),
   become(who, { x, y, z, yaw }) {
@@ -348,41 +345,8 @@ const clearOf = ({ x, y, z }: { x: number; y: number; z: number }) => Math.min(1
 const KEY = { inside: 1.1, outside: 1.5, bars: 0.16 } as const;
 /** What whoever does the bonk swings. */
 const club = createClub();
-/** The heist's crew who are not being played, drawn where they wait or where they stopped. */
-const waiting = new Map<string, { figure: PlayerFigure; motion: Motion; drawn?: number }>();
-/** `seen` is the picture, where whoever only waits is not to stand before it; undefined in a shot, which has them where it wants them. */
-function drawOthers(seconds: number, isNobodyIn: boolean, seen?: View) {
-  // Never the one the player is: the fox climbs in though the first beat is somebody else's, and is not at the top yet.
-  // A minigame has those of them in it that it needs, where it needs them, and until the picture has cut away from it. By itself, with the player as the one it needs, that is Fox.
-  const { playing } = minigames;
-  const isSeen = minigames.isPlaying || (playing?.result !== undefined && (!heistPlay.isOn || heistPlay.isCutting));
-  const friends = isSeen ? (playing?.friends ?? []).map((one): Friend => (!heistPlay.isOn && one.who === fox.animal.name ? { ...one, who: 'fox' } : one)) : [];
-  const others: readonly (Pick<Friend, 'who' | 'at'> & Partial<Friend>)[] = [...friends, ...(heistPlay.isOn && !isNobodyIn ? heistPlay.others() : [])].filter(({ who }, i, all) => who !== fox.animal.name && all.findIndex((one) => one.who === who) === i);
-  for (const [who, one] of waiting) {
-    one.figure.object.visible = others.some((other) => other.who === who);
-    if (!one.figure.object.visible) one.drawn = undefined;
-  }
-  for (const { who, at: own, doing: does } of others) {
-    // In a scene that they are in themselves, they are where that has them.
-    const cast = scenes.cast?.who === who ? scenes.cast : undefined;
-    const at = cast?.at ?? own;
-    let one = waiting.get(who);
-    if (!one) {
-      const animal = animalNamed(who);
-      const figure = createPlayerFigure(animal);
-      view?.addFigure(figure.object, figure.material);
-      one = { figure, motion: createMotion(at.yaw, () => animal.habits) };
-      waiting.set(who, one);
-    }
-    const standing = { ...placePlayer(at.x, at.y, at.z, at.yaw), standing: true, vx: cast?.vx ?? 0, vz: cast?.vz ?? 0 };
-    one.motion.advance(standing, seconds, at.yaw, cast?.doing ?? does);
-    one.figure.place(at.x, at.y, at.z, one.motion.facing, at.y);
-    one.figure.apply(one.motion.pose());
-    one.drawn = seen ? drawnBeside(seen, at, (FIELD_OF_VIEW * Math.PI) / 360, canvas.clientWidth / Math.max(1, canvas.clientHeight), does === undefined, walk!.player, one.drawn, seconds) : undefined;
-    one.figure.thin(one.drawn ?? 1);
-    one.figure.object.visible = (one.drawn ?? 1) > 0.02;
-  }
-}
+/** The crew as they are drawn, besides whoever is played (page/drawCrew.ts). */
+const drawCrew = createDrawCrew({ now: pageNow, fox, heistPlay, minigames, scenes, canvas });
 /** How much nearer things look aiming down the sights, and how much they look so now. */
 const AIM_ZOOM = 1.35;
 let zoom = 1;
@@ -485,7 +449,7 @@ const opening = createOpening({
   draw(from, seconds = 0, face) {
     view?.hold(HEIST_LIGHT);
     // Whoever is locked up is there, at their bars, and nobody else of ours: they are all still at the table.
-    if (castle && heistPlay.plan) drawOthers(seconds, !face);
+    if (castle && heistPlay.plan) drawCrew.others(seconds, !face);
     // Nobody walks yet, and those out on the lake swim on.
     if (castle && seconds) geeseInPlay(castle.dressed)?.advance(seconds, false);
     keyLight.shine(face ?? from, face ? KEY.bars : 0);
@@ -1034,11 +998,7 @@ function walkAndDraw(now: number) {
       const pose = motion!.pose();
       fox.apply(scenes.isPlaying ? motion!.pose(scenes.pose(pose)) : pose);
       scenes.posed();
-      // The bell between the paws, or the crown on the head, all the way out (src/heist/carryOut.ts).
-      if (heistPlay.isCarryingOut && !isInMinigame && (!scenes.isPlaying || scenes.part === 'closing')) {
-        const [paws, far, way] = [fox.pawsAt(), AHEAD[fox.animal.name as CrewName], motion!.facing];
-        heistPlay.carries(heistPlay.isCarryingOut === 'Crown' ? { ...crownOnHead(), size: WORN } : { x: paws.x - Math.sin(way) * far, y: paws.y - metres(0.04), z: paws.z - Math.cos(way) * far, turn: way, size: 1 });
-      }
+      if (!isInMinigame && (!scenes.isPlaying || scenes.part === 'closing')) drawCrew.carryOut();
       minigames.draw(seconds, fox.pawsAt());
       club.hold(isInMinigame ? minigames.playing?.club : undefined, () => fox.attach('grip'));
     } else if (isInMinigame) minigames.draw(seconds, { x: own.x, y: own.y, z: own.z });
@@ -1047,14 +1007,8 @@ function walkAndDraw(now: number) {
     // Aiming, the view closes in a little, as down a sight.
     zoom += ((acts.doing.aim ? AIM_ZOOM : 1) - zoom) * (1 - Math.exp(-10 * seconds));
     // While the fox is on the wall, its place inside is empty, and the others are where the flight passes them.
-    drawOthers(shown, isClimbing, scenes.isPlaying || inCut || isClimbing || eye ? undefined : seen);
-    // The key that somebody has, in their paws or at their belt; and none before the camera of one who is thinned out for it.
-    carryKeys(heistPlay.keys, heistPlay.keysHeld, (who): Holder | undefined => {
-      const isPlayed = who === fox.animal.name;
-      const other = waiting.get(who);
-      const own = isPlayed ? (fox.object.visible && body > 0.5 ? { figure: fox, motion: motion! } : undefined) : other?.figure.object.visible && (other.drawn ?? 1) > 0.5 ? other : undefined;
-      return own && { paws: () => own.figure.pawsAt(), belt: () => own.figure.beltAt(), yaw: own.motion.facing };
-    });
+    drawCrew.others(shown, isClimbing, scenes.isPlaying || inCut || isClimbing || eye ? undefined : seen);
+    drawCrew.keys(body);
     // A cut to another of the crew: the picture copied in the very picture it is drawn in, then the transition over the next.
     const cut = heistPlay.cut;
     const lit = scenes.isPlaying ? scenes.light(seen, bodyEye) : undefined;
@@ -1209,7 +1163,7 @@ Object.assign(window, {
   castleChecks: {
     castle: () => castle,
     /** Who else of the crew is drawn, for a check that nobody is there twice. */
-    drawnOthers: () => [...waiting].filter(([, { figure }]) => figure.object.visible).map(([who]) => who),
+    drawnOthers: () => drawCrew.drawn(),
     lookFrom(x: number, y: number, z: number, yaw: number, pitch: number) { eye = { x, y: z, z: -y, yaw, pitch }; },
     /** Puts the player anywhere, in the drawing's coordinates (y up), and lets the view follow it again. */
     placePlayer(x: number, y: number, z: number, yaw = 0) {
@@ -1234,7 +1188,7 @@ Object.assign(window, {
     /** The last cut's copy of the picture: whether it had anything in it, and the copy itself. */
     cut: () => ({ copied: cutCopied, copy: cutView.copy, isPlaying: cutView.isPlaying, progress: cutView.progress }),
     /** Who of the crew is drawn besides the player. */
-    drawn: () => [...waiting].filter(([, { figure }]) => figure.object.visible).map(([who]) => who),
+    drawn: () => drawCrew.drawn(),
     /** Puts the cut playing part of its way, to look at it: with the castle held, it stays there. */
     seekCut(t: number) { cutView.seek(t); },
     minigames,
