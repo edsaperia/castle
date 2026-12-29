@@ -14,6 +14,7 @@ import { playClimbOut } from '../helpers/playClimb.ts';
 import { letBatIn } from '../helpers/playGlide.ts';
 import { playOut } from '../helpers/playOut.ts';
 import { skipChange } from '../helpers/skipChange.ts';
+import { skipTalk } from '../helpers/skipTalk.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const folder = process.argv[2];
@@ -47,7 +48,7 @@ const now = () => page.evaluate(() => { const { heist, minigames } = (window as 
 async function setOff() {
   await page.waitForFunction(() => (window as any).castleChecks?.heist.plan, null, limit);
   await page.tap('.tavern-go');
-  await page.tap('.tavern-skip');
+  await skipTalk(page);
   const next = await (await page.waitForFunction(() => { const { stage } = (window as any).castleChecks.opening; return ['air', 'wall', 'over'].includes(stage) && stage; }, null, limit)).jsonValue() as string;
   if (next === 'air') await page.touchscreen.tap(600, 200);
   await page.waitForFunction(() => ['wall', 'over'].includes((window as any).castleChecks.opening.stage), null, limit);
