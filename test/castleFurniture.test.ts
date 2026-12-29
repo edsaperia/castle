@@ -12,7 +12,7 @@ import { BODY_RADIUS } from '../src/player/measures';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { BED } from '../src/castle/slabs';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
-import { DUNGEON_KINDS, WORK_KINDS } from './helpers/workKinds';
+import { DUNGEON_KINDS, HOMELY_KINDS, WORK_KINDS } from './helpers/workKinds';
 
 interface Stood { kind: FurnitureKind; design: string; model: Model; piece: Furnishing; room: Room }
 interface Furnished { castle: DressedCastle; stood: Stood[]; byRoom: Map<string, Stood[]>; /** Its stone alone. */ stone: Level; solid: Level }
@@ -45,7 +45,7 @@ describe('the furniture of the chambers', () => {
   it('is of every kind between them, and few enough different pieces to be drawn quickly', () => {
     for (const { castle: { furnishings: { models } }, stood } of castles) {
       const kinds = new Set(stood.map(({ kind }) => kind));
-      for (const kind of FURNITURE_KINDS) if (kind !== 'Card table' && !WORK_KINDS.has(kind) && !DUNGEON_KINDS.has(kind)) expect(kinds, kind).toContain(kind);
+      for (const kind of FURNITURE_KINDS) if (kind !== 'Card table' && !WORK_KINDS.has(kind) && !DUNGEON_KINDS.has(kind) && !HOMELY_KINDS.has(kind)) expect(kinds, kind).toContain(kind);
       // A castle keeps to one timber and to two dyes.
       const own = models.filter(({ kind, furniture }) => furniture && !WORK_KINDS.has(kind));
       expect(new Set(own.map(({ furniture }) => furniture!.timber)).size).toBe(1);

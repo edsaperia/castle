@@ -68,7 +68,7 @@ function roomBefore({ middle: [x, y], inwards }: PlainWall, isWhole: (column: nu
 export function makeFloorLevers(castle: Building): Part[] {
   const { storeys, chance, workRooms, made } = castle;
   return storeys.plan.rooms.flatMap((room): Part[] => {
-    if (!isIndoors(room) || room.cells.length < LEAST_CELLS || storeys.dropOf(room) || floorOf(room, workRooms, chance) !== 'Slab floor') return [];
+    if (!isIndoors(room) || room.cells.length < LEAST_CELLS || storeys.dropOf(room) || floorOf(room, workRooms, chance, storeys.plan) !== 'Slab floor') return [];
     const own = new Set(room.cells);
     // What stands on the floor, as the round of the size that it is.
     const things = made.furnishings.pieces.filter((piece) => piece.room === room.id && piece.block).map(({ model, at }) => { const { width, length } = made.furnishings.models[model]; return { at, reach: (width + length) / 4 }; });

@@ -11,11 +11,16 @@ const HALL = 5;
 /** A corridor of a grand castle's way has a floor by its look (#213): boards under the portraits and the tapestries, stone under the arms and the banners. */
 const LOOK_FLOORS: Record<Look, FloorMaterial> = { portraits: 'Plank floor', tapestries: 'Plank floor', arms: 'Flagstone floor', banners: 'Flagstone floor' };
 
-/** `chance` is the castle's own (chance.ts). With the plan, a corridor of a grand castle's way has the floor of its look. */
-export function floorOf(room: Room, workRooms: WorkRooms, chance: (name: string) => number, plan?: FloorPlan): FloorMaterial {
+/** `chance` is the castle's own (chance.ts). A poor house has no coloured tiles, but plain flags in their place (#213). */
+export function floorOf(room: Room, workRooms: WorkRooms, chance: (name: string) => number, plan: FloorPlan): FloorMaterial {
+  const floor = ownFloorOf(room, workRooms, chance, plan);
+  return floor === 'Chequered tile floor' && plan.recipe.means === 'poor' ? 'Flagstone floor' : floor;
+}
+function ownFloorOf(room: Room, workRooms: WorkRooms, chance: (name: string) => number, plan: FloorPlan): FloorMaterial {
   // Work is done on stone.
   if (workRooms.has(room.id)) return 'Flagstone floor';
-  const look = room.kind === 'corridor' && plan ? waysLooksOf(plan, chance, new Set(workRooms.keys())).get(room.id) : undefined;
+  // A corridor of a grand castle's way has the floor of its look.
+  const look = room.kind === 'corridor' ? waysLooksOf(plan, chance, new Set(workRooms.keys())).get(room.id) : undefined;
   if (look) return LOOK_FLOORS[look];
   switch (room.kind) {
     case 'topRoom': case 'greatHall': case 'gateHall': return 'Chequered tile floor';

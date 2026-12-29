@@ -55,7 +55,16 @@ Sizes are in metres, as width × depth × height. Each stands with its back at z
 | Hay heap | 1.7 or 1.2 × 1 × 1.5 | with a fork |
 | Water trough | 1.7 or 1.2 × 0.6 × 0.6 | stone |
 | Cart | 1.45 × 2.9 × up to 1.5 | with hay, empty |
-| Straw, walked on | 2.4 or 1.7 × 2.4 × 0.03 | strewn |
+| Straw, walked on | 2.4 or 1.7 × 2.4 × 0.03 | strewn, rushes |
+| Straw bed | 1 or 0.85 × 1.85 × 0.52 | patched |
+| Bench | 1.6 or 1.1 × 0.42 × 0.72 | with a blanket, with a basket |
+| Plain table, with two stools | 1.75 × 0.8 × 0.85 | laid for supper, scratched for a game |
+| Spinning wheel, with its stool | 1.35 × 0.5 × 1.2 | with a stool |
+| Chained book | 0.8 × 0.58 × 1.32 | open |
+| Churns | 1.4 or 0.8 × 0.52 × 1 | milk, crocks |
+| Brooms, herbs, cloaks, drawings, on the wall | 1.1 to 1.3, or half that | on pegs, onions and herbs, the house, the family |
+
+The last eight rows are a poor house's ([FURNISHINGS.md](FURNISHINGS.md#a-houses-means), *A house's means*), which has them in place of the rest.
 
 **One draw each.** Every part shows some of one sheet, the same in every castle, so all copies of a piece are drawn at once. Small knobs, rivets and handles are a second shape, `Fine work`, drawn from close by.
 

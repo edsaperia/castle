@@ -7,6 +7,7 @@ import { deriveSeed } from '../materials/noise';
 import type { Sheet } from '../materials/sheet';
 import { glazeCells, lightPicture, type LightPicture } from '../props/glazedCells';
 import { greatWindowPlan, lancetRowPlan, type WindowPlan } from '../props/windowPlans';
+import type { Means } from '../recipe/recipe';
 import { chanceOf } from './chance';
 import { CHAPEL_DESIGN, DESIGNS_IN_A_CASTLE, SHEET, TILE, tilePlace, type GlassTile } from './glassTiles';
 
@@ -25,8 +26,9 @@ function glazing(design: GlazingDesign, seed: number, castleSeed?: number): Shee
 /** Paints the sheets of panes for some designs ahead of time. */
 export const prepareGlazing = (designs: readonly GlazingDesign[], seed: number, castleSeed?: number): void => { for (const design of designs) glazing(design, seed, castleSeed); };
 
-/** The designs a castle has, the same for the same seed: one of each tier, the richest first (`GLAZING_TIERS`). */
-export function designsFor(castleSeed: number): GlazingDesign[] {
+/** The designs a castle has, the same for the same seed: one of each tier, the richest first (`GLAZING_TIERS`). The poorest house has small plain panes and nothing else (#213). */
+export function designsFor(castleSeed: number, means: Means = 'any'): GlazingDesign[] {
+  if (means === 'poor') return Array.from({ length: DESIGNS_IN_A_CASTLE + 1 }, () => 'Plain quarries');
   const chance = chanceOf(castleSeed);
   // One of each tier, then the chapel's.
   return [...GLAZING_TIERS.slice(0, DESIGNS_IN_A_CASTLE).map((tier) => tier[Math.floor(chance(`design ${tier[0]}`) * tier.length)]), CHAPEL_DESIGN];

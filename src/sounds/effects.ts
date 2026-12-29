@@ -19,7 +19,7 @@ export type EffectName =
   | 'taken' | 'put down' | 'strains' | 'catches a breath'
   | 'paws catch' | 'clean spring' | 'leap' | 'paws scrabble' | 'leaves' | 'ivy tears' | 'stone breaks' | 'stone lands' | 'rope falls' | 'who is there'
   | 'breath in' | 'breath out' | 'gasps' | 'heart beats' | 'bow is ready' | 'glass breaks' | 'flame goes out' | 'rope is cut' | 'sack lands' | 'bell rings'
-  | 'armour clinks' | 'armour lands' | 'vase chinks' | 'vase breaks' | 'lid rings'
+  | 'armour clinks' | 'armour lands' | 'vase chinks' | 'vase breaks' | 'lid rings' | 'churn lands' | 'pail lands'
   | 'guard mutters' | 'guard shouts' | 'guard grumbles' | 'guard groans' | 'bonk' | 'guard snores' | 'thunder'
   | HouseSound
   | 'horn calls'
@@ -36,7 +36,7 @@ export const VERSIONS: Readonly<Record<EffectName, number>> = {
   taken: 2, 'put down': 2, strains: 3, 'catches a breath': 3,
   'paws catch': 5, 'clean spring': 3, leap: 3, 'paws scrabble': 3, leaves: 3, 'ivy tears': 2, 'stone breaks': 3, 'stone lands': 3, 'rope falls': 1, 'who is there': 4,
   'breath in': 2, 'breath out': 2, gasps: 2, 'heart beats': 2, 'bow is ready': 2, 'glass breaks': 3, 'flame goes out': 2, 'rope is cut': 2, 'sack lands': 2, 'bell rings': 2,
-  'armour clinks': 3, 'armour lands': 4, 'vase chinks': 2, 'vase breaks': 2, 'lid rings': 2,
+  'armour clinks': 3, 'armour lands': 4, 'vase chinks': 2, 'vase breaks': 2, 'lid rings': 2, 'churn lands': 2, 'pail lands': 3,
   'guard mutters': 4, 'guard shouts': 3, 'guard grumbles': 3, 'guard groans': 2, bonk: 2, 'guard snores': 3, thunder: 2,
   ...mapped(({ versions }) => versions),
   'horn calls': 2,
@@ -63,7 +63,7 @@ const GROUPED: Readonly<Record<'minigames' | 'guards' | 'storm' | 'clatter' | 'm
   guards: ['who is there', 'guard mutters', 'guard shouts', 'guard grumbles', 'guard groans', 'bonk', 'guard snores'],
   storm: ['thunder'],
   hunt: ['horn calls'],
-  clatter: ['armour clinks', 'armour lands', 'vase chinks', 'vase breaks', 'lid rings'],
+  clatter: ['armour clinks', 'armour lands', 'vase chinks', 'vase breaks', 'lid rings', 'churn lands', 'pail lands'],
 };
 export const effectsIn = (group: EffectGroup): readonly EffectName[] => {
   // A house's own are made only where its guards are.
@@ -448,6 +448,26 @@ function raw(name: EffectName, rate: number, rng: Rng): Float32Array {
       const out = blank(0.5, rate);
       ring(out, rate, 0, [[about(920), 9, 0.3], [about(1510), 12, 0.26], [about(2460), 16, 0.16]]);
       burst(out, rate, rng, { size: 0.5, dies: 0.004, filter: bandPass(rate, 2400, 0.8) });
+      return out;
+    }
+    // A churn full of milk on stone: a barrel's deep knock, its hoops, and what is in it going to one side and back.
+    case 'churn lands': {
+      const out = blank(1.1, rate);
+      for (const [at, size] of [[0, 1], [about(0.17, 0.2), 0.45], [about(0.3, 0.2), 0.2]]) {
+        burst(out, rate, rng, { at, size: 1.9 * size, dies: 0.02, filter: lowPass(rate, 420) });
+        ring(out, rate, at, [[about(92), 13, 0.5 * size], [about(171), 17, 0.4 * size], [about(294), 24, 0.24 * size], [about(1450), 50, 0.05 * size]]);
+      }
+      for (const [at, size] of [[0.12, 0.5], [0.46, 0.32], [0.76, 0.16]]) burst(out, rate, rng, { at, size, dies: 0.09, rises: 0.06, filter: bandPass(rate, about(780), 0.7) });
+      return out;
+    }
+    // An empty pail: hollow staves that bounce twice, and its handle, which falls to a moment later.
+    case 'pail lands': {
+      const out = blank(0.7, rate);
+      for (const [at, size] of [[0, 1], [about(0.11, 0.25), 0.55], [about(0.19, 0.25), 0.3]]) {
+        burst(out, rate, rng, { at, size: 1.2 * size, dies: 0.007, filter: bandPass(rate, 900, 0.7) });
+        ring(out, rate, at, [[about(236), 26, 0.42 * size], [about(412), 32, 0.36 * size], [about(705), 44, 0.2 * size]]);
+      }
+      ring(out, rate, about(0.26, 0.2), [[about(2050), 30, 0.16], [about(3180), 44, 0.1]]);
       return out;
     }
     // A guard, to himself: a few low syllables that fall, as of somebody whose feet hurt.

@@ -26,6 +26,9 @@ const SHEET = Object.assign(plain('Dust sheet', 0xcfc8b8, 1), { side: THREE.Doub
 const MEAT = plain('Chop', 0x7a3b22, 0.7);
 const BONE = plain('Bone', 0xe9e0c8, 0.7);
 const SPILT = plain('Spilt milk', 0xf4efe2, 0.3);
+/** A poor house's (#213): turned bowls for plates, spoons of horn, and linen that was never white. */
+const BOWL_WOOD = plain('Turned wood', 0x9c7446, 0.9);
+const HORN = plain('Horn', 0xb79a63, 0.5);
 const COSY = plain('Egg cosy', 0xb3262e, 1);
 
 /** A beam of timber lying along z, its grain along it, by its middle. */
@@ -116,9 +119,20 @@ const seatsOf = (middles: number): number[] =>
   middles ? units(middles, TABLE.end).filter(({ isEnd }) => !isEnd).flatMap(({ middle }) => [middle - TABLE.middle / 4, middle + TABLE.middle / 4]) : [0];
 
 /** A plate, a goblet, and sometimes bread, none quite where the next place has them. */
-function addPlace(parts: Parts, rng: Rng, x: number, z: number, inward: number): void {
+function addPlace(parts: Parts, rng: Rng, x: number, z: number, inward: number, isHumble = false): void {
   const y = TABLE_HEIGHT;
   const [px, pz] = [x + (rng() - 0.5) * metres(0.02), z + (rng() - 0.5) * metres(0.06)];
+  if (isHumble) {
+    // A wooden bowl, a spoon of horn, a clay cup, and for some a heel of bread.
+    const bowl = metres(0.095) * (0.9 + rng() * 0.2);
+    parts.addWith(BOWL_WOOD, turned([[0, 0], [0.45, 0], [0.5, 0.1], [0.95, 0.5], [1, 0.66], [0.9, 0.64], [0.6, 0.25], [0, 0.18]].map(([a, h]) => [a * bowl, h * bowl] as const), px, y, pz, 12));
+    parts.addWith(HORN, box(metres(0.15), metres(0.008), metres(0.018), px - inward * metres(0.01), y + metres(0.004), pz + metres(0.14)));
+    parts.addWith(HORN, ball(metres(0.024), 0, 0, 0).scale(1.3, 0.35, 1).translate(px + inward * metres(0.07), y + metres(0.008), pz + metres(0.14)));
+    const cup = metres(0.036);
+    parts.addWith(CLAY, turned([[0, 0], [0.85, 0], [1, 0.5], [0.95, 2], [0.8, 2], [0.8, 0.5], [0, 0.4]].map(([a, h]) => [a * cup, h * cup] as const), px + inward * metres(0.12), y, pz - metres(0.12), 9));
+    if (rng() < 0.4) parts.addWith(CRUST, new THREE.SphereGeometry(metres(0.05), 8, 6).scale(1, 0.6, 1.2).rotateY(rng() * 3).translate(px + inward * metres(0.13), y + metres(0.028), pz + metres(0.04)));
+    return;
+  }
   const r = metres(0.115);
   parts.addWith(PEWTER, turned([[0, 0.006], [r * 0.6, 0.006], [r * 0.66, 0.002], [r * 0.7, 0], [r * 0.72, 0.004], [r, 0.011], [r, 0.013], [r * 0.7, 0.007], [0, 0.007]].map(([a, h]) => [a, metres(h * 2)] as const), px, y, pz, 16));
   const cup = metres(0.036) * (0.9 + rng() * 0.25);
@@ -286,14 +300,15 @@ function addLeftBreakfast(parts: Parts, rng: Rng, count: number, width: number, 
 }
 
 /** What stands in the middle of the table between two candles. */
-function addDish(parts: Parts, rng: Rng, x: number, z: number, isBreakfast = false): void {
+function addDish(parts: Parts, rng: Rng, x: number, z: number, isBreakfast = false, isHumble = false): void {
+  const plate = isHumble ? BOWL_WOOD : PEWTER;
   const y = TABLE_HEIGHT + metres(0.004);
   // No fruit at breakfast.
   const chance = isBreakfast ? 0.4 + rng() * 0.6 : rng();
   if (chance < 0.4) {
     // A bowl of fruit.
     const r = metres(0.13);
-    parts.addWith(PEWTER, turned([[0, 0], [0.5, 0], [0.45, 0.12], [0.9, 0.35], [1, 0.55], [0.94, 0.55], [0.8, 0.36], [0, 0.2]].map(([a, h]) => [a * r, h * r] as const), x, y, z, 16));
+    parts.addWith(plate, turned([[0, 0], [0.5, 0], [0.45, 0.12], [0.9, 0.35], [1, 0.55], [0.94, 0.55], [0.8, 0.36], [0, 0.2]].map(([a, h]) => [a * r, h * r] as const), x, y, z, 16));
     for (let k = 0; k < 7; k++) {
       const angle = k * 1.05 + rng();
       const out = k < 6 ? r * 0.55 : 0;
@@ -306,32 +321,38 @@ function addDish(parts: Parts, rng: Rng, x: number, z: number, isBreakfast = fal
     parts.addWith(CLAY, new THREE.TorusGeometry(r * 0.75, r * 0.13, 6, 14, Math.PI * 1.1).rotateZ(-Math.PI * 0.55).rotateY(rng() * 6).translate(x, y + r * 1.75, z));
   } else {
     // A long platter with a loaf.
-    parts.addWith(PEWTER, new THREE.CylinderGeometry(metres(0.12), metres(0.09), metres(0.015), 16).scale(0.8, 1, 1.5).translate(x, y + metres(0.0075), z));
+    parts.addWith(plate, new THREE.CylinderGeometry(metres(0.12), metres(0.09), metres(0.015), 16).scale(0.8, 1, 1.5).translate(x, y + metres(0.0075), z));
     parts.addWith(CRUST, new THREE.SphereGeometry(metres(0.07), 12, 8).scale(1, 0.75, 1.9).translate(x, y + metres(0.05), z));
   }
 }
 
 /** Dresses a table: a cloth down its middle that hangs over both ends, places, dishes and candles. Returns where the flames stand. */
-function addDressing(parts: Parts, kind: TableKind, middles: number, rng: Rng, sides: readonly number[], breakfasts?: number, isLeft = false): THREE.Vector3[] {
+function addDressing(parts: Parts, kind: TableKind, middles: number, rng: Rng, sides: readonly number[], breakfasts?: number, isLeft = false, isHumble = false): THREE.Vector3[] {
   const width = TABLE_WIDTH[kind];
   const half = TABLE.end + (middles * TABLE.middle) / 2;
   const cloth = width * 0.3;
   const thin = metres(0.004);
-  parts.add('Tapestry', box(cloth, thin, half * 2 - LIP, 0, TABLE_HEIGHT + thin / 2));
-  for (const end of [-1, 1]) {
+  // Bare boards, scrubbed, where there is no cloth to spare.
+  if (!isHumble) parts.add('Tapestry', box(cloth, thin, half * 2 - LIP, 0, TABLE_HEIGHT + thin / 2));
+  if (!isHumble) for (const end of [-1, 1]) {
     parts.add('Tapestry', box(cloth, metres(0.3), LIP * 0.6, 0, TABLE_HEIGHT - metres(0.15) + thin, end * (half - LIP * 0.4)));
     parts.add('Gilding', box(cloth, metres(0.02), LIP * 0.8, 0, TABLE_HEIGHT - metres(0.3) + thin, end * (half - LIP * 0.4)));
   }
   if (breakfasts && isLeft) addLeftBreakfast(parts, rng, breakfasts, width, half);
   else if (breakfasts) addBreakfast(parts, rng, breakfasts, width, half);
-  else for (const side of sides) for (const z of seatsOf(middles)) addPlace(parts, rng, side * (width / 2 - metres(0.15)), z, -side);
+  else for (const side of sides) for (const z of seatsOf(middles)) addPlace(parts, rng, side * (width / 2 - metres(0.15)), z, -side, isHumble);
   const inMiddles = units(middles, TABLE.end).filter(({ isEnd }) => !isEnd);
   // Dishes go on the joints between units, candles on the middle of each.
-  for (const { from } of inMiddles.slice(1)) addDish(parts, rng, 0, from, breakfasts !== undefined);
+  for (const { from } of inMiddles.slice(1)) addDish(parts, rng, 0, from, breakfasts !== undefined, isHumble);
   const spots = middles ? inMiddles.map(({ middle }) => middle) : [TABLE.end * 0.55];
   return spots.map((z) => {
     const tall = metres(0.1) + rng() * metres(0.05);
     const s = 0.8;
+    if (isHumble) {
+      // Tallow, in a clay dish.
+      parts.addWith(CLAY, turned([[0, 0], [0.04, 0], [0.07, 0.02], [0.065, 0.022], [0, 0.012]].map(([r, h]) => [metres(r), metres(h)] as const), 0, TABLE_HEIGHT, z, 9));
+      return addCandle(parts, 'Wrought iron', 0, TABLE_HEIGHT + metres(0.012), z, s, tall);
+    }
     parts.add('Gilding', turned([[0, 0], [0.055, 0], [0.05, 0.012], [0.016, 0.03], [0.012, 0.07], [0.02, 0.085], [0.012, 0.1], [0.012, 0.15], [0, 0.15]].map(([r, h]) => [metres(r), metres(h)] as const), 0, TABLE_HEIGHT + thin, z, 12));
     return addCandle(parts, 'Gilding', 0, TABLE_HEIGHT + thin + metres(0.15), z, s, tall);
   });
@@ -358,6 +379,8 @@ export interface TableOptions {
   isLeft?: boolean;
   /** Under a dust sheet, with nothing laid. */
   isPutUp?: boolean;
+  /** With bare boards, wooden bowls, horn spoons and clay cups. */
+  isHumble?: boolean;
 }
 
 /**
@@ -365,14 +388,14 @@ export interface TableOptions {
  * length along z, with a bench along each side.
  */
 export function banquetTable(library: MaterialLibrary, floor: Floor, options: TableOptions = {}): THREE.Group | undefined {
-  const { kind = 'Trestle table', isDressed = true, isLamp = true, hasBenches = true, seed = library.seed, breakfasts, isLeft, isPutUp = false } = options;
+  const { kind = 'Trestle table', isDressed = true, isLamp = true, hasBenches = true, seed = library.seed, breakfasts, isLeft, isPutUp = false, isHumble } = options;
   const fit = fitBanquetTable(floor, kind);
   if (!fit) return undefined;
   const parts = new Parts(library);
   addTable(parts, kind, fit.middles);
   if (hasBenches) for (const side of [-1, 1]) addBench(parts, fit.middles, side * (fit.width / 2 + BENCH.gap + BENCH.width / 2));
   if (isPutUp) addTableSheet(parts, createRng(deriveSeed(seed, 'sheet')), TABLE_WIDTH[kind], TABLE.end + (fit.middles * TABLE.middle) / 2);
-  const flames = isDressed && !isPutUp ? addDressing(parts, kind, fit.middles, createRng(deriveSeed(seed, 'table')), [-1, 1], breakfasts, isLeft) : [];
+  const flames = isDressed && !isPutUp ? addDressing(parts, kind, fit.middles, createRng(deriveSeed(seed, 'table')), [-1, 1], breakfasts, isLeft, isHumble) : [];
   const group = parts.build(kind);
   addFlames(group, flames, isLamp);
   return group;

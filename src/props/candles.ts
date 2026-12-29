@@ -5,6 +5,8 @@ import { metres } from '../scale';
 import { at, ball, bar, box, Parts, post, turned } from './parts';
 
 const WAX = new THREE.MeshStandardMaterial({ color: 0xf0e4c4, roughness: 0.6, emissive: 0x6b3510, emissiveIntensity: 0.5, name: 'Wax' });
+const PINE = new THREE.MeshStandardMaterial({ color: 0xa67f50, roughness: 0.9, name: 'Pine' });
+const CLAY = new THREE.MeshStandardMaterial({ color: 0x7d4c30, roughness: 0.8, name: 'Clay' });
 const FLAME = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, name: 'Flame' });
 
 /** A soft round spot of light, shared by every flame. */
@@ -219,6 +221,24 @@ function candelabrum(library: MaterialLibrary, name: string, metal: 'Wrought iro
 /** A tall iron candle stand on three feet, standing on the ground. */
 export const floorCandelabrum = (library: MaterialLibrary, size: Partial<CandelabrumSize> = {}): THREE.Group =>
   candelabrum(library, 'Floor candelabrum', 'Wrought iron', { height: metres(1.7), width: metres(0.7), candles: 5, ...size }, 0.7);
+
+/** What a poor house has in place of an iron candelabrum, and as high: a post of pine on three feet, a bar across it, and three tallow candles in clay dishes. */
+export function tallowStand(library: MaterialLibrary): THREE.Group {
+  const parts = new Parts(library);
+  const [high, wide] = [metres(1.5), metres(0.5)];
+  parts.addWith(PINE, box(metres(0.05), high, metres(0.05), 0, high / 2, 0));
+  for (let k = 0; k < 3; k++) parts.addWith(PINE, box(metres(0.045), metres(0.045), metres(0.3)).rotateX(0.45).translate(0, metres(0.075), metres(0.13)).rotateY((k * 2 * Math.PI) / 3));
+  parts.addWith(PINE, box(wide, metres(0.045), metres(0.06), 0, high - metres(0.1), 0));
+  const flames = [-1, 0, 1].map((side) => {
+    const [x, y] = [side * (wide / 2 - metres(0.05)), side ? high - metres(0.0775) : high];
+    parts.addWith(CLAY, turned([[0, 0], [0.03, 0], [0.055, 0.022], [0.05, 0.024], [0, 0.012]].map(([r, h]) => [metres(r), metres(h)] as const), x, y, 0, 8));
+    parts.addWith(WAX, new THREE.CylinderGeometry(CANDLE.radius * 0.8, CANDLE.radius, metres(0.1), 6).translate(x, y + metres(0.06), 0));
+    return at(x, y + metres(0.11), 0);
+  });
+  const group = parts.build('Tallow stand');
+  for (const place of flames) group.add(flame(CANDLE.flame, place));
+  return group;
+}
 
 /** A gilded branched candlestick, standing on a table. */
 export const tableCandelabrum = (library: MaterialLibrary, size: Partial<CandelabrumSize> = {}): THREE.Group =>

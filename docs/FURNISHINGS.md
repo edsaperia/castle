@@ -36,6 +36,31 @@ Paintings are on the same page too, and in [PAINTINGS.md](PAINTINGS.md). Flags, 
 
 A great window's arch is always as tall as an equal-sided one, so a wide, low wall gets fewer lights. For such a wall, use a lancet row, or several great windows side by side: `fitRow(wall.width, { ends: 0, unit: window.width + gap })` says how many.
 
+## A house's means
+
+Ed, 2026-12-29 ([#213](https://github.com/edsaperia/castle/issues/213)): "The treasure has to be worth more than the scenery objects in the house. […] We can make scenery objects in earlier castles less grand. Even books and dyed cloth are relatively expensive things in this setting. Cheap things might be; plain flatware and cups, wooden items." And: "I think with Mousehold we can have carpets and tapestries but they're in loose cloth and in cream/grey/yellow/brown, as they can't afford nice dyes."
+
+A recipe says what its house can afford (`means`; in an address `&means=poor`), and every part of the furnishing asks `src/castle/means.ts` (`livingOf`): one table, as plain data. `any`, which free play has, goes by nothing in it. The floor plan is the same whatever it is.
+
+| `means` | Castle | On the walls | Cloth (`yarn`) | Furniture | Glass | To knock over |
+|---|---|---|---|---|---|---|
+| `poor` | Mousehold | brooms, onions and herbs, cloaks on pegs, a child's drawings; hangings | `undyed`: loosely woven stripes of cream, grey, brown and a weak yellow, frayed, patched here and there | pine; straw beds and one real bed, benches, small tables, spinning wheels, churns, one book on a chain | small plain panes | milk churns, stacks of pails |
+| `plain` | Belfry Crag | holy pictures, cloaks; few hangings | `close`: the same colours, and one dull red | iron and clay for gilt and china; benches, single beds, a shelf of books | plain, but the chapel's | tall candlesticks |
+| `comfortable` | Houndsmoor | hunts, weapons, some banners | `worn`: the livery, faded | as before, less the globes, screens and libraries | the middle design at best | churns, pails |
+| `fine` | Goosemere, Bearbridge | as before | the livery's clear dyes | as before | as before | vases; armour by the gate only |
+| `rich`, `richest` | Owlscar, Foxhall | as before | `deep`, `deepest`: the livery darker, its gold thread as bright | as before | as before | as before |
+
+- **What a heist's plan asked for** keeps its own furniture whatever the means, for its things are taken from it. In a poor house too, but for its work rooms.
+- **In place of** (`instead`): what a room would have goes over to what the house has. A room has one of each such piece, or as many as `MOST_IN_ROOM` says. Halls of a poor house have benches, churns and a wheel along their walls besides (`crowd` in `furnish.ts`), and rushes on their flags.
+- **No piece is made twice.** A piece in a poorer house's *ware* is the same shape that shows other stuffs of the one sheet (`IN_WARE` in `src/props/furnitureWork.ts`): pine for oak, clay for china, homespun for velvet.
+- **The house's colours** are, in the poorest, only on what is painted: the shields at the doors, and the flags over its towers. Nothing hangs outside, or overhead.
+- **What its rooms are called** goes by what it has: *a corridor with the brooms*, *a bedchamber with straw beds*, *a dairy*, *a room with a spinning wheel* (`src/heist/places.ts`).
+- **New things for it** are in `src/props/homely.ts`: straw bed, bench, plain table, spinning wheel, chained book, churns; and on the wall brooms, herbs, cloaks and drawings. Their loose cloth is `src/materials/yarn.ts`.
+- **It is lighter:** Mousehold’s furnishings have two fifths fewer triangles than before, and a fifth of the pictures to paint.
+- **Would want new things:** whitewash, a plain cross and hand bells for Belfry Crag; antlers, leads, dog baskets and a chewed hanging for Houndsmoor. Shutters for Mousehold's windows.
+
+`test/means.test.ts` holds Mousehold to it.
+
 ## Stained glass
 
 Ed, 2026-12-26: "More stained glass designs." The glazing of every window, lancet, great or rose, is one of nine designs (`src/materials/glazing.ts`), each a panel one light wide in 8 versions, every piece of glass a pane of its own colour with lead between, painted unevenly over (`glass.ts`). In three tiers of richness (`GLAZING_TIERS`):

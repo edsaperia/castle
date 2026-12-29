@@ -2,7 +2,7 @@
 
 Ed, 2026-12-27: "I thought walking could be about navigating as well as trying to not knock over vases/armour etc (avoid running into them)".
 
-Beside the ways of a heist stand things that can be knocked over: **vases** on pedestals, **suits of armour**, **tall candlesticks**, and in a kitchen or a store **stacks of pans**; and under the sky, on wall-walks and in courts and cloisters, **pots of flowers** and small **statues** (Ed, 2026-12-28: "Battlements and courtyards can have flower pots, statues?"). They are there only in a heist, and are worked out from its plan as it begins.
+Beside the ways of a heist stand things that can be knocked over: **vases** on pedestals, **suits of armour**, **tall candlesticks**, and in a kitchen or a store **stacks of pans**; and under the sky, on wall-walks and in courts and cloisters, **pots of flowers** and small **statues** (Ed, 2026-12-28: "Battlements and courtyards can have flower pots, statues?"). In a house that can't afford those there are **milk churns**, which roll, and **stacks of pails** with a broom in them (`falls` in `src/castle/means.ts`), each with a sound of its own. They are there only in a heist, and are worked out from its plan as it begins.
 
 | What the player does | What the thing does |
 |---|---|

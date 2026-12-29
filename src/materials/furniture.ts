@@ -12,9 +12,12 @@ const PATCHES = {
   'red velvet': [2, 2], 'blue velvet': [2, 2], 'green velvet': [2, 2],
   'red quilt': [2, 2], 'blue quilt': [2, 2], 'green quilt': [2, 2],
   chessboard: [2, 2], mirror: [2, 2], water: [2, 2], copper: [2, 2], screen: [2, 2], straw: [2, 2],
+  // A poor house's (#213), in what space the sheet had left, so that no other picture moves.
+  pine: [2, 2], homespun: [2, 2], 'patched quilt': [2, 2], 'drawing of the house': [2, 2], 'drawing of the family': [2, 2],
   books: [2, 1], linen: [1, 1], iron: [1, 1], gilding: [1, 1], pewter: [1, 1], leather: [1, 1], page: [1, 1], felt: [1, 1], china: [1, 1],
   ivory: [1, 1], ebony: [1, 1], wax: [1, 1], hearts: [1, 1], spades: [1, 1], 'card back': [1, 1], glass: [1, 1],
   sacking: [1, 1], rope: [1, 1], bark: [1, 1], 'cut wood': [1, 1], bread: [1, 1], onion: [1, 1], herbs: [1, 1], apple: [1, 1], cabbage: [1, 1], soot: [1, 1], meat: [1, 1], map: [1, 1],
+  clay: [1, 1], 'turned wood': [1, 1], wool: [1, 1],
 } as const satisfies Record<string, readonly [number, number]>;
 export type FurnitureStuff = keyof typeof PATCHES;
 export const FURNITURE_STUFFS = Object.keys(PATCHES) as FurnitureStuff[];
@@ -229,6 +232,73 @@ const map: Painter = (x, y, wear) => {
   return [shore > 0 ? LAND : PAPER, 0.94 + 0.14 * wear];
 };
 
+// What a poor house has (docs/FURNISHINGS.md, *A house's means*).
+const PINE: Colour = [172, 134, 88];
+const KNOT: Colour = [118, 82, 50];
+/** Scrubbed pine: pale, its grain drawn out by the brush, and a knot here and there. */
+const pine: Painter = (x, y, wear) => {
+  const board = Math.floor(x * 4);
+  for (let k = 0; k < 2; k++) {
+    const [kx, ky] = [(board + 0.3 + 0.4 * hash01(board, k + 60)) / 4, hash01(board, k + 70)];
+    if (Math.hypot((x - kx) / 0.022, (y - ky) / 0.035) < 1) return [KNOT, 0.9];
+  }
+  return [PINE, 0.78 + 0.16 * Math.sin(x * 74 + 2.4 * Math.sin(y * 5 + board)) + 0.26 * wear];
+};
+const HOMESPUN: Colour = [204, 188, 154];
+const HOMESPUN_STRIPE: Colour = [146, 122, 94];
+/** Undyed cloth, with a brown thread every so often. */
+const homespun: Painter = (x, y, wear) => [Math.abs(cell(y, 5)) > 0.9 ? HOMESPUN_STRIPE : HOMESPUN, 0.82 + 0.14 * hash01(Math.floor(x * 46), 3) + 0.24 * wear];
+const PATCHES_OF: readonly Colour[] = [[236, 222, 190], [172, 164, 150], [150, 120, 92], [222, 190, 120], [200, 184, 156], [184, 148, 106]];
+const STITCH: Colour = [82, 66, 52];
+/** A quilt of whatever there was: squares of undyed cloth, no two rows alike, with long stitches between them. */
+const patchedQuilt: Painter = (x, y, wear) => {
+  const row = Math.floor(y * 5);
+  const across = x * 4 + 0.5 * hash01(row, 91);
+  const column = Math.floor(across);
+  if (Math.min(across % 1, 1 - (across % 1), (y * 5) % 1, 1 - ((y * 5) % 1)) < 0.05) return Math.floor((x + y) * 40) % 2 ? [STITCH, 1] : [PATCHES_OF[4], 0.7];
+  return [PATCHES_OF[Math.floor(hash01(column * 7 + row, 92) * PATCHES_OF.length)], 0.86 + 0.24 * wear + 0.06 * Math.sin((across % 1) * Math.PI)];
+};
+const BOARD: Colour = [198, 184, 156];
+const COAL: Colour = [54, 48, 46];
+type Dot = readonly [number, number];
+const nearLine = (x: number, y: number, points: readonly Dot[]): number => {
+  let least = Infinity;
+  for (let k = 1; k < points.length; k++) {
+    const [[ax, ay], [bx, by]] = [points[k - 1], points[k]];
+    const [dx, dy] = [bx - ax, by - ay];
+    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    least = Math.min(least, Math.hypot(x - ax - dx * t, y - ay - dy * t));
+  }
+  return least;
+};
+const loop = (cx: number, cy: number, wide: number, high = wide): Dot[] => Array.from({ length: 13 }, (_, k) => [cx + wide * Math.sin((k / 12) * Math.PI * 2), cy + high * Math.cos((k / 12) * Math.PI * 2)]);
+/** A mouse as a small child draws one: two large ears, two dots, a long nose, a triangle for a smock, and a tail. */
+const mouseAt = (x: number, y: number, size: number): Dot[][] => {
+  const at = (points: readonly Dot[]): Dot[] => points.map(([a, b]) => [x + a * size, y + b * size]);
+  return [loop(x, y + size * 0.95, size * 0.28), loop(x - size * 0.3, y + size * 1.28, size * 0.2), loop(x + size * 0.3, y + size * 1.28, size * 0.2), at([[-0.1, 1], [-0.09, 1.02]]), at([[0.1, 1], [0.11, 1.02]]), at([[-0.12, 0.84], [0, 0.8], [0.13, 0.85]]),
+    at([[0, 0.66], [-0.38, 0.1], [0.38, 0.1], [0, 0.66]]), at([[-0.3, 0.42], [-0.62, 0.55]]), at([[0.3, 0.42], [0.6, 0.62]]), at([[-0.14, 0.1], [-0.16, -0.1]]), at([[0.14, 0.1], [0.17, -0.1]]), at([[0.38, 0.12], [0.62, 0.06], [0.72, 0.24]])];
+};
+/** Charcoal on a scrap of pale board: thick where the child pressed, and smudged. */
+const drawing = (lines: readonly (readonly Dot[])[]): Painter => (x, y, wear) => {
+  let least = Infinity;
+  for (const line of lines) least = Math.min(least, nearLine(x, y, line));
+  if (least < 0.009 + 0.006 * wear) return [COAL, 0.9 + 0.4 * wear];
+  return [BOARD, (least < 0.03 ? 0.84 : 1) * (0.86 + 0.2 * wear)];
+};
+/** The house: a wall with teeth, a tower with a flag, a door, a sun, and the wedge of cheese that everybody talks of. */
+const HOUSE_DRAWN: readonly (readonly Dot[])[] = [
+  [[0.1, 0.18], [0.1, 0.5], [0.17, 0.5], [0.17, 0.44], [0.24, 0.44], [0.24, 0.5], [0.31, 0.5], [0.31, 0.44], [0.38, 0.44]], [[0.38, 0.18], [0.37, 0.68], [0.5, 0.86], [0.61, 0.67], [0.6, 0.18]],
+  [[0.6, 0.45], [0.67, 0.45], [0.67, 0.51], [0.74, 0.51], [0.74, 0.18]], [[0.5, 0.86], [0.5, 0.96], [0.62, 0.92], [0.5, 0.89]], [[0.05, 0.17], [0.95, 0.19]], [[0.44, 0.18], [0.44, 0.33], [0.49, 0.38], [0.54, 0.33], [0.54, 0.18]],
+  loop(0.49, 0.57, 0.035), loop(0.85, 0.82, 0.07), [[0.85, 0.7], [0.85, 0.65]], [[0.75, 0.77], [0.7, 0.75]], [[0.77, 0.89], [0.72, 0.92]], [[0.8, 0.22], [0.95, 0.22], [0.95, 0.33], [0.8, 0.22]], loop(0.9, 0.255, 0.012),
+];
+const FAMILY_DRAWN: readonly (readonly Dot[])[] = [...mouseAt(0.24, 0.24, 0.34), ...mouseAt(0.55, 0.22, 0.27), ...mouseAt(0.82, 0.2, 0.18), [[0.04, 0.17], [0.96, 0.15]]];
+const CLAY: Colour = [140, 88, 58];
+const GLAZE: Colour = [176, 138, 92];
+/** Brown clay, dipped in a paler glaze about its shoulder. */
+const clay: Painter = (_x, y, wear) => [y > 0.62 && y < 0.9 ? GLAZE : CLAY, 0.84 + 0.3 * wear];
+const TURNED: Colour = [164, 122, 78];
+const turnedWood: Painter = (_x, y, wear) => [TURNED, 0.8 + 0.12 * Math.sin(y * 40) + 0.26 * wear];
+
 const PAINTERS: Partial<Record<FurnitureStuff, Painter>> = {
   globe, chessboard, books, mirror, carved, copper, pewter, water, screen, china,
   'red velvet': velvet([128, 26, 34]), 'blue velvet': velvet([36, 56, 108]), 'green velvet': velvet([36, 78, 56]),
@@ -236,6 +306,7 @@ const PAINTERS: Partial<Record<FurnitureStuff, Painter>> = {
   linen: plain([222, 214, 194], 0.22), leather: plain([98, 60, 38], 0.5), felt: plain([44, 92, 64], 0.24), page: MARGINS,
   ivory: plain([228, 214, 180], 0.2), ebony: plain([48, 36, 34], 0.4), wax: plain([238, 226, 194], 0.1), glass: plain([70, 96, 74], 0.5),
   straw, sacking, rope, bark, 'cut wood': cutWood, bread, onion, herbs, apple, cabbage, meat, map, soot: plain([44, 38, 36], 0.5),
+  pine, homespun, 'patched quilt': patchedQuilt, 'drawing of the house': drawing(HOUSE_DRAWN), 'drawing of the family': drawing(FAMILY_DRAWN), clay, 'turned wood': turnedWood, wool: plain([206, 192, 160], 0.3),
   hearts: card(heart, RED), spades: card(spade, INK), 'card back': cardBack,
 };
 

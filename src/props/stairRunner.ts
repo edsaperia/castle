@@ -9,6 +9,8 @@ import { surfaceMaterial, type MaterialLibrary } from '../materials/library';
 import { stairRunnerSurface } from '../materials/stairRunner';
 import { metres } from '../scale';
 import { shared } from './shared';
+import type { Yarn } from '../castle/means';
+import { isLoose } from '../materials/yarn';
 
 /** Where it lies across each step, as shares of the way from the newel to the wall; how far over the stone; how thick its rods are; and which treads have the beast. */
 export const STAIR_RUNNER = { from: 0.2, to: 0.8, over: metres(0.012), rod: metres(0.016), beastEvery: 7, firstBeast: 3 } as const;
@@ -18,10 +20,14 @@ export interface StairRunnerOptions {
   octagon: readonly Point[];
   landing: number;
   livery?: HouseName;
+  /** What its wool is like. Undyed, it is in stripes, with no beast and rods of wood. */
+  yarn?: Yarn;
 }
 
 /** One turn's runner, round the stair's middle, in the plan's own directions: x is the plan's y, z the plan's x, and y up. */
-export function stairRunner(library: MaterialLibrary, { octagon, landing, livery }: StairRunnerOptions): THREE.Group {
+export function stairRunner(library: MaterialLibrary, { octagon, landing, livery: house, yarn }: StairRunnerOptions): THREE.Group {
+  const loose = isLoose(yarn);
+  const livery = loose || yarn === 'close' ? undefined : house;
   const { steps } = spiralSteps(octagon, [0, 0], landing);
   const riser = steps[0].top;
   const lerp = (p: Point, q: Point, k: number): Point => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
@@ -79,8 +85,8 @@ export function stairRunner(library: MaterialLibrary, { octagon, landing, livery
     own.receiveShadow = true;
     group.add(own);
   };
-  const wool = (hasBeast: boolean) => shared(library, `stair runner ${livery ?? library.seed}${hasBeast ? ' with its beast' : ''}`, () => {
-    const material = surfaceMaterial(stairRunnerSurface(library.seed, livery, hasBeast));
+  const wool = (hasBeast: boolean) => shared(library, `stair runner ${house ?? library.seed}${yarn ? ` ${yarn}` : ''}${hasBeast ? ' with its beast' : ''}`, () => {
+    const material = surfaceMaterial(stairRunnerSurface(library.seed, house, hasBeast, yarn));
     material.name = 'Stair runner';
     // Seen from above and from the steps below alike; its picture repeats along it, and not across.
     material.side = THREE.DoubleSide;
@@ -89,8 +95,8 @@ export function stairRunner(library: MaterialLibrary, { octagon, landing, livery
   });
   mesh(plain.at, wool(false), plain.uv);
   mesh(beast.at, wool(true), beast.uv);
-  mesh(brass.at, shared(library, 'stair rod', () => {
-    const metal = new THREE.MeshStandardMaterial({ color: 0xb08a3c, metalness: 0.8, roughness: 0.35 });
+  mesh(brass.at, shared(library, loose ? 'stair rod of wood' : 'stair rod', () => {
+    const metal = loose ? new THREE.MeshStandardMaterial({ color: 0x8a6a46, roughness: 0.9 }) : new THREE.MeshStandardMaterial({ color: 0xb08a3c, metalness: 0.8, roughness: 0.35 });
     metal.name = 'Stair rod';
     return metal;
   }));
