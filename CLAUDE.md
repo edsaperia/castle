@@ -43,7 +43,7 @@ Shared rules: `edsaperia/dev-ops` (AGENTS.md, owner/PROFILE.md, CONVENTIONS.md).
 - **At most five builders at once,** each with a part that no other is at.
 - **Merging to `main` is Ed's word,** and every push to `main` deploys. A documents-only change rides with the next batch.
 - **Pictures never go on `main`:** they go on the orphan branch `frames-store`, under `frames/pr<number>/`, and a pull request shows them by raw URL.
-- **After a batch lands,** its pull requests are closed and their branches deleted; both can be brought back from GitHub.
+- **After a batch lands,** its pull requests are closed with a line that says so.
 - **Deferred work** is in the register, [issue #12](https://github.com/edsaperia/castle/issues/12): item, why, the condition to act, where. The coordinator re-reads it as a batch closes.
 - **To Ed:** a builder is mentioned with the link to its session.
 
