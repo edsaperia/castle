@@ -14,6 +14,7 @@ import { playClimbOut } from '../helpers/playClimb.ts';
 import { letBatIn } from '../helpers/playGlide.ts';
 import { playOut } from '../helpers/playOut.ts';
 import { playBeat, skipChange } from '../helpers/skipChange.ts';
+import { skipTalk } from '../helpers/skipTalk.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = !process.argv[2] || process.argv[2] === '-' ? undefined : process.argv[2];
@@ -39,7 +40,7 @@ const tried = () => page.evaluate(() => (window as any).castleChecks.castle()?.p
 async function setOff() {
   await page.waitForFunction(() => (window as any).castleChecks?.heist.plan, null, limit);
   await page.tap('.tavern-go');
-  await page.tap('.tavern-skip');
+  await skipTalk(page);
   // Every try is another castle: there may be no way to fly round one, and then it goes straight to the wall.
   const next = await (await page.waitForFunction(() => { const { stage } = (window as any).castleChecks.opening; return ['air', 'wall', 'over'].includes(stage) && stage; }, null, limit)).jsonValue() as string;
   if (next === 'air') await page.touchscreen.tap(600, 200);

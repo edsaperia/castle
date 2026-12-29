@@ -17,6 +17,7 @@ import { playOut as playAnyOut } from '../helpers/playOut.ts';
 import { playCellsOut } from '../helpers/playPush.ts';
 import { playBeat, skipChange } from '../helpers/skipChange.ts';
 import { playClimbOut } from '../helpers/playClimb.ts';
+import { skipTalk } from '../helpers/skipTalk.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -81,7 +82,7 @@ await page.evaluate(() => {
 await page.waitForTimeout(1500);
 await picture('the-table');
 await page.tap('.tavern-go');
-await page.tap('.tavern-skip');
+await skipTalk(page);
 const next = await (await page.waitForFunction(() => { const { stage } = (window as any).castleChecks.opening; return ['air', 'wall', 'over'].includes(stage) && stage; }, null, limit)).jsonValue() as string;
 if (next === 'air') await page.touchscreen.tap(600, 200);
 await page.waitForFunction(() => ['wall', 'over'].includes((window as any).castleChecks.opening.stage), null, limit);

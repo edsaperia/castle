@@ -13,6 +13,7 @@ import { playClimbOut } from '../helpers/playClimb.ts';
 import { playGlideOut } from '../helpers/playGlide.ts';
 import { playOut } from '../helpers/playOut.ts';
 import { playBeat, skipChange } from '../helpers/skipChange.ts';
+import { skipTalk } from '../helpers/skipTalk.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -44,7 +45,7 @@ try {
   });
   await page.waitForTimeout(1500);
   await page.tap('.tavern-go');
-  await page.tap('.tavern-skip');
+  await skipTalk(page);
   await until(`['air', 'wall', 'over'].includes(opening.stage)`);
   if (await read(`opening.stage === 'air'`)) await page.touchscreen.tap(600, 200);
   await until(`['wall', 'over'].includes(opening.stage)`);
