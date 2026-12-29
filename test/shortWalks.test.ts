@@ -46,7 +46,7 @@ describe.each([1037, 1481, 2369])('a heist at Mousehold, seed %i', (seed) => {
     // Our mouse is freed first, and that is all of the first round (#161, X241).
     expect(things.map(({ kind, item }) => (item ? LOOT[item.kind]!.of : kind))).toEqual(['spring', 'mousehold', 'mousehold', 'mousehold']);
     expect(things.at(-1)!.item!.kind).toBe('Vintage cheese');
-    expect(purposeOf(things[0].where.room)).toBe('dungeon');
+    expect(purposeOf(things[0].where.room)).toBe('nursery');
     expect(purposeOf(things[2].where.room)).toBe('kitchen');
     expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
   });
@@ -61,11 +61,9 @@ describe.each([1037, 1481, 2369])('a heist at Mousehold, seed %i', (seed) => {
     }
   });
 
-  it('has a way out after the first round of 35 m or less, under the wall', () => {
-    const { by, route } = plan.waysOut!.find(({ round, who }) => round === 1 && who === 'fox')!;
-    expect(by).toBe('underneath');
-    expect(route.length * 2).toBeLessThanOrEqual(35);
-    expect(dressed.storeys.plan.rooms.find(({ id }) => id === castle.underground!.wayUnder!.room)!.cells).toContain(graph.cell[route.path.at(-1)!]);
+  it('has a way out after the first round, no longer than the castle is wide and high: our mouse’s room is upstairs, and not by the passage under the wall', () => {
+    const { route } = plan.waysOut!.find(({ round, who }) => round === 1 && who === 'fox')!;
+    expect(route.length * 2).toBeLessThanOrEqual(110);
   });
 
   it('walks less than half of its ways a second time', () => {
@@ -119,11 +117,15 @@ describe('the choice of a castle by its walks', () => {
   it('counts a stop that is missing, and a jail with no way out from it', () => {
     const plan = planFor(recipeOf(1037), 1037, true).plan;
     const { cost, legs } = walksIn(plan);
-    expect(legs.map(({ to }) => to)).toEqual(['great hall', 'dungeon', 'kitchen', 'crown room']);
+    // In the order that they are played: our mouse first.
+    expect(legs.map(({ to }) => to)).toEqual(['dungeon', 'great hall', 'kitchen', 'crown room']);
     const critical = plan.critical!;
     const withoutKitchen = { ...plan, critical: { ...critical, stops: critical.stops.map((stop) => (stop.asked.purpose === 'kitchen' ? { asked: stop.asked, given: false as const, why: '' } : stop)) } };
     expect(walksIn(withoutKitchen).cost).toBeGreaterThan(cost);
-    expect(walksIn({ ...plan, critical: { ...critical, waysOut: critical.waysOut.filter(({ by }) => by !== 'underneath') } }).cost).toBeCloseTo(cost + 15);
+    // Of a dungeon, that is: nobody asks for a passage from a room upstairs.
+    const kept = planFor({ ...recipeOf(1037), keptIn: 'dungeon' }, 1037, true).plan;
+    expect(kept.critical!.waysOut.some(({ by }) => by === 'underneath')).toBe(true);
+    expect(walksIn({ ...kept, critical: { ...kept.critical!, waysOut: kept.critical!.waysOut.filter(({ by }) => by !== 'underneath') } }).cost).toBeCloseTo(walksIn(kept).cost + 15);
   }, 30_000);
 });
 
