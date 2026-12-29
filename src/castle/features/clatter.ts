@@ -1,9 +1,9 @@
 // Draws the things that can fall on the ways of a heist (src/clatter/): every piece of one shape at once, where they stand,
 // rock, fly and lie. It makes nothing, and draws nothing until there are some.
 import * as THREE from 'three';
-import { clatterInPlay } from '../../clatter/live';
+import { clatterInPlay, type ClatterInPlay } from '../../clatter/live';
 import type { Placed, Vec } from '../../clatter/clatter';
-import type { PieceShape } from '../../clatter/kinds';
+import { FALLS, type PieceShape } from '../../clatter/kinds';
 import type { Lying } from '../../clatter/pieces';
 import type { Model } from '../../crew/storybook/readModel';
 import { GUARD_MODELS } from '../../guards/storybook/houses';
@@ -15,6 +15,7 @@ import { lightByCorner } from '../castleLight';
 import type { CornerLight } from '../copies';
 import type { DressedCastle } from '../dressCastle';
 import { feature, type InSight } from '../feature';
+import { goingThings, goneNext, isBetween, lineOfSight } from '../seeThrough';
 
 /** A piece reaches no further than this from its own middle. */
 const AROUND = 0.75;
@@ -60,8 +61,8 @@ export const clatter = feature({
     const object = new THREE.Group();
     object.name = 'Clatter';
     // Lit where they stand, as the castle's furnishings are, and a little of their own so that none is lost in a dark corner.
-    const material = lightByCorner(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x0c0805 }), light);
-    const lit = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+    const material = goingThings(lightByCorner(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x0c0805 }), light));
+    const lit = goingThings(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
     const meshes = new Map<PieceShape, THREE.InstancedMesh>();
     const [matrix, place, turn, size] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3()];
     let drawn = -1;
@@ -78,6 +79,23 @@ export const clatter = feature({
       const { eye } = inSight;
       return inSight.sees(one.room ?? null, ball) || ball.distanceToPoint(place.set(eye.x, eye.y, eye.z)) < BY;
     };
+    /** How far each is gone, being between the camera and the player: it goes in a moment, and comes back so. */
+    let [gone, goneAt]: [number[], number] = [[], 0];
+    /** Works that out for this picture, and says whether any has changed. */
+    const clearTheWay = (play: ClatterInPlay, time: number): boolean => {
+      const { ends } = lineOfSight;
+      const seconds = Math.min(0.1, Math.max(0, time - goneAt));
+      goneAt = time;
+      let hasChanged = gone.length !== play.things.length;
+      gone = play.things.map(({ at, kind }, i) => {
+        const isNear = ends !== undefined && Math.abs(at.x - ends.player.x) < BY && Math.abs(at.z - ends.player.z) < BY;
+        const isInTheWay = isNear && isBetween({ ...at, radius: FALLS[kind].radius, top: play.pieces[i].reduce((top, { y }) => Math.max(top, y), at.y) }, ends.camera, ends.player);
+        const next = goneNext(gone[i] ?? 0, isInTheWay, seconds);
+        if (next !== gone[i]) hasChanged = true;
+        return next;
+      });
+      return hasChanged;
+    };
     let [litFor, lights]: [readonly Placed[] | undefined, CornerLight[]] = [undefined, []];
     const clear = () => {
       for (const mesh of meshes.values()) {
@@ -92,18 +110,19 @@ export const clatter = feature({
     return {
       object,
       showFor(seen) { inSight = { ...seen }; drawn = -1; },
-      move() {
+      move(time) {
         const play = clatterInPlay(dressed);
         if (!play) {
           if (meshes.size) clear();
           [drawn, shown] = [-1, ''];
           return;
         }
-        if (play.version === drawn) return;
+        const isGoing = clearTheWay(play, time);
+        if (play.version === drawn && !isGoing) return;
         const seen = play.pieces.map((pieces, i) => isSeen(play.things[i], pieces));
         const now = `${play.version} ${seen.map(Number).join('')}`;
         drawn = play.version;
-        if (now === shown) return;
+        if (now === shown && !isGoing) return;
         shown = now;
         if (litFor !== play.things) [litFor, lights] = [play.things, play.things.map((one) => (one.isOutside ? IN_THE_OPEN : lightAt(dressed, one.room, one.at)))];
         const counts = new Map<PieceShape, number>();
@@ -116,6 +135,7 @@ export const clatter = feature({
           const mesh = new THREE.InstancedMesh(own?.geometry ?? CLATTER_SHAPES[shape](look), shape === 'flame' ? lit : material, Math.ceil(count * 1.5) + 2);
           mesh.frustumCulled = false;
           mesh.geometry.setAttribute('cornerLight', new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 4), 4));
+          mesh.geometry.setAttribute('gone', new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count), 1));
           object.add(mesh);
           meshes.set(shape, mesh);
         }
@@ -123,9 +143,10 @@ export const clatter = feature({
         play.pieces.forEach((all, of) => seen[of] && all.forEach(({ shape, x, y, z, turn: [i, j, k, w], size: big }) => {
           const mesh = meshes.get(shape)!;
           (mesh.geometry.getAttribute('cornerLight') as THREE.InstancedBufferAttribute).setXYZW(mesh.count, ...lights[of]);
+          (mesh.geometry.getAttribute('gone') as THREE.InstancedBufferAttribute).setX(mesh.count, gone[of]);
           mesh.setMatrixAt(mesh.count++, matrix.compose(place.set(x, y, z), turn.set(i, j, k, w), size.setScalar(big)));
         }));
-        for (const mesh of meshes.values()) mesh.instanceMatrix.needsUpdate = mesh.geometry.getAttribute('cornerLight').needsUpdate = true;
+        for (const mesh of meshes.values()) mesh.instanceMatrix.needsUpdate = mesh.geometry.getAttribute('cornerLight').needsUpdate = mesh.geometry.getAttribute('gone').needsUpdate = true;
       },
       dispose() {
         isGone = true;

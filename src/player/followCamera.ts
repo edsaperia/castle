@@ -158,9 +158,10 @@ export const FOLLOW = {
    * often, in seconds, and only once it has been short for `after`, or for `walking` while the player walks on: a pillar passed at a walk swings nothing, nor does anything while another of its places has the room. In the open, only where it would be at the eye.
    * `wide`: before a wall this near (`wall`), where there is nothing to see that way, as in a doorway turned to its side, it goes round as far as these if
    * less has no room, and at once where it would be at the eye: or there was nobody in the picture and nothing but stone.
+   * At the eye there it goes to either side, and in a corner, where none has `room`, wherever the most is, but `least`; and at the eye before a room as far as `farthest`, with the turn.
    * On a spiral stair, for one with their back to the newel, before a wall as near as `wallOnStair`, to whichever side has the room, where none of its places has any.
    */
-  aside: { short: metres(1.75), room: metres(2.1), enough: metres(2.1), by: [0.3, 0.45, 0.6], against: 0.3, wide: [0.9, 1.2, 1.5], wall: metres(1.5), wallOnStair: metres(2), tryEvery: 0.08, after: 0.3, walking: 0.9 },
+  aside: { short: metres(1.75), room: metres(2.1), enough: metres(2.1), by: [0.3, 0.45, 0.6], against: 0.3, wide: [0.9, 1.2, 1.5], farthest: 0.8, least: metres(1.1), wall: metres(1.5), wallOnStair: metres(2), tryEvery: 0.08, after: 0.3, walking: 0.9 },
   /** On a spiral stair it goes round to look across the well: the share still to go after a second, and no faster than so many radians a second; faster in at the head of one, where on its way round it is at the animal's eye. `unseen`: and as good as at once while the animal is not in the picture at all, for there is only a wall to be seen till it is round. */
   swings: { eases: Math.exp(-5), fastest: 2.2, atHead: 3.5, unseen: 12, easesUnseen: Math.exp(-14) },
   /**
@@ -388,7 +389,23 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
     // Last, far round: along the doorway, or the corridor whose wall it is.
     if (isFaced && isFar && roomAt(aside) >= FOLLOW.aside.short) return aside;
     // On a stair only where it would be at the eye; and by the newel only one side has the room, over the steps below.
-    if (isFaced && !(isOnStair && hasPlace(rather))) for (const by of FOLLOW.aside.wide) for (const to of isOnStair ? [side, -side] : [side]) if (roomAt(by * to) >= FOLLOW.aside.room) return by * to;
+    if (isOnStair && hasPlace(rather)) return rather;
+    const isAtEye = room < FOLLOW.tight;
+    if (isFaced) {
+      // At the eye before a wall there is nothing in the picture but stone, and so nothing to lose by going against the turn.
+      const sides = isOnStair || isAtEye ? [side, -side] : [side];
+      for (const by of FOLLOW.aside.wide) for (const to of sides) if (roomAt(by * to) >= FOLLOW.aside.room) return by * to;
+      if (!isAtEye) return rather;
+      // In a corner none may have so much: then wherever the most is, if the animal can be seen from there.
+      let [best, most] = [rather, FOLLOW.aside.least as number];
+      for (const by of [...FOLLOW.aside.by, ...FOLLOW.aside.wide]) for (const to of sides) {
+        const has = roomAt(by * to);
+        if (has > most + 0.05) [best, most] = [by * to, has];
+      }
+      return best;
+    }
+    // Before a room, only as far as that what is straight ahead is still in the picture, and on with the turn.
+    if (isAtEye && !isOnStair && roomAt(FOLLOW.aside.farthest * side) >= FOLLOW.aside.room) return FOLLOW.aside.farthest * side;
     return rather;
   }
 
