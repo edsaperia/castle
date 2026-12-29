@@ -8,6 +8,12 @@ draft while it grows, and is marked ready once, when it closes. A push to one th
 **A deploy does not test the same files twice** (`deploy.yml`, `tested`): where a merge to `main` is the same tree, to the byte, as
 the pull request's head, and that has a green `checks`, only the build is made again. Anything else is tested whole first.
 
+**A test that only ran out of time gets a second try** (`tools/tests/`): some of GitHub's machines are half as quick as others,
+and a hook that takes five seconds on one takes eleven on another. Where that is all that went wrong in a part of the tests, in
+four files at the most, those files are run once more by themselves; if they pass, so does the part, and its summary and a
+warning on the run name them, as a thing to split. Anything that is wrong for another reason fails at once, and no limit is
+raised.
+
 ## The browser checks
 
 Each is a script of `test/browser/` that plays the built page as somebody would, in a real Chromium with no graphics card.

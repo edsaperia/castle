@@ -21,7 +21,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run test:part -- --shard=${{ matrix.part }}/6
+      # And where something only ran out of time on a slow machine, those files once more by themselves (tools/tests/run.ts).
+      - run: node tools/tests/run.ts --shard=${{ matrix.part }}/6
 
   timed:
     runs-on: ubuntu-latest

@@ -3,11 +3,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, firstHeistPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
-import { buildNavGraph, clearJoins } from '../src/guards/navigation';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
+import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { doorWords, keyWords, passWords } from '../src/heist/links';
 import type { NamedRoom } from '../src/heist/places';
 import type { Beat, Plan } from '../src/heist/plan';
+import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { CLOCK_LINE, itsMachines, outcomeOf, theJob, whoDoesWhat, type Line } from '../src/tavern/briefing';
 
@@ -64,15 +66,16 @@ describe('the briefing', () => {
   });
 
   describe('for a real castle’s heist', () => {
+    let own: FloorPlan;
     let dressed: DressedCastle;
     let plan: Plan;
-    beforeAll(() => {
-      dressed = dressCastle(firstHeistPlan(settle({ floors: 4 }, 12), 12));
-      const level = createMeshLevel(castleSolids(dressed));
-      const graph = buildNavGraph(dressed.storeys);
-      for (const clear = clearJoins(graph, level); !clear(100););
-      plan = planFromAnswer(dressed, graph, level)!.plan;
-    });
+    let [level, graph] = [] as unknown as [Level, NavGraph];
+    // A step in each hook, for a slow machine took over the ten seconds of one for them all.
+    beforeAll(() => { own = firstHeistPlan(settle({ floors: 4 }, 12), 12); });
+    beforeAll(() => { dressed = dressCastle(own); });
+    beforeAll(() => { level = createMeshLevel(castleSolids(dressed)); });
+    beforeAll(() => { graph = buildNavGraph(dressed.storeys); for (const clear = clearJoins(graph, level); !clear(100);); });
+    beforeAll(() => { plan = planFromAnswer(dressed, graph, level)!.plan; });
 
     it('is short enough to read, names no place that has no name, and gives everybody a line', () => {
       const lines = [{ words: theJob(12, dressed.storeys.plan) }, ...whoDoesWhat(plan)] as Line[];

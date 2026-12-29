@@ -100,8 +100,11 @@ describe('a doorway that is walled up', () => {
   const leavesAt = ({ floor, edge: [[ax, ay], [bx, by]] }: Opening, own: FloorPlan) => dressCastle(own).doors.pieces.filter(({ at: [x, y, z] }) => Math.abs(z - (floor - 1) * 2) < 0.5 && Math.hypot(x - (ax + bx) / 2, y - (ay + by) / 2) < 0.75);
   let own: FloorPlan;
   beforeAll(() => { own = firstCastle('goosemere', { ownWays: 1 }, (one) => one.walledUp !== undefined && leavesAt(one.walledUp, { ...one, walledUp: undefined }).length > 0); }, 60_000);
+  let leaves: ReturnType<typeof leavesAt>;
+  // Dressed once more, in a hook's time and not a test's.
+  beforeAll(() => { leaves = leavesAt(own.walledUp!, own); });
   it('has no door in it, where any other doorway there would', () => {
-    expect(leavesAt(own.walledUp!, own)).toEqual([]);
+    expect(leaves).toEqual([]);
   });
 });
 
