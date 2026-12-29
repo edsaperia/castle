@@ -1,7 +1,8 @@
 // People who play the drop, as scripts: they see where it would fall and the ring, or guess, are late by so much, and push the stick
 // towards whoever it is for.
 import type { Asked } from '../../src/minigames/frame';
-import { startDrop, type DropRun } from '../../src/minigames/drop/drop';
+import { pressed } from '../../src/minigames/pressed';
+import { LET_GO, startDrop, type DropRun } from '../../src/minigames/drop/drop';
 import type { Drop } from '../../src/minigames/drop/lay';
 import { MEASURES } from '../../src/minigames/drop/measures';
 import { landingOf } from '../../src/minigames/drop/space';
@@ -37,10 +38,11 @@ export function dropper({ late, off, steers }: Dropper, seed: number): (run: Dro
     }).sort((a, b) => a.far - b.far)[0];
     // Let go as it passes them by, if it is near enough to be worth it; and that comes late.
     if (pressAt === Infinity && seen.far < reach[held.for] + off / 2 && seen.ahead < late * 2.2) pressAt = spent + late;
-    const press = spent >= pressAt;
-    if (press) pressAt = Infinity;
+    // With its button gone by then, there is nothing to press.
+    const press = spent >= pressAt && run.deeds.length > 0;
+    if (spent >= pressAt) pressAt = Infinity;
     const near = seen.ahead > -0.5 && seen.ahead < 4;
-    return { right: near ? Math.max(-1, Math.min(1, seen.aside * 2.4 * steers)) : 0, up: 0, press, isHeld: press };
+    return { right: near ? Math.max(-1, Math.min(1, seen.aside * 2.4 * steers)) : 0, up: 0, press: false, isHeld: false, ...(press && { deeds: pressed(run.deeds, LET_GO) }) };
   };
 }
 /** One who knows the hall by heart: goes where the thing falls nearest to the one it is for, wherever they are now, and never lets go. */
@@ -64,8 +66,8 @@ export function knowing(drop: Drop, level?: Parameters<typeof startDrop>[1]): (r
     return { right: Math.max(-1, Math.min(1, (to - run.right) * 4)), up: 0, press: false, isHeld: false };
   };
 }
-/** Never touches the stick, and lets go as soon as there is anything to. */
-export const heedless = () => (run: DropRun): Asked => ({ right: 0, up: 0, press: run.held !== undefined, isHeld: false });
+/** Never touches the stick, and lets go as soon as there is a button for it. */
+export const heedless = () => (run: DropRun): Asked => ({ ...idle()(), ...(run.deeds.length && { deeds: pressed(run.deeds, LET_GO) }) });
 export const idle = () => (): Asked => ({ right: 0, up: 0, press: false, isHeld: false });
 
 export function playOut(run: DropRun, by: (run: DropRun) => Asked, most = 400): DropRun {

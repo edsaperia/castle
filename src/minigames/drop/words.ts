@@ -30,7 +30,6 @@ export function saysNow({ time, happenings, held, misses }: DropRun, friend: str
     if (last.kind === 'done without') return last.thing!.for === 'friend' ? `Never mind. ${upper(friend)} will find another way.` : 'Never mind. Let him be.';
     // Said once: after that it is felt.
     if (last.kind === 'draught') return happenings.filter(({ kind }) => kind === 'draught').length === 1 ? 'A draught. It pushes you across.' : undefined;
-    if (last.kind === 'nothing to drop') return undefined;
   }
   if (happenings.some(({ kind, at }) => kind === 'looks up' && time - at < SAID_FOR)) return '“What was that?”';
   if (time < INTRO_FOR) return INTRO;
