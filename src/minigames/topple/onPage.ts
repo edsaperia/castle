@@ -1,6 +1,7 @@
 // Dog's topple as the page plays it: the run on its floor, turned into her body, a camera high over it that every fall
 // shakes, and words.
 import type { OpenCastle } from '../../castle/createCastle';
+import { PAWS_KEY, type Deed } from '../../deeds/deed';
 import type { DressedCastle } from '../../castle/dressCastle';
 import type { Level } from '../../player/level';
 import { createRng } from '../../rng';
@@ -21,7 +22,7 @@ import { layTopple, type LaidTopple } from './lay';
 import { HELP_AFTER, againAndUndo, againOrUndo } from '../again';
 import { TOPPLE } from './measures';
 import { beyond } from './rules';
-import { startTopple, type ToppleRun } from './run';
+import { startTopple, type ToppleArrow, type ToppleRun } from './run';
 import { createToppleEars } from './sounds';
 import { createToppleView, type ToppleView } from './view';
 import { resultWords, saysNow, taskOf } from './words';
@@ -37,6 +38,22 @@ const COMES_FROM = 0.1;
 const ON_TOP = metres(0.22);
 const SHAKES: Readonly<Record<string, number>> = { strikes: metres(0.1), lands: metres(0.12), thud: metres(0.09), rocks: metres(0.05), face: metres(0.07), barricade: metres(0.12), burst: metres(0.55) };
 const SHAKE_LASTS = 0.4;
+
+/** An arrow as the page draws it. */
+export function arrowOn(floor: BargeFloor, run: ToppleRun, { id, square, way, piece }: ToppleArrow): Deed {
+  const { x, y, z } = squareAt(floor, square);
+  const [c, r] = AHEAD[way];
+  const ahead = { x: (floor.right.x * c + floor.away.x * r) * TILE, z: (floor.right.z * c + floor.away.z * r) * TILE };
+  const high = y + 0.2 * TILE;
+  if (id === 'turn') return { id, at: { x, y: high, z }, word: 'Turn', shape: { kind: 'bent arrow', turns: 'right' }, gesture: { kind: 'press' }, key: PAWS_KEY };
+  const at = { x: x - ahead.x * 0.5, y: high, z: z - ahead.z * 0.5 };
+  return {
+    id, at, word: 'Ram', shape: { kind: 'arrow', way: { x: at.x + ahead.x, y: high, z: at.z + ahead.z } }, gesture: { kind: 'hold' }, key: 'Space',
+    ring: { share: Math.min(1, (run.wound ?? 0) / WINDS[3]), is: 'fills' },
+    // It faces her, and would only rock.
+    ...(piece !== undefined && run.isFaced && { isIdle: true }),
+  };
+}
 
 /** `standing` is what of it stands in the castle already, whose drawing it then uses. */
 export function toppling(floor: BargeFloor, run: ToppleRun, standing?: Hall<StandingView & ToppleView>): Playing & { run: ToppleRun; floor: BargeFloor } {
@@ -105,7 +122,10 @@ export function toppling(floor: BargeFloor, run: ToppleRun, standing?: Hall<Stan
       return { task: taskOf(run), left: `${run.rams} ${run.rams === 1 ? 'ram' : 'rams'}`, ...(now && { now }) };
     },
     intro: 'Our dog can’t break that by herself. But look at all this furniture.',
-    get button() { return run.isRamming ? 'Let go' : run.beside !== undefined ? 'Turn' : 'Wind up'; },
+    button: '',
+    isByDeeds: true,
+    get deeds() { return run.arrows.map((arrow) => arrowOn(floor, run, arrow)); },
+    get isDone() { return run.burstAt !== undefined; },
     get actions() { return againAndUndo(run); },
     act: (name) => againOrUndo(name, run),
     meter: undefined,

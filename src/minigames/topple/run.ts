@@ -1,6 +1,6 @@
 // Dog's topple played, tick by tick, as plain numbers, so that a script can play it (docs/TOPPLE.md). The stick walks her a
-// square at a time. A tap turns the thing beside her a quarter; the button held winds her up, as in the barge, and let go
-// she rams what is ahead. From there it runs by itself.
+// square at a time. What is before her has two arrows (docs/DEEDS.md): the bent one turns it a quarter; the straight one, held,
+// winds her up, as in the barge, and let go she rams it. From there it runs by itself.
 import { createUndos, HELP_AFTER } from '../again';
 import { judge, type Asked, type Happening, type MinigameResult, type Round } from '../frame';
 import { SPEED, type Force } from '../barge/measures';
@@ -8,12 +8,14 @@ import { createWind } from '../windUp';
 import { backOf, next, WAYS, type Way } from '../push/puzzle';
 import { wayOf } from '../push/run';
 import type { LaidTopple } from './lay';
-import { FALLS, PROUD, RECOVERS, REPEAT, STEP, TAKES, TAP, TURN } from './measures';
+import { FALLS, PROUD, RECOVERS, REPEAT, STEP, TAKES, TURN } from './measures';
 import { cascade, solve, standsAt, type Cascade, type Piece, type Plan } from './rules';
 
-export type ToppleKind = 'walk' | 'turn' | 'nothing to turn' | 'winds' | 'wound up' | 'goes' | 'rocks' | 'strikes' | 'lands' | 'face' | 'short' | 'held' | 'barricade' | 'thud' | 'burst' | 'again' | 'undo' | 'help' | 'done';
+export type ToppleKind = 'walk' | 'turn' | 'winds' | 'wound up' | 'goes' | 'rocks' | 'strikes' | 'lands' | 'face' | 'short' | 'held' | 'barricade' | 'thud' | 'burst' | 'again' | 'undo' | 'help' | 'done';
 
 export interface Help { readonly piece: number; /** Undefined once they all stand right, and the first of them is to be rammed. */ readonly way?: Way }
+
+export interface ToppleArrow { readonly id: 'turn' | 'ram'; readonly square: number; readonly way: Way; readonly piece: number | undefined }
 
 export interface ToppleRun {
   readonly laid: LaidTopple;
@@ -27,7 +29,9 @@ export interface ToppleRun {
   readonly force: Force;
   /** The thing she would turn or ram now. */
   readonly beside: number | undefined;
-  /** Winding up, past a tap; and whether what she would ram faces her, and so would only rock. */
+  /** The arrows there are: under way, of where the step ends, so that a press then is kept. `way` is the way it is from her, and `square` where. */
+  readonly arrows: readonly ToppleArrow[];
+  /** Winding up; and whether what she would ram faces her, and so would only rock. */
   readonly isRamming: boolean;
   readonly isFaced: boolean;
   /** A turn under way: which piece, from which way, and how far through. */
@@ -73,7 +77,8 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
   let isHelped = false;
   let result: MinigameResult | undefined;
   let [heldWay, goesOn] = [undefined as Way | undefined, 0];
-  let tapped = false;
+  /** An arrow pressed and not begun on yet: a press is never lost. */
+  let pressed: ToppleArrow['id'] | undefined;
   const happenings: Happening<ToppleKind>[] = [];
   let number = 0;
   const tell = (kind: ToppleKind) => {
@@ -85,22 +90,30 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
     const far = (way: Way) => { let [at, count] = [next(hall, laid.entry, way), 0]; while (at >= 0 && hall.open[at] && standsAt(laid.pieces, at) < 0) [at, count] = [next(hall, at, way), count + 1]; return count; };
     return WAYS.reduce((a, b) => (far(b) > far(a) ? b : a));
   }
-  const pieceAt = (way: Way) => { const square = next(hall, dog, way); return square < 0 ? -1 : standsAt(pieces, square); };
-  /** The one before her, or the only one beside her. */
-  const besideNow = (): { piece: number; way: Way } | undefined => {
-    const ahead = pieceAt(facing);
-    if (ahead >= 0) return { piece: ahead, way: facing };
-    const all = WAYS.flatMap((way) => { const piece = pieceAt(way); return piece >= 0 ? [{ piece, way }] : []; });
-    return all.length === 1 ? all[0] : undefined;
+  const pieceAt = (way: Way, from = dog) => { const square = next(hall, from, way); return square < 0 ? -1 : standsAt(pieces, square); };
+  /** The one before her, or else the first beside her: pushed at another, she turns to that. */
+  const besideNow = (from = dog, faces = facing): { piece: number; way: Way } | undefined => {
+    const way = [faces, ...WAYS].find((one) => pieceAt(one, from) >= 0);
+    return way === undefined ? undefined : { piece: pieceAt(way, from), way };
   };
-  /** What she would ram: the first thing along the way she faces, or else the only one beside her. */
-  const aimedAt = (): { piece: number; way: Way } | undefined => {
-    for (let at = next(hall, dog, facing); at >= 0 && hall.open[at]; at = next(hall, at, facing)) {
+  /** What she would ram: the first thing along the way she faces, or else the one beside her. */
+  const aimedAt = (from = dog, faces = facing): { piece: number; way: Way } | undefined => {
+    for (let at = next(hall, from, faces); at >= 0 && hall.open[at]; at = next(hall, at, faces)) {
       const piece = standsAt(pieces, at);
-      if (piece >= 0) return { piece, way: facing };
+      if (piece >= 0) return { piece, way: faces };
     }
-    return besideNow();
+    return besideNow(from, faces);
   };
+  function arrowsNow(): ToppleArrow[] {
+    if (burstAt !== undefined || moving?.isRam || falling?.isOver === false) return [];
+    const at = moving ? next(hall, moving.from, moving.way) : dog;
+    const on = (id: ToppleArrow['id'], own: { piece: number; way: Way } | undefined): ToppleArrow[] => (own ? [{ id, ...own, square: pieces[own.piece].square }] : []);
+    // Wound up, there is only that, though the stick should point her at nothing; and at the way out she can try the barricade.
+    const isAtDoor = at === hall.door.square && facing === hall.door.way;
+    const ram = on('ram', aimedAt(at));
+    if (wind.wound !== undefined || (!ram.length && isAtDoor)) return ram.length ? ram : [{ id: 'ram', square: at, way: facing, piece: undefined }];
+    return [...on('turn', besideNow(at)), ...ram];
+  }
   const forceNow = (): Force => wind.force;
   const helpNow = () => {
     const plan = solve(hall, pieces, dog);
@@ -108,9 +121,9 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
     help = off ? { piece: off.piece, way: off.way } : plan && { piece: plan.run[0].piece };
   };
 
-  function tap() {
+  function turn() {
     const own = besideNow();
-    if (!own) { tell('nothing to turn'); return; }
+    if (!own) return;
     facing = own.way;
     turning = { piece: own.piece, from: pieces[own.piece].way, done: 0 };
     pieces = pieces.map((piece, i) => (i === own.piece ? { ...piece, way: ((piece.way + 1) % 4) as Way } : piece));
@@ -198,8 +211,9 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
     get moving() { return moving; },
     get wound() { return wind.wound; },
     get force() { return forceNow(); },
-    get beside() { return moving || falling?.isOver === false || burstAt !== undefined ? undefined : (wind.wound !== undefined && wind.wound >= TAP ? aimedAt() : besideNow())?.piece; },
-    get isRamming() { return wind.wound !== undefined && wind.wound >= TAP; },
+    get beside() { return moving || falling?.isOver === false || burstAt !== undefined ? undefined : (wind.wound !== undefined ? aimedAt() : besideNow())?.piece; },
+    get arrows() { return arrowsNow(); },
+    get isRamming() { return wind.wound !== undefined; },
     get isFaced() { const own = aimedAt(); return own !== undefined && pieces[own.piece].way === backOf(own.way); },
     get turning() { return turning; },
     get falling() { return falling; },
@@ -233,7 +247,8 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
         helpNow();
         tell('help');
       }
-      if (asked.press) tapped = true;
+      for (const { id } of arrowsNow()) if (asked.deeds?.get(id)?.isPressed) pressed = id;
+      const isHeld = asked.deeds?.get('ram')?.isHeld === true;
       if (moving) {
         const { isRam, of } = moving;
         const pace = isRam ? Math.min(SPEED.most[moving.force], SPEED.from + SPEED.gathers * 0.2) : 1 / STEP;
@@ -252,25 +267,28 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
       if (wind.wound !== undefined) {
         // Wound up, the stick only points her.
         if (way !== undefined) facing = way;
-        if (!asked.isHeld) {
-          const [force, isTap] = [forceNow(), wind.wound < TAP];
+        if (!isHeld) {
+          const force = forceNow();
           wind.stop();
-          if (isTap) tap();
-          else ram(force);
-          if (isHelped && !moving) helpNow();
-          return;
+          return ram(force);
         }
         if (wind.hold(seconds)) tell('wound up');
         return;
       }
-      if (tapped && time >= ready && !turning) {
-        tapped = false;
-        if (way !== undefined) facing = way;
-        if (asked.isHeld) {
+      if (pressed && time >= ready && !turning) {
+        const id = pressed;
+        pressed = undefined;
+        if (id === 'turn') {
+          turn();
+          if (isHelped) helpNow();
+          return;
+        }
+        // One let go before she could begin is no ram.
+        if (isHeld) {
           wind.begin();
           tell('winds');
-        } else tap();
-        return;
+          return;
+        }
       }
       if (way !== heldWay) heldWay = undefined;
       if (way === undefined || time < ready || (way === heldWay && time < goesOn)) return;
@@ -287,6 +305,7 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
       if (burstAt !== undefined) return;
       [pieces, dog, facing, moving, turning, falling, rocked, ready] = [laid.pieces, laid.entry, startWay(), undefined, undefined, undefined, undefined, 0];
       wind.stop();
+      pressed = undefined;
       before.clear();
       count = 0;
       again++;
@@ -299,6 +318,7 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
       if (before.count === 0 || burstAt !== undefined || moving || falling?.isOver === false) return;
       ({ pieces, dog, facing } = before.back()!);
       [turning, falling, rocked, count] = [undefined, undefined, undefined, 0];
+      pressed = undefined;
       wind.stop();
       undone++;
       if (isHelped) helpNow();

@@ -2,14 +2,14 @@
 
 A minigame (`src/minigames/topple/`, `?minigame=topple&round=1..5`), from the classic of dominoes ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough:** being tried in heists; nothing about it has been ruled on by Ed.
 
-**The thumb** is the barge's ([BARGE.md](BARGE.md)): wind up and go. The stick walks Dog a square at a time. A tap turns the thing beside her a quarter. The button held winds her up, and let go she rams what is ahead. From there it runs by itself.
+**The thumb** is the barge's ([BARGE.md](BARGE.md)): wind up and go. The stick walks Dog a square at a time. What is before her, or else beside her, has two arrows at its foot ([DEEDS.md](DEEDS.md)), so that the marks on its top stay in sight: **the bent one** turns it a quarter for each press, to the right as seen from above; **the straight one**, held, winds her up, its rim filling, and let go she rams the first thing along her way, however far off. From there it runs by itself. The straight one is faint where what it would strike faces her. On a computer E turns and Space rams.
 
 ## The rules (`rules.ts`)
 
 - **Suits of armour**, **bookcases** and **columns** stand about. Each falls the way its arrow points, whichever way it is struck, and reaches 1, 2 or 3 squares, as many as its arrow has marks. It strikes the first that stands within its reach, and that one falls in its turn: a **run**.
 - One struck in the face, against its arrow, only rocks, and the run ends there. So it does at stone, at a bust on its plinth, and where nothing is in reach.
 - The **barricade** over the way out is too much for Dog. It takes a run of so many (its **weight**, shown as red spots, which fill as they come down), the last of them falling on it.
-- To start one takes a force of 2. Wound up less, she only rocks it; held for less than 0.22 s, the button is a tap, and turns it. Winding up at one that faces her turns its arrow red. A ram that brings nothing down is not counted.
+- To start one takes a force of 2. Wound up less, she only rocks it. Winding up at one that faces her turns its arrow red. A ram that brings nothing down is not counted.
 - *Undo* stands them all up again as they were before the last ram; *Again* begins afresh. After twice the par, the next one to turn is framed, with paw prints the way it should fall, and then the one to ram.
 - In rounds 1 and 2, all that would come down is marked as she winds up; from round 3 only the one she would ram.
 

@@ -1,10 +1,10 @@
 // A player of Dog's topple for the checks: it walks to each thing that stands the wrong way and turns it, then to the first
-// of the run, and rams it, all through what the stick and the button ask for. It holds on to nothing outside itself, so
+// of the run, and rams it, all through what the stick and its arrows ask for. It holds on to nothing outside itself, so
 // that it can be played in the page too.
 interface Page { evaluate<Given>(act: (given: Given) => void, given: Given): Promise<void> }
 
 /* eslint-disable */
-export function toppler(run: any): (seconds: number) => { right: number; up: number; press: boolean; isHeld: boolean } {
+export function toppler(run: any): (seconds: number) => { right: number; up: number; press: boolean; isHeld: boolean; deeds?: Map<string, any> } {
   const STICK = [[0, 1], [1, 0], [0, -1], [-1, 0]];
   const { hall } = run.laid;
   const next = (square: number, way: number) => {
@@ -27,6 +27,11 @@ export function toppler(run: any): (seconds: number) => { right: number; up: num
     }
     return undefined;
   };
+  /** One of its arrows down: only one that is there. */
+  const down = (id: string, isPressed: boolean) => {
+    if (!run.arrows.some((one: any) => one.id === id)) throw new Error(`no arrow to ${id}`);
+    return new Map([[id, { isPressed, isHeld: true }]]);
+  };
   let waits = 0;
   let isWinding = false;
   let plan: any;
@@ -35,7 +40,7 @@ export function toppler(run: any): (seconds: number) => { right: number; up: num
     if (run.burstAt !== undefined || run.moving || (run.falling && !run.falling.isOver)) return nothing;
     if (isWinding) {
       if (run.force >= 2) { isWinding = false; return nothing; }
-      return { ...nothing, isHeld: true };
+      return { ...nothing, deeds: down('ram', false) };
     }
     if ((waits -= seconds) > 0 || run.turning) return nothing;
     plan ??= run.solution();
@@ -50,9 +55,9 @@ export function toppler(run: any): (seconds: number) => { right: number; up: num
     const [right, up] = STICK[way];
     if (run.facing !== way) return { ...nothing, right, up };
     waits = 0.4;
-    if (off) return { right, up, press: true, isHeld: false };
+    if (off) return { ...nothing, right, up, deeds: down('turn', true) };
     isWinding = true;
-    return { right, up, press: true, isHeld: true };
+    return { ...nothing, right, up, deeds: down('ram', true) };
   };
 }
 

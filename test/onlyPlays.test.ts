@@ -35,7 +35,7 @@ describe('whether a scene only plays', () => {
     expect(without.filter(({ text }) => text.includes('isSteered: true')).map(({ file }) => file).sort()).toEqual(['src/minigames/evade/onPage.ts', 'src/minigames/walls/onPage.ts']);
     // These have buttons at their things, and none in the corner (docs/DEEDS.md).
     const isByDeeds = ({ text }: { text: string }) => /^\s+isByDeeds: true/m.test(text);
-    expect(without.filter(isByDeeds).map(({ file }) => file).sort()).toEqual(['src/minigames/bonk/onPage.ts', 'src/minigames/push/cellsOnPage.ts', 'src/minigames/push/onPage.ts']);
+    expect(without.filter(isByDeeds).map(({ file }) => file).sort()).toEqual(['src/minigames/bonk/onPage.ts', 'src/minigames/push/cellsOnPage.ts', 'src/minigames/push/onPage.ts', 'src/minigames/topple/onPage.ts']);
     // These only play whenever they have none. One more here is to be neither steered nor pressed then.
     expect(without.filter((one) => !one.text.includes('isSteered: true') && !isByDeeds(one)).map(({ file }) => file).sort())
       .toEqual([
