@@ -69,7 +69,37 @@ step(`at the edge the button says Glide, and Fox: “${told}”`);
 await page.waitForTimeout(1500);
 await picture('at');
 
-const press = async () => { await page.keyboard.down('Space'); await page.waitForFunction(() => (window as any).castleChecks.heist.isGliding, null, limit); await page.keyboard.up('Space'); };
+// What there was in each picture, for the last of them before a press and the first after it: GitHub's machine lost a press twice running (2026-12-29), and nothing here ever has.
+await page.evaluate(() => {
+  const own = window as any;
+  const { heist, player, deeds, scenes, minigames } = own.castleChecks;
+  own.seen = [];
+  let after = -1;
+  const look = () => {
+    requestAnimationFrame(look);
+    if (after === 0) return;
+    const { standing, x, y, z, yaw } = player();
+    own.seen.push([Math.round(performance.now()), heist.isGliding ? 'glides' : '', standing ? 'stands' : 'in the air', ...[x, y, z, yaw].map((one) => one.toFixed(2)), deeds().map(({ deed, isShown }: any) => `${deed.word}${isShown ? '' : ' (hidden)'} ${(deed.far ?? 0).toFixed(2)}`).join(' + '), document.querySelector('.deed.is-there') ? 'drawn' : '', scenes.isPlaying ? 'scene' : '', minigames.isPlaying ? 'game' : '', heist.isCutting ? 'cut' : ''].filter(Boolean).join(' '));
+    if (after > 0) after--;
+    else if (own.seen.length > 15) own.seen.shift();
+  };
+  look();
+  for (const type of ['keydown', 'keyup']) window.addEventListener(type, (event) => {
+    const { code, repeat } = event as KeyboardEvent;
+    if (code !== 'Space') return;
+    if (type === 'keydown') after = 25;
+    else { after = -1; own.seen = []; }
+    own.seen.push(`${type}${repeat ? ' again' : ''}`);
+  }, { capture: true });
+});
+const press = async () => {
+  await page.keyboard.down('Space');
+  await page.waitForFunction(() => (window as any).castleChecks.heist.isGliding, null, limit).catch(async (error: unknown) => {
+    console.log(`the press was lost:\n${(await page.evaluate(() => (window as any).seen)).join('\n')}`);
+    throw error;
+  });
+  await page.keyboard.up('Space');
+};
 await press();
 await page.waitForFunction(({ at: { x, z }, out: [ox, oz] }: any) => { const at = (window as any).castleChecks.player(); return (at.x - x) * ox + (at.z - z) * oz > 0.9; }, glide, limit);
 await steer(glide.lands);
