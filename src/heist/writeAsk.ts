@@ -27,9 +27,9 @@ const ONLY_ON: Partial<Record<StopPurpose, readonly Height[]>> = {
 };
 /** The sort of thing that can be picked up in a room, as places.ts finds it there. What it is, is the castle's own (`dealLoot` in loot.ts), and so is the great prize that the crown stands for here. */
 const THINGS: Partial<Record<StopPurpose, ThingKind>> = {
-  kitchen: 'Silver ewer', 'great hall': 'Salt cellar',
-  chapel: 'Reliquary', library: 'Jewelled book', 'games room': 'Golden king',
-  study: 'Astrolabe', 'bath room': 'Scent bottle', 'best bedchamber': 'Jewel casket',
+  kitchen: 'Silver ewer', 'great hall': 'Silver spoon',
+  chapel: 'Jewelled hat', library: 'Jewelled book', 'games room': 'Marble king',
+  study: 'Telescope', 'bath room': 'Scent bottle', 'best bedchamber': 'Jewel box',
 };
 /** The share of the rooms with something to pick up where it is asked for. */
 const PICKED = 0.7;
@@ -84,12 +84,12 @@ const OPENERS: Readonly<Record<VaultAsked, CrewName>> = { clock: MENDER, mill: '
 
 /** What a stop in each grand feature is for, how high it may be and what there may be to take there, the likeliest first, and the least that the feature is. */
 const GRAND: Record<RoomFeature, { purpose: StopPurpose; heights: readonly Height[]; things: readonly ThingKind[]; least?: CriticalPlace['least'] }> = {
-  'great hall': { purpose: 'great hall', heights: ['low', 'ground'], things: ['Salt cellar'], least: { high: 2 } },
+  'great hall': { purpose: 'great hall', heights: ['low', 'ground'], things: ['Silver spoon'], least: { high: 2 } },
   // On the lowest floor that there is over a river.
-  'hall over water': { purpose: 'great hall', heights: ['low'], things: ['Salt cellar'], least: { high: 2 } },
-  'great tower': { purpose: 'bell tower', heights: ['low', 'ground'], things: ['Astrolabe', 'Jewelled book', 'Reliquary'], least: { high: 4 } },
+  'hall over water': { purpose: 'great hall', heights: ['low'], things: ['Silver spoon'], least: { high: 2 } },
+  'great tower': { purpose: 'bell tower', heights: ['low', 'ground'], things: ['Telescope', 'Jewelled book', 'Jewelled hat'], least: { high: 4 } },
   'great kitchen': { purpose: 'kitchen', heights: ['ground'], things: ['Silver ewer'] },
-  cloister: { purpose: 'cloister', heights: ['ground'], things: ['Jewelled book', 'Reliquary', 'Golden king', 'Astrolabe', 'Silver ewer'] },
+  cloister: { purpose: 'cloister', heights: ['ground'], things: ['Jewelled book', 'Jewelled hat', 'Marble king', 'Telescope', 'Silver ewer'] },
 };
 
 /**
@@ -118,7 +118,7 @@ function placeFor(is: RoomFeature, stops: HeistStop[], passedOver = 0, isToMend 
 }
 
 /** What may lie on a mill's chest, the likeliest first. */
-const AT_MILL: readonly ThingKind[] = ['Silver ewer', 'Salt cellar', 'Golden king', 'Astrolabe', 'Scent bottle'];
+const AT_MILL: readonly ThingKind[] = ['Silver ewer', 'Silver spoon', 'Marble king', 'Telescope', 'Scent bottle'];
 
 /**
  * The mill of a castle by a river: a stop of Dog's, who stops it, on the ground floor, which is no other place's. If hers
@@ -420,8 +420,8 @@ function askIn(order: readonly CrewName[] | null, seed: number, passedOver: numb
   const ways = waysNow();
   // The room that they come through is one thing more on their way, and so may be a corridor to it.
   const isThrough = ({ from, to }: CriticalWay) => places.some(({ by }) => by.some((use) => 'from' in use && use.from === from && use.to === to));
-  // In the best bedchamber it is the casket in one heist and the bracelet in the next.
-  if (seed % 2) for (const stop of stops) if (stop.thing === THINGS['best bedchamber']) stop.thing = 'Bracelet';
+  // In the best bedchamber it is the jewel box in one heist and the music box in the next.
+  if (seed % 2) for (const stop of stops) if (stop.thing === THINGS['best bedchamber']) stop.thing = 'Music box';
   return { stops, ways: ways.map((way) => (isThrough(way) ? { ...way, mostRooms: way.mostRooms + 2 } : way)), dungeon: true, ...(places.length ? { places } : {}), ...(frees ? { frees } : {}) };
 }
 

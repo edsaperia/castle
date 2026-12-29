@@ -77,7 +77,7 @@ describe('the campaign’s castles', () => {
 
 describe('what a heist came to', () => {
   const LOOT: SetOut['loot'] = [
-    { kind: 'Silver ewer', round: 1 }, { kind: 'Salt cellar', round: 1 }, { kind: 'Reliquary', round: 2 }, { kind: 'Jewelled book', round: 2 }, { kind: 'Astrolabe', round: 3 }, { kind: 'Crown', round: 3 },
+    { kind: 'Silver ewer', round: 1 }, { kind: 'Silver spoon', round: 1 }, { kind: 'Jewelled hat', round: 2 }, { kind: 'Jewelled book', round: 2 }, { kind: 'Telescope', round: 3 }, { kind: 'Crown', round: 3 },
   ];
   const setOut: SetOut = { crew: ['fox', 'mouse'], loot: LOOT };
   const end = (kind: EndKind, fox: ThingKind[] = [], mouse: ThingKind[] | undefined = []): HeistEnd => ({
@@ -86,30 +86,30 @@ describe('what a heist came to', () => {
   const stars = (one: HeistEnd) => verdictOn(setOut, one).stars;
 
   it('is won with one star by leaving at the first chance, even with nothing', () => {
-    expect(verdictOn(setOut, end('left early', ['Silver ewer'], ['Salt cellar']))).toMatchObject({ isWon: true, stars: 1 });
+    expect(verdictOn(setOut, end('left early', ['Silver ewer'], ['Silver spoon']))).toMatchObject({ isWon: true, stars: 1 });
     expect(verdictOn(setOut, end('left early'))).toMatchObject({ isWon: true, stars: 1 });
     // However much of it all the first round has.
     expect(verdictOn({ crew: ['fox', 'mouse'], loot: [LOOT[0], LOOT[5]] }, end('left early', ['Silver ewer']))).toMatchObject({ isWon: true, stars: 1 });
   });
 
   it('is not won with the plan blown, or somebody left behind, whatever was brought out', () => {
-    expect(verdictOn(setOut, end('blown', ['Crown', 'Reliquary']))).toMatchObject({ isWon: false, stars: 0 });
+    expect(verdictOn(setOut, end('blown', ['Crown', 'Jewelled hat']))).toMatchObject({ isWon: false, stars: 0 });
     const alone: HeistEnd = { kind: 'prize', escapes: end('prize', ['Crown']).escapes.slice(0, 1) };
     expect(verdictOn(setOut, alone)).toMatchObject({ isWon: false, stars: 0 });
   });
 
   it('has two stars with anything from deeper than the first round, and three with everything there was', () => {
-    expect(stars(end('left early', ['Silver ewer'], ['Salt cellar']))).toBe(1);
-    expect(stars(end('left early', ['Reliquary']))).toBe(2);
+    expect(stars(end('left early', ['Silver ewer'], ['Silver spoon']))).toBe(1);
+    expect(stars(end('left early', ['Jewelled hat']))).toBe(2);
     expect(stars(end('prize', ['Crown']))).toBe(2);
-    expect(stars(end('prize', ['Crown', 'Reliquary', 'Jewelled book'], ['Astrolabe', 'Salt cellar']))).toBe(2);
-    expect(stars(end('prize', ['Crown', 'Reliquary', 'Jewelled book'], ['Astrolabe', 'Salt cellar', 'Silver ewer']))).toBe(3);
+    expect(stars(end('prize', ['Crown', 'Jewelled hat', 'Jewelled book'], ['Telescope', 'Silver spoon']))).toBe(2);
+    expect(stars(end('prize', ['Crown', 'Jewelled hat', 'Jewelled book'], ['Telescope', 'Silver spoon', 'Silver ewer']))).toBe(3);
     // Everything but the great prize is not everything.
-    expect(stars(end('left early', ['Reliquary', 'Silver ewer'], ['Jewelled book', 'Salt cellar', 'Astrolabe']))).toBe(2);
+    expect(stars(end('left early', ['Jewelled hat', 'Silver ewer'], ['Jewelled book', 'Silver spoon', 'Telescope']))).toBe(2);
   });
 
   it('says why a castle is not won, and of one that is says nothing: its stars are the map’s to tell', () => {
-    expect(verdictOn(setOut, end('left early', ['Reliquary']))).toEqual({ isWon: true, stars: 2 });
+    expect(verdictOn(setOut, end('left early', ['Jewelled hat']))).toEqual({ isWon: true, stars: 2 });
     expect(verdictOn(setOut, end('blown')).why).toBe('Not this time. Get out before the time runs out, with anything at all, and it’s ours.');
     expect(Object.values(NEXT_STAR).every((words) => words.length < 50)).toBe(true);
   });

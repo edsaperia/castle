@@ -14,60 +14,60 @@ import type { Beat, Plan, PlanSet } from '../plan';
 
 /**
  * How Fox names each thing: by what makes it worth stealing, which is what it is made of or whose it is, and plainly (Ed,
- * 2026-12-28: "a jug made from pure silver", "a ruby necklace belonging to the duke's daughter"). Heard once, at speed, by
+ * 2026-12-28: "a ruby necklace belonging to the duke's daughter"). Each in its own way, for the castles grow richer (Ed,
+ * 2026-12-29: "avoid repetition, not everything is solid gold"): "solid gold" is Foxhall's alone, and "pure silver" is said of one thing. What is said is true of the thing as it is drawn. Heard once, at speed, by
  * somebody who is looking at the picture. Never a number, and a dry word for one thing in a heist at the most. Whose they
  * are is each castle's own, the same few people all through it, the ones in its house's portraits (docs/PAINTINGS.md):
  * those are in the table on #410. The room comes after the first sentence. By the thing's kind: those of each castle's
  * own hoard are here before the things themselves are, and a kind that is not here has its name.
  */
 export const WANTED: Readonly<Record<string, readonly string[]>> = {
-  // Mousehold: the baron, the baroness, and their daughter.
-  'Silver thimble': ['a thimble, pure silver'],
-  Bracelet: ['a jewelled bracelet belonging to the baron’s daughter'],
-  'Golden teapot': ['a teapot made from solid gold'],
+  // Mousehold: the baron, the baroness, and their daughter. Poor, and proud of what there is.
+  'Silver spoon': ['the baroness’s best spoon, and it’s silver'],
+  'Piggy bank': ['a piggy bank belonging to the baron’s daughter'],
+  'Copper teapot': ['the good teapot, copper, with a dent in it'],
   // Belfry Crag: the bishop, his sister, and the old bell-ringer.
-  'Moonstone earrings': ['a pair of moonstone earrings belonging to the bishop’s sister'],
-  'Silver hand bell': ['a hand bell made from pure silver'],
-  Reliquary: ['the bishop’s own reliquary, covered in gold'],
+  'Brass hand bell': ['a brass hand bell belonging to the old bell-ringer'],
+  'Music box': ['a music box belonging to the bishop’s sister, with a dancer in it'],
+  'Jewelled hat': ['the bishop’s best hat, with jewels all over it'],
   // Houndsmoor: the old duke, the young duke, and his favourite hound.
-  'Hunting horn': ['a silver hunting horn that a king gave to the old duke'],
-  'Salt cellar': ['a salt cellar made from solid gold'],
-  'Ruby collar': ['a collar of rubies. Somebody was a good dog'],
+  'Silver dog bowl': ['a dog bowl made from pure silver'],
+  'Hunting horn': ['a hunting horn that a king gave to the old duke'],
+  'Ruby collar': ['a dog collar set with rubies. Somebody was a good dog'],
   // Goosemere: the countess, her mother, and her confessor.
-  'Silver ewer': ['a jug made from pure silver'],
+  'Silver ewer': ['a jug with a neck like a swan’s'],
   'Scent bottle': ['a scent bottle belonging to the countess'],
-  'Silver frog': ['a frog made from pure silver'],
+  'Silver frog': ['a silver frog with emeralds for eyes'],
   'Jewelled book': ['a prayer book with jewels all over its cover'],
   'Pearl fan': ['a fan made from mother-of-pearl, belonging to the countess’s mother'],
   // Bearbridge: the tollkeeper, his wife, and the judge.
-  'Golden king': ['a chess king made from solid gold'],
-  'Silver trout': ['a trout made from pure silver'],
+  'Marble king': ['a great big chess king in black marble'],
+  'Silver fish': ['the judge’s silver fish, with rubies down its side'],
   'Amber necklace': ['an amber necklace belonging to the tollkeeper’s wife'],
-  'Golden beehive': ['a tiny beehive made from solid gold'],
-  'Golden scales': ['the tollkeeper’s own scales, made from solid gold'],
+  'Little beehive': ['a little beehive made from gold wire, bees and all'],
+  'Amber bear': ['a bear carved out of amber'],
   // Owlscar: the astronomer, his widowed sister, and the night watchman.
   'Emerald spectacles': ['the astronomer’s spectacles, set with emeralds'],
   'Jet owl': ['an owl carved from a single piece of jet'],
-  'Star globe': ['a globe of the stars, made from pure silver'],
+  'Star globe': ['a globe of the stars, in rings of silver'],
   'Diamond hourglass': ['an hourglass filled with diamond dust'],
-  Astrolabe: ['the astronomer’s own astrolabe'],
-  // Foxhall: Fox's grandmother, his uncle, and himself as a cub.
+  Telescope: ['the astronomer’s own telescope'],
+  // Foxhall: Fox's grandmother, his uncle, and himself as a cub. Here, and nowhere else, there is solid gold.
   'Fox cub portrait': ['a portrait of a fox cub. That one’s not for selling'],
   'Gold candlestick': ['a candlestick made from solid gold'],
-  'Ruby goblet': ['a goblet set with rubies, belonging to my uncle'],
+  'Ruby goblet': ['my uncle’s goblet, cut from one great ruby'],
   'Golden hen': ['a hen made from solid gold'],
-  'Jewel casket': ['a jewel casket belonging to the lady of the house'],
-  'Jewelled bracelet': ['a jewelled bracelet belonging to the lady of the house'],
+  'Jewel box': ['a jewel box belonging to the lady of the house, too full to shut'],
 };
 /** Several of what a castle's set is of. */
 const SEVERAL: Readonly<Record<string, string>> = {
   'Scent bottle': 'scent bottles belonging to the countess', 'Amber necklace': 'amber necklaces belonging to the tollkeeper’s wife',
-  'Star globe': 'globes of the stars, made from pure silver', 'Gold candlestick': 'candlesticks made from solid gold',
+  'Star globe': 'globes of the stars, in rings of silver', 'Gold candlestick': 'candlesticks made from solid gold',
 };
 /** And for what a heist is about, which comes last: the crown, or a castle's own great prize. */
 export const PRIZES: Readonly<Record<string, string>> = {
-  Crown: 'And the crown', 'Golden cheese': 'And the big one, a cheese made from solid gold', 'Jewelled bell': 'And the big one, a golden bell set with jewels', 'Hunting cup': 'And the big one, the duke’s hunting cup, made from solid gold',
-  'Golden egg': 'And the big one, an egg made from solid gold', 'Honey pot': 'And the big one, a honey pot made from solid gold', Orrery: 'And the big one, the sun and all its planets, in gold and jewels',
+  Crown: 'And the crown', 'Vintage cheese': 'And the big one, a vintage cheese, forty years old', 'Jewelled bell': 'And the big one, a bell with jewels all round its rim', 'Hunting cup': 'And the big one, the duke’s hunting cup, with a hound for each handle',
+  'Golden egg': 'And the big one, a golden egg, in a nest of silver', 'Honey pot': 'And the big one, a golden honey pot, and it’s full', Orrery: 'And the big one, the sun and all its planets, in gold and jewels',
 };
 export const COUNTED = ['First up,', 'Second,', 'Third,', 'Then', 'And then'] as const;
 
@@ -95,7 +95,7 @@ const wantedOf = (kind: ThingKind, seed: number): string => {
   const own = WANTED[kind] ?? [`the ${LOOT[kind]?.name ?? kind.toLowerCase()}`];
   return own[Math.abs(seed) % own.length];
 };
-/** "a golden salt cellar, in plain sight in the great hall.", or "a jewel casket, in the best bedchamber. It's locked, so it's good." */
+/** "a hen made from solid gold, in the kitchen.", or "a dog collar set with rubies, in the chapel. Somebody was a good dog." */
 function told(beat: Beat, names: ReadonlyMap<string, NamedRoom>, seed: number): string {
   return placed(wantedOf(beat.item!.kind, seed), beat, names);
 }
@@ -121,7 +121,7 @@ const CANNOT: Readonly<Record<Exclude<CrewName, 'fox'>, string>> = {
   mouse: 'I can’t do locks. She can.', bat: 'I can’t fly. He can.', dachshund: 'I can’t go through walls. She can.',
 };
 const SWIPES = 'maybe I can swipe some goodies:';
-/** So he says what there is to take, one thing in each picture of the film, and all of it one sentence: "And while I’m there, maybe I can swipe some goodies: a thimble, pure silver," and then "and a teapot made from solid gold." */
+/** So he says what there is to take, one thing in each picture of the film, and all of it one sentence: "And while I’m there, maybe I can swipe some goodies: the baroness’s best spoon, and it’s silver," and then "and the good teapot, copper, with a dent in it." */
 function goodies(things: readonly string[], hasFriend: boolean): string[] {
   return things.map((thing, i) => {
     const isLast = i === things.length - 1;

@@ -13,7 +13,7 @@ import type { LampKind } from '../castle/lamps';
 import type { Room } from '../floorplan/floorPlan';
 import { prizeRoomOf } from '../floorplan/strongroom';
 import { GREAT_PRIZES, isGreatPrize, type ThingKind } from '../play/carry';
-import { LOOT, prizeOf } from './loot';
+import { isPlural, LOOT, prizeOf } from './loot';
 import { placeOn } from './placeOn';
 import type { PaintingSubject } from '../paintingFitting';
 import type { Sign } from './signs';
@@ -46,10 +46,11 @@ export interface NamedRoom {
 /** What a room's furniture says it is: its name, how to know it, and what can be taken from it, from what. */
 interface Reading { name: string; landmark: string; take?: { kind: ThingKind; /** What else a heist may ask for there. */ or?: ThingKind; from: readonly FurnishingKind[]; on: string } }
 
+const standOf = (prize: ThingKind): string => `${isPlural(prize) ? 'their' : 'its'} stand`;
 /** Where the great prize's own name goes. */
 const PRIZE = 'the great prize on its stand';
 /** The top room: only where the crown is, is it the crown room. Or the strongroom, which is a vault to everybody. */
-const topRoomOf = (prize: ThingKind, isVault = false) => ({ name: isVault ? 'vault' : prize === 'Crown' ? 'crown room' : 'treasure room', landmark: `the ${LOOT[prize]!.name} on its ${isVault && prize === 'Crown' ? 'hook' : 'stand'}` });
+const topRoomOf = (prize: ThingKind, isVault = false) => ({ name: isVault ? 'vault' : prize === 'Crown' ? 'crown room' : 'treasure room', landmark: `the ${LOOT[prize]!.name} on ${isVault && prize === 'Crown' ? 'its hook' : standOf(prize)}` });
 
 type Counts = ReadonlyMap<FurnishingKind, number>;
 const has = (counts: Counts, kind: FurnishingKind, least = 1) => (counts.get(kind) ?? 0) >= least;
@@ -69,20 +70,20 @@ const READINGS: readonly { fits(counts: Counts, room: Room): boolean; reading: R
   // A jail is one by its cells, whether or not its table found a place.
   { fits: (c, { purpose }) => purpose === 'dungeon' || has(c, 'Gaoler table') || has(c, 'Key board'), reading: { name: 'dungeon', landmark: 'the barred cells' } },
   { fits: (c, { purpose }) => purpose === 'dungeon cell' || has(c, 'Cell bench') || has(c, 'Wall chain'), reading: { name: 'dungeon cell', landmark: 'the plank bed on chains' } },
-  { fits: (_, { purpose }) => purpose === 'bell tower', reading: { name: 'bell tower', landmark: 'the bells overhead', take: { kind: 'Astrolabe', from: ['Desk', 'Reading table'], on: 'the desk' } } },
+  { fits: (_, { purpose }) => purpose === 'bell tower', reading: { name: 'bell tower', landmark: 'the bells overhead', take: { kind: 'Telescope', from: ['Desk', 'Reading table'], on: 'the desk' } } },
   { fits: (_, { purpose }) => purpose === 'mill', reading: { name: 'mill', landmark: 'the millstones', take: { kind: 'Silver ewer', from: ['Chest', 'Console table'], on: 'the chest' } } },
-  { fits: (c) => has(c, 'Altar'), reading: { name: 'chapel', landmark: 'the altar', take: { kind: 'Reliquary', from: ['Altar'], on: 'the altar' } } },
+  { fits: (c) => has(c, 'Altar'), reading: { name: 'chapel', landmark: 'the altar', take: { kind: 'Jewelled hat', from: ['Altar'], on: 'the altar' } } },
   { fits: (c) => has(c, 'Kitchen hearth'), reading: { name: 'kitchen', landmark: 'the big hearth', take: { kind: 'Silver ewer', from: ['Work table'], on: 'the work table' } } },
   { fits: (c) => has(c, 'Stalls'), reading: { name: 'stables', landmark: 'the stalls and the straw' } },
   { fits: (c) => has(c, 'Bath'), reading: { name: 'bath room', landmark: 'the bath', take: { kind: 'Scent bottle', from: ['Console table', 'Vanity', 'Chest'], on: 'the console table' } } },
-  { fits: (c, { kind }) => kind === 'greatHall' || has(c, 'Trestle table'), reading: { name: 'great hall', landmark: 'the long tables', take: { kind: 'Salt cellar', from: ['Trestle table'], on: 'the long table' } } },
+  { fits: (c, { kind }) => kind === 'greatHall' || has(c, 'Trestle table'), reading: { name: 'great hall', landmark: 'the long tables', take: { kind: 'Silver spoon', from: ['Trestle table'], on: 'the long table' } } },
   { fits: (c) => has(c, 'Tall bookcase', 3), reading: { name: 'library', landmark: 'the tall bookcases', take: { kind: 'Jewelled book', from: ['Reading table', 'Desk'], on: 'the reading table' } } },
-  { fits: (c) => has(c, 'Four-poster bed'), reading: { name: 'best bedchamber', landmark: 'the four-poster bed', take: { kind: 'Jewel casket', or: 'Bracelet', from: ['Vanity', 'Chest', 'Desk'], on: 'the vanity' } } },
+  { fits: (c) => has(c, 'Four-poster bed'), reading: { name: 'best bedchamber', landmark: 'the four-poster bed', take: { kind: 'Jewel box', or: 'Music box', from: ['Vanity', 'Chest', 'Desk'], on: 'the vanity' } } },
   { fits: (c) => has(c, 'Canopy bed'), reading: { name: 'canopied bedchamber', landmark: 'the canopy bed' } },
   { fits: (c) => has(c, 'Weapon rack', 2), reading: { name: 'guard room', landmark: 'the weapon racks' } },
-  { fits: (c) => has(c, 'Chess table', 2), reading: { name: 'games room', landmark: 'the chess tables', take: { kind: 'Golden king', from: ['Chess table'], on: 'the chess table' } } },
+  { fits: (c) => has(c, 'Chess table', 2), reading: { name: 'games room', landmark: 'the chess tables', take: { kind: 'Marble king', from: ['Chess table'], on: 'the chess table' } } },
   { fits: (c) => has(c, 'Portrait painting', 5), reading: { name: 'portrait gallery', landmark: 'the rows of portraits' } },
-  { fits: (c) => has(c, 'Desk') && has(c, 'Bookshelf'), reading: { name: 'study', landmark: 'the desk', take: { kind: 'Astrolabe', from: ['Desk'], on: 'the desk' } } },
+  { fits: (c) => has(c, 'Desk') && has(c, 'Bookshelf'), reading: { name: 'study', landmark: 'the desk', take: { kind: 'Telescope', from: ['Desk'], on: 'the desk' } } },
   { fits: (c, { kind }) => kind === 'crypt' && has(c, 'Tomb'), reading: { name: 'crypt', landmark: 'the tombs' } },
   { fits: (c, { kind }) => kind === 'cellar' && (has(c, 'Barrels') || has(c, 'Crates')), reading: { name: 'cellar', landmark: 'the barrels and crates' } },
   { fits: (c) => has(c, 'Barrels') || has(c, 'Crates'), reading: { name: 'store room', landmark: 'the barrels and crates' } },
@@ -143,7 +144,7 @@ export const EVERY_WORD = {
   get takes(): { kind: ThingKind; on: string }[] {
     const on = [...READINGS.map(({ reading }) => reading), ...Object.values(BY_KIND)].flatMap(({ take }) => (take ? take.from.map((piece, i) => (i ? `the ${piece.toLowerCase()}` : take.on)) : []));
     const kinds = Object.keys(LOOT) as ThingKind[];
-    return kinds.flatMap((kind) => (isGreatPrize(kind) ? ['its stand'] : [...new Set(on)]).map((one) => ({ kind, on: one })));
+    return kinds.flatMap((kind) => (isGreatPrize(kind) ? [standOf(kind)] : [...new Set(on)]).map((one) => ({ kind, on: one })));
   },
 };
 
@@ -283,7 +284,7 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
     let spare: NamedRoom['spare'];
     if (room.id === prizeRoom) {
       const [x, y, z] = dressed.crown;
-      source = { kind: prize, on: dressed.crown[3] ? 'its hook' : 'its stand', at: { x, y: z + prizeUp(dressed.crown), z: -y } };
+      source = { kind: prize, on: dressed.crown[3] ? 'its hook' : standOf(prize), at: { x, y: z + prizeUp(dressed.crown), z: -y } };
     } else if (reading?.take) {
       const { from, on } = reading.take;
       const wanted = asked.get(room.id);

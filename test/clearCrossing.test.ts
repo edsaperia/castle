@@ -26,8 +26,8 @@ describe('the ask of a crossing where Dog has a stop', () => {
     for (const { ask, place: { by: [, second] } } of dogs) {
       const stops = ask.stops as readonly HeistStop[];
       if (!('at' in second)) continue;
-      expect(stops.find(({ id }) => id === second.at)).toMatchObject({ purpose: 'study', thing: 'Astrolabe' });
-      expect(stops.filter((stop) => stop.thing === 'Astrolabe')).toHaveLength(1);
+      expect(stops.find(({ id }) => id === second.at)).toMatchObject({ purpose: 'study', thing: 'Telescope' });
+      expect(stops.filter((stop) => stop.thing === 'Telescope')).toHaveLength(1);
       const things = stops.flatMap(({ thing }) => (thing ? [thing] : []));
       expect(new Set(things).size).toBe(things.length);
       for (const round of [1, 2, 3]) expect(stops.some((stop) => stop.round === round && stop.thing)).toBe(true);
@@ -78,7 +78,7 @@ describe.each(['goosemere', 'bearbridge', 'owlscar'])('a clear crossing, in the 
     const { room, by } = place();
     const beat = plan.beats[by[1].beat];
     expect(nameRooms(dressed).get(room)!.landmark).toBe('the desk');
-    const asked = dressed.storeys.plan.critical!.stops.map((stop) => stop.asked as HeistStop).find(({ sort }) => sort === 'Astrolabe')!;
+    const asked = dressed.storeys.plan.critical!.stops.map((stop) => stop.asked as HeistStop).find(({ sort }) => sort === 'Telescope')!;
     expect(beat.item?.kind).toBe(asked.thing);
     // It is not where she comes in: she walks on over the room to get to it.
     expect(new Set(beat.route.path.flatMap((node) => (graph.room[node] === room ? [graph.cell[node]] : []))).size).toBeGreaterThanOrEqual(2);

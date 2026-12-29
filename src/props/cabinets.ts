@@ -145,7 +145,7 @@ export function desk({ width, design, timber }: Order): Joinery {
     for (let k = 0; k < 3; k++) work.add('page', new THREE.CylinderGeometry(0.022, 0.022, 0.34, 8).rotateZ(Math.PI / 2).rotateY(0.1 * k).translate(-width * 0.28 + k * 0.015, top + (k === 2 ? 0.06 : 0.024), 0.11 + (k % 2) * 0.05));
     work.candle(width * 0.36, top, 0.16, 0.2);
   } else {
-    // Of iron, not of gold, as the astrolabe is.
+    // Of iron, not of gold, as the telescope is.
     work.add('iron', lathe([[0.08, 0], [0.08, 0.012], [0.018, 0.035], [0.014, 0.1], [0, 0.1]], -width * 0.28, top, 0.2, 10));
     work.cloth('globe', new THREE.SphereGeometry(0.13, 16, 10).rotateZ(-0.4).translate(-width * 0.28, top + 0.235, 0.2));
     work.add('iron', new THREE.TorusGeometry(0.143, 0.006, 4, 20).rotateY(0.3).translate(-width * 0.28, top + 0.235, 0.2));

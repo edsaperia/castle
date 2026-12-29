@@ -56,7 +56,7 @@ describe.each([5, 6, 7, 9, 10, 11, 14, 16])('the sluice of Bearbridge, seed %i',
 
   it('is asked of Dog only in a heist that goes to the vault behind its water, and then says so', () => {
     const { mill, vault } = { mill: run.machine.parts.find(({ id }) => id === 'hand wheel')!.room!, vault: plan.strongroom?.room };
-    const beatIn = (room: string) => ({ who: 'dachshund', where: { room, floor: 1 }, item: { kind: 'Silver trout' } }) as unknown as Beat;
+    const beatIn = (room: string) => ({ who: 'dachshund', where: { room, floor: 1 }, item: { kind: 'Silver fish' } }) as unknown as Beat;
     const placed = (beats: Beat[]) => { const search = heistSluice.place({ dressed, level }, { room: mill, round: 1, seed: 5, beat: beats[0], beats }); let step = search.next(); while (!step.done) step = search.next(); return step.value; };
     expect(placed([beatIn(mill)])).toBeUndefined();
     expect(goesBehindWater([beatIn(mill)], plan)).toBe(false);

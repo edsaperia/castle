@@ -27,8 +27,8 @@ const LOOKS: Record<string, Look> = {
   oak: 'brown wood', walnut: 'brown wood', carved: 'brown wood', 'Rough timber': 'brown wood', 'blue velvet': 'blue', glass: 'glass',
 };
 const PRIZES: Partial<Record<ThingKind, Look>> = {
-  'Silver ewer': 'silver', 'Salt cellar': 'gold', Reliquary: 'gold', 'Jewelled book': 'blue', 'Golden king': 'gold', Astrolabe: 'gold', 'Scent bottle': 'glass', 'Jewel casket': 'brown wood',
-  'Golden teapot': 'gold', 'Silver hand bell': 'silver', 'Hunting horn': 'silver', 'Silver frog': 'silver', 'Silver trout': 'silver', 'Golden beehive': 'gold', 'Golden scales': 'gold', 'Star globe': 'blue',
+  'Silver ewer': 'silver', 'Silver spoon': 'silver', 'Jewelled hat': 'white', 'Jewelled book': 'blue', 'Marble king': 'dark metal', Telescope: 'blue', 'Scent bottle': 'glass', 'Jewel box': 'brown wood',
+  'Copper teapot': 'gold', 'Brass hand bell': 'gold', 'Silver dog bowl': 'silver', 'Music box': 'brown wood', 'Hunting horn': 'brown wood', 'Silver frog': 'silver', 'Silver fish': 'silver', 'Little beehive': 'gold', 'Amber bear': 'gold', 'Star globe': 'blue',
   'Diamond hourglass': 'glass', 'Gold candlestick': 'gold', 'Ruby goblet': 'gold', 'Golden hen': 'gold',
 };
 /** Pots, cups and jugs are made of these, and look alike by their shape. */

@@ -21,7 +21,7 @@ describe('the glow of what there is to take', () => {
   it('is one draw, round what is there and in sight, and goes in a moment as a thing is taken', () => {
     const glow = createLootGlow();
     const mesh = glow.object as THREE.Mesh<THREE.InstancedBufferGeometry>;
-    const things = [thing('Silver ewer', 0), thing('Crown', 5), thing('Salt cellar', 9, true)];
+    const things = [thing('Silver ewer', 0), thing('Crown', 5), thing('Silver spoon', 9, true)];
     const count = (seconds: number, isSeen: (at: { x: number }) => boolean = () => true) => { glow.show(things, isSeen, seconds); return mesh.visible ? mesh.geometry.instanceCount : 0; };
     // What was taken before it was ever seen has none.
     expect(count(1)).toBe(2);
@@ -86,10 +86,10 @@ describe('the glow of what there is to take', () => {
   });
 });
 
-it('the best bedchamber has a casket in some heists and a bracelet in others, and never both', () => {
-  const asked = Array.from({ length: 200 }, (_, seed) => writeAsk(seed).stops.flatMap(({ thing: own }) => (own === 'Jewel casket' || own === 'Bracelet' ? [own] : [])));
+it('the best bedchamber has a jewel box in some heists and a music box in others, and never both', () => {
+  const asked = Array.from({ length: 200 }, (_, seed) => writeAsk(seed).stops.flatMap(({ thing: own }) => (own === 'Jewel box' || own === 'Music box' ? [own] : [])));
   for (const own of asked) expect(own.length).toBeLessThan(2);
-  for (const kind of ['Jewel casket', 'Bracelet']) expect(asked.filter(([own]) => own === kind).length, kind).toBeGreaterThan(20);
+  for (const kind of ['Jewel box', 'Music box']) expect(asked.filter(([own]) => own === kind).length, kind).toBeGreaterThan(20);
 });
 
 it('leaves each thing its own colours where no light falls on it', () => {

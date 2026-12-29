@@ -283,7 +283,7 @@ assert.equal(await page.locator('.tavern-outcome ol li').count(), beats);
 await page.waitForFunction(() => /^“.+” says (old fox|the (mouse|bat|dog))\.$/.test((window as any).castleChecks.narrator.voice.last), null, { timeout: 40_000 });
 step(`home: ${await page.evaluate(() => (window as any).castleChecks.narrator.voice.last)}`);
 // What was carried out; a line for what each of the crew did, and one that nothing was knocked over.
-assert.match((await page.textContent('.tavern-haul'))!, /(Golden cheese|Jewelled bell|Golden hunting cup|Golden egg|Golden honey pot|Orrery)$/);
+assert.match((await page.textContent('.tavern-haul'))!, /(Vintage cheese|Jewelled bell|Duke’s hunting cup|Golden egg|Golden honey pot|Sun and planets)$/);
 assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length + 1);
 assert.equal(await page.locator('.tavern-deeds p').last().textContent(), 'Nobody knocked anything over.');
 assert.equal(await page.isVisible('#heist'), false);
