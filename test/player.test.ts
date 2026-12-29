@@ -6,7 +6,7 @@ import { spiralStair } from '../src/architecture/stairs';
 import type { Point } from '../src/grid/grid';
 import type { Level } from '../src/player/level';
 import { GLIDE_FALL } from '../src/player/measures';
-import { createMeshLevel } from '../src/player/meshLevel';
+import { createMeshLevel, mergeSolids } from '../src/player/meshLevel';
 import { look, placePlayer, STAND_STILL, tick, type Player, type Wish } from '../src/player/movement';
 import { lookFromSwipe, stickPush, wishFromStick } from '../src/player/sticks';
 import { createWalk } from '../src/player/walk';
@@ -28,6 +28,23 @@ function walkFor(level: Level, player: Player, seconds: number, wish: Wish): Pla
   for (let i = 0; i < Math.round(seconds * 60); i++) player = tick(level, player, wish);
   return player;
 }
+
+describe('a level\'s triangles', () => {
+  it('are the same in the same order, with each place kept only once', () => {
+    const pieces = [floor, box(0, 0, 0, 1, 1, 1), box(1, 0, 0, 2, 1, 1), new THREE.PlaneGeometry(3, 2).toNonIndexed()];
+    const { positions, index } = mergeSolids(pieces);
+    const corner = (from: ArrayLike<number>, i: number) => [from[i * 3], from[i * 3 + 1], from[i * 3 + 2]];
+    const drawn = pieces.flatMap((piece) => {
+      const at = piece.getAttribute('position');
+      return Array.from({ length: (piece.index ?? at).count }, (_, i) => corner(at.array, piece.index ? piece.index.getX(i) : i));
+    });
+    expect(Array.from(index, (i) => corner(positions, i))).toEqual(drawn);
+    const places = Array.from({ length: positions.length / 3 }, (_, i) => corner(positions, i).join());
+    expect(new Set(places).size).toBe(places.length);
+    // The two boxes share a side.
+    expect(places.length).toBe(8 + 12 + 4);
+  });
+});
 
 describe('walking on the level', () => {
   it('walks 1.4 m a second, and 3.5 m a second at the faster pace', () => {

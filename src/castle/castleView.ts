@@ -146,6 +146,19 @@ function darkDoors(doors: readonly OuterDoor[], material: THREE.Material): Shown
   return { batch, parts };
 }
 
+/**
+ * Where the shadows are drawn. Three.js would make this itself, with a picture in full colour beside the depths that nobody
+ * ever looks at: 16 MB of a phone's memory (#267). A target must have some colour, so it is of one channel. The rest is as
+ * WebGLShadowMap has it for its usual shadows, whose type is therefore not to be changed.
+ */
+function depthOnly({ x: width, y: height }: THREE.Vector2): THREE.WebGLRenderTarget {
+  const depthTexture = new THREE.DepthTexture(width, height, THREE.UnsignedIntType);
+  depthTexture.format = THREE.DepthFormat;
+  depthTexture.compareFunction = THREE.LessEqualCompare;
+  depthTexture.minFilter = depthTexture.magFilter = THREE.LinearFilter;
+  return new THREE.WebGLRenderTarget(width, height, { format: THREE.RedFormat, depthTexture });
+}
+
 export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMaterials): CastleView {
   const isPhone = window.matchMedia('(pointer: coarse)').matches;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -159,9 +172,12 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   direct.castShadow = true;
   // Fine enough for a window's bars on a computer; a phone's chip gets a quarter of it.
   direct.shadow.mapSize.setScalar(isPhone ? 2048 : 4096);
+  direct.shadow.map = depthOnly(direct.shadow.mapSize);
   direct.shadow.bias = -0.0006;
   direct.shadow.normalBias = 0.035;
   Object.assign(direct.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 5, far: 150 });
+  // Three.js does this as it makes the map, which is made already.
+  direct.shadow.camera.updateProjectionMatrix();
   direct.target.position.set(0, 4, 0);
 
   const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, NEAREST, FURTHEST);

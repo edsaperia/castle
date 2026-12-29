@@ -74,7 +74,8 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
   // He is moved by his clips alone, so nothing else of an animal is asked of him.
   const figure = createModelFigure({ name: 'guard', tailDroop: 0 } as Animal, model, material, shadow);
   const { bones } = figure;
-  figure.mesh.geometry.setAttribute('shines', new THREE.BufferAttribute(glassOf(model), 1));
+  // Every guard drawn from this model has the one geometry.
+  if (!figure.mesh.geometry.hasAttribute('shines')) figure.mesh.geometry.setAttribute('shines', new THREE.BufferAttribute(glassOf(model), 1));
   const acting = createGuardActing(model, nth);
 
   const rest = Object.fromEntries(model.bones.map(({ name, at }) => [name, at]));

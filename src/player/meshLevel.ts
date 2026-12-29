@@ -7,7 +7,46 @@ import type { Hit, Level } from './level';
 /** The triangles of a level as plain arrays, with nothing worked out yet. */
 export interface Solids { positions: Float32Array; index: Uint32Array }
 
-/** Puts the triangles of many geometries, all in the drawing's coordinates, into one. Only their positions are kept. */
+/**
+ * Leaves each place once, however many corners are there, and has `index` name it. A wall's corners are drawn several times
+ * over, for each face's own light and picture, but only where they are matters here, and the level is kept all the while
+ * the castle is walked (#267). The triangles stay as they were, in their order. Works in the arrays it is given.
+ */
+function eachPlaceOnce(positions: Float32Array<ArrayBuffer>, index: Uint32Array): Float32Array<ArrayBuffer> {
+  const bits = new Uint32Array(positions.buffer);
+  const count = bits.length / 3;
+  // A table of the places so far, by a number made of their coordinates' bits; one that is taken sends on to the next.
+  const size = 2 ** Math.ceil(Math.log2(Math.max(2, count * 1.5)));
+  const table = new Uint32Array(size);
+  const now = new Uint32Array(count);
+  let places = 0;
+  for (let i = 0; i < count; i++) {
+    const [x, y, z] = [bits[i * 3], bits[i * 3 + 1], bits[i * 3 + 2]];
+    let hash = Math.imul(x, 0x9e3779b1) ^ Math.imul(y, 0x85ebca77) ^ Math.imul(z, 0xc2b2ae3d);
+    hash = Math.imul(hash ^ (hash >>> 15), 0x27d4eb2f);
+    let at = (hash ^ (hash >>> 13)) & (size - 1);
+    for (;; at = (at + 1) & (size - 1)) {
+      const known = table[at] - 1;
+      if (known < 0) {
+        // `places` is never past `i`, so what is written over has been read.
+        bits[places * 3] = x;
+        bits[places * 3 + 1] = y;
+        bits[places * 3 + 2] = z;
+        now[i] = places++;
+        table[at] = places;
+        break;
+      }
+      if (bits[known * 3] === x && bits[known * 3 + 1] === y && bits[known * 3 + 2] === z) {
+        now[i] = known;
+        break;
+      }
+    }
+  }
+  for (let i = 0; i < index.length; i++) index[i] = now[index[i]];
+  return positions.slice(0, places * 3);
+}
+
+/** Puts the triangles of many geometries, all in the drawing's coordinates, into one. Only their positions are kept, each once. */
 export function mergeSolids(geometries: readonly THREE.BufferGeometry[]): Solids {
   const pieces = geometries.map((geometry) => ({ position: geometry.getAttribute('position'), index: geometry.getIndex() }));
   const positions = new Float32Array(pieces.reduce((sum, { position }) => sum + position.count * 3, 0));
@@ -24,7 +63,7 @@ export function mergeSolids(geometries: readonly THREE.BufferGeometry[]): Solids
     vertices += position.count;
     corners += count;
   }
-  return { positions, index };
+  return { positions: eachPlaceOnce(positions, index), index };
 }
 
 /** From above, an upright face is a line: twice its area is less than this, which is only rounding. Nobody can be inside it. */
