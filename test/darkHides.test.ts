@@ -5,13 +5,15 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { lightsOf } from '../src/castle/features';
 import { firesOf } from '../src/castle/createCastle';
 import { createSnuffed } from '../src/castle/snuffed';
-import { howLitIn, setDaylight } from '../src/guards/howLit';
+import { skyForHeist, skyOver } from '../src/castle/address';
+import { howLitIn, setDaylight, setSky } from '../src/guards/howLit';
 import { coneOf, lightBefore, type HowLit } from '../src/guards/senses';
 import { evading, isDark } from '../src/minigames/evade/onPage';
 import { startEvade } from '../src/minigames/evade/evade';
 import { tuningOf } from '../src/minigames/evade/measures';
 import { watchIn, type Watch } from '../src/minigames/evade/place';
 import { isClearIn } from '../src/minigames/evade/sight';
+import { createSky } from '../src/sky/sky';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { IN_THE_DARK, saysNow } from '../src/minigames/evade/words';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
@@ -79,6 +81,21 @@ describe('how light it is in a castle', () => {
       }
     }
     expect(looked).toBeGreaterThan(50);
+  });
+
+  // The castle page and the timeline page both say it so, or they plan other scenes past the guards (watches.ts).
+  it('is by night for a heist unless the address says when, and then as light as that sky', () => {
+    const { dressed } = castle;
+    // Out in the open, away from every lamp.
+    const place = { x: 500, y: 0, z: 500 };
+    const under = (asked: Parameters<typeof skyForHeist>[0]) => {
+      const own = { ...dressed };
+      setSky(own, createSky(skyOver(dressed.plan.seed, skyForHeist(asked))));
+      return howLitIn({ dressed: own })(place);
+    };
+    expect(under({ season: 'summer', weather: 'clear' })).toBe(under({ season: 'summer', weather: 'clear', time: 'night' }));
+    expect(under({ season: 'summer', weather: 'clear' })).toBeLessThan(under({ season: 'summer', weather: 'clear', time: 'noon' }));
+    expect(under({ season: 'summer', weather: 'clear', time: 'noon' })).toBe(1);
   });
 
   it('is as light as day by day, but for a room with no window', () => {

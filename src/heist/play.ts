@@ -29,7 +29,7 @@ import { holeFor, HOLE_SAYS } from './holeWords';
 import type { HoleSpot } from '../castle/holeEyes';
 import { heistInPlay, setHeistInPlay, type DoorInPlay, type KeyInPlay, type Carried, type ThingToTake, type WindowInPlay } from './live';
 import type { ShutWay } from '../castle/shutWays';
-import { planFromAnswer, startsOf } from './fromAnswer';
+import { startsOf } from './fromAnswer';
 import { triedOn, type Tried } from './tried';
 import { RIDE_NAME, fallen, RIDER, type RideSought } from './ride';
 import { beginsAt, placeScenes } from './watches';
@@ -38,10 +38,10 @@ import type { LaidTray } from '../minigames/tray/onPage';
 import { broughtBy } from '../minigames/shot/brought';
 import { evading } from '../minigames/evade/onPage';
 import { takeDown } from '../castle/ownLeaves';
-import { standForHeist, withLiftKept } from './liftLink';
-import { roomsWithHoles } from '../castle/mouseholes';
+import { standForHeist } from './liftLink';
+import { last, linkedPlanSteps } from './wholePlan';
 import { resetFloorLevers } from '../castle/floorLevers';
-import { isStraightOn, withAllFour } from './allFour';
+import { isStraightOn } from './allFour';
 import { offItsHook } from './bellHook';
 import { untilBrewed } from './draught';
 import { TO_HIS_CUP } from './draughtWords';
@@ -52,11 +52,9 @@ import { gaolersHook } from '../castle/gaolersHook';
 import { OUT } from '../minigames/paw/measures';
 import { pawing } from '../minigames/paw/onPage';
 import { isPrizes, placeAt, type Table } from '../minigames/paw/place';
-import { setSays, setTakenWords, withSet } from './sets';
-import { wayInWindow } from './wayInWindow';
-import { withDarkLink, withLinks } from './links';
+import { setSays, setTakenWords } from './sets';
+import { withDarkLink } from './links';
 import { keysHeld, LINK_KINDS, type LinksNow, type LinkScene } from './linksInPlay';
-import { withSomething } from './fuller';
 import { isInReach } from './inReach';
 import { SLEEPS_IN, createCaught } from './caughtInPlay';
 import { createLeaving } from './leavingInPlay';
@@ -81,7 +79,7 @@ import { onwardSeconds, type LockedUp } from './lockedUp';
 import type { CaptureView, Rescue } from './capture';
 import type { BatFlight } from './batFlight';
 import { isSameRope } from '../ropes/ropes';
-import { findBatsWayIn, isByRope, startsIn, withRopeKept, withWayIn, type BatRope } from './batRope';
+import { findBatsWayIn, isByRope, type BatRope } from './batRope';
 import { gliding } from '../minigames/glide/onPage';
 import { overRoofs } from '../minigames/roofs/overPage';
 import { findOpeningClimb, OPENING_ROUND, startsOver, type OpeningClimb } from './openingClimb';
@@ -90,7 +88,7 @@ import { minigameNamed } from '../minigames/minigames';
 import { setStanding, type Standing } from '../minigames/standing';
 import { HARDNESS, paced, type HardnessChoice } from './hardness';
 import { HEIST, planningShare } from './measures';
-import { called, clearOf, marksOf, nameRooms, type Mark, type NamedRoom } from './places';
+import { called, marksOf, nameRooms, type Mark, type NamedRoom } from './places';
 import { bearing, cue, firstLook, guideOn, sideFrom, type Guide, type Guiding } from './guide';
 import { chooseCut, CUT_CHOICES, CUT_KINDS, CUT_NAMES, cutFromAddress, HURRIED, wipeFrom, type CutChoice, type CutKind } from './cuts';
 import type { CutPhase } from './cutView';
@@ -1951,20 +1949,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           while (!sought.done && performance.now() < now + Math.max(SEEKING_SHARE, share)) sought = heist.seekingFlight.next();
           if (!sought.done) return hud.show(undefined, heist.clock, undefined, before);
           [heist.seekingFlight, heist.flight] = [undefined, sought.value];
-          heist.made = planFromAnswer(heist.castle.dressed, heist.graph, heist.castle.level, startsIn(startsNow(), heist.flight, heist.graph), heist.flight ? 'bat' : undefined, isByRope(heist.flight) && heist.flight.passage !== undefined)?.plan;
-          if (heist.made) heist.made = withWayIn(heist.made, heist.flight);
+          // The same steps as the timeline page's (wholePlan.ts).
+          heist.made = last(linkedPlanSteps(heist.castle, heist.graph, startsNow(), heist.flight))?.plan;
           heist.names = nameRooms(heist.castle.dressed);
           heist.marks = marksOf(heist.castle.dressed, heist.made?.signs);
-          // The plan's parts linked: a door one of the crew opens for another (links.ts).
-          if (heist.made) heist.made = withRopeKept(heist.made, withLinks(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks, holes: roomsWithHoles(heist.castle.dressed) }, heist.castle.dressed.doors, clearOf(heist.castle.dressed, heist.castle.level), wayInWindow(heist.flight, heist.castle.dressed), heist.castle), heist.flight, heist.castle.dressed, heist.graph);
-          // And a lift that Mouse sets going for another (liftLink.ts).
-          if (heist.made) heist.made = withLiftKept(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks }, heist.castle, heist.flight);
-          // Something to take in a scene that is left short and empty (fuller.ts).
-          if (heist.made) heist.made = withRopeKept(heist.made, withSomething(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks }, heist.castle.level), heist.flight, heist.castle.dressed, heist.graph);
-          // A set over a floor in the last round of a larger castle (sets.ts).
-          if (heist.made) heist.made = withSet(heist.made, heist.castle.dressed, heist.graph);
-          // And the last scene of the family's vault as the four that it is (allFour.ts).
-          if (heist.made) heist.made = withAllFour(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks }, heist.castle.dressed, heist.castle.level, clearOf(heist.castle.dressed, heist.castle.level));
           heist.placing = heist.made && placeScenes(heist.made, heist.castle.dressed, heist.castle.level, heist.names, heist.graph, { seen: tried.seen(), wants: tried.wants });
           // The castle has been cleared since the starts were found, so that a spot in the furniture has given way to
           // another. Whoever has set out meanwhile is left where they are.

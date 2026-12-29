@@ -3,10 +3,11 @@
 // page's does (`?seed=12&floors=5…`); it is made here, on flat ground, which changes nothing inside its walls.
 import { labelOf } from './heist/crewNames';
 import * as THREE from 'three';
-import { readAddress, writeAddress } from './castle/address';
+import { readAddress, skyForHeist, skyOver, writeAddress } from './castle/address';
 import { castleSolids, planFor } from './castle/createCastle';
 import { dressCastle } from './castle/dressCastle';
 import { settle } from './castle/wish';
+import { setSky } from './guards/howLit';
 import { buildNavGraph, clearJoins } from './guards/navigation';
 import { checkPlan } from './heist/checkPlan';
 import { wholePlan } from './heist/wholePlan';
@@ -18,6 +19,7 @@ import { totalTarget } from './heist/plan';
 import { createMeshLevel } from './player/meshLevel';
 import { METRES_PER_UNIT } from './scale';
 import { SITE } from './site/site';
+import { createSky } from './sky/sky';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const [crewList, seedInput, status, timeline, list, problemsList, play] = [find('#crew'), find<HTMLInputElement>('#seed'), find('#status'), find('#timeline'), find('#beats'), find('#problems'), find<HTMLAnchorElement>('#play')];
@@ -36,6 +38,8 @@ function show(seed: number) {
     const planned = planFor(recipe, seed, true);
     const dressed = planned.dressed ?? dressCastle(planned.plan);
     const ground = new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
+    // As light as the castle page has it: the guards see further by day, and the ways past them are found by that.
+    setSky(dressed, createSky(skyOver(dressed.plan.seed, skyForHeist(asked.sky))));
     const level = createMeshLevel([ground, ...castleSolids(dressed)]);
     const graph = buildNavGraph(dressed.storeys);
     while (!clearJoins(graph, level)(1000));

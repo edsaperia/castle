@@ -4,7 +4,7 @@ import { labelOf } from './heist/crewNames';
 import { ducksAt, setGreatDoorsInPlay } from './castle/greatDoors';
 import { setStrongroomInPlay, strongroomEars } from './castle/strongroom';
 import { createHoleEyes, holeEyesInPlay, holeSpots, peepFrom, setHoleEyesInPlay } from './castle/holeEyes';
-import { readAddress, skyOver, wishAfter, writeAddress } from './castle/address';
+import { readAddress, skyForHeist, skyOver, wishAfter, writeAddress } from './castle/address';
 import { blueprintOf, type Blueprint } from './castle/blueprint';
 import { createBlueprintView } from './castle/blueprintView';
 import { createChooser } from './castle/chooser';
@@ -462,7 +462,7 @@ drawing.catch(() => {});
 const sheet = createBlueprintView(element('#blueprint'), element<HTMLCanvasElement>('#sheet'), (words) => { making.textContent = words; });
 /** A heist opens at a table in a tavern, while its castle is made, and flies from there to the fox on the wall (src/tavern/). */
 if (campaign) asked.sky = { ...campaign.castle.sky, ...asked.sky };
-if (heistMode.isOn()) asked.sky.time ??= 'night';
+if (heistMode.isOn()) asked.sky = skyForHeist(asked.sky);
 /** At night a castle's great doors are shut, and one goes in by the small door in them. */
 function shutForTheNight() {
   if (!castle) return;
