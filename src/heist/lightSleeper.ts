@@ -94,7 +94,8 @@ export interface LightSleeper {
   reset(): void;
 }
 
-export function createLightSleeper(): LightSleeper {
+/** `ears` is how sharp his are for a footstep, for a gaoler's 1. */
+export function createLightSleeper(ears = 1): LightSleeper {
   let [was, seenFor, hasSeen] = ['asleep', 0, false];
   return {
     reset() { [was, seenFor, hasSeen] = ['asleep', 0, false]; },
@@ -102,7 +103,7 @@ export function createLightSleeper(): LightSleeper {
       const { x, y, z } = gaoler.body;
       const isOnHisFloor = Math.abs(player.y - y) < metres(1.5);
       const far = Math.hypot(player.x - x, player.z - z);
-      const loud = isOnHisFloor ? footsteps(player, far) * seconds : 0;
+      const loud = isOnHisFloor ? footsteps(player, far) * seconds * ears : 0;
       // Not through a wall, for whoever is told that he stirs is to see who it is.
       if (loud > 0 && isClear()) gaoler.hears(loud);
       const { state } = gaoler;

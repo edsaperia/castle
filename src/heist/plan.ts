@@ -252,7 +252,12 @@ export interface Plan {
   windows?: LinkWindow[];
   /** One prize in several pieces over the rooms of a floor or two, in the last round of a larger castle (sets.ts). */
   set?: PlanSet;
+  /** The guards who have nodded off on the floor (dozing.ts), each from a round on. */
+  dozers?: PlanDozer[];
 }
+
+/** One of them, in the drawing's coordinates. */
+export interface PlanDozer { readonly room: string; readonly round: number; readonly at: { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number } }
 
 /** A set (Ed: "Six solid gold candlesticks spread throughout the sixth floor"): pieces of one kind, each on furniture in a room that somebody's way in the round goes through. Whoever passes one takes it. */
 export interface PlanSet {
