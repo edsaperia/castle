@@ -18,15 +18,17 @@ import type { DressedCastle } from '../castle/dressCastle';
 import type { Level } from '../player/level';
 import { doer, doing, doneTo, everyForm, our, spokenOf } from './crewNames';
 import { CREW_NAMES } from './ask';
+import { everyUsedLine } from './usedWords';
 import { BREAK, breakWords, everyBreakLine, findBreak, gameOf, parOf, type Break } from './dogBreaks';
 import { kindOf } from './beats';
 import { everyShiftLine, mayHaveDogsWork } from './dogsPlace';
+import { freshWay, oldBefore } from './freshWay';
 import { everySide, linesAlong, type Guide } from './guide';
 import { HEIST, ROUNDS } from './measures';
 import { called, type NamedRoom } from './places';
 import type { Beat, LinkDark, LinkDoor, LinkKey, LinkWindow, Plan, PlanLink, PlanRoute } from './plan';
 import type { WayInWindow } from './wayInWindow';
-import { isGathered } from './goingOn';
+import { beginsWhereNew, isGathered } from './goingOn';
 import { relinked, renumbered } from './renumber';
 import { comeTo, routeTo } from './route';
 import { wordsFor } from './words';
@@ -117,8 +119,8 @@ export function doorOf(graph: NavGraph, { way, from, to, opening }: Omit<Crossin
 // What each of these does is told with the crew marked in it, for `spokenOf` to say how each is spoken of (crewNames.ts).
 /** What the one who unbars it does, for a goal: "unbars a door, so that our dog can come through". The plan shows where. */
 export const doorDoes = (forWho: Beat['who']): string => `unbars a door, so that ${doer(forWho)} can come through`;
-/** What the one who takes a key does: "takes a key, so that our dog can open a door". */
-export const keyDoes = (forWho: Beat['who']): string => `takes a key, so that ${doer(forWho)} can open a door`;
+/** What the one who takes a key does: "takes a key, so that our dog can open a door"; or another door, where they have just had a sleeper's keys "for the door ahead" (#408). */
+export const keyDoes = (forWho: Beat['who'], isAnother = false): string => `takes a key, so that ${doer(forWho)} can open ${isAnother ? 'another' : 'a'} door`;
 /** What the one who brings it does: "brings our dog the key", "brings me the key". */
 export const passDoes = (forWho: Beat['who']): string => `brings ${doneTo(forWho)} the key`;
 /** What the one who shoots out a room's lamps does: "shoots out the lamps, so that our bat can cross unseen". */
@@ -155,17 +157,17 @@ export const DOOR_LINES = { near: 'We unbar the door.', mouses: 'In at the tiny 
 export const doorLine = (beyond: NamedRoom | undefined): string => (beyond ? `We unbar the door to ${called(beyond).replace(/ (on|under) the .*$/, '')}.` : DOOR_LINES.near);
 /**
  * And near a key, near whoever it goes to with it, and near its door with it: told, as Fox tells the plan, and ordering
- * nobody (#335): "We take the key.", "So the key goes to our dog.", "We unlock the door."
+ * nobody (#335): "We take the key.", "So the key goes over to our dog, just here.", "We unlock the door."
  */
 /** And by the window to open, in its room, told as the door's is. */
 export const WINDOW_LINES = { near: 'We open the window.' } as const;
-export const KEY_LINES = { near: 'We take the key.', /** Before it is seen, in its room. */ hangs: (side: string) => `The key hangs on the wall, ${side}.`, give: (to: Beat['who']) => (to === 'fox' ? 'So the key comes to me.' : `So the key goes to ${our(to)}.`), open: 'We unlock the door.' } as const;
+export const KEY_LINES = { near: 'We take the key.', /** Before it is seen, in its room. */ hangs: (side: string) => `The key hangs on the wall, ${side}.`, give: (to: Beat['who']) => (to === 'fox' ? 'So the key comes over to me, just here.' : `So the key goes over to ${our(to)}, just here.`), open: 'We unlock the door.' } as const;
 
 /** Every line that the links can say, for whoever records them (the narrator's builder, #171). */
 export function everyLinkLine(): string[] {
   const crew = CREW_NAMES;
   const each = (does: (other: Beat['who']) => string) => crew.flatMap((by) => crew.filter((other) => other !== by).flatMap((other) => everyForm(`${doing(by, does(other))}.`)));
-  return [...each(doorDoes), ...each(keyDoes), ...each(passDoes), ...each(darkDoes), ...everyWindowDoes().flatMap((does) => crew.filter((by) => by !== 'bat').flatMap((by) => everyForm(`${doing(by, does)}.`))), DOOR_LINES.near, DOOR_LINES.mouses, KEY_LINES.near, ...crew.map(KEY_LINES.give), KEY_LINES.open, WINDOW_LINES.near, ...everySide().map(KEY_LINES.hangs), ...everyShiftLine(), ...everyBreakLine()];
+  return [...each(doorDoes), ...each((other) => keyDoes(other)), ...each(passDoes), ...each(darkDoes), ...everyWindowDoes().flatMap((does) => crew.filter((by) => by !== 'bat').flatMap((by) => everyForm(`${doing(by, does)}.`))), DOOR_LINES.near, DOOR_LINES.mouses, KEY_LINES.near, ...crew.map(KEY_LINES.give), KEY_LINES.open, WINDOW_LINES.near, ...everySide().map(KEY_LINES.hangs), ...everyUsedLine(), ...everyShiftLine(), ...everyBreakLine()];
 }
 
 /** The fact a door leaves once open, for the beat that needs it. */
@@ -244,7 +246,7 @@ export function isIn(plan: Pick<Plan, 'beats'>, who: Beat['who'], at: number): b
 }
 
 /** The rooms a path passes, without the first and the last. */
-function throughOf(graph: NavGraph, path: readonly number[]): string[] {
+export function throughOf(graph: NavGraph, path: readonly number[]): string[] {
   const rooms: string[] = [];
   for (const id of path) if (graph.room[id] && rooms.at(-1) !== graph.room[id]) rooms.push(graph.room[id]);
   return rooms.slice(1, -1);
@@ -326,6 +328,9 @@ export function withBroken(linked: Plan, { graph, storeys }: Pick<Guide, 'graph'
  * it. Where the crew's ways share no door from its two sides, a beat to unbar one is put in (`findUnbarLink`), and the next
  * beat of whoever unbars it walks on from the door.
  */
+/** Where the friend is freed first, the first round is only the jail: no link is done in it, nor needed (#161, X241; games.ts `isKeptClear`). */
+const isKeptClearOf = ({ storeys }: Pick<Guide, 'storeys'>, ...beats: (Pick<Beat, 'round'> | undefined)[]): boolean => storeys.plan.recipe.freesFirst > 0 && beats.some((beat) => beat?.round === 1);
+
 function withDoorLink(plan: Plan, guide: Guide, doors?: OwnDoors, castle?: RamCastle): Plan {
   const { names } = guide;
   const opener = openerOf(plan, guide, doors, castle);
@@ -342,7 +347,7 @@ function withDoorLink(plan: Plan, guide: Guide, doors?: OwnDoors, castle?: RamCa
     linked = walkOn(insertBeats(plan, sent.at, [unbar]), guide, sent.at, new Set());
     door = sent.door;
   }
-  if (isTooFar(linked, plan, guide)) return plan;
+  if (isTooFar(linked, plan, guide) || isKeptClearOf(guide, linked.beats[door.by], linked.beats[door.for])) return plan;
   const fact = doorFact(door);
   const link: PlanLink = { words: doorWords(linked.beats[door.by].who, linked.beats[door.for].who, plan.seed + door.for), for: linked.beats[door.for].who, kind: 'door', beat: door.for, at: { x: door.at[0], y: door.at[2], z: -door.at[1] } };
   const beats = linked.beats.map((beat, i): Beat => {
@@ -413,6 +418,45 @@ function insertBeats(plan: Plan, at: number, added: readonly Beat[]): Plan {
 }
 
 /**
+ * The way straight on to the end of beat `i` from somewhere else than it was to begin, if nothing on its own way is needed
+ * and that is well shorter: not by way of where it was to begin. Never instead of the wall that Dog has broken. By rooms that nobody has walked, if it can be.
+ */
+function straightOn(plan: Plan, graph: NavGraph, i: number, from: number, avoid: ReadonlySet<number>, round: PlanRoute): PlanRoute | undefined {
+  const { route, hand, onStairs, game, dinner, water, comesIn, kind } = plan.beats[i];
+  const isNeeded = [...(plan.windows ?? []), ...(plan.darks ?? []), ...(plan.rope ? [plan.rope] : [])].some((one) => one.for === i || one.by === i) || plan.places?.some(({ by }) => by.some(({ beat }) => beat === i));
+  if (route.stretches || hand !== undefined || onStairs || game || dinner || water || comesIn || isNeeded || LINK_KINDS.has(kind) || route.path.includes(graph.walled ?? -1)) return undefined;
+  const doors = plan.doors ?? [];
+  // Nor through a door that is not open yet, nor the room of the great prize.
+  const prize = plan.beats.at(-1)!.where.room;
+  const shut = new Set([...avoid, ...doorWays(graph, doors.filter((door) => door.for > i)), ...(plan.beats[i].where.room === prize ? [] : graph.room.flatMap((room, id) => (room === prize ? [id] : [])))]);
+  const end = [route.path.at(-1)!];
+  const straight = freshWay(graph, from, end, shut, oldBefore(graph, plan.beats, i), routeTo(graph, from, end, shut, true), true);
+  if (!straight || straight.path.length < 2 || straight.length > pathLength(graph, round.path) - STRAIGHTER) return undefined;
+  // By the doors that it opens or that are opened for it, still.
+  if (doors.some((door) => (door.by === i || door.for === i) && ![...doorWays(graph, [door])].some((way) => straight.path.includes(way)))) return undefined;
+  // Its last steps to its thing are as they were.
+  return { ...straight, length: straight.length + route.length - pathLength(graph, route.path) };
+}
+/**
+ * A way that beat `i` of a later round was to go on by, without what of the way back to where it was to begin the player has
+ * walked already as somebody else: it begins shortly before that comes to anywhere new, or else where it was to (goingOn.ts).
+ */
+function fromWhereNew({ beats }: Plan, graph: NavGraph, i: number, route: PlanRoute): PlanRoute {
+  const { who, round = 1, hand, kind, route: own } = beats[i];
+  if (round < 2 || beats[i - 1].who === who || route.stretches || hand !== undefined || LINK_KINDS.has(kind)) return route;
+  const first = route.path.findIndex((id) => own.path.includes(id));
+  const from = beginsWhereNew(graph, route.path, new Set(beats.slice(0, i).flatMap((beat) => beat.route.path)));
+  const begin = Math.min(from === undefined ? 0 : route.path.indexOf(from), first);
+  // Never on a stair, nor in a doorway.
+  if (begin < 1 || graph.kind[route.path[begin]] !== 'cell' || !graph.room[route.path[begin]] || Number.isNaN(graph.height[route.path[begin]])) return route;
+  const path = route.path.slice(begin);
+  return { path, length: route.length - pathLength(graph, route.path.slice(0, begin + 1)), through: throughOf(graph, path) };
+}
+
+/** So much shorter that is, 10 m. */
+const STRAIGHTER = metres(10);
+
+/**
  * Whoever a put-in beat leaves somewhere new walks on from there: the way back is put before their next beat's own, and
  * their ways out after the rounds in which that beat is their last begin there.
  */
@@ -426,7 +470,9 @@ export function walkOn(plan: Plan, guide: Guide, i: number, avoid: ReadonlySet<n
     const own = beats[next];
     const back = routeTo(graph, at, [own.route.path[0]], avoid);
     if (back) {
-      const route = onceThroughRoute(graph, own, comeTo(graph, back.path, own.route));
+      const round = onceThroughRoute(graph, own, comeTo(graph, back.path, own.route));
+      const straight = straightOn(plan, graph, next, at, avoid, round);
+      const route = fromWhereNew(plan, graph, next, straight ?? round);
       const ownPlace = names.get(own.where.room);
       const act = ownPlace ? kindOf(own.kind).act(ownPlace, own.item) : 'go on';
       beats[next] = { ...own, ...toldAgain(guide, own, route), route, target: own.target + Math.round(Math.max(0, route.length - own.route.length) / HEIST.pace), stages: linesAlong(guide, route, act).map(({ room, words }) => ({ room, words })) };
@@ -617,10 +663,12 @@ function withKeyLink(plan: Plan, guide: Guide, isClear?: IsClear, doors?: OwnDoo
        * be a longer walk than `LINK_KEY.longest`. Bat's is a walk until his drop carries it through the air (#199, #249).
        */
       const make = (courier: 'bat' | undefined): Beat[] | undefined => {
+        // Not back through rooms that have been walked, if there is another way about as good.
+        const newer = (from: number, to: readonly number[]) => freshWay(graph, from, to, avoid, oldBefore(graph, plan.beats, need), routeTo(graph, from, to, avoid, true), true);
         const added: Beat[] = [];
         // Taken by a beat of its own, and brought on in the same one where there is nobody to carry it between.
         if (sent) {
-          const on = courier ? undefined : routeTo(graph, where.near, [meets], avoid, true);
+          const on = courier ? undefined : newer(where.near, [meets]);
           if (!courier && !on) return undefined;
           const route = on ? joined(graph, sent.route.path, on.path) : sent.route;
           if (route.length > LINK_KEY.longest) return undefined;
@@ -634,8 +682,8 @@ function withKeyLink(plan: Plan, guide: Guide, isClear?: IsClear, doors?: OwnDoo
           const from = placeOf(plan, bringer, need)!;
           const holder = sent ? where.near : placeOf(plan, taker, need)!;
           // Never through the door it is for, nor another link's: none of them is open yet.
-          const first = bringer === taker ? undefined : routeTo(graph, from, [holder], avoid, true);
-          const then = routeTo(graph, bringer === taker ? from : holder, [meets], avoid, true);
+          const first = bringer === taker ? undefined : newer(from, [holder]);
+          const then = newer(bringer === taker ? from : holder, [meets]);
           if ((bringer !== taker && !first) || !then) return undefined;
           const route = first ? joined(graph, first.path, then.path) : then;
           if (route.path.length < 2 || route.length > LINK_KEY.longest) return undefined;
@@ -663,7 +711,7 @@ function withKeyLink(plan: Plan, guide: Guide, isClear?: IsClear, doors?: OwnDoo
       ];
       if (taken) linked.beats[taken.at] = { ...linked.beats[taken.at], hand: 1 };
       for (let k = 0; k < added.length; k++) linked = walkOn(linked, guide, need + k, avoid);
-      if (isTooFar(linked, plan, guide)) continue;
+      if (isTooFar(linked, plan, guide) || isKeptClearOf(guide, ...hands.map(({ beat }) => linked.beats[beat]), linked.beats[needAt])) continue;
       // The door, locked, opened from the side the one it is for comes from, towards them.
       const bare: LinkDoor = { ...doorOf(graph, { ...crossing, from: crossing.to, to: crossing.from }, needAt, needAt), lock: 'key' };
       // The castle's own leaf there is the door, as for a barred one (`leavesFor`).
@@ -792,6 +840,7 @@ function withWindowLink(plan: Plan, guide: Guide, window: WayInWindow | undefine
   const opener = linkBeat(guide, 'unlatch', best.who, window.room, best.route, { round, hour: flier.hour }, 'open the window', `On to ${there}: open the window for ${our(flier.who)}.`);
   let linked = insertBeats(plan, need, [opener]);
   linked = walkOn(linked, guide, need, avoid);
+  if (isKeptClearOf(guide, linked.beats[need], linked.beats[need + 1])) return plan;
   const own: LinkWindow = { at: { ...window.at }, out: window.out, width: window.width, foot: window.foot, top: window.top, room: window.room, inside: { x: window.inside.x, y: window.inside.y, z: window.inside.z }, by: need, for: need + 1, told: (plan.seed + need + plan.beats.length) % WINDOW_TELLINGS.length };
   const fact = windowFact(own);
   const link: PlanLink = { words: windowWords(best.who, flier.who, own.told, plan.seed + need), for: flier.who, kind: 'window', beat: need + 1, at: own.at };

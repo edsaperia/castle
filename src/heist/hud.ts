@@ -12,7 +12,7 @@ import { MORE_TIME } from './rounds';
 import './heist.css';
 
 /** The guide's line while the clock runs, with the step just done, ticked, and a beat's place just reached. */
-export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** Beside that, for a piece of a set: a small mark for each there is, filled for each that is ours. */ pieces?: { readonly had: number; readonly all: number }; /** They are in the beat's own room: where it is going is not told any more. */ isThere?: boolean; /** The offer between rounds, where it is answered by walking, in place of an ordinary line. */ offer?: OfferView; /** The plan is blown: the line and nothing under it, for no beat is being played. */ isRun?: boolean }
+export interface Told { words: string; mood: Mood; /** Under the line, smaller: on which side its way is from where they face now. */ side?: string; ticked?: string; arrived?: string; /** Beside that, for a piece of a set: a small mark for each there is, filled for each that is ours. */ pieces?: { readonly had: number; readonly all: number }; /** They are in the beat's own room: where it is going is not told any more. */ isThere?: boolean; /** The offer between rounds, where it is answered by walking, in place of an ordinary line. */ offer?: OfferView; /** The plan is blown: the line and nothing under it, for no beat is being played. */ isRun?: boolean }
 
 /** The offer, as shown: what is held and what is next, plain at a glance, the time in hand, and the way to each. */
 export interface OfferView { /** What going on is called. */ title: string; held: string; next: string; time: string; way: readonly string[] }
@@ -117,7 +117,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       if (!plan.beats.length) return fill('none', () => [line('This castle has no plan: too few rooms to tell apart.')]);
       if (clock.state === 'waiting') {
         if (before) return fill(`waiting ${before}`, () => [line(before, 'heist-line')]);
-        if (plan.starts?.length) return fill(`inside ${told?.words}`, () => [line(told?.words ?? plan.beats[0].stages[0].words, 'heist-line'), line('The clock starts as you set out', 'heist-clock')]);
+        if (plan.starts?.length) return fill(`inside ${told?.words} ${told?.side ?? ''}`, () => [line(told?.words ?? plan.beats[0].stages[0].words, 'heist-line'), ...(told?.side ? [line(told.side, 'heist-side')] : []), line('The clock starts as you set out', 'heist-clock')]);
         return fill('waiting', () => [line('Walk up to the castle. The clock starts at the gate.')]);
       }
       if (clock.state === 'running' && told?.offer) {
@@ -141,9 +141,10 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         const under = [...(plan.crew.length > 1 ? [labelOf(beat.who)] : []), ...(goal ? [goal] : [])].join(' · ');
         // Above the line: a beat's place just reached, or the step just done, ticked, for a moment.
         const above = told?.arrived ? arrivedLine(told.arrived, told.pieces) : told?.ticked ? line(`✓ ${told.ticked}`, 'heist-done') : undefined;
-        return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.pieces?.had ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words}`, () => [
+        return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.pieces?.had ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words} ${told?.side ?? ''}`, () => [
           ...(above ? [above] : []),
           line(words, `heist-line is-${told?.mood ?? 'go'}`),
+          ...(told?.side ? [line(told.side, 'heist-side')] : []),
           ...(under ? [line(under, 'heist-clock')] : []),
         ]);
       }
@@ -152,7 +153,8 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         stopsOf(plan, clock.took).forEach(({ beat, target, took }) => {
           const item = document.createElement('li');
           const place = names()?.get(beat.where.room);
-          const where = place ? called(place) : beat.where.room;
+          // What was carried out is told by that, and not by where it was carried to.
+          const where = beat.kind === 'out' ? beat.words.replace(/\.$/, '') : place ? called(place) : beat.where.room;
           item.textContent = `${where[0].toUpperCase()}${where.slice(1)}: ${took === undefined ? '—' : time(took)} of ${time(target)}`;
           list.append(item);
         });

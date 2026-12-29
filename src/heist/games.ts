@@ -3,6 +3,7 @@
 // place for it, harder with each round; and besides them, the rough ones that are being tried. The list is in `games/`.
 import type { Level } from '../player/level';
 import type { DressedCastle } from '../castle/dressCastle';
+import { gamesIn } from './friend';
 import { createRng } from '../rng';
 import type { NavGraph } from '../guards/navigation';
 import type { Round } from '../minigames/frame';
@@ -12,6 +13,12 @@ import { isShortScene } from './fuller';
 import type { Beat, Plan } from './plan';
 import { called, type NamedRoom } from './places';
 import { roomsOf as roomsAlong } from './stages';
+
+/**
+ * Where the friend is freed first, the first round is only that: over the wall, to the jail, the keys and her door, with no
+ * minigame on its way but the jail's own (#161, X241).
+ */
+export const isKeptClear = ({ storeys }: Pick<DressedCastle, 'storeys'>, { round }: Pick<Beat, 'round'>): boolean => round === 1 && storeys.plan.recipe.freesFirst > 0;
 
 /** `castle` is the plan's own, with its furniture. The same plan always gets the same minigames. */
 export function withGames(...asked: Parameters<typeof placeGames>): Plan {
@@ -53,7 +60,7 @@ export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, na
   const isLitForLater = (room: string, i: number) => !isLinks(i) && lit.has(room) && plan.beats.some((other, j) => j > i && other.who !== plan.beats[i].who && (other.route.through.includes(room) || other.where.room === room));
   for (const round of new Set(plan.beats.map((beat) => beat.round))) {
     if (round === undefined) continue;
-    const places = plan.beats.flatMap((beat, i) => (beat.round === round && !beat.game ? roomsOf(beat).map((room) => ({ beat, i, room, order: rng() })) : []))
+    const places = plan.beats.flatMap((beat, i) => (beat.round === round && !beat.game && !isKeptClear(dressed, beat) ? roomsOf(beat).map((room) => ({ beat, i, room, order: rng() })) : []))
       .filter(({ room }) => !taken.has(room)).sort((a, b) => a.order - b.order);
     const used = new Set(beats.flatMap(({ game }) => (game ? [game.name] : [])));
     const settled = games.filter(({ isRough, name }) => !isRough && !(name === 'shot' && used.has(name)));
@@ -91,7 +98,7 @@ export function* placeInstead(plan: Plan, dressed: DressedCastle, level: Level, 
   for (const round of later) {
     const order = games.filter(({ isRough, name }) => isRough && !beats.some(({ game }) => game?.name === name)).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
     search: for (const game of order) for (const [i, beat] of beats.entries()) {
-      if (beat.round !== round || beat.kind === 'out' || beat.game || (game.who && game.who !== beat.who)) continue;
+      if (beat.round !== round || beat.kind === 'out' || beat.game || isKeptClear(dressed, beat) || (game.who && game.who !== beat.who)) continue;
       const taken = new Set(beats.flatMap((one) => (one.game ? [one.game.room] : [])));
       for (const room of new Set(roomsOf(beat))) {
         if (taken.has(room) || (game.isInTheWay && isUsedBefore(plan.beats, i, room, graph))) continue;
@@ -127,13 +134,14 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
   // A beat of the bare plan that has one is one whose way is played: a round with one of those has had its own.
   const own = bare.beats.filter(({ game }) => game?.isRough);
   const had = new Set<number>(own.flatMap(({ round }) => (round === undefined ? [] : [round])));
-  const there = new Set(own.map(({ game }) => game!.name));
+  // And the steady paw at the gaoler's hook is one.
+  const there = new Set([...own.map(({ game }) => game!.name), ...bare.beats.flatMap(({ friend }) => gamesIn({ friend }))]);
   const order = games.filter(({ isRough, name }) => isRough && !there.has(name) && !beats.some(({ game }) => game?.name === name)).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
   const wanted = heistGameNamed(wants, games);
 
   function* put(game: HeistGame, mayReplace: boolean, only?: number): Generator<void, boolean> {
     const places = bare.beats.flatMap((beat, i) => {
-      if (beat.round === undefined || beat.kind === 'out' || (only === undefined ? had.has(beat.round) : i !== only) || (game.who && game.who !== beat.who) || beat.game || (beats[i].game && !mayReplace) || beats[i].game?.fed) return [];
+      if (beat.round === undefined || beat.kind === 'out' || isKeptClear(dressed, beat) || (only === undefined ? had.has(beat.round) : i !== only) || (game.who && game.who !== beat.who) || beat.game || (beats[i].game && !mayReplace) || beats[i].game?.fed) return [];
       const others = new Set(beats.flatMap((one, j) => (one.game && j !== i ? [one.game.room] : [])));
       return [...new Set(roomsOf(beat))].filter((room) => !others.has(room) && !(game.isInTheWay && isUsedBefore(bare.beats, i, room, graph))).map((room) => ({ beat, i, room, round: beat.round! }));
     });

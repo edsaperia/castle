@@ -79,8 +79,8 @@ try {
   const film = told.filter(({ isFilm }) => isFilm);
   assert.ok(told[0].words.includes(name) && !told[0].isFilm, told[0].words);
   assert.match(film[0].words, /^First up, /);
-  // Foxhall's is the crown, and every other castle has a great prize of its own.
-  assert.match(film.at(-1)!.words, /^And the (crown|big one, .+), at the very top\.$/);
+  // Foxhall's is the crown, in its vault, and every other castle has a great prize of its own.
+  assert.match(film.at(-1)!.words, castle === 'foxhall' ? /^And the crown, in the vault\.$/ : /^And the big one, .+, (at the very top|in the vault)\.$/);
   assert.deepEqual(told.slice(0, film.length + 2).map(({ isFilm }) => isFilm), [false, ...film.map(() => true), false]);
   const lasted = told[film.length + 1].at - film[0].at;
   // Each shot is there until he has been heard out, and hardly longer: with nobody speaking the film was under 18 s, and what he says of five things is some 22 s by itself.
@@ -132,9 +132,9 @@ try {
   });
   // Every beat of the first round, to the offer; what is played in a room is played by itself.
   const isOffered = () => deeper.evaluate(() => (window as any).castleChecks.heist.offer !== undefined) as Promise<boolean>;
-  await deeper.keyboard.down('KeyW');
+  // A step from where they begin: straight ahead may be a wall, as in Foxhall 9.
+  await deeper.evaluate(() => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.plan.starts[0].at; placePlayer(x + 0.4, y, z); });
   await deeper.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, limit);
-  await deeper.keyboard.up('KeyW');
   while (!await isOffered()) {
     const beat = await deeper.evaluate(() => (window as any).castleChecks.heist.clock.beat) as number;
     const isLast = await deeper.evaluate((i: number) => { const { beats } = (window as any).castleChecks.heist.plan; return beats[i + 1]?.round !== beats[i].round; }, beat) as boolean;

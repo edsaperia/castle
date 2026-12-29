@@ -59,6 +59,8 @@ export const APART = { others: metres(3), doorway: metres(1), starts: metres(2.6
 /** Each is in plain sight from every one of these distances before it on the way, and no further to a side of where one is going than this, in radians. */
 export const SEEN = { from: [metres(2.6), metres(2), metres(1.4)], within: 0.85 } as const;
 export const MOST = 40;
+/** Or more, on a way that has had none for so long: within a minute's walk, 72 m, there is another. The last walks of a long heist had none, for the first had taken them all. */
+export const NONE_FOR = metres(40);
 /** And under the sky besides. */
 export const MOST_OPEN = 14;
 /** A crash under the sky is heard so much further than the same indoors. */

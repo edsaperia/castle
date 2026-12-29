@@ -2,6 +2,7 @@
 // to it from the side it is barred on and swings open, its key is taken from its nail and handed on, its window's
 // shutters swing back, and its room goes dark once its lamps are shot out. What they are made of is in `links.ts`; play.ts
 // holds how far each has got, and asks these in each picture.
+import { usedHere } from './usedWords';
 import type { OpenCastle } from '../castle/createCastle';
 import type { NavGraph } from '../guards/navigation';
 import type { MinigamePlay } from '../minigames/play';
@@ -153,7 +154,7 @@ function hasInView({ castle }: Pick<LinksNow, 'castle'>, { x, y, z, yaw }: Playe
 
 /**
  * What is done with a link's key, given in place of the way's own line once it is before their eyes: "We take the key.",
- * "So the key goes to Dog.", "We unlock the door." Said sooner, it sent strangers to a wrong door and round a room for a key
+ * "So the key goes over to our dog, just here.", "We unlock the door." Said sooner, it sent strangers to a wrong door and round a room for a key
  * (#429): till then it is the way there that is told, or in the key's own room where it hangs, from where they face (`from`).
  * Once seen it stays said for as long as they are by it, whichever way they turn.
  */
@@ -450,7 +451,8 @@ export const WINDOWS: LinkKind = {
 /** The way that Dog breaks open for another of the crew (dogBreaks.ts), or shifts the sacks out of (dogsPlace.ts): only what is said at it is a link's. */
 export const CLEARED: LinkKind = {
   // Whoever comes after her sees whose work the way is, and still which way to go.
-  first(heist, links, player, room) { return heist.clock.state === 'running' && !heist.leaving?.isBlown ? beenHere(links, player, room) : undefined; },
+  // Who has been here before them: Dog's broken doors and shifted sacks, and what any other has made for this scene (usedWords.ts).
+  first(heist, links, player, room) { return heist.clock.state === 'running' && !heist.leaving?.isBlown ? beenHere(links, player, room) ?? (links.plan ? usedHere(links.plan, links.clock.beat, player.x, -player.z, ({ kind }) => kind !== 'draught' || heist.hasBrewed) : undefined) : undefined; },
 };
 
 /** A room's lamps shot out for another to cross dark. */

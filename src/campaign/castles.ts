@@ -55,7 +55,7 @@ export const CASTLES: readonly CampaignCastle[] = [
   {
     id: 'mousehold', name: 'Mousehold', setting: 'in a meadow in a wood', frees: 'mouse', hardness: 'easy', isLearnt: true,
     jobs: ['A quick job, in and out. This is Mousehold.', 'Mousehold. Small castle, small beds, good silver.', 'This is Mousehold. Home before the candle’s out.'],
-    recipe: { hoard: 'mousehold', house: 'crumb', household: 'asleep by night', watches: 0, ...PLAIN, climbingTower: 'one', grandFeature: 'great kitchen', machine: 'spit', shortWalks: 12, roomSizes: 'large', size: 14, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 1, otherDestinationRooms: 2, curtainWall: 'square', ground: 'green', siteKind: 'valley', entrance: 'gatehouse', frees: 'mouse' },
+    recipe: { hoard: 'mousehold', house: 'crumb', household: 'asleep by night', watches: 0, ...PLAIN, climbingTower: 'one', grandFeature: 'great kitchen', machine: 'spit', shortWalks: 12, roomSizes: 'large', size: 14, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 1, otherDestinationRooms: 2, curtainWall: 'square', ground: 'green', siteKind: 'valley', entrance: 'gatehouse', frees: 'mouse', freesFirst: 1 },
     sky: { season: 'summer', weather: 'clear', time: 'night' },
   },
   {
@@ -79,7 +79,7 @@ export const CASTLES: readonly CampaignCastle[] = [
   {
     id: 'bearbridge', was: ['peacock-bridge'], name: 'Bearbridge', setting: 'across a river', hardness: 'usual', isGaolerLight: true,
     jobs: ['Bearbridge. Everybody pays to cross it. Tonight it pays us.', 'This is Bearbridge. Big house, big paws, big pockets.', 'Bearbridge. They’re bears. We’re quiet.'],
-    recipe: { hoard: 'bearbridge', crossings: 1, house: 'scratch', household: 'asleep until spring', machine: 'mill', strongroom: 'mill', watches: 2, ...PLAIN, climbingTower: 'one', shortWalks: 1, roomSizes: 'large', size: 24, rounds: 3, floors: 4, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 6, curtainWall: 'square', siteKind: 'river', entrance: 'any' },
+    recipe: { hoard: 'bearbridge', crossings: 1, house: 'scratch', household: 'asleep until spring', machine: 'mill', strongroom: 'mill', grandFeature: 'hall over water', watches: 2, ...PLAIN, climbingTower: 'one', shortWalks: 1, roomSizes: 'large', size: 24, rounds: 3, floors: 4, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 6, curtainWall: 'square', siteKind: 'river', entrance: 'any' },
     sky: { season: 'winter', weather: 'clear', time: 'dusk' },
   },
   {

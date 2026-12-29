@@ -2,7 +2,6 @@
 // the slow painting, so it runs on another thread.
 import * as THREE from 'three';
 import { stairRunner } from '../props/stairRunner';
-import { stoneBeast } from '../props/stoneBeast';
 import { nicheThing } from '../props/nicheThings';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SMALL_BED, type FurnitureKind } from '../furnitureFitting';
@@ -79,7 +78,7 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
   if (arms) {
     const { display } = arms;
     if (display) return wallArms(library, { width: w, height: l }, display, arms);
-    return kind === 'Weapon rack' ? weaponRack(library, { width: w, height: l }, arms) : suitOfArmour(library, arms);
+    return kind === 'Weapon rack' ? weaponRack(library, { width: w, height: l }, { ...arms, ...(isEmpty && { isEmpty }) }) : suitOfArmour(library, arms);
   }
   if (railing) {
     const { kind: part, hasBase, way } = railing;
@@ -97,7 +96,6 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
   switch (kind) {
     // A square rug is in an octagon, whose piers leave no room for a fringe at its corners.
     case 'Niche candle': case 'Oil lamp': case 'Carved head': case 'Jug': return nicheThing(library, kind);
-    case 'Stone beast': return livery ? stoneBeast(library, livery, width) : undefined;
     case 'Stair runner': return stair ? stairRunner(library, { ...stair, ...(livery && { livery }) }) : undefined;
     case 'Large rug': case 'Runner': return carpet(library, { width: w, length: l }, { isFringed: length > width + 1e-6, kind, design: (['Medallion', 'Floral'] as const)[version], seed: version + 1, ...(livery && { livery }) });
     case 'Trestle table': return banquetTable(library, { width: 1.4, length: l + 0.8 }, { isLamp: false, seed: version + 1, breakfasts, isLeft, isPutUp });

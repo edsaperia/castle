@@ -24,6 +24,12 @@ Some bridges between buildings have a balustrade in place of battlements, in cas
 
 Everything is put on the plan once it is finished, so the walls, the routes and all the topology's rooms are just as they are without. A walkway often joins two parts of a castle. Then the room it leads to, which is always one of the castle's own, **loses the door it had**, and is reached this way instead. So the number of separate routes stays exact, and every room is still reached.
 
+### Every room is reached
+
+- **The guards' graph (`navigation.ts`) knows neither galleries nor outside stairs**, and `onFoot.ts` no outside stairs, for no guard and no way of a heist goes by one. So a room that they lead to looks cut off there, and all that opens from it: 21 rooms in Bearbridge 8, behind one gallery. It is not.
+- **Counted** on 2026-12-28 over seeds 1 to 20 of each of the campaign's castles and the page's own, 109 castles built for their heist: no room that nothing leads to. The player's own movement walked all 169 galleries and outside stairs of seeds 1 to 12, with everything standing in the rooms.
+- `campaignRooms.test.ts` keeps it so.
+
 With a symmetry of degree `full` or `nearly` each comes with all its images, or not at all.
 
 ## Balustrades

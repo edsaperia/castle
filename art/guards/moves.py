@@ -142,6 +142,38 @@ def of(F):
         for S, g in (('L', 1), ('R', -1)): a.free(S, a.on(A(g * w * .72, -b['arm'] * 1.95 - .03, s - .02)), (g * .7, .3, -.7), (0, -.45, 1), (0, -1, 0))
         return a.tail_(2 * q, 3).wings(8)
 
+    # A rope before him, straight down. What he does to it, and what it does to him.
+    ROPE = -.20; HOLDS = s + b['arm'] * 1.35
+
+    def on_rope(a, by=0.):
+        """Both paws round it, one over the other."""
+        for S, g, z in (('L', 1, .07), ('R', -1, -.07)): a.free(S, A(g * .035, ROPE, HOLDS + z + by), (g * .8, .5, -.4), (-g * .35, -.35, .85), (-g, -.1, 0))
+        return a
+
+    @clip('hauls', 1.0, 24, loops=True, face='awake')
+    def hauls(t):
+        """All his weight on a rope that will not come: he sinks at the knees, and bounces."""
+        q = wave(t); a = G(at=(0, .035, -L * .20 - .030 * q), hips=(-7, 0, 0), spine=(-3, 0, 2 * q), chest=(-3, 0, 0), neck=(4, 0, 0), head=(-20 - 3 * q, 0, 4 * wave(t, .2)))
+        a.feet((-.10, 0, 0), (.07, 0, 0), .04)
+        return on_rope(a).tail_(1.5 * q, 2).wings(6)
+
+    @clip('holds tight', 1.6, 24, loops=True, face='awake')
+    def holds_tight(t):
+        """Up with it, and not at all sure: knees and all wrapped round it, his eyes on the top."""
+        q = wave(t); a = G(at=(0, -.03, -b['arm'] * .20 + .008 * q), hips=(-14, 0, 3 * q), spine=(4, 0, 0), chest=(4, 0, 0), neck=(2, 0, 0), head=(-16 + 2 * q, 0, 3 * wave(t, .2)))
+        for S, g in (('L', 1), ('R', -1)): a.foot(S, FX * .62, ROPE * .95, L * .52 + .012 * q + g * .02, 16, 4, 6)
+        return on_rope(a).tail_(q, 3).wings(3)
+
+    # He hangs as far back from it as his arms are long, so that his paws are before his face and not in his hat.
+    HANGS = b['arm'] * .25; BACK = max(0, min(.13, math.sqrt(max(0, (b['arm'] * 1.94 + .04) ** 2 - (HOLDS + HANGS - s) ** 2)) + ROPE))
+
+    @clip('dangles', 2.4, 26, loops=True, face='awake')
+    def dangles(t):
+        """The rope has him: he hangs by his paws, looks to one side and the other for somebody, and his feet run on nothing."""
+        q = wave(2 * t); a = G(at=(.012 * wave(2 * t, .3), BACK, -HANGS), hips=(-4, 0, 5 * q), spine=(-2, 0, 2 * q), chest=(-2, 0, 0), neck=(4, 0, 6 * wave(t)), head=(4, 5 * q, 24 * wave(t)))
+        for S, k in (('L', 2 * t), ('R', 2 * t + .5)): a.foot(S, FX * .9, BACK * .5 - .05 - .15 * wave(k), .10 + .06 * wave(k, .25) - b['arm'] * .1, 24 * wave(k, .1), 6, 6)
+        return on_rope(a).tail_(3 * q, 4).wings(4 + 6 * q, 10)
+
     R_ = (far * 1.0, far * 1.45, .36); RGOES = (R_[0] + R_[1]) / R_[2]
 
     @clip('run', RGOES / 2.9, 24, loops=True, goes=RGOES, face='awake')
@@ -270,6 +302,22 @@ def of(F):
         crouch.free('R', A(DOWN['halberd'][0][0] * .85, -.30, .10), (-.6, .5, .3), (-.4, -.6, -.7), (0, 0, -1)).free('L', DOWN['lantern'][0] * A(.9, 1, 1), (.6, .5, .3), (.2, -.8, -.5), (0, 0, -1)); crouch.tail_()
         if key in KEEPS: return _clear(through(t, B.rig, (0, on_floor(0)), (.14, on_floor(0)), (.62, crouch), (1, post(0))))
         return _clear(through(t, B.rig, (0, on_floor(0)), (.12, on_floor(0)), (.38, sit), (.66, crouch), (1, post(0))))
+
+    # A cup of something: what he holds put down, and it goes up in both paws until his head is right back (src/heist/draught.ts).
+    DRINKS = 2.4; CUP = DOWN['lantern']
+
+    def sips(t=0., back=0.):
+        n = wave(t, 0, 3); a = G(at=(0, .01 * back, -.010 + .004 * n), hips=(-2 * back, 0, 0), spine=(-3 * back, 0, 0), chest=(4 - 12 * back, 0, 0), neck=(2 - 8 * back, 0, 0), head=(8 - 30 * back + 1.5 * n, 0, 0)); a.feet((-.03 * back, 0, 0), (.02 * back, 0, 0))
+        m = a.on(HEAD + A(0, -.30, -.055), 'head')
+        for S, g in (('L', 1), ('R', -1)): a.free(S, m + A(g * .055, 0, -.02), (g, .3, -.5), (-g * .25, -.4, .9), (-g, 0, 0))
+        a.p._one('treat', rx(-14 - 62 * back)); return a.tail_(1.2 * n, 1).wings(4 * back)
+
+    def puts_by(t=0.):
+        a = G(at=(.02, .02, -L * .34), hips=(22, 8, 0), chest=(16, 8, 0), head=(-10, 0, 10)); a.feet((-.03, 0, 0), (.03, 0, 6), .02)
+        a.lamp(CUP[0], bend=(.6, .3, .2)); a.free('R', STANDS[0] + A(0, 0, -.06), (-.3, .8, -.2), (-1, -.3, 0), (-1, .6, -.4)); return a.tail_().wings()
+
+    @clip('drinks', DRINKS, 40, puts={'halberd': (.12, DRINKS, *STANDS), 'lantern': (.40, DRINKS, *CUP)}, face='pleased', shows=.75)
+    def drinks(t): return through(t, B.rig, (0, post(0)), (.18, puts_by()), (.40, lambda t: sips(t)), (.52, lambda t: sips(t)), (.68, lambda t: sips(t, 1)), (.92, lambda t: sips(t, 1)), (1, lambda t: sips(t, .4)))
 
     if key == 'honk': honks(F, G, clip, post)
     if key == 'scratch': rubs(F, G, clip, post, STANDS)

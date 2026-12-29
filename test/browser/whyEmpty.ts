@@ -1,7 +1,7 @@
 // Why a castle is empty, and until when (#429), on `vite preview` of the build, at the size of a phone held sideways:
 //   node test/browser/whyEmpty.ts [folder for pictures, or -] [castle…, or all seven]
 // Each at the hour that its reason is for.
-// At half a minute left and at ten seconds, what ends the time in this castle is heard far off; at none it is the word over
+// At a half and a quarter of the scene's time, at half a minute left and at ten seconds, what ends the time in this castle is heard far off; at none it is the word over
 // the picture, and is heard for as long as they run. It needs a global Playwright.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -57,8 +57,18 @@ for (const castle of asked.length ? asked : Object.keys(AT_HOME)) {
   const count = () => page.evaluate((name: string) => ((window as any).castleChecks.sounds.heard as string[]).filter((one) => one === name).length, heard) as Promise<number>;
   const runTo = (left: number) => page.evaluate((left: number) => { const { heist } = (window as any).castleChecks; heist.advance(Math.max(0, heist.countdown.left - left), heist.player); }, left);
   const [before, silent] = [await count(), await page.evaluate(() => ((window as any).castleChecks.sounds.heard as string[]).length)];
+  const heardAgain = (was: number) => page.waitForFunction(([name, was]: [string, number]) => ((window as any).castleChecks.sounds.heard as string[]).filter((one) => one === name).length > was, [heard, was], { timeout: 10_000 });
+  const full = await page.evaluate(() => (window as any).castleChecks.heist.countdown.full) as number;
+  // A shorter scene has only the warnings.
+  const shares = full >= 160 ? [full / 2, full / 4] : [];
+  for (const mark of shares) {
+    const was = await count();
+    await runTo(mark - 0.5);
+    await heardAgain(was);
+  }
+  const nearer = await count();
   await runTo(29.5);
-  await page.waitForFunction(([name, was]: [string, number]) => ((window as any).castleChecks.sounds.heard as string[]).filter((one) => one === name).length > was, [heard, before], { timeout: 10_000 });
+  await heardAgain(nearer);
   const far = await count();
   await runTo(0);
   await page.waitForFunction((word: string) => document.querySelector('#heist-blown')!.textContent === word, word, { timeout: 15_000, polling: 100 });
@@ -77,7 +87,7 @@ for (const castle of asked.length ? asked : Object.keys(AT_HOME)) {
   await page.waitForTimeout(6000);
   const own = await count();
   if (castle !== 'belfry-crag') assert.ok(own >= far + 2, `${heard} ${before}, ${far}, ${own} times, of ${silent} before`);
-  console.log(`ok  ${castle}: ${heard} far off at half a minute, and at the end “${word}”${castle === 'belfry-crag' ? ', struck by its own clock' : `, and ${heard} ${own - far} times in 6 s`}`);
+  console.log(`ok  ${castle}: ${heard} far off ${shares.length + 1} times by half a minute (${[...shares, 30].map(Math.round).join(', ')} s), and at the end “${word}”${castle === 'belfry-crag' ? ', struck by its own clock' : `, and ${heard} ${own - far} times in 6 s`}`);
   await context.close();
 }
 assert.deepEqual(errors, []);

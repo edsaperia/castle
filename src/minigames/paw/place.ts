@@ -9,7 +9,9 @@ import { STEP_HEIGHT } from '../../player/measures';
 import { createRng } from '../../rng';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
+import { prizeHookIn } from '../../castle/bellHook';
 import { crownHookIn } from '../../castle/crownHook';
+import type { CrewName } from '../../heist/ask';
 import { OUT, TABLE } from './measures';
 
 export interface Table {
@@ -19,8 +21,10 @@ export interface Table {
   /** The foot of the wall behind the table's middle, and the level way out of it. */
   readonly wall: Vec;
   readonly out: { readonly x: number; readonly z: number };
-  /** What hangs on the hook: the ring of keys, unless it is Foxhall's crown (#407). */
-  readonly takes?: 'crown';
+  /** What hangs on the hook: a ring of keys on some sleeper's, unless it is Foxhall's crown (#407) or Belfry Crag's bell (bellHook.ts), or those of the jail on its gaoler's. */
+  readonly takes?: 'crown' | 'bell' | 'the jail’s keys';
+  /** Whose paw it is, if not Fox's. */
+  readonly who?: CrewName;
 }
 /** So much is clear to each side of its middle and out from the wall. */
 const CLEAR = { side: metres(0.8), out: metres(2.75) } as const;
@@ -55,13 +59,16 @@ export function canLeave(storeys: Storeys, level: Level, room: string, from: Vec
 /** The way somebody faces who looks at the wall. */
 export const facing = ({ out }: Table): number => Math.atan2(out.x, out.z);
 
-/** The table in the family's vault, whose floor is kept clear for it, with the crown on its hook; nothing in a castle without. */
+/** Whether it is the castle's great prize that hangs there, over or behind somebody of the castle's own. */
+export const isPrizes = (table: Pick<Table, 'takes'> | undefined): boolean => table?.takes === 'crown' || table?.takes === 'bell';
+
+/** The table in the family's vault, whose floor is kept clear for it, with the crown on its hook, or as if one were under the bat with the bell; nothing in a castle without. */
 export function crownTable(storeys: Storeys, level: Level, round: Round, seed: number): Table | undefined {
-  const own = crownHookIn(storeys);
+  const own = prizeHookIn(storeys);
   if (!own) return undefined;
   const { room, at: [x, z], out: [ox, oz], base } = own;
   const y = level.surfaceBelow(x + ox * OUT.guard, -(z + oz * OUT.guard), base + metres(0.6), base - metres(1.2));
-  return y === undefined ? undefined : { round, seed, room, wall: { x, y, z: -z }, out: { x: ox, z: -oz }, takes: 'crown' };
+  return y === undefined ? undefined : { round, seed, room, wall: { x, y, z: -z }, out: { x: ox, z: -oz }, takes: crownHookIn(storeys) ? 'crown' : 'bell' };
 }
 /** Where Fox stands for it: a little nearer than anywhere else, where the room ends there. */
 export const feetAt = (table: Table, level: Level): Vec =>

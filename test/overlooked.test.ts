@@ -11,7 +11,8 @@ import { firstCastleInHooks } from './helpers/firstCastle';
 import { toldIn, type ToldCastle } from './helpers/heistCastles';
 
 const recipeOf = (id: string, seed: number, overlooks: number) => settle({ ...castleNamed(id)!.recipe, crossings: 1, overlooks }, seed);
-const askOf = (seed: number, overlooks: number) => heistRecipe(recipeOf('bearbridge', seed, overlooks), seed).criticalRoute!;
+/** Bearbridge's, without its hall over the river, whose stop is one less to look down from. */
+const askOf = (seed: number, overlooks: number) => heistRecipe({ ...recipeOf('bearbridge', seed, overlooks), grandFeature: 'none' }, seed).criticalRoute!;
 const SEEDS = Array.from({ length: 100 }, (_, i) => i + 1);
 
 describe('a heist that asks for Fox to look down into Dog’s room', () => {

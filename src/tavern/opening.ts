@@ -17,11 +17,12 @@ import type { HeistPlay } from '../heist/play';
 import { atTheBars } from '../heist/friend';
 import { FACE } from '../heist/scenes/shots';
 import { metres } from '../scale';
+import { prizeHookIn } from '../castle/bellHook';
 import { shotOfLake } from '../castle/geese';
 import { LINE, WAY } from '../castle/blueprintView';
 import { byHand, drawPencil, drawWay } from '../castle/drawnByHand';
 import { faceOf } from '../castle/sleepers';
-import { seenIn, shareSeen, shotOfSleeper, shotOfThing, type LootShot, type Seen } from '../heist/scenes/lootShots';
+import { seenIn, shareSeen, shotOfHung, shotOfSleeper, shotOfThing, type LootShot, type Seen } from '../heist/scenes/lootShots';
 import { toSee } from '../heist/scenes/lootWords';
 import type { Climb } from '../minigames/climb/holds';
 import { climbStart } from '../minigames/climb/onPage';
@@ -82,7 +83,7 @@ export interface OpeningPage {
   /** In the campaign: the castle chosen on the map. Its hour, weather and hardness are its own. */
   readonly campaign?: { readonly name: string; readonly castle: { readonly jobs: readonly string[]; readonly opensWithSet?: true }; toMap(): void; isWon(): boolean; wasBlown(): boolean; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
   /** The heist being played, or to be. */
-  readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isChanging' | 'isLastLooking' | 'story'>;
+  readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isChanging' | 'isLastLooking' | 'story' | 'beginsInside'>;
 }
 
 export interface Opening {
@@ -387,6 +388,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
    */
   function goInside(climb: Climb) {
     isTryingAgain = false;
+    page.heist.beginsInside();
     waiting?.dispose();
     waiting = undefined;
     close();
@@ -493,7 +495,8 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         const bars = friend && dungeon && atTheBars(dungeon, friend.cell, level);
         if (!friend || !bars) {
           const seen = { ...seenIn(dressed.storeys, at!, room), ...(kind && page.aboutThing?.(kind, at!, turn)) };
-          const shot = shotOfThing(level, seen, i, isPrize);
+          const hook = isPrize && dressed.crown[3] ? prizeHookIn(dressed.storeys) : undefined;
+          const shot = (hook && shotOfHung(level, seen, Math.atan2(-hook.out[0], hook.out[1]))) ?? shotOfThing(level, seen, i, isPrize);
           return { line, at: shot, thing: { kind, share: () => Math.min(...[0, 0.5, 1].map((share) => shareSeen(seen, shot(share)))) } };
         }
         const face = { x: bars.x - Math.sin(bars.yaw) * metres(0.75), y: bars.y + FACE[friend.who], z: bars.z - Math.cos(bars.yaw) * metres(0.75) };

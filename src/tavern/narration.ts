@@ -14,7 +14,7 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
 /** A press sooner than this after a line has come, in milliseconds, is the end of the one before. */
 const TOO_SOON = 250;
 /** One that goes on by itself waits no longer than this for the voice, in seconds. */
-const HEARD_OUT = 3;
+const HEARD_OUT = 6;
 
 export interface Narration { remove(): void }
 
@@ -52,7 +52,7 @@ export function narrate(into: HTMLElement, line: (i: number) => Line | 'wait' | 
       said.replaceChildren(make('p', 'tavern-hint', 'Nearly ready…'));
       return;
     }
-    said.replaceChildren(...(now.who ? [make('p', 'tavern-who', labelOf(now.who))] : []), make('p', 'tavern-line', now.words), ...(now.goesOn ? [] : [make('p', 'tavern-hint', 'Press to go on')]));
+    said.replaceChildren(...(now.who ? [make('p', 'tavern-who', labelOf(now.who))] : []), make('p', 'tavern-line', now.words), make('p', 'tavern-hint', now.goesOn ? 'Press for the next' : 'Press to go on'));
     on(now);
   }
   const next = () => {

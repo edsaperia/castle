@@ -19,6 +19,9 @@ export const COUNTDOWN = {
   /** At so many seconds left it warns, by look, sound and music: then more urgently, larger and warmer. */
   warn: 30,
   low: 10,
+  /** Before that, at such shares of what there was as the scene began, who or what ends it is heard far off: only in a scene so long that the last of them is so many seconds before the first warning, or there would be too many to tell apart, and they would stop meaning anything. */
+  shares: { half: 1 / 2, quarter: 1 / 4 },
+  apart: 10,
   /** How long an addition, "+0:45", is shown beside the clock. */
   shown: 2.5,
 } as const;
@@ -30,6 +33,8 @@ export interface Countdown {
   readonly added?: { readonly seconds: number; readonly ago: number };
   /** What a noise has last taken off it, the same way. */
   readonly lost?: { readonly seconds: number; readonly ago: number };
+  /** What there was as the last scene began, with its time added. */
+  readonly full?: number;
   /** The beats a scene has begun at, each given its time once. */
   readonly scenes: readonly number[];
 }
@@ -54,19 +59,33 @@ export function sceneSeconds(plan: Plan, start: number): number {
   return Math.round(seconds * COUNTDOWN.give);
 }
 
+/**
+ * A scene that has begun is given `seconds` more, for a minigame placed in it since: all through, so that what it had as it
+ * began and what was added still say what it was given, which the music goes by (#267).
+ */
+export const givenMore = (countdown: Countdown, seconds: number): Countdown => ({
+  ...countdown,
+  left: countdown.left + seconds,
+  ...(countdown.full !== undefined && { full: countdown.full + seconds }),
+  ...(countdown.added && { added: { ...countdown.added, seconds: countdown.added.seconds + seconds } }),
+});
+
 /** What is taken on of so many seconds left over at the end of a scene, where no more than `kept` may be. */
 export const takenOn = (left: number, kept: number): number => Math.min(left, kept);
 
 /**
  * The scene at beat `i` has begun: its time is added, once, to what is left over, of which no more than `kept` is taken on.
  * Three players had come home with 4 to 15 minutes in hand, and nothing they did had been against the clock (#161). Each
- * scene has as much for itself as before: only what piles up is less.
+ * scene has as much for itself as before: only what piles up is less. Where one goes straight on (`isGoingOn`), as out with
+ * the great prize, it is never less than it was: nothing has happened but that they have it.
  */
-export function beginScene(countdown: Countdown, plan: Plan, i: number, kept = Infinity): Countdown {
+export function beginScene(countdown: Countdown, plan: Plan, i: number, kept = Infinity, isGoingOn = false): Countdown {
   const start = sceneStart(plan, i);
   if (countdown.scenes.includes(start)) return countdown;
   const seconds = sceneSeconds(plan, start);
-  return { ...countdown, left: takenOn(countdown.left, countdown.scenes.length ? kept : Infinity) + seconds, added: { seconds, ago: 0 }, scenes: [...countdown.scenes, start] };
+  const left = takenOn(countdown.left, countdown.scenes.length ? kept : Infinity) + seconds;
+  if (isGoingOn && left <= countdown.left) return { ...countdown, full: countdown.left, added: undefined, scenes: [...countdown.scenes, start] };
+  return { ...countdown, left, full: left, added: { seconds: isGoingOn ? Math.round(left - countdown.left) : seconds, ago: 0 }, scenes: [...countdown.scenes, start] };
 }
 
 /** The warning that time passing from `before` to `after` seconds left has crossed, if any: 30, or 10. */
@@ -74,6 +93,12 @@ export function warningBetween(before: number, after: number): 30 | 10 | undefin
   if (before > COUNTDOWN.low && after <= COUNTDOWN.low) return 10;
   if (before > COUNTDOWN.warn && after <= COUNTDOWN.warn) return 30;
   return undefined;
+}
+
+/** Which share of the scene's time is all that is left, of time passing from `before` seconds to `left`, if it has just come to that. */
+export function shareBetween(before: number, { left, full = 0 }: Pick<Countdown, 'left' | 'full'>): 'half' | 'quarter' | undefined {
+  if (full * COUNTDOWN.shares.quarter < COUNTDOWN.warn + COUNTDOWN.apart) return undefined;
+  return (['quarter', 'half'] as const).find((share) => before > full * COUNTDOWN.shares[share] && left <= full * COUNTDOWN.shares[share]);
 }
 
 /** Time passes in play. It never goes below zero. */

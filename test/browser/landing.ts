@@ -12,6 +12,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { untilBegunHere } from '../helpers/sentOn.ts';
 import { openCell } from '../helpers/openCell.ts';
 import { playEvadeOut } from '../helpers/playEvade.ts';
 
@@ -47,6 +48,8 @@ try {
   for (const seed of SEEDS) {
     await page.goto(`http://localhost:4404/heist/?castle=owlscar&seed=${seed}&tavern=no&try=cogs&slack=900&time=noon`);
     await until('heist?.plan', 300_000);
+    // A castle asked for by its seed has her clock, or this fails at once, naming the castle the page was sent on to (helpers/sentOn.ts).
+    if (SEEDS.length === 1) await untilBegunHere(page, 240_000);
     await until("heist.clock.state === 'running' && !heist.isCutting && !scenes.isPlaying && !document.body.classList.contains('making')", 240_000);
     // The guards are placed a little after the rest of the plan; and a heist begun at her clock is one that has it.
     if (await until(`${beat}.kind === 'mend' && ${beat}.onStairs`, 20_000).then(() => true, () => false)) { found = seed; break; }

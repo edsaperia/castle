@@ -93,6 +93,11 @@ body.minigame-low #minigame-now {
   transform: translateX(-50%);
 }
 
+/* Fox's words are there too, and come first: these are back once he has said them. */
+body:has(#heist-says:not([hidden])):is(.minigame-low, .minigame-aims) #minigame-now.shown {
+  opacity: 0;
+}
+
 /* Said over the heist's own box, once it goes on: under that, which can be four lines high. */
 /* One of the crew is named, and the words are at the top, one line or two: the breath that is left is at the foot of
    the picture, between the stick and the button, where no words are. */
@@ -277,6 +282,11 @@ body.minigame-by-touch #jump,
 body.minigame-by-touch #move-stick,
 body.minigame-all-button #move-stick {
   display: none;
+}
+
+/* The stick leans by itself, as it is to be pushed, until a thumb is on it (`shows`). */
+body.minigame-shows #move-stick:not(.held) > * {
+  transform: translate(calc(var(--shows-right) * var(--reach) * 0.8), calc(var(--shows-down) * var(--reach) * 0.8)) !important;
 }
 
 /* It only plays, and asks for nothing: nothing to press, until there is something to do again (onlyPlays.ts). */

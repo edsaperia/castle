@@ -10,7 +10,8 @@ import { fits } from '../src/play/body';
 import { metres } from '../src/scale';
 import { heistsWithInHooks, type HeistCastle } from './helpers/heistCastles';
 
-const having = heistsWithInHooks(3, inHeist);
+// The pot is asked for by itself here, with no guards in the plan yet: that there is one to drink it is `draught.test.ts`'s.
+const having = heistsWithInHooks(3, { ...inHeist, place: (castle, { beats: _, ...asked }) => inHeist.place(castle, asked) });
 
 describe.each([0, 1, 2])('the recipe in a heist, the one %i after the first that has it', (nth) => {
   let castle: HeistCastle;
@@ -57,8 +58,11 @@ describe.each([0, 1, 2])('the recipe in a heist, the one %i after the first that
     };
     for (const bottle of run.answer) tap(inRow(bottle), 0.3);
     expect(run.rack).toEqual(run.answer);
+    expect(playing.isDone).toBe(false);
     tap(POT, POURS.over + 0.1);
     expect(run.since).toBeGreaterThanOrEqual(0);
+    // It turns by itself from then on: nothing to press, and nothing to leave (#590).
+    expect(playing.isDone).toBe(true);
     tap({ x: 0, y: 0 }, DONE.over + 0.1);
     expect(playing.result?.grade).toBe('well');
     expect(playing.leaves).toMatchObject({ room: place.room, fact: 'potion made' });

@@ -16,6 +16,8 @@ export const SLEEPER = {
   walk: { heard: metres(3.5), loud: 0.34 },
   /** How far he sees by his candle, and for how long he has to. */
   sees: metres(7),
+  /** And in a room that is light, as Belfry Crag's top room: right across it. */
+  seesInLight: metres(14),
   notices: 0.7,
   /** What being had up costs, in seconds. */
   costs: 12,
@@ -87,34 +89,40 @@ export function footsteps({ vx, vz, standing, crouching }: Pick<Player, 'vx' | '
 }
 
 export interface LightSleeper {
-  /** What comes of a moment, with the player where they are; `isClear` is whether nothing stands between his eyes and them, and `isInHisRoom` that they are in the room where he sleeps, however long it is. */
-  tick(seconds: number, gaoler: Gaoler, player: Player, isClear: () => boolean, isInHisRoom?: boolean): SleeperTells | undefined;
+  /** What comes of a moment, with the player where they are; `isClear` is whether nothing stands between his eyes and them, and `isInHisRoom` that they are in the room where he sleeps, however long it is; `sees` is how far he does. */
+  tick(seconds: number, gaoler: Gaoler, player: Player, isClear: () => boolean, isInHisRoom?: boolean, sees?: number): SleeperTells | undefined;
   reset(): void;
 }
 
-export function createLightSleeper(): LightSleeper {
+/**
+ * `ears` is how sharp his are for a footstep, for a gaoler's 1. One with sharper ones hears how gently somebody goes, too: a
+ * player who had slowed down woke him, being heard as loud as at a walk and for twice as long. And nothing is said of him to
+ * one who can't see him.
+ */
+export function createLightSleeper(ears = 1): LightSleeper {
   let [was, seenFor, hasSeen] = ['asleep', 0, false];
   return {
     reset() { [was, seenFor, hasSeen] = ['asleep', 0, false]; },
-    tick(seconds, gaoler, player, isClear, isInHisRoom = false) {
+    tick(seconds, gaoler, player, isClear, isInHisRoom = false, sees = SLEEPER.sees) {
       const { x, y, z } = gaoler.body;
       const isOnHisFloor = Math.abs(player.y - y) < metres(1.5);
       const far = Math.hypot(player.x - x, player.z - z);
-      const loud = isOnHisFloor ? footsteps(player, far) * seconds : 0;
+      const gently = ears === 1 ? 1 : Math.min(1, Math.hypot(player.vx, player.vz) / WALK_SPEED) ** 2;
+      const loud = isOnHisFloor ? footsteps(player, far) * seconds * ears * gently : 0;
       // Not through a wall, for whoever is told that he stirs is to see who it is.
       if (loud > 0 && isClear()) gaoler.hears(loud);
       const { state } = gaoler;
       const [before] = [was];
       was = state;
       // Far from him nothing is said of it: nobody is there to have done it, or to see it.
-      const isNear = isInHisRoom || (isOnHisFloor && far < SLEEPER.run.heard);
+      const isNear = (isInHisRoom && ears === 1) || (isOnHisFloor && far < SLEEPER.run.heard && (ears === 1 || isClear()));
       if (state === 'stirring' && before !== 'stirring') return isNear ? 'stirs' : undefined;
       if (state !== 'awake') return void (hasSeen = false);
       if (before !== 'awake') {
         seenFor = 0;
         return isNear ? 'wakes' : undefined;
       }
-      if (hasSeen || !isOnHisFloor || far > SLEEPER.sees || !isClear()) return void (seenFor = Math.max(0, seenFor - seconds));
+      if (hasSeen || !isOnHisFloor || far > sees || !isClear()) return void (seenFor = Math.max(0, seenFor - seconds));
       seenFor += seconds;
       if (seenFor < SLEEPER.notices) return undefined;
       hasSeen = true;
@@ -135,6 +143,8 @@ export const SLEEPER_SAYS = {
   wakes: 'He’s awake! That wasn’t in the plan.',
   sees: 'He has seen us. A dream, he decides. It took a while.',
 } as const;
+/** And of a guard asleep on the floor of a house that is out (dozing.ts), the first time: he was left behind. */
+export const LEFT_BEHIND_SAYS = { ...SLEEPER_SAYS, near: 'Somebody had to stay and guard the place. He’s asleep, so nobody runs.' } as const satisfies SleeperSays;
 /** And of the goose who stayed when the rest went out on the lake. */
 export const GOOSE_SAYS = {
   near: 'One of them didn’t go. She sleeps lightly, so nobody runs.',

@@ -123,7 +123,13 @@ describe.each(EACH)('a link in a castle %s', (name, recipe, seed, hasMouse) => {
       if (!last || !['key', 'pass'].includes(last.kind)) expect(opener.route.length).toBeLessThanOrEqual(LINK_DOOR.farthest);
       // Their next beat walks on from the door.
       const next = linked.beats.slice(door.by + 1).find((beat) => beat.who === opener.who);
-      if (next) expect(next.route.path[0]).toBe(opener.route.path.at(-1));
+      // In a later round, after somebody else's scene, they may begin further on: where the way becomes new to the player (goingOn.ts).
+      if (next && next.route.path[0] !== opener.route.path.at(-1)) {
+        const at = linked.beats.indexOf(next);
+        expect(next.round).toBeGreaterThan(1);
+        expect(linked.beats[at - 1].who).not.toBe(next.who);
+        expect(linked.beats.slice(0, at).some(({ route }) => route.path.includes(next.route.path[0]))).toBe(true);
+      }
     }
     expect(crossingOf(graph, other.route.path, door)).toEqual({ from: door.other, to: door.room });
     // Nobody goes through it before it is opened.
@@ -346,15 +352,16 @@ describe('the words of a link', () => {
     const lines = everyLinkLine();
     // Four kinds of link sentence, each of the four for each other three; the window's three tellings, each of the other three for Bat; then the lines told near them, with where a key hangs, to each of six sides; and Dog's, who
     // shifts the sacks for Mouse or Bat, breaks through a wall or a door for each of the other three, and has been here.
-    // Every sentence in each of the three ways that it can speak of the crew.
+    // Every sentence in each of the three ways that it can speak of the crew. And what is told where a link is used
+    // (usedWords.ts): five kinds, each as Fox says it of himself and of each of the other three; and the guard’s cup, which only Mouse sees to.
     expect(new Set(lines).size).toBe(lines.length);
-    expect(lines).toHaveLength(3 * (4 * 4 * 3 + 3 * 3 + 2 + 2 * 3) + 2 + 1 + 4 + 1 + 1 + 1 + 6);
+    expect(lines).toHaveLength(3 * (4 * 4 * 3 + 3 * 3 + 2 + 2 * 3) + 2 + 1 + 4 + 1 + 1 + 1 + 6 + 5 * (1 + 3 * 3) + 3);
     expect(lines.at(-1)).toBe('The dog has been here.');
     expect(lines).toContain('Our mouse friend unbars a door, so that the bat can come through.');
     expect(lines).toContain('Our bat brings me the key.');
     expect(lines).toContain('The key hangs on the wall, behind us.');
     expect(lines).toContain('Our dog opens a window, so that the bat can come in.');
-    expect(lines.slice(lines.indexOf('We unbar the door.')).slice(0, 9)).toEqual(['We unbar the door.', 'In at the tiny door in the big one.', 'We take the key.', 'So the key comes to me.', 'So the key goes to our mouse.', 'So the key goes to our bat.', 'So the key goes to our dog.', 'We unlock the door.', 'We open the window.']);
+    expect(lines.slice(lines.indexOf('We unbar the door.')).slice(0, 9)).toEqual(['We unbar the door.', 'In at the tiny door in the big one.', 'We take the key.', 'So the key comes over to me, just here.', 'So the key goes over to our mouse, just here.', 'So the key goes over to our bat, just here.', 'So the key goes over to our dog, just here.', 'We unlock the door.', 'We open the window.']);
   });
 });
 

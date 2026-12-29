@@ -15,6 +15,7 @@ import { kindOf } from './beats';
 import { hatchOf } from './dinner';
 import { middlesOf } from './between';
 import { goesUpLift } from './liftLink';
+import { FRESH, freshWay, oldOf, roomsWalked } from './freshWay';
 import { beginsWhereNew } from './goingOn';
 import { linesAlong } from './guide';
 import { heldIn, type Held } from './jail';
@@ -140,12 +141,28 @@ export function planFromAnswer(dressed: DressedCastle, whole: NavGraph, level: L
   const waitedIn = hatch && { hall: hatch.part.room, from: hatch.machine.parts.find(({ kind }) => kind === 'lever')?.room };
   /** Every place that somebody's way has gone through so far. */
   const walked = new Set<number>();
+  /** From the second round on, the rooms that have been walked: a way goes round them if it can. The hall where a guard waits by then is as good as new. */
+  const old = (round: number | undefined) => (round !== undefined && round > 1 ? roomsWalked(graph, walked, new Set(waitedIn?.hall ? [waitedIn.hall] : [])) : new Set<string>());
+  /** Never instead of the wall that Dog has broken since, for that is something new there. */
+  const fresher = (from: number, ends: readonly number[], avoid: ReadonlySet<number> | undefined, round: number | undefined, shortest: PlanRoute | undefined) => (shortest?.path.includes(walled ?? -1) ? shortest : freshWay(graph, from, ends, avoid, old(round), shortest));
   let hour = HEIST.firstHour;
-  const played = critical.stops.filter((one) => !askedOf(one).wayIn);
-  const rounds = [...new Set(played.map((one) => one.asked.round!))];
+  /**
+   * Where the friend is freed first (the recipe's `freesFirst`), that is all of the first round, and what the castle was asked
+   * for before the jail is played first in the next: the castle is the one that the heist would have had, and only the order
+   * of play is another. The friend, just out, plays those (#161, X241).
+   */
+  const isMoved = ({ round, purpose }: HeistStop) => dressed.storeys.plan.recipe.freesFirst > 0 && frees !== null && round === 1 && purpose !== 'dungeon';
+  const roundOf = (stop: HeistStop): number => (isMoved(stop) ? 2 : stop.round!);
+  const unmoved = critical.stops.filter((one) => !askedOf(one).wayIn);
+  const moved = unmoved.filter((one) => isMoved(askedOf(one)));
+  const staying = unmoved.filter((one) => !moved.includes(one));
+  const firstOfNext = staying.findIndex((one) => roundOf(askedOf(one)) === 2);
+  const played = moved.length && firstOfNext >= 0 ? [...staying.slice(0, firstOfNext), ...moved, ...staying.slice(firstOfNext)] : unmoved;
+  const rounds = [...new Set(played.map((one) => roundOf(askedOf(one))))].sort((a, b) => a - b);
   for (const round of rounds) {
     for (const one of played) {
-      const stop = askedOf(one);
+      // What was before the jail is the friend's, who has just been let out: the castle's own stops, their mouseholes among them, are as they were asked for (lookOuts.ts).
+      const stop = { ...askedOf(one), round: roundOf(askedOf(one)), ...(isMoved(askedOf(one)) && frees && { playedBy: frees }) };
       if (!one.given || stop.round !== round) continue;
       // Whoever has only just been sprung goes on from the jail; if they have not been, it is the other's after all.
       // And if the castle had no place for the stop that was to be theirs, or no way to it, the first that it did have is: nobody is let out for nothing (#161).
@@ -217,7 +234,7 @@ export function planFromAnswer(dressed: DressedCastle, whole: NavGraph, level: L
     const others = new Set([waitedIn?.hall, ...played.flatMap((one) => (one.given ? [one.room] : []))]);
     const rooms = middlesOf({ route, friend, where: { room: '', floor: 0 } }, graph).filter(({ room, leaves }) => { const own = names.get(room); return own?.landmark && !ONLY_WAYS.has(own.kind) && !others.has(room) && leaves < route.length * HEIST.half; });
     for (const { room } of rooms) {
-      const first = beatIn(making, walker, names.get(room)!, 'walk', who, (ends) => routeTo(graph, walker.at, ends, crownPlaces), stop.round);
+      const first = beatIn(making, walker, names.get(room)!, 'walk', who, (ends) => fresher(walker.at, ends, crownPlaces, stop.round, routeTo(graph, walker.at, ends, crownPlaces)), stop.round);
       if (!first) continue;
       const place = names.get(stop.purpose === 'crown room' || stop.purpose === 'strongroom' ? crownRoom! : askedRoom(stop))!;
       const hasThing = stop.thing !== undefined && place.source?.kind === stop.thing;
@@ -325,6 +342,9 @@ export function planFromAnswer(dressed: DressedCastle, whole: NavGraph, level: L
       if (!made) unkept.push(`${stop.who}'s way to the ${stop.purpose}: the one given cannot be walked`);
     } else if (way && !way.given) unkept.push(`${stop.who}'s way to the ${stop.purpose}: ${way.why}`);
     made ??= by(shortest);
+    // Not back through rooms that somebody has walked, where there is another way about as good.
+    const { path = [], stretches } = made?.beat.route ?? {};
+    if (made && !stretches && !isForPlace(stop.id) && oldOf(graph, path, old(stop.round)) >= FRESH.spares) made = by((ends) => fresher(walker.at, ends, place.room === crownRoom ? undefined : crownPlaces, stop.round, { ...made!.beat.route, length: pathLength(graph, path) })) ?? made;
     if (hasThing && made?.beat.kind === 'walk') unkept.push(`the ${stop.thing!.toLowerCase()} in the ${stop.purpose}: it cannot be reached`);
     return made;
   }

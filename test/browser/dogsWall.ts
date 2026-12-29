@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { untilBegunHere } from '../helpers/sentOn.ts';
 import { playOut } from '../helpers/playOut.ts';
 import { playBeat, skipChange } from '../helpers/skipChange.ts';
 
@@ -30,6 +31,8 @@ const shoot = async (name: string) => { if (pictures !== '-') await page.screens
 let seed = '';
 for (const one of asked === '-' ? Array.from({ length: 12 }, (_, i) => String(((i + 6) % 12) + 1)) : [asked]) {
   await page.goto(`http://localhost:4399/castle/?heist&castle=goosemere&try=ram&seed=${one}&time=day&weather=clear`);
+  // A castle asked for by its seed has the ram, or this fails at once, naming the castle the page was sent on to (helpers/sentOn.ts).
+  if (asked !== '-') await untilBegunHere(page, limit.timeout);
   await page.waitForFunction(() => (window as any).castleChecks?.heist.clock.state === 'running' || (window as any).castleChecks?.heist.plan?.beats.every(({ game }: { game?: { name: string } }) => game?.name !== 'ram'), null, limit);
   if (await checks<boolean>("((heist) => heist.clock.state === 'running' && heist.plan.beats[heist.clock.beat].game?.laid?.shut === 'stones' && (heist.plan.doors ?? []).some(({ lock, by }) => lock === 'ram' && by === heist.clock.beat))(checks.heist)")) { seed = one; break; }
 }

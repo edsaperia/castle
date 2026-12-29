@@ -29,6 +29,7 @@ const UNFORMED_NAMES = [
   ['ownways', 'ownWays'],
   ['highbridges', 'highBridges'],
   ['wet', 'wetCellar'],
+  ['freesfirst', 'freesFirst'],
 ] as const;
 const UNFORMED_CHOICES = [
   ['loot', 'loot'],
@@ -110,6 +111,9 @@ export function writeAddress(search: string, recipe: RecipeRequest, seed: number
   address.set('seed', String(seed));
   return String(address);
 }
+
+/** The sky asked for a heist: by night, unless the address says when. */
+export const skyForHeist = (asked: Address['sky']): Address['sky'] => ({ ...asked, time: asked.time ?? 'night' });
 
 /** The sky over a castle: one of the six times of day, a season and a weather, rolled from its seed, unless the address says otherwise. */
 export function skyOver(castleSeed: number, { time, ...asked }: Address['sky']): SkySettings {

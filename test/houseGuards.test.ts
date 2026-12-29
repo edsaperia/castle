@@ -24,7 +24,7 @@ const models = Object.fromEntries(HOUSES.map((house) => [house, read(house)]));
 
 const STILL: GuardBody = { x: 0, y: 0, z: 0, yaw: 0, state: 'patrolling', awareness: 0, stride: 0, speed: 0, down: 0, hasLantern: true };
 const TICK = 1 / 60;
-const EVERY = ['stand', 'walk', 'lead', 'run', 'turn', 'wonder', 'alarm', 'hold up', 'holding', 'fall', 'asleep', 'get up', 'habit begins', 'habit', 'habit ends',
+const EVERY = ['stand', 'walk', 'lead', 'run', 'turn', 'wonder', 'alarm', 'hold up', 'holding', 'fall', 'asleep', 'get up', 'habit begins', 'habit', 'habit ends', 'drinks',
   'seated asleep', 'seated', 'stirs', 'snorts', 'nods off', 'slumps', 'rises'];
 
 /** The lowest of him, in metres, of the corners that go mostly with none of some bones. */
@@ -111,6 +111,27 @@ describe.each(HOUSES)('House %s', (house) => {
     expect(HELMETS[house]!).toBeGreaterThan(heights[Math.floor(heights.length * 0.4)]);
     expect(HELMETS[house]!).toBeLessThan(heights[Math.floor(heights.length * 0.95)]);
     guard.dispose();
+  });
+
+  it('drinks what is in his cup with both paws at his mouth, and drops with it beside him, wherever he stands', () => {
+    for (const [x, yaw] of [[0, 0], [5, 2]]) {
+      const guard = createHouseGuard(model);
+      const his = { ...STILL, x, yaw };
+      const cup = () => new THREE.Vector3().setFromMatrixPosition(guard.object.children.find((one) => one instanceof THREE.Mesh && one.name === 'mug')!.matrixWorld);
+      const from = new THREE.Vector3();
+      const go = (body: Partial<GuardBody>, seconds: number) => { for (let t = 0; t < seconds; t += TICK) guard.show({ ...his, ...body }, TICK, 1, true); };
+      go({ cup: 'on his belt' }, 0.5);
+      expect(cup().distanceTo(from.set(x, metres(0.7), 0))).toBeLessThan(metres(0.7));
+      go({ cup: 'in his paws', act: { clip: 'drinks' } }, 1.9);
+      expect(guard.acting.clip).toBe('drinks');
+      expect(cup().distanceTo(guard.at('head', from))).toBeLessThan(metres(0.45));
+      go({ cup: 'on the floor', state: 'stunned', down: 1 }, 2);
+      expect(guard.acting.clip).toBe('asleep');
+      expect(cup().y).toBeLessThan(metres(0.1));
+      const far = Math.hypot(cup().x - x, cup().z);
+      expect([far > metres(0.6), far < metres(1.2)]).toEqual([true, true]);
+      guard.dispose();
+    }
   });
 
   it('puts down what he holds and leaves it there, whatever he does meanwhile', () => {

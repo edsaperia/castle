@@ -3,7 +3,8 @@
 import type { CrewName } from '../heist/ask';
 import { CREW_NAMES } from '../heist/ask';
 import { the } from '../heist/crewNames';
-import { THANKS, WHISPERS } from '../heist/friend';
+import { HOLE_SAYS } from '../heist/holeWords';
+import { ON_A_LEVEL, THANKS, WHISPERS } from '../heist/friend';
 
 /**
  * `table`: sitting down to plan. `first`: played for the first time in a heist. `taken`: they have the thing. `oh no`:
@@ -84,7 +85,7 @@ export const ownKey = ({ who, line }: Own): string => `${who}: ${line}`;
 /** Every one of them, for whoever records them. */
 export const everyOwnLine = (): Own[] => CREW_NAMES.flatMap((who) => [
   ...Object.values(OWN[who]).flat().flatMap((line) => [line, BY_DAY[line] ?? []].flat()).map((line) => ({ who, line })),
-  ...[WHISPERS[who], THANKS[who]].flatMap((line) => quoted(line) ?? []),
+  ...[WHISPERS[who], ON_A_LEVEL[who], THANKS[who], ...(who === 'mouse' ? Object.values(HOLE_SAYS) : [])].flatMap((line) => (line && quoted(line)) || []),
 ]);
 
 /** Who speaks as they sit down, or home again, the `turn`th time: each at the table in turn. Bat owns to nothing but rarely. */

@@ -15,6 +15,7 @@ import type { Level } from '../player/level';
 import { createRng } from '../rng';
 import { metres } from '../scale';
 import type { Round } from '../minigames/frame';
+import { withBellLifted } from './bellHook';
 import { placeBetween, placeFirstOfFreed } from './between';
 import { withLedges, withRopeWalk, withWindowRope } from './games/balance';
 import { placeGames, placeInstead, placeRough, type RoughAsked } from './games';
@@ -22,6 +23,7 @@ import { HEIST_GAMES } from './games/list';
 import { withClockwork } from './clockwork';
 import { withDogsWork } from './dogsPlace';
 import { placeDinner } from './dinner';
+import { withDraught } from './draught';
 import { placeFountain } from './fountain';
 import { kindOf } from './beats';
 import { linesAlong, turningsOf } from './guide';
@@ -56,30 +58,40 @@ export function throughs({ route }: Pick<Beat, 'route'>, graph: NavGraph): Throu
 }
 
 /** Every minigame of a plan: the shots, the scenes past the guards, and then the rough ones that are being tried. It stops every few milliseconds, for a page that has pictures to draw meanwhile. */
-export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph, rough?: RoughAsked): Generator<void, Plan> {
+export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph, rough?: RoughAsked): Generator<Plan | void, Plan> {
+  // The plan as it stands is given after each of the steps, for a beat about to be played to have its minigame from then on (#267).
   // A way of their own is played wherever the castle has it, and its clock is mended first; the rest are placed round those.
   // And where a vault is behind the mill's water, Dog is at the mill before anything else is asked of her there.
+  plan = withBellLifted(plan, dressed, level);
   const bare = yield* placeMillStop(withClockwork(yield* placeAtWall(yield* placeOwnWays(withRopeWalk(withWindowRope(withLedges(plan, dressed, level, graph), dressed, level, graph), dressed, graph), dressed, level, names, graph), dressed, level, names, graph), dressed, level, names), dressed, level, names);
+  yield bare;
   // The castle's own story first: the guard who waits for his dinner, or the one who looks after the fountain.
   const hungry = yield* placeDinner(withDogsWork(bare, dressed.storeys, graph, names), dressed, level, names, graph, throughs);
   const waiting = yield* placeFountain(hungry, dressed, level, names, graph);
+  yield waiting;
   // With its walks to be short, each of them has something in its middle, wherever else there might be a place: after what
   // the castle is for, and its scenes past the guards.
   const isShort = dressed.storeys.plan.recipe.shortWalks > 0;
-  const watched = isShort
-    ? yield* placeBetween(yield* placeWatches(yield* placeFirstOfFreed(yield* placeGames(waiting, dressed, level, names, HEIST_GAMES.filter(({ isItsOwn }) => isItsOwn)), dressed, level, names, graph, rough), dressed, level, names, graph), dressed, level, names, graph, rough)
-    : yield* placeWatches(yield* placeGames(waiting, dressed, level, names), dressed, level, names, graph);
-  yield;
+  const gamed = yield* placeGames(waiting, dressed, level, names, isShort ? HEIST_GAMES.filter(({ isItsOwn }) => isItsOwn) : HEIST_GAMES);
+  yield gamed;
+  const freed = isShort ? yield* placeFirstOfFreed(gamed, dressed, level, names, graph, rough) : gamed;
+  yield freed;
+  const seen = yield* placeWatches(freed, dressed, level, names, graph);
+  yield seen;
+  const watched = isShort ? yield* placeBetween(seen, dressed, level, names, graph, rough) : seen;
+  yield watched;
   const settled = yield* placeShields(watched, dressed, level, names, graph);
-  yield;
+  yield settled;
   // The pipes are one of the rough ones, and stay where the story has them.
   const own: Plan = { ...bare, beats: bare.beats.map((beat, i) => (settled.beats[i].game?.name === 'pipes' ? { ...beat, game: settled.beats[i].game } : beat)) };
   const tried = isShort && !rough?.wants ? settled : yield* placeRough(settled, own, dressed, level, names, { ...rough, graph });
-  yield;
+  yield tried;
   const played = isShort ? tried : yield* placeInstead(tried, dressed, level, names, { ...rough, graph });
-  yield;
+  // Once every guard has his place: which of them has what Mouse brews in his cup.
+  const poured = withDraught(played, level);
+  yield poured;
   // The guard on a stairwell's landing is besides all those.
-  return yield* placeStairGuards(played, dressed, level, graph);
+  return yield* placeStairGuards(poured, dressed, level, graph);
 }
 
 /** The same all at once, for a page that has nothing else to do. */

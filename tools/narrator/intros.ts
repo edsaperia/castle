@@ -56,7 +56,7 @@ export function everyEnding(): string[] {
     // Every way of hitting some of them and missing the rest.
     return Array.from({ length: 2 ** own.length }, (_, hits) => afterTheShot(result('well', 0, 0), marks, own.map((__, i) => (hits & (1 << i) ? 1 : undefined))));
   });
-  const paw = [false, true].flatMap((isCrown) => [false, true].flatMap((isFree) => [[0, 1, 0], [0, 0, 0], [1, 0, 0], [1, 0, 1]].flatMap(([mistakes, clean, stirs]) => (['well', 'slowly'] as const).map((grade) => afterThePaw(result(grade, mistakes, clean), isFree, stirs, isCrown)))));
+  const paw = ([undefined, 'crown', 'the jail’s keys'] as const).flatMap((takes) => [false, true].flatMap((isFree) => [[0, 1, 0], [0, 0, 0], [1, 0, 0], [1, 0, 1]].flatMap(([mistakes, clean, stirs]) => (['well', 'slowly'] as const).map((grade) => afterThePaw(result(grade, mistakes, clean), isFree, stirs, takes)))));
   const grades = ['well', 'slowly', 'badly'] as const;
   const others = grades.flatMap((grade) => [
     ...[true, false].flatMap((isAcross) => [[0, 1], [0, 0], [1, 0]].map(([mistakes, clean]) => afterBalance(result(grade, mistakes, clean), isAcross))),

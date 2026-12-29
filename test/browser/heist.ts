@@ -335,7 +335,7 @@ async function keyScene(i: number, isTold: boolean) {
       const near = { x: there.x + ((me.x - there.x) / far) * 2.5, y: there.y, z: there.z + ((me.z - there.z) / far) * 2.5 };
       await placeAt(near, facing(near, there));
       if (isTold && playing === hands[k - 1].who) {
-        await page.waitForFunction((line: string) => document.querySelector('#heist .heist-line')?.textContent === line, other === 'fox' ? 'So the key comes to me.' : `So the key goes to ${({ dachshund: 'our dog', mouse: 'our mouse', bat: 'our bat' } as Record<string, string>)[other]}.`, { timeout: 10_000 });
+        await page.waitForFunction((line: string) => document.querySelector('#heist .heist-line')?.textContent === line, other === 'fox' ? 'So the key comes over to me, just here.' : `So the key goes over to ${({ dachshund: 'our dog', mouse: 'our mouse', bat: 'our bat' } as Record<string, string>)[other]}, just here.`, { timeout: 10_000 });
         if (pictures && k === hands.length - 1) {
           await page.waitForTimeout(800);
           await picture('heist-link-key-given');
@@ -720,7 +720,8 @@ await page.evaluate((seconds: number) => { const { heist } = (window as any).cas
 const warnings = await page.evaluate(() => (window as any).added.filter((one: { warning?: number }) => one.warning).map((one: { warning: number }) => one.warning));
 assert.deepEqual(warnings.slice(-2), [30, 10], `the warnings: ${JSON.stringify(warnings)}`);
 await page.waitForFunction(() => document.querySelector('#heist-countdown')!.classList.contains('is-low'), null, { timeout: 10_000 });
-await page.waitForTimeout(400);
+// It grows into that, slower where pictures are few.
+await page.waitForFunction((big: number) => parseFloat(getComputedStyle(document.querySelector('#heist-countdown')!).fontSize) > big, big, { timeout: 5_000 }).catch(() => undefined);
 const low = await page.evaluate(() => ({ face: document.querySelector('#heist-countdown .heist-time')!.textContent, size: parseFloat(getComputedStyle(document.querySelector('#heist-countdown')!).fontSize) }));
 assert.match(low.face!, /^0:0\d$/);
 assert.ok(low.size > big, `larger in the last ten seconds: ${low.size} px against ${big} px`);
@@ -745,11 +746,12 @@ const scrambled = await words();
 assert.match(scrambled, /^…and that’s why we didn’t try that\./);
 step(`blown, a guard has them by the collar ${caughtIn.toFixed(1)} s after the word, standing still, the picture stops, and the end says "${scrambled.split('.Start')[0]}"`);
 
-// The timeline page shows the same plan for the same seed: each beat's whole sentence.
+// The timeline page shows the same plan for the same seed under the same sky: each beat's whole sentence. The sky counts, for
+// the guards see further by day, so it is asked of both.
 const timeline = await context.newPage();
 timeline.on('pageerror', (error: Error) => errors.push(`timeline: ${error.message}`));
 await timeline.setViewportSize({ width: 980, height: 700 });
-await timeline.goto('http://localhost:4398/castle/heist.html?seed=6');
+await timeline.goto('http://localhost:4398/castle/heist.html?seed=6&time=noon&season=summer&weather=clear');
 await timeline.waitForFunction(() => document.querySelectorAll('#beats li').length > 0, null, limit);
 assert.deepEqual(await timeline.locator('#beats .words').allTextContents(), planned);
 assert.equal(await timeline.locator('#timeline > div').count(), planned.length);
@@ -769,16 +771,18 @@ const openSeed = async (seed: number) => {
 };
 await openSeed(19);
 // Before they set out: the fox faces into the castle, and the door to take is off to one side, some 60 degrees to the
-// right by the plan: told by its shield, for a side is soon forgotten there. The line holds still however they turn (#366).
+// right by the plan. The way itself holds still however they turn (#366), and its side, under it, goes with them (#536).
 const firstLine = async () => { await signed.waitForTimeout(400); return await signed.textContent('#heist p') as string; };
 await signed.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);
 const asTheyStand = await firstLine();
-assert.match(asTheyStand, /^The door by the green shield/);
-await signed.evaluate(() => { const { heist, face } = (window as any).castleChecks; face(heist.plan.starts[0].yaw - 1.1); });
-await signed.waitForFunction((before: string) => document.querySelector('#heist p')?.textContent !== before, asTheyStand, { timeout: 5_000 }).catch(() => undefined);
+assert.match(asTheyStand, /^The (door|arch|way out|spiral stair)/);
+const sideNow = () => signed.textContent('#heist .heist-side') as Promise<string>;
+const sideAsTheyStand = await sideNow();
+await signed.evaluate(() => { const { player, face } = (window as any).castleChecks; face(player().yaw + 1.6); });
+await signed.waitForFunction((before: string) => document.querySelector('#heist .heist-side')?.textContent !== before, sideAsTheyStand, { timeout: 5_000 });
 const asTheyTurn = await firstLine();
 assert.equal(asTheyTurn, asTheyStand);
-step(`before they set out, the first line is as the player first faces, and stays so as they turn: "${asTheyStand}"`);
+step(`before they set out, the first line is as the player first faces, and stays so as they turn: "${asTheyStand}"; its side goes from "${sideAsTheyStand}" to "${await sideNow()}"`);
 // Another castle, whose first beat's way passes signs.
 await openSeed(SIGNED);
 await signed.evaluate(() => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.plan.starts[0].at; placePlayer(x + 0.4, y + 0.02, z, 0); });

@@ -9,11 +9,11 @@ import type { Round } from '../minigames/frame';
 import type { Snatch } from '../minigames/snatch/lay';
 import type { CrewName } from './ask';
 
-/** Who is locked up, in which of the dungeon's cells, and how they are let out: with the keys from their board; by Mouse, who needs none, at the door's own lock; or by Bat, who takes the keys on the wing (the snatch). */
+/** Who is locked up, in which of the dungeon's cells, and how they are let out: with the keys from their board; by Mouse, who needs none, at the door's own lock; by Bat, who takes the keys on the wing (the snatch); or by Fox, who has them off the sleeping gaoler's hook (the steady paw), and opens the door with them. */
 export interface Friend {
   readonly who: CrewName;
   readonly cell: number;
-  readonly by: 'keys' | 'lock' | 'snatch';
+  readonly by: 'keys' | 'lock' | 'snatch' | 'paw';
   /** The place of the guards' graph before the door, where they are once they are out. */
   readonly node: number;
   /** How hard that is, for a minigame, and the seed it is laid out from. */
@@ -21,6 +21,9 @@ export interface Friend {
   /** For Bat, his way through the air of the jail. */
   readonly ring?: Snatch;
 }
+
+/** What is played to let somebody out counts as the heist's own of that name, and is played nowhere else in it. */
+export const gamesIn = ({ game, friend }: { readonly game?: { readonly name: string }; readonly friend?: Pick<Friend, 'by'> }): string[] => [...(game ? [game.name] : []), ...(friend?.by === 'paw' ? ['paw'] : [])];
 
 /** The keys are taken, and the door opened, by walking up to each: within this of them, level, in grid units (1.1 m, 1.3 m). */
 export const REACH = { keys: 0.55, door: 0.65 } as const;
@@ -35,13 +38,13 @@ export function isAtDoor({ cells }: Pick<Dungeon, 'cells'>, { cell }: Pick<Frien
 
 /**
  * Lets time pass in the jail, with whoever has come for them at a place: the keys are taken from their board, and with
- * them in hand the door is opened. Whether it stands open.
+ * them in hand the door is opened. Whether it stands open. With `isHooked` they are not to be had by walking up to them.
  */
-export function letOut(dungeon: Dungeon, { cell }: Pick<Friend, 'cell'>, at: { x: number; y: number; z: number }, seconds: number): boolean {
+export function letOut(dungeon: Dungeon, { cell }: Pick<Friend, 'cell'>, at: { x: number; y: number; z: number }, seconds: number, isHooked = false): boolean {
   const { keys, cells } = dungeon;
   const { door } = cells[cell];
   const isBy = (spot: { x: number; z: number }, reach: number) => Math.hypot(spot.x - at.x, spot.z - at.z) <= reach && Math.abs(door.y - at.y) < 0.5;
-  if (!keys.isTaken && isBy(keys, REACH.keys)) keys.take();
+  if (!keys.isTaken && !isHooked && isBy(keys, REACH.keys)) keys.take();
   // Begun, it swings open by itself.
   if (door.share > 0 || (keys.isTaken && isBy(door, REACH.door))) door.open(door.share + seconds / SWINGS);
   return door.share >= 1;
@@ -119,6 +122,8 @@ export const GREETS: Readonly<Record<CrewName, 'hug' | 'bow'>> = { fox: 'bow', m
 /** Told once, some steps into Bat's first walk: a stranger never knew that he could do more than walk (#161). */
 export const WINGS = { says: 'Hold the leap, and our bat opens his wings.', after: 2 } as const;
 /** What they say when they first see who has come, and once they are out. */
+/** And by one who says where they are, to whoever is not over them but on their own floor (#553). */
+export const ON_A_LEVEL: Readonly<Partial<Record<CrewName, string>>> = { bat: '“Finally. In here,” whispers the bat.' };
 export const WHISPERS: Readonly<Record<CrewName, string>> = {
   fox: '“Psst. Over here,” I whisper.', mouse: '“Psst! In here!” whispers the mouse.', bat: '“Finally. Down here,” whispers the bat.', dachshund: '“Is it supper?” whispers the dog.',
 };

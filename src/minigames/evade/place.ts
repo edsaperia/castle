@@ -55,6 +55,8 @@ export interface Watch {
   readonly dinner?: 'hungry' | 'fed';
   /** One who looks after a fountain: it runs, or it is dry, and then he has no ear for anything else. */
   readonly fountain?: 'running' | 'dry';
+  /** One of them has a sleeping draught in his cup, and stands at this end of his round until he is thirsty: then he drinks it, and drops (src/heist/draught.ts). */
+  readonly cup?: { readonly by: number; readonly post: 0 | 1; /** Where he is seen from as he does, close by, if there is such a place. */ readonly eye?: Spot };
   /** What it is for, where that is not the way out. */
   readonly prize?: Prize;
 }

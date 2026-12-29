@@ -11,7 +11,8 @@ import { BODY_RADIUS, EYE_HEIGHT } from '../player/measures';
 import { createRng } from '../rng';
 import type { Placed, Vec } from './clatter';
 import { FALLS, type FallKind } from './kinds';
-import { APART, BY_A_DROP, MOST, MOST_OPEN, PLACING, SEEN } from './measures';
+import { metres } from '../scale';
+import { APART, BY_A_DROP, MOST, MOST_OPEN, NONE_FOR, PLACING, SEEN } from './measures';
 
 /** A way that is walked, as places of the graph, and the round that it is walked in, from 1. */
 export interface Way { readonly path: readonly number[]; readonly round: number }
@@ -57,6 +58,8 @@ const STEP = 0.35;
 const CUTS = 1.1;
 /** A way that comes no nearer to a thing than this has nothing to do with it. */
 const PASSES = 0.9;
+/** Nearer than this it is something to go by, 3 m. */
+const WITH_IT = metres(3);
 /** One who walks a way looks so far on along it. */
 const LOOKS = 0.7;
 /** One who cuts across so much of a turn has so much room beside it, 4 cm. */
@@ -182,9 +185,14 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
     for (const { round, at, length } of walked) {
       const { room: free, every, pairs, wayIn, things } = PLACING[Math.min(PLACING.length, Math.max(1, round + harder)) - 1];
       let tried = 0;
-      for (let s = every * (0.35 + 0.4 * rng()); s < length - 1 && placed.length < before + most; s += STEP) {
+      /** How far along it one last went by a thing. */
+      let last = 0;
+      for (let s = every * (0.35 + 0.4 * rng()); s < length - 1 && (!isOpen || placed.length < before + most); s += STEP) {
         if (++tried % 2 === 0) yield;
         const on = at(s);
+        const { height } = on;
+        if (height !== undefined && placed.some(({ at: thing }) => Math.hypot(thing.x - on.x, thing.z + on.y) < WITH_IT && Math.abs(thing.y - height) < 1)) last = s;
+        if (placed.length >= before + most && s - last < NONE_FOR) continue;
         const room = rooms.get(on.room);
         const kinds = room && kindsIn(room);
         if (!kinds || on.height === undefined || OPEN_ROOMS.has(room.kind) !== isOpen || (room.openToSky && !isOpen)) continue;

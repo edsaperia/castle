@@ -24,7 +24,7 @@ const limit = { timeout: 180_000 };
 const SEEDS = [3, 5, 9, 12, 21, 30];
 const STARTS = ['shot', 'box', 'cogs', 'brew'];
 /** Those that only one castle of the campaign has, begun there. */
-const OWN: Readonly<Record<string, string>> = { pipes: 'castle=goosemere&seed=15', sluice: 'castle=bearbridge&seed=5', wheel: 'castle=houndsmoor&seed=3', stopped: 'castle=houndsmoor&seed=3', haul: 'castle=foxhall&seed=4' };
+const OWN: Readonly<Record<string, string>> = { pipes: 'castle=goosemere&seed=15', sluice: 'castle=bearbridge&seed=2', hoist: 'castle=bearbridge&seed=2', wheel: 'castle=houndsmoor&seed=3', stopped: 'castle=houndsmoor&seed=3', haul: 'castle=foxhall&seed=4' };
 const SIZES = [{ name: 'sideways', width: 844, height: 390 }, { name: 'small sideways', width: 667, height: 375 }, { name: 'upright', width: 390, height: 844 }];
 /** Everything that stands on the screen in a minigame: the heist's words and clock, the cog, the minigame's own, and the thumbs'. */
 const BOXES = ['#heist', '#heist-countdown', '#cog', '#minigame', '#minigame-now', '#minigame-meter', '#minigame-actions', '#move-stick', '#jump'];

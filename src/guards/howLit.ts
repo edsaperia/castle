@@ -7,16 +7,18 @@ import type { RoomLamp } from '../castle/daylight';
 import { burnsLowIn } from '../castle/shutUp';
 import type { Snuffed } from '../castle/snuffed';
 import { isIndoors } from '../castle/storeys';
-import type { HowLit } from './senses';
+import { daylightOf, type HowLit } from './senses';
 
 /** Lamplight as the stone has it: at the first it is still dark, and from the second on it is light. A wall torch gives the second 4 m off. */
 const LAMPLIGHT = { dark: 0.02, light: 0.15 } as const;
 /** What the sky gives, by night and by day: in the open, in a room with a window, and in one without. */
 const SKY = { open: [0.28, 1], window: [0.08, 1], none: [0, 0.35] } as const;
 
-/** How light the day is over each castle, 0 at night to 1: the page says it as a castle opens. Until then it is night. */
+/** How light the day is over each castle, 0 at night to 1: the page says it as a castle opens, before anything is
+ * planned in it, for a way past a guard is found by it. Until then it is night. */
 const daylights = new WeakMap<object, number>();
 export const setDaylight = (dressed: object, daylight: number): void => { daylights.set(dressed, daylight); };
+export const setSky = (dressed: object, sky: Parameters<typeof daylightOf>[0]): void => setDaylight(dressed, daylightOf(sky));
 
 /** What a lamp gives a place so far off, as the stone's own light falls off (`castleLight.ts`), whichever way a thing there faces. */
 function from({ light, strength, reach }: RoomLamp, x: number, y: number, z: number): number {

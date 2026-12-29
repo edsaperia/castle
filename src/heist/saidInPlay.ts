@@ -8,6 +8,7 @@ import { kindOf } from './beats';
 import { cooksNow, isDinnerUp } from './dinner';
 import { LEVER_LINE } from './dinnerWords';
 import { onwardFrom } from './goingOn';
+import { DOOR_LINES } from './links';
 import { cue, guideOn, type Guiding } from './guide';
 import { isShutStill } from './shutInPlay';
 import type { HeistHud } from './hud';
@@ -36,10 +37,11 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
   const leverLooks = createLeverLooks();
   /** The first line, told before they set out: it stays so while they look round, and as they go. It is of the way, and not of the plan, which is a new one as its minigames are placed. */
   let waiting: { of: Plan['beats'][number]['route']; state: Guiding } | undefined;
-  function read({ words, at, mood }: Guiding, seconds: number): string {
+  function read({ words: whole, way, at, mood }: Guiding, seconds: number): string {
     // The whole of it, moving or not: it flickered between a short one and a long one as two players turned (#477). But on a
     // stair one line for each floor, for there it would change with every turn of the steps.
-    const now = mood === 'climb' ? forTheEye(words) : words;
+    // Its way alone, word for word, for its side is under it.
+    const now = mood === 'climb' ? forTheEye(whole) : way ?? whole;
     // Another room, or a wrong turn: at once.
     const of = `${heist.clock.beat} ${at} ${mood}`;
     const ago = (heist.reading?.ago ?? 0) + seconds;
@@ -103,7 +105,7 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
     const words = heist.guiding && (near ?? after(read(heist.guiding, seconds)));
     const shown = setting ?? (heist.clock.state === 'running' ? heist.guiding : undefined);
     if (shown) heist.toSay = guided(shown, near ?? after(shown.words), player.y);
-    hud.show(heist.plan, heist.clock, (setting && { words: setting.words, mood: setting.mood }) ?? (heist.guiding && { words: words!, mood: heist.guiding.mood, ticked: heist.guiding.ticked?.words, arrived: heist.arrived?.words, pieces: heist.arrived?.pieces, isThere: heist.clock.state === 'running' && heist.here === heist.plan.beats[heist.clock.beat].where.room }), before, ending());
+    hud.show(heist.plan, heist.clock, (setting && { words: setting.way ?? setting.words, mood: setting.mood, side: setting.side }) ?? (heist.guiding && { words: words!, mood: heist.guiding.mood, ...((near === undefined || near === DOOR_LINES.mouses) && { side: heist.guiding.side }), ticked: heist.guiding.ticked?.words, arrived: heist.arrived?.words, pieces: heist.arrived?.pieces, isThere: heist.clock.state === 'running' && heist.here === heist.plan.beats[heist.clock.beat].where.room }), before, ending());
   }
 
   return { tell };

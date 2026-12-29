@@ -2,12 +2,17 @@
 // locked up since before it (fromAnswer.ts), and in play, of one of the crew whom a guard has caught (lockedUp.ts).
 import type { DressedCastle } from '../castle/dressCastle';
 import { openDungeon } from '../castle/dungeon';
+import { gaolersHook } from '../castle/gaolersHook';
 import type { NavGraph } from '../guards/navigation';
 import { FIT } from '../minigames/fit/measures';
 import { lockedCells } from '../minigames/fit/place';
 import type { Round } from '../minigames/frame';
+import { OUT } from '../minigames/paw/measures';
+import { parOf as pawPar } from '../minigames/paw/paw';
+import { placeAt } from '../minigames/paw/place';
 import { snatchIn } from '../minigames/snatch/lay';
 import { parOf as snatchPar } from '../minigames/snatch/snatch';
+import { fits } from '../play/body';
 import type { Level } from '../player/level';
 import type { CrewName } from './ask';
 import type { Friend } from './friend';
@@ -58,5 +63,9 @@ export function heldIn({ graph, dressed, level, inRoom, come, who, by, game, ful
     if (ring) return { who, cell, by: 'snatch', node: before(cell), game, ring, past: 0, par: snatchPar(ring) };
   }
   const [node, byKeys] = [before(seen.cell), nearest(to({ x: keys.x, y: -keys.z }))];
-  return { who, cell: seen.cell, by: 'keys', node, past: 2 * (routeTo(graph, node, [byKeys])?.length ?? 0) };
+  const past = 2 * (routeTo(graph, node, [byKeys])?.length ?? 0);
+  // Fox has them off the gaoler's own hook, where they hang there and there is room behind him.
+  const hook = by === 'fox' ? gaolersHook(dressed.plan, dressed.dungeon!.places) : undefined;
+  if (hook && fits(level, placeAt(hook, OUT.feet))) return { who, cell: seen.cell, by: 'paw', node, game: { round: hook.round, seed: hook.seed }, past, par: pawPar(hook.round) };
+  return { who, cell: seen.cell, by: 'keys', node, past };
 }

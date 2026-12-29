@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { playOut } from '../helpers/playOut.ts';
 import { skipChange } from '../helpers/skipChange.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -72,9 +73,21 @@ try {
   await page.keyboard.up('KeyW');
   step('*Back to the map* asks first in a heist; *Stay* closes the menu, and the clock goes on');
 
-  // In the middle of a scene between two beats, too: Fox takes the salt cellar.
-  await page.evaluate(() => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.endOf(0); placePlayer(x, y + 0.02, z); });
-  await page.waitForFunction(() => (window as any).castleChecks.scenes.isPlaying, null, limit);
+  // In the middle of a scene between two beats, too: the first that comes, wherever this castle's heist has it, with each beat before it played.
+  for (const end = Date.now() + limit.timeout; ;) {
+    const is = await page.evaluate(() => {
+      const { heist, minigames, scenes, placePlayer } = (window as any).castleChecks;
+      if (scenes.isPlaying) return 'a scene';
+      if (minigames.isPlaying) return 'a minigame';
+      const at = heist.isCutting ? undefined : heist.endOf(heist.clock.beat);
+      if (at) placePlayer(at.x, at.y + 0.02, at.z);
+      return 'on the way';
+    });
+    if (is === 'a scene') break;
+    assert.ok(Date.now() < end, 'no scene between two beats ever came');
+    if (is === 'a minigame') await playOut(page);
+    else await page.waitForTimeout(100);
+  }
   await page.evaluate(() => (document.querySelector('#cog') as HTMLElement).click());
   await page.waitForTimeout(300);
   const at = () => page.evaluate(() => { const { part, time, isPlaying } = (window as any).castleChecks.scenes; return { part, time, isPlaying }; }) as Promise<{ part: string; time: number; isPlaying: boolean }>;
@@ -84,7 +97,9 @@ try {
   assert.deepEqual(await at(), held);
   await page.touchscreen.tap(300, 60);
   await page.waitForFunction((was: number) => { const { scenes } = (window as any).castleChecks; return !scenes.isPlaying || scenes.time > was; }, held.time, limit);
-  await skipChange(page);
+  // Whatever it leads to: if that is the offer between two rounds, the heist goes deeper, for the plan is over the cog there.
+  do await skipChange(page);
+  while (await page.evaluate(() => { const { scenes, heist } = (window as any).castleChecks; if (scenes.isAsking) scenes.answer('deeper'); return scenes.isAsking || scenes.isPlaying || heist.isCutting; }));
   step(`a scene stands still under the menu as well ("${held.part}", ${held.time.toFixed(1)} s in), and then goes on`);
 
   // Asked, and the menu closed by a press beside it: it has not stayed asked.
