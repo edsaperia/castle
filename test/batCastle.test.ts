@@ -5,6 +5,7 @@ import { swoop } from '../src/heist/games/swoop';
 import { placeRough } from '../src/heist/games';
 import type { HeistGame } from '../src/heist/games/game';
 import type { Beat } from '../src/heist/plan';
+import { HELD, pressed } from '../src/minigames/pressed';
 import { NOTHING_ASKED, type Touch } from '../src/minigames/frame';
 import type { Playing, Spot } from '../src/minigames/minigame';
 import type { Course as EchoCourse } from '../src/minigames/echo/course';
@@ -74,7 +75,10 @@ describe.each([0, 1])('Bat’s rough games in a heist, the one %i after the firs
     const bow: boolean[] = [];
     while (!run.result && run.time < 60) {
       good = run.ahead?.isGood ? good + TICK : 0;
-      playing.tick(TICK, { ...NOTHING_ASKED, isHeld: run.doing === 'hangs' ? good <= 0.12 : run.doing === 'flies' ? run.isNear : true });
+      // By the button on the thing itself, for as long as there is one.
+      const holds = run.doing === 'hangs' ? good <= 0.12 : run.doing === 'flies' ? run.isNear : true;
+      const [grip] = playing.deeds!;
+      playing.tick(TICK, { ...NOTHING_ASKED, ...(holds && grip && { deeds: pressed(playing.deeds!, grip.id, HELD) }) });
       const eye = playing.camera(TICK);
       const { x, z } = along(course, run.s);
       const isIt = isHidden(eye, x, course.floor + metres(run.y), z);

@@ -1,6 +1,7 @@
 // The swing as the page plays it: behind Bat all the way, on his own way, so that no wall is ever between.
 import type { OpenCastle } from '../../castle/createCastle';
 import { buildNavGraph } from '../../guards/navigation';
+import type { Deed } from '../../deeds/deed';
 import type { Level } from '../../player/level';
 import type { View } from '../../player/walk';
 import { metres } from '../../scale';
@@ -20,6 +21,9 @@ import { ease } from '../../sums';
 const EYE = { ahead: 1.6, follows: 4.5 } as const;
 /** The paws hold a rope so far over the feet, as the crew are drawn on one. */
 const HOLD = metres(1.78);
+
+/** What there is to hold, by its place on the way: the same as he flies to it and as he hangs on it, so that the thumb keeps it. */
+const gripOf = (thing: number) => `thing ${thing}`;
 
 export function swinging(course: Course, level: Pick<Level, 'cast'>): Playing & { run: SwingRun } {
   const run = startSwing(course);
@@ -58,7 +62,7 @@ export function swinging(course: Course, level: Pick<Level, 'cast'>): Playing & 
   return {
     round: course.round,
     who: 'bat',
-    tick(seconds, asked) { run.tick(seconds, asked.isHeld); },
+    tick(seconds, { deeds }) { run.tick(seconds, run.grips !== undefined && deeds?.get(gripOf(run.grips))?.isHeld === true); },
     get body(): Body {
       const { doing, s, y, held, spin, isReaching } = run;
       const { x, z, yaw } = along(course, s);
@@ -83,7 +87,14 @@ export function swinging(course: Course, level: Pick<Level, 'cast'>): Playing & 
       return { task: taskOf(run), left: `${left > 0 ? `${left} to go` : 'the bell rope'}${run.style > 0 ? ` · style ${run.style}` : ''}`, ...(now && { now }) };
     },
     intro: INTRO,
-    get button() { return run.doing !== 'hangs' || run.isAlone ? 'Hold' : 'Let go'; },
+    button: '',
+    isByDeeds: true,
+    isAllButton: true,
+    get deeds(): readonly Deed[] {
+      const { grips, doing, isAlone } = run;
+      if (grips === undefined) return [];
+      return [{ id: gripOf(grips), at: holdOf(grips).end, isBeside: true, word: doing === 'hangs' && !isAlone ? 'Let go' : 'Hold', gesture: { kind: 'hold' }, key: 'Space' }];
+    },
     meter: undefined,
     meterName: '',
     get seconds() { return run.time; },
