@@ -40,6 +40,7 @@ import { resetFloorLevers } from '../castle/floorLevers';
 import { isStraightOn, withAllFour } from './allFour';
 import { offItsHook } from './bellHook';
 import { untilBrewed } from './draught';
+import { TO_HIS_CUP } from './draughtWords';
 import { doesJingle, outWords, withCarriedOut } from './carryOut';
 import { createJingling, JINGLE, type Jingling } from './jingle';
 import type { HeardAt } from '../sounds/ears';
@@ -1316,7 +1317,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (watch?.prize && !isTaken) heist.asleep = lastSeen();
       // And one who drank what was in his cup sleeps on where he dropped.
       else if (watch?.cup) heist.asleep = lastSeen().filter(({ state }) => state === 'stunned');
-      if (asked.name === 'brew' && !isMissed && !isLeft) heist.hasBrewed = true;
+      if (asked.name === 'brew' && !isMissed && !isLeft) {
+        heist.hasBrewed = true;
+        if (heist.plan?.beats[own.beat]?.draught) speak('mouse', TO_HIS_CUP);
+      }
       // However it went, the way on is open; but what the beat's own is played with is still to be played.
       if (!isMeeting) heist.standing.get(own.beat)?.open();
       // A clock left as it stood drives nothing, whatever the plan had it do.

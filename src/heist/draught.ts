@@ -16,9 +16,9 @@ import type { Beat, Plan } from './plan';
 /** A guard on whom a draught can be used: one on his round in a room, with nothing else on his mind. */
 const canDrink = ({ game }: Beat): boolean => game?.watch !== undefined && !game.watch.isOnStair && !game.watch.dinner && !game.watch.fountain && (!game.fed || game.fed.cup !== undefined);
 
-/** Where the first of them is after a beat, by his place in `beats`: none, and there is nothing to brew for. */
+/** Where the first of them is after a beat, by his place in `beats`: none, and there is nothing to brew for. In the same round: a stranger brewed in the first, had forgotten it by the second, and never came to him (#590), and whoever leaves between the two never does. */
 export function drinkerAfter(beats: readonly Beat[], by: number): number | undefined {
-  const at = beats.findIndex((beat, i) => i > by && canDrink(beat));
+  const at = beats.findIndex((beat, i) => i > by && beat.round === beats[by].round && canDrink(beat));
   return at < 0 ? undefined : at;
 }
 

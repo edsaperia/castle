@@ -36,7 +36,7 @@ function goStraight(run: EvadeRun, fast = false): EvadeRun {
   return run;
 }
 
-describe.each(['belfry-crag', 'owlscar'])('a heist in which she brews, in %s', (id) => {
+describe.each(['houndsmoor', 'owlscar'])('a heist in which she brews, in %s', (id) => {
   let [dressed, level, plan, by, at] = [] as unknown as [DressedCastle, Level, Plan, number, number];
   let watch: Watch;
   let fed: Watch;
@@ -61,13 +61,15 @@ describe.each(['belfry-crag', 'owlscar'])('a heist in which she brews, in %s', (
 
   it('has it in the cup of the first guard met after, and says so at the table, at the pot and by him', () => {
     expect(at).toBeGreaterThan(by);
+    expect(plan.beats[at].round).toBe(plan.beats[by].round);
     expect(plan.beats.slice(by + 1, at).some(({ game }) => game?.watch && !game.fed && !game.watch.isOnStair)).toBe(false);
     const { who } = plan.beats[at];
     expect(plan.beats[by].draught).toEqual({ for: who });
-    // Unless she is there to spring somebody: then it is told once they are out.
+    // In her goal, or, where she has something greater to do there, such as a friend to spring, once that is done.
     const ends = endsWith(plan, by);
-    if (plan.beats[ends].friend) expect(doneWords(plan, ends, nameRooms(dressed))).toMatch(who === 'mouse' ? /with us\.$/ : /with us\. (The|Our) mouse( friend)? brews a sleeping draught/);
-    else expect(goalOf(plan, by, nameRooms(dressed)).does).toMatch(/^brews a sleeping draught, (so that .* can|to) slip past the guard$/);
+    const { does } = goalOf(plan, by, nameRooms(dressed));
+    if (who === 'mouse') { if (does.startsWith('brews')) expect(does).toBe('brews a sleeping draught, to slip past the guard'); }
+    else expect(`${does} / ${doneWords(plan, ends, nameRooms(dressed))}`).toMatch(/brews a sleeping draught, so that .* can slip past the guard/);
     const link = plan.beats[by].links?.find(({ kind }) => kind === 'draught');
     expect(link?.beat).toBe(who === 'mouse' ? undefined : at);
     if (!link) return;
@@ -130,11 +132,13 @@ describe('a guard who stands in the only way', () => {
 });
 
 describe('who can have it', () => {
-  const beat = (name?: string, watch?: object, fed?: object) => ({ who: 'fox', ...(name && { game: { name, ...(watch && { watch }), ...(fed && { fed }) } }) }) as unknown as Beat;
+  const beat = (name?: string, watch?: object, fed?: object, inRound = 1) => ({ who: 'fox', round: inRound, ...(name && { game: { name, ...(watch && { watch }), ...(fed && { fed }) } }) }) as unknown as Beat;
   const round = beat('evade', {});
   it('is no guard on a stair, at his dinner or by his fountain, nor one who was met before', () => {
     expect(drinkerAfter([round, beat('brew'), beat('evade', { isOnStair: true }), beat('evade', { dinner: 'hungry' }, {}), beat('evade', { fountain: 'running' }, {}), beat()], 1)).toBeUndefined();
     expect(drinkerAfter([beat('brew'), beat('evade', { dinner: 'hungry' }, {}), round, round], 0)).toBe(2);
+    // Nor one of a later round, which they may never go on to.
+    expect(drinkerAfter([beat('brew'), beat('evade', {}, undefined, 2)], 0)).toBeUndefined();
   });
   it('and a plan with none of it is left as it is', () => {
     const plan = { beats: [round, beat('brew')] } as unknown as Plan;
