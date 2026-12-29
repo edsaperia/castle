@@ -112,12 +112,12 @@ export function createHearing({ now, fox, heistPlay, guardsPlay, clatter, miniga
     if (added) heistMusic.cue('time added');
     else if (warning) {
       heistMusic.cue(warning === 30 ? 'half a minute' : 'ten seconds');
-      narrator.warn(WARNINGS[warning]);
+      narrator.warn(heistPlay.tells(WARNINGS[warning]));
       // What ends it is on its way.
       if (atHome) theyComeHome(FAR_OFF[warning]);
       if (now.castle) stirAll(now.castle.dressed);
       // Shown and not said: he is saying how long there is. In a minigame there is no room for it.
-      if (warning === 30 && atHome?.soon && !scenes.isPlaying && !minigames.isPlaying) scenes.tell(atHome.soon, fox.animal.name as CrewName, 4, false);
+      if (warning === 30 && atHome?.soon && !scenes.isPlaying && !minigames.isPlaying) scenes.tell(heistPlay.tells(atHome.soon), fox.animal.name as CrewName, 4, false);
     } else if (share && atHome) theyComeHome(FAR_OFF[share]); // Far off still: nobody stirs, and nothing is said.
   });
   /** What ends the time here is heard, over the player: the horns, the geese, or else the bell. */

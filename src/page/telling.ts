@@ -1,6 +1,7 @@
 // What is told of a heist on the page, besides its way: the words of each of the crew's own, Fox at home of how it went, the
 // plan's lines between scenes, somebody caught, and what a minigame is for and came to.
 import type { CrewName } from '../heist/ask';
+import { isFoxAlone } from '../heist/alone';
 import { aloud } from '../heist/spoken';
 import { speakerAt } from '../narrator/crew';
 import type { HeistPlay } from '../heist/play/heistPlay';
@@ -40,6 +41,8 @@ export function createTelling({ heistPlay, opening, narrator, minigames, table, 
       const moment = stage === 'table' ? 'table' : clock.state === 'done' && taken.length ? 'home' : 'nothing';
       // Once Fox has said how it went.
       if (greeted.has(stage) || (stage === 'home' && (toldAtHome === undefined || performance.now() - toldAtHome < 1000 || narrator.voice.isSpeaking))) return;
+      // "Mugs off the plan" is to the others: by himself, he begins with the plan.
+      if (stage === 'table' && isFoxAlone(table.crew)) return;
       const who = speakerAt(stage === 'home' && plan ? plan.crew : table.crew, moment, tables);
       if (!who || !narrator.own(who, moment)) return;
       greeted.add(stage);
@@ -65,9 +68,9 @@ export function createTelling({ heistPlay, opening, narrator, minigames, table, 
     if (isInMinigame && minigames.playing !== lastGame && heistPlay.isOn && !opening.hasPlayer) {
       // A scene with no first words of its own, such as a key handed over or a lever thrown, is begun with none: "And past them, without a sound" was said there, just after a crash and with nobody to pass (#429).
       const line = minigames.playing?.told ?? minigames.playing?.intro;
-      if (line) narrator.begin(line);
+      if (line) narrator.begin(heistPlay.tells(line));
     }
-    if (!isInMinigame && lastGame?.verdict && heistPlay.isOn && !opening.hasPlayer) narrator.begin(lastGame.verdict);
+    if (!isInMinigame && lastGame?.verdict && heistPlay.isOn && !opening.hasPlayer) narrator.begin(heistPlay.tells(lastGame.verdict));
     const isBack = !isInMinigame && lastGame?.who !== undefined && heistPlay.isOn && !opening.hasPlayer && heistPlay.playing !== undefined && heistPlay.playing !== animal();
     lastGame = isInMinigame ? minigames.playing : undefined;
     return isBack;

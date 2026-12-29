@@ -236,6 +236,7 @@ let cutCopied: boolean | undefined;
 /** A guard of a house that was asleep a moment ago: with no helmet, and nothing in his hands but the lantern. */
 const JUST_UP = { isBareheaded: true, isUnarmed: true } as const;
 /** The change from one scene of the heist to the next (src/heist/scenes/). */
+minigames.tells = (line) => (heistPlay.isOn ? heistPlay.tells(line) : line);
 const scenes = createScenes({
   table: planTableOf(table.at),
   level: () => castle?.level,

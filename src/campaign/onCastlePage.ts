@@ -27,6 +27,8 @@ export interface CampaignHeist {
   seedFor(fresh: number): number;
   /** Whether the last try here that came home was blown: then the next begins inside. */
   wasBlown(): boolean;
+  /** Whether the castle has been won before: then another try at it is its story told again. */
+  isRetold(): boolean;
   /** Whether the heist that is over won the castle, by its verdict. Nothing is kept by asking. */
   isWon(): boolean;
   /** What came of it, whose stars are kept, for the map to show; and what can be done now. */
@@ -91,6 +93,7 @@ export function campaignHeist(search: string, store: Pick<Storage, 'getItem' | '
     castle, hardness, name: castle.name, toMap,
     seedFor: (fresh) => seedOf(castle, record, fresh),
     wasBlown: () => record.lastAt(castle.id)?.isBlown === true,
+    isRetold: () => record.starsOf(castle.id) > 0,
     isWon: () => verdictNow()?.isWon ?? false,
     home(told, another) {
       const verdict = verdictNow();

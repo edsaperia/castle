@@ -20,7 +20,7 @@ export interface CampaignCastle {
   readonly name: string;
   /** Where it stands, in a few words, for whoever cannot see the map. */
   readonly setting: string;
-  /** How Fox opens the briefing here: what sort of job it is. Two or three, so that another try does not say the same. */
+  /** How Fox opens the briefing here: what sort of job it is. Two or three, so that another try does not say the same. Where he goes alone he has said something to himself first (`OPENS_ALONE`, src/tavern/briefing.ts). */
   readonly jobs: readonly string[];
   /** Whether Fox tells of its set first of all that there is to take, and not just before the great prize. */
   readonly opensWithSet?: true;
@@ -54,7 +54,7 @@ const PLAIN = {
 export const CASTLES: readonly CampaignCastle[] = [
   {
     id: 'mousehold', name: 'Mousehold', setting: 'in a meadow in a wood', frees: 'mouse', hardness: 'easy', isLearnt: true,
-    jobs: ['A quick job, in and out. This is Mousehold.', 'Mousehold. Small castle, small beds, good silver.', 'This is Mousehold. Home before the candle’s out.'],
+    jobs: ['Mousehold is like an open book.', 'Mousehold. Small castle, small beds, good silver.', 'This is Mousehold. Home before the candle’s out.'],
     recipe: { hoard: 'mousehold', house: 'crumb', household: 'asleep by night', watches: 0, ...PLAIN, climbingTower: 'one', grandFeature: 'great kitchen', machine: 'spit', shortWalks: 12, roomSizes: 'large', size: 14, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 1, otherDestinationRooms: 2, curtainWall: 'square', ground: 'green', siteKind: 'valley', entrance: 'gatehouse', frees: 'mouse', freesFirst: 1 },
     sky: { season: 'summer', weather: 'clear', time: 'night' },
   },

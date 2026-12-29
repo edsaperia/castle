@@ -41,7 +41,8 @@ export const time = (seconds: number) => {
   return whole < 60 ? `${whole} s` : `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 };
 
-export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<string, NamedRoom> | undefined, again: () => void): HeistHud {
+/** `tells` is how a line is told just now: as it is written, or by Fox alone (alone.ts). */
+export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<string, NamedRoom> | undefined, again: () => void, tells: (line: string) => string = (line) => line): HeistHud {
   const box = document.createElement('div');
   box.id = 'heist';
   box.setAttribute('role', 'status');
@@ -80,7 +81,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
   }
   const line = (words: string, className?: string) => {
     const p = document.createElement('p');
-    p.textContent = words;
+    p.textContent = tells(words);
     if (className) p.className = className;
     return p;
   };

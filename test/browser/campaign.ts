@@ -25,6 +25,17 @@ const server = await preview({ logLevel: 'silent', build: { outDir }, preview: {
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
 const page = await context.newPage();
+// Every line that is shown at the table, in the heist and in its minigames, with whether Fox is alone in it then (src/heist/alone.ts).
+await page.addInitScript(() => {
+  const read: { words: string; isAlone: boolean }[] = (window as any).linesRead = [];
+  const look = () => {
+    const heist = (window as any).castleChecks?.heist;
+    if (!heist?.plan) return;
+    const isAlone = heist.tells('we') === 'I';
+    for (const { innerText } of document.querySelectorAll<HTMLElement>('.tavern-line, #heist, #minigame, #heist-says')) if (innerText && !read.some(({ words }) => words === innerText)) read.push({ words: innerText, isAlone });
+  };
+  setInterval(look, 50);
+});
 const limit = { timeout: 90_000 };
 const step = (text: string) => console.log(`ok  ${text}`);
 const errors: string[] = [];
@@ -98,6 +109,9 @@ try {
   await page.waitForSelector('#map svg', limit);
   assert.equal(new URL(page.url()).pathname, '/heist/map.html');
   assert.deepEqual([await castles(), await record()], [['mousehold'], null]);
+  assert.deepEqual(await page.locator('.castle').evaluateAll((all: Element[]) => [all.length, all.filter((one) => one.querySelector('.unknown')).length]), [7, 6], 'every castle is drawn, and all but the first with a ? for its arms');
+  await page.locator('[data-far=foxhall] .press').evaluate((one: Element) => one.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  assert.equal(await page.textContent('#told'), 'Not yet. Mousehold first.');
   await picture('map-start');
   step('the bare address opens on the map, with Mousehold alone to press');
 
@@ -157,6 +171,15 @@ try {
   assert.equal(await seated(), 'A fox and a mouse', 'the friend who was freed sits down at home');
   step('Mouse is let out of the jail, and leaving after that first round wins the castle, with one star, which is kept');
 
+  // Alone until she is out, he is "I", and from then on it is "we".
+  const read = await page.evaluate(() => (window as any).linesRead) as { words: string; isAlone: boolean }[];
+  const alone = read.filter(({ isAlone }) => isAlone).map(({ words }) => words);
+  if (pictures) console.log(alone.map((words) => `      ${words.replace(/\n/g, ' / ')}`).join('\n'));
+  assert.ok(alone.length > 5 && read.length > alone.length, `${alone.length} of ${read.length} lines were read while he was alone`);
+  assert.deepEqual(alone.filter((words) => /\b(?:we|us|ours)\b|\bour\b(?! (?:mouse|bat|dog)\b)/i.test(words.replace(/“[^”]*”/g, ''))), []);
+  assert.ok(alone.some((words) => words.includes('I have the keys')), 'the keys are his');
+  step('till then Fox was by himself, and said so');
+
   await page.tap('.tavern-outcome button:has-text("On to Belfry Crag")');
   await page.waitForSelector('#map svg', limit);
   assert.equal(await page.textContent('#told'), 'Our mouse joins the crew. The road goes on to Belfry Crag.');
@@ -169,8 +192,20 @@ try {
   const after = await foxAt();
   assert.ok(after[0] > before[0] + 40, `the fox went from ${before} to ${after}`);
   assert.equal(new URL(page.url()).search, '');
+  const inPlain = () => page.locator('[data-at].is-plain').count() as Promise<number>;
+  assert.equal(await inPlain(), 0, 'Belfry Crag and its land have their colours');
   await picture('map-second');
-  step('back on the map Mouse joins, the pawns walk on, and Belfry Crag is open');
+  // Once more, and pressed on the way: they are there at once, and the press does nothing else.
+  await page.goto('http://localhost:4402/heist/map.html?from=mousehold&had=0');
+  await page.waitForSelector('[data-at].is-plain', { ...limit, state: 'attached' });
+  await page.locator('a[data-castle=mousehold] .press').evaluate((one: Element) => one.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })));
+  assert.deepEqual([await inPlain(), await page.isVisible('#card'), await foxAt()], [0, false, after]);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('http://localhost:4402/heist/map.html?from=mousehold&had=0');
+  await page.waitForSelector('#map svg', limit);
+  assert.deepEqual([await inPlain(), await foxAt()], [0, after], 'nothing walks for whoever wants less motion');
+  await page.emulateMedia({ reducedMotion: null });
+  step('back on the map Mouse joins, the pawns walk on with the colour, a press has them there, and Belfry Crag is open');
 
   await page.tap('a[data-castle=belfry-crag]');
   await page.waitForSelector('.tavern-go', limit);

@@ -58,6 +58,8 @@ export interface MinigamePlay {
   /** For the browser checks: what is under way, and how fast time goes in it: 0 holds it still. */
   readonly playing: Playing | undefined;
   pace: number;
+  /** How the heist tells a line just now (src/heist/alone.ts), for the words on the screen. */
+  tells(line: string): string;
 }
 
 /** How long the camera takes to go back to the page's own. */
@@ -131,6 +133,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     },
     leave: () => { location.href = 'minigames.html'; },
     act,
+    tells: (line) => play.tells(line),
   });
 
   const isLeavable = (own: Playing) => isRough && playedFor > (own.leaveAfter ?? LEAVE_AFTER);
@@ -287,7 +290,8 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     if (!begin(asksForCrossbow(location.search) ? (from) => crossbowIn(from, round, seed) : asked.name, round, seed)) hud.refuse('This castle has no place for it. Try another castle.');
   }
 
-  return {
+  const play: MinigamePlay = {
+    tells: (line) => line,
     get isPlaying() { return playing !== undefined && playing.result === undefined && (!isHeld || isSeen); },
     get playing() { return playing; },
     pace: 1,
@@ -377,4 +381,5 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       if (own && stage) guarded(() => own.draw(stage, seconds, paws), undefined);
     },
   };
+  return play;
 }

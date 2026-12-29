@@ -135,10 +135,17 @@ path {
 }
 
 .road.is-far {
-  stroke: var(--ink);
-  stroke-width: 2;
-  stroke-dasharray: 1 15;
-  opacity: 0.35;
+  stroke: #7a6546;
+}
+
+.is-plain .road.is-lane {
+  stroke: #7a6546;
+}
+
+/* How much of a road has its colour, as the crew walk it. */
+#walked-road {
+  stroke: #fff;
+  stroke-width: 40;
 }
 
 /* A press goes through the road to the castle it leads to. */
@@ -188,7 +195,6 @@ text {
 
 /* The land's lines go round the names, as the mapmaker left room for them. */
 .name,
-.rumour,
 .land-name,
 .sea-name {
   paint-order: stroke;
@@ -204,11 +210,6 @@ text {
 /* The next to try is in red. */
 .is-next .name {
   fill: #a12a16;
-}
-
-.rumour {
-  font-size: 23px;
-  opacity: 0.85;
 }
 
 .land-name {
@@ -243,18 +244,20 @@ text {
   font-size: 16px;
 }
 
-.arms .shield {
+.shield {
   stroke: var(--ink);
   stroke-width: 2;
 }
 
 /* The colours on the tallest tower. */
 .flag {
+  fill: var(--field);
   stroke: var(--ink);
   stroke-width: 1.4;
 }
 
 .stripe {
+  stroke: var(--metal);
   stroke-width: 2;
 }
 
@@ -284,6 +287,7 @@ text {
 }
 
 .pawn-head {
+  fill: var(--own);
   stroke: #3a2110;
   stroke-width: 0.06;
 }
@@ -464,4 +468,86 @@ nav a:focus-visible {
 
 .walls .paper {
   fill: var(--stone);
+}
+
+/* What the road has not reached yet: all of it is there, in thin brown ink, and has no colour, no name and no arms. */
+.is-plain {
+  --ink: #7a6546;
+  --stone: #efdfb6 !important;
+  --roof: #9a8560 !important;
+  --field: #a8946c !important;
+  --metal: #efdfb6 !important;
+  --own: #efdfb6 !important;
+}
+
+.is-plain .flag {
+  fill: #a8946c;
+}
+
+.is-plain .stripe {
+  stroke: #efdfb6;
+}
+
+.is-plain .pawn-head {
+  fill: #f6e9c4;
+}
+
+.is-plain .window {
+  fill: #efdfb6;
+}
+
+.is-plain .ink.is-water {
+  fill: var(--ink);
+}
+
+.is-plain .dark,
+.is-plain .cell {
+  fill: #6b573b;
+}
+
+.is-plain .rock,
+.is-plain .grass,
+.is-plain .wood {
+  fill: rgb(122 101 70 / 20%);
+}
+
+.is-plain .snow {
+  fill: rgb(250 246 232 / 30%);
+}
+
+.is-plain .shade {
+  fill: rgb(98 78 48 / 22%);
+}
+
+.is-plain .sea {
+  fill: rgb(122 101 70 / 18%);
+}
+
+.unknown .shield {
+  fill: #efdfb6;
+}
+
+.unknown text {
+  font-size: 28px;
+}
+
+.is-plain .name,
+.is-plain .land-name,
+.is-plain .sea-name,
+.is-plain .arms,
+.is-plain .star,
+.is-plain .tell,
+.is-plain .lamplight,
+.castle:not(.is-plain) .unknown {
+  opacity: 0;
+}
+
+/* As the crew walk on, the colour comes to one thing after another along their road. */
+.is-coming path,
+.is-coming text,
+.is-coming rect,
+.is-coming circle,
+.is-coming ellipse,
+.is-coming g {
+  transition: fill 0.5s, stroke 0.5s, opacity 0.5s;
 }

@@ -2,6 +2,7 @@
 // the castle it is for. Everything said is so: the rooms and what is in them are named as the heist itself names them.
 import type { FloorPlan } from '../floorplan/floorPlan';
 import { CREW_NAMES, type CrewName } from '../heist/ask';
+import { byHimself, isFoxAlone } from '../heist/alone';
 import { beforehand, everyForm, marked, our, spokenOf } from '../heist/crewNames';
 import { thingName } from '../heist/beats/pickUp';
 import { clockFace } from '../heist/countdown';
@@ -38,6 +39,22 @@ export function theJob(seed: number, { recipe }: Pick<FloorPlan, 'recipe'>, jobs
   return jobs.length ? jobs[Math.abs(seed) % jobs.length] : `Tonight, this castle, ${STANDS[recipe.siteKind]}.`;
 }
 
+/** What Fox says to himself first, where he goes alone for somebody who is locked up: one of these, by the seed (the first is Ed's own, 2026-12-29, #161). */
+export const OPENS_ALONE: readonly string[] = ['Okay, foxy. Time to pay a visit to an old friend.', 'Right, foxy. An old friend is waiting.', 'Only me tonight. And an old friend to visit.'];
+/** Of a castle that has been won already: another try at it is the story told again (Ed, 2026-12-29, #161: "I think it's fine to be a retelling"), and so its friend is locked up in it again. */
+const TOLD_AGAIN: readonly string[] = ['Now, that one’s worth telling twice.', 'I never tire of telling this one.', 'Once more, from the top.'];
+/** Each way of it, of a castle by its name. */
+export const everyRetelling = (name: string): string[] => TOLD_AGAIN.map((words) => `${name}. ${words}`);
+/**
+ * How the briefing begins, before the heist itself is planned: what sort of job it is, and where he goes alone, a word to himself
+ * before that. With `retold`, the name of a castle that has been won, first of all that it is told again, and not what sort of job it is.
+ */
+export function begins(seed: number, floors: Pick<FloorPlan, 'recipe'>, jobs?: readonly string[], retold?: string): string[] {
+  const { pathsToTopRoom, frees } = floors.recipe;
+  const alone = pathsToTopRoom === 1 && frees !== null ? [OPENS_ALONE[Math.abs(seed) % OPENS_ALONE.length]] : [];
+  return retold === undefined ? [...alone, theJob(seed, floors, jobs)] : [everyRetelling(retold)[Math.abs(seed) % TOLD_AGAIN.length], ...alone];
+}
+
 /** What is worth knowing of its machines (docs/MACHINES.md), once the castle is made. */
 export const CLOCK_LINE = 'There is a clock in the tower. When it strikes, nobody hears a thing.';
 export const itsMachines = (machines: readonly Pick<Machine, 'name'>[]): Line[] => (machines.some(({ name }) => name === 'clock') ? [{ words: CLOCK_LINE }] : []);
@@ -53,6 +70,8 @@ const SHE_OR_HE: Readonly<Record<CrewName, string>> = { fox: 'He', mouse: 'She',
 /** How one of them gets in, with whoever it is marked (crewNames.ts): "{bat} will fly in, high up". Fox tells it, and is "I", or now and then "old fox". */
 const wayIn = (who: CrewName, by: WayIn | 'by the gate', waits = false, isI = false): string =>
   `${isI ? 'I’ll' : `${marked(who)} will`} ${WAYS[by]}${waits ? `, and wait. We may need ${isI ? 'me' : HER_OR_HIM[who]} yet` : ''}`;
+/** Fox by himself has said already whom and what he goes for, and has nobody to tell apart from the rest. */
+export const IN_ALONE: Readonly<Partial<Record<WayIn | 'by the gate', string>>> = { 'by a window': 'In by an open window, high up.', 'over the wall': 'In over the wall.', 'by the gate': 'In at the gate.' };
 /** What each of them does, besides the gate, which is anybody's (src/heist/writeAsk.ts). */
 const THEIRS: Readonly<Record<CrewName, readonly WayIn[]>> = { fox: ['by a window', 'over the wall'], mouse: ['in a chest'], bat: ['from above'], dachshund: ['underneath'] };
 /** Each of those there is, for whoever records them. */
@@ -77,8 +96,10 @@ export function whoDoesWhat(plan: Plan, why?: string): Line[] {
   const friend = plan.beats.find((beat) => beat.friend)?.friend?.who;
   // Whoever is locked up does not come in, and has been told of with what there is to take (src/heist/scenes/lootWords.ts).
   const order = [...new Set([...plan.beats.map(({ who }) => who), ...plan.crew])].filter((who) => who !== friend);
-  const crew = order.map((who, turn): Line => {
+  const isAlone = isFoxAlone(plan.crew);
+  const crew = order.filter((who) => !isAlone || who === 'fox').map((who, turn): Line => {
     const by = plan.starts?.find((start) => start.who === who)?.by ?? 'by the gate';
+    if (isAlone) return { who, words: IN_ALONE[by] ?? `${wayIn(who, by, false, true)}.` };
     const all = plan.beats.filter((beat) => beat.who === who);
     if (!all.length) return { who, words: spokenOf(`${wayIn(who, by, true)}.`, plan.seed + turn) };
     // What they are there for: what is to be had, whose rooms have just been told, or else what they do for another.
@@ -90,7 +111,7 @@ export function whoDoesWhat(plan: Plan, why?: string): Line[] {
   });
   // The last scene of a castle with a vault, and what it waits for.
   const vault = plan.doors?.find(({ opener }) => opener)?.opener;
-  return [...crew, ...(plan.doors?.some(({ isMouses }) => isMouses) ? [{ words: HER_OWN_DOOR }] : []), ...(vault ? [{ words: VAULT_LINES[vault].table }] : []), { words: why ?? NO_TIME_LEFT }];
+  return [...crew, ...(plan.doors?.some(({ isMouses }) => isMouses) ? [{ words: isAlone ? HER_OWN_DOOR.replace('The rest of us wait', 'I wait') : HER_OWN_DOOR }] : []), ...(vault ? [{ words: isAlone ? byHimself(VAULT_LINES[vault].table) : VAULT_LINES[vault].table }] : []), { words: why ?? NO_TIME_LEFT }];
 }
 
 /**
