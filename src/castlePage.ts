@@ -622,6 +622,8 @@ async function build(seed: number) {
     for (const work of [land, ...features.values()]) work.catch(() => {});
     const { solids, ...stone } = await workshop.make('stone', { recipe, seed, isHeist: isRoundHeist });
     if (own !== latest) return;
+    // Its thread has all that the castle was thought out with, and no more to do while the rest wants the phone's memory (#267).
+    workshop.letGo([0]);
     // All that the stone decides, at once, each on a thread of its own.
     const level = workshop.make('level', solids, { isGiven: true });
     const glass = workshop.make('glass', { seed: stone.plan.seed, tiles: stone.dressed.glass });
@@ -718,6 +720,10 @@ async function build(seed: number) {
     tell(words);
     setTimeout(() => untell(words), 10_000);
   }
+  // The threads hold much of what they made with, and a phone that is short of memory closes the page (#267). Most
+  // pages make one castle; for another they begin again, and the first crew too is lent its pictures.
+  workshop.letGo();
+  supplied.clear();
 }
 
 /** The crews whose threads have the pictures they need, or soon will: the first paints them itself. */

@@ -96,6 +96,7 @@ export const wallParts = feature({
         isWeathered = true;
         view.showFor(camera);
       },
+      showAll: view.showAll,
       dispose: view.dispose,
     };
   },

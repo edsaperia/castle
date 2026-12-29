@@ -21,6 +21,11 @@ export interface Asked {
 export interface Workshop {
   /** Does one of the tasks. It fails with the reason as the task gives it. */
   make<N extends TaskName>(task: N, order: OrderFor<N>, asked?: Asked): Promise<ResultOf<N>>;
+  /**
+   * Lets threads go that have nothing to do, or those of `which` that have not, with all that they have painted and kept.
+   * The next order for one of them starts it anew, with nothing.
+   */
+  letGo(which?: readonly number[]): void;
   /** The tasks done so far and the seconds each took on its thread, in the order they were finished. */
   readonly took: readonly { task: TaskName; seconds: number }[];
 }
@@ -64,6 +69,13 @@ export function createWorkshop(): Workshop {
 
   return {
     took,
+    letGo(which = [...threads.keys()]) {
+      for (const one of which) {
+        if ([...waiting.values()].some((order) => order.which === one)) continue;
+        threads[one]?.terminate();
+        delete threads[one];
+      }
+    },
     make: (task, order, { thread: which = THREAD[task], isGiven = false } = {}) => new Promise((resolve, reject) => {
       // If the browser refuses the thread or the order, that is the reason this fails.
       const worker = thread(which);
