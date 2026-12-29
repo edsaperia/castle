@@ -35,6 +35,7 @@ import { stoneOf } from './materials/houseStone';
 import { keptPictures, type Pictures } from './castle/keptPictures';
 import { BUILT_OF, createMaterialLibrary } from './materials/library';
 import { rememberPageVersion } from './offline/keptVersions';
+import { isInSight } from './deeds/inSight';
 import { createDeedsOnPage } from './deeds/onPage';
 import { createWalkDeeds } from './page/walkDeeds';
 import { setUpControls } from './player/controlsOnPage';
@@ -728,18 +729,6 @@ function frame(now: number) {
     tell(words);
   }
 }
-/** What is on a wall or in one, a key or a lock, has it so near behind it: 70 cm, for a table's edge may be before a thing too. */
-const NEAR_STONE = metres(0.7);
-/** Whether nothing of the castle is between an eye and a place, but for what is right at it. */
-const isInSight = (from: { readonly x: number; readonly y: number; readonly z: number; readonly sightFrom?: unknown }) => ({ x, y, z }: { readonly x: number; readonly y: number; readonly z: number }): boolean => {
-  // Looked down on from outside a room whose lid is off, there is none of the castle before what is in it.
-  if (from.sightFrom) return true;
-  const [dx, dy, dz] = [x - from.x, y - from.y, z - from.z];
-  const far = Math.hypot(dx, dy, dz) - NEAR_STONE;
-  if (far <= 0 || !castle?.level.cast) return true;
-  const long = far + NEAR_STONE;
-  return castle.level.cast(from.x, from.y, from.z, dx / long, dy / long, dz / long, far) === undefined;
-};
 function walkAndDraw(now: number) {
   // Held, the fox still turns to where it faces and the camera comes round behind it: only the walk and the clocks stop.
   // A phone that was locked, or a page out of sight, comes back with one picture long after the last: only a second of that is played.
@@ -901,7 +890,8 @@ function walkAndDraw(now: number) {
     if (castle) clearSleepers(castle.dressed, eye ?? seen);
     clearLeaves(castle?.level, eye ?? seen, !eye && fox.object.visible && !scenes.isPlaying ? own : undefined, shown, ourDoor());
     view.draw(eye ?? seen, seconds, isThird && !eye ? bodyEye : undefined, zoom);
-    if (!isPause) deeds.picture({ view: eye ?? seen, zoom, isClear: isInSight(eye ?? seen) }, shown);
+    // Looked down on from outside a room whose lid is off (`sightFrom`), there is none of the castle before what is in it.
+    if (!isPause) deeds.picture({ view: eye ?? seen, zoom, isClear: (place) => (eye ?? seen).sightFrom !== undefined || isInSight(castle?.level, eye ?? seen, place) }, shown);
     if (cut && !cut.isPlaying) {
       cutCopied = cutView.capture(canvas);
       endSceneCut();

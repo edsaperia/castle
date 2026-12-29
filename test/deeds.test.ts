@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { createBoard, type Board, type Frame } from '../src/deeds/board';
 import { SLACK, type Deed, type Done, type Gesture, type OnPage, type Place } from '../src/deeds/deed';
 import { inPicture } from '../src/deeds/inPicture';
+import { isInSight } from '../src/deeds/inSight';
+import { createMeshLevel } from '../src/player/meshLevel';
 import { APART, RADIUS, settle, type Box } from '../src/deeds/settle';
 import { FIELD_OF_VIEW } from '../src/player/measures';
 import type { View } from '../src/player/walk';
@@ -54,6 +56,14 @@ describe('where a place is in the picture', () => {
     }
     expect(inPicture({ view: EYE, wide: WIDE, high: HIGH }, { x: 0, y: 1, z: 2 })).toBeUndefined();
   });
+});
+
+it('is in sight with nothing but its own wall behind it, or an open door’s leaf before it, which the camera sees through', () => {
+  const wall = (z: number) => createMeshLevel([new THREE.BoxGeometry(4, 4, 0.1).translate(0, 1, z)]);
+  expect(isInSight(wall(-1.9), EYE, AHEAD)).toBe(true);
+  expect(isInSight(wall(-1), EYE, AHEAD)).toBe(false);
+  expect(isInSight({ ...wall(-1), pastLeaves: wall(-2.2) }, EYE, AHEAD)).toBe(true);
+  expect(isInSight({ ...wall(-1), pastLeaves: wall(-1) }, EYE, AHEAD)).toBe(false);
 });
 
 describe('which are there', () => {

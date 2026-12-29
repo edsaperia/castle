@@ -67,7 +67,7 @@ Each case of the review in #612, groups B to E, is written out as data in `test/
 
 ## What the part does by itself
 
-- **It comes up once its thing is in reach and in view,** and never shows the way. Out of the picture, out of reach or behind stone it goes: stone at the thing itself does not count, up to 70 cm before it, for a key is on a wall and a goblet over a table's edge. What is just before one's paws and below the picture has its button at the foot of the page.
+- **It comes up once its thing is in reach and in view,** and never shows the way. Out of the picture, out of reach or behind stone it goes: stone at the thing itself does not count, up to 70 cm before it, for a key is on a wall and a goblet over a table's edge; nor does an open door's leaf, which the camera sees through. What is just before one's paws and below the picture has its button at the foot of the page.
 - **One size at every distance,** 68 px. It eases in and out.
 - **Once pressed, it belongs to that thumb** until it is let go, wherever the view turns.
 - **A press on it is heard by nothing else.** Beside a lone one, within 96 px, a tap counts; beside several, within 62 px, it is the nearest's. A thumb that lands there and moves 10 px is a swipe to look, and no press. One that stays for 0.15 s has hold of a `hold`, and the look lets go. `rapid` and `timed` ones count at once.
