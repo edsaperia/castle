@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { settle } from '../src/castle/wish';
+import type { DressedCastle } from '../src/castle/dressCastle';
+import { dressedInHooks } from './helpers/castleInHooks';
 import { hasGiven, PUSH, pushedAgainst, pushTick, toldOf, wantsOf } from '../src/castle/shutPush';
 import type { ShutWay } from '../src/castle/shutWays';
 import { SHUT_WORDS } from '../src/heist/shutWords';
@@ -67,5 +70,28 @@ describe('pushing at something shut', () => {
     // Barred on its +y side (world z below -5): from plan y 4.6 it wants somebody over there; from 5.4 it is theirs to lift.
     expect(wantsOf(link, { x: 10, z: -4.6 })).toBe('other side');
     expect(wantsOf(link, { x: 10, z: -5.4 })).toBeUndefined();
+  });
+});
+
+describe('a door that leads nowhere', () => {
+  const castles: DressedCastle[] = [];
+  for (const seed of [102, 104]) dressedInHooks(settle({}, seed), seed, false, (own) => { castles.push(own); });
+
+  it('gives as any shut thing does, and is said to be shut and not our way: a player pushed one for four seconds and it said nothing (#414)', () => {
+    let blind = 0;
+    for (const { doors, storeys } of castles) {
+      for (const { floor, cell, side } of doors.blind.values()) {
+        const [{ from, to }, centre] = [storeys.cells.get(cell)!.sides[side], storeys.cells.get(cell)!.centre];
+        const foot = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+        const far = Math.hypot(centre[0] - foot[0], centre[1] - foot[1]);
+        // A body's width and a little out from the wall, facing it.
+        const [ux, uy] = [(centre[0] - foot[0]) / far, (centre[1] - foot[1]) / far];
+        const against = pushedAgainst(doors.neverOpen, { x: foot[0] + ux * 0.32, y: (floor - 1) * 2, z: -(foot[1] + uy * 0.32), yaw: Math.atan2(ux, -uy) });
+        expect(against?.way.isNoWay, `${floor} ${cell} ${side}`).toBe(true);
+        expect(SHUT_WORDS[toldOf(wantsOf(against!.way), false)]).toBe('Shut. And not our way.');
+        blind++;
+      }
+    }
+    expect(blind).toBeGreaterThan(10);
   });
 });

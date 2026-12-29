@@ -20,15 +20,19 @@ import { dressedInHooks } from './helpers/castleInHooks';
 let thingsTold = 0;
 let turnedAbout = 0;
 let onTheWay = 0;
+let onwards = 0;
+let begunOnStairs = 0;
+afterAll(() => expect(begunOnStairs, "begun on stairs").toBeGreaterThan(0));
+afterAll(() => expect(onwards, "onwards").toBeGreaterThan(0));
 let farther = 0;
-afterAll(() => expect(farther).toBeGreaterThan(0));
-afterAll(() => expect(onTheWay).toBeGreaterThan(0));
-afterAll(() => expect(turnedAbout).toBeGreaterThan(3));
-afterAll(() => expect(thingsTold).toBeGreaterThan(0));
+afterAll(() => expect(farther, "farther").toBeGreaterThan(0));
+afterAll(() => expect(onTheWay, "onTheWay").toBeGreaterThan(0));
+afterAll(() => expect(turnedAbout, "turnedAbout").toBeGreaterThan(3));
+afterAll(() => expect(thingsTold, "thingsTold").toBeGreaterThan(0));
 
 const TURNS = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
 
-describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) => {
+describe.each([5, 103, 104, 108])('the words of the ways of castle %i', (seed) => {
   let [dressed, graph, level, plan, guide] = [] as unknown as [DressedCastle, NavGraph, Level, Plan, Guide];
   // A step in each hook.
   dressedInHooks(settle({}, seed), seed, true, (own) => { dressed = own; });
@@ -301,6 +305,15 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
     expect(told).toBeGreaterThan(0);
   });
 
+  it('say of a way out that is straight on and round a corner first how to go, and then which it is', () => {
+    for (const { route } of plan.beats) for (const { words } of linesAlong(plain(), route, 'look')) {
+      expect(words).not.toMatch(/straight on, (then )?round/);
+      if (!/[Ss]traight on and round/.test(words)) continue;
+      onwards++;
+      expect(words).toMatch(/[Ss]traight on and round the corner, the [\w -]+/);
+    }
+  });
+
   it('do not say “not the plan” of the room one has just been sent through, only the way back; but do of a wrong one, each time', () => {
     let [back, strayed] = [0, 0];
     const inRoom = (id: string, floor: number) => graph.room.findIndex((room, k) => room === id && graph.floor[k] === floor && graph.kind[k] === 'cell');
@@ -332,6 +345,52 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
     }
     expect(back).toBeGreaterThan(3);
     expect(strayed).toBeGreaterThan(0);
+  });
+
+  it('send whoever begins on a stair, on another floor than the way leaves it on, up or down it first', () => {
+    for (const { route } of plan.beats) for (const [i, segment] of segmentsOf(graph, route).entries()) {
+      const next = segmentsOf(graph, route)[i + 1];
+      if (!segment.room.startsWith('stairTower') || segment.out === segment.floor || !next) continue;
+      // The way from the last of its places, which has the floor that it is left on, and they are where they got on to it.
+      const last = route.path.length - 1 - [...route.path].reverse().findIndex((id) => graph.room[id] === segment.room);
+      const rest = { ...route, path: route.path.slice(last) };
+      const [x, y] = [graph.x[route.path[last]], graph.y[route.path[last]]];
+      const { words } = guideOn(guide, undefined, 0, rest, 'look', { room: segment.room, floor: segment.floor, x, y, yaw: 0, height: (segment.floor - 1) * 2 }, 0.1).state;
+      const begins = segmentsOf(graph, rest)[0];
+      if (begins.room !== segment.room || begins.out !== segment.out) continue;
+      begunOnStairs++;
+      expect(words).not.toMatch(/to the next room/);
+      expect(words).toMatch(new RegExp(`^${segment.out > segment.floor ? 'Up' : 'Down'} .*to the ${floorName(segment.out)}`));
+    }
+  });
+
+  it('keep the way itself word for word as one looks round, and tell its side apart, at once and right for where one faces', () => {
+    let [ways, sides] = [0, 0];
+    for (const { route } of plan.beats) for (const segment of segmentsOf(graph, route)) {
+      if (segment.floor !== segment.out || !segment.door || segment.by || segment.within || /tair/.test(segment.room)) continue;
+      const path = route.path.slice(route.path.findIndex((id) => graph.room[id] === segment.room && graph.floor[id] === segment.floor));
+      const spot = { room: segment.room, floor: segment.floor, x: graph.x[path[0]], y: graph.y[path[0]], height: (segment.floor - 1) * 2 };
+      let state: Guiding | undefined;
+      const seen = new Set<string>();
+      const told = new Set<string>();
+      for (const yaw of TURNS) {
+        state = guideOn(guide, state, 0, { ...route, path }, 'look', { ...spot, yaw }, 0.05).state;
+        if (!state.way) break;
+        seen.add(state.way);
+        expect(state.way, segment.room).not.toMatch(/on the (left|right)|straight ahead|behind us|round the corner|-hand (door|arch|way out)/);
+        if (state.side) told.add(state.side);
+        if (!state.side || /corner|along this wall|one,/.test(state.side) || !canSee(guide.storeys, segment.room, segment.floor, spot, segment.door)) continue;
+        // Its side is where the door is, to one who faces that way.
+        const off = bearing(spot, yaw, segment.door);
+        if (Math.abs(off) > 0.9 && Math.abs(off) < 2.1) { sides++; expect(state.side, `${segment.room} at ${off.toFixed(2)}`).toBe(off > 0 ? 'On the left.' : 'On the right.'); }
+      }
+      if (!seen.size) continue;
+      ways++;
+      expect([...seen], segment.room).toHaveLength(1);
+      if (told.size) expect(told.size, segment.room).toBeGreaterThan(2);
+    }
+    expect(ways).toBeGreaterThan(5);
+    expect(sides).toBeGreaterThan(20);
   });
 
   it('stay as they are while one walks straight on, and are told anew once one has stopped', () => {

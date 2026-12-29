@@ -17,6 +17,7 @@ import { frameOf, SURROUND } from './halfWall';
 import { away, cornersOf, overlaps, strip, type Footprint, isStanding, standsOn } from './footprint';
 import type { Lamp } from './lamps';
 import type { CastleLedge } from './ledges';
+import type { ShutWay } from './shutWays';
 import { postsOf, type DrawnBridge } from './drawnBridges';
 import { COURT_WAY, type Narrows } from './railings';
 import type { WorkRooms } from './workRooms';
@@ -142,6 +143,8 @@ export interface Doors extends Furnishings {
   crossed: readonly Narrows[];
   /** What stands open in each way that has a door at all, by the middle of the way. Many have none. */
   hung: readonly { readonly floor: number; readonly at: Point; readonly kind: 'door' | 'iron gate' }[];
+  /** Those that never open, in blind arches and before grilles, for whoever pushes at one to be told (shutPush.ts). */
+  neverOpen: readonly ShutWay[];
 }
 
 /** What a piece takes up in plan, as `hangDoors` counts it. */
@@ -200,11 +203,13 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
   };
 
   /** Shuts a side of a cell with a style's leaves, or a portcullis, their fronts to the cell and their backs `back` in from the middle of the wall. */
+  const neverOpen: ShutWay[] = [];
   function shut(style: DoorStyle, floor: number, side: Side, hole: Hole, back: number, room: string) {
     const { at, length } = frameOf(side.from, side.to, 0);
     const [[ox, oy], [ix, iy]] = [at(0, 0, 0), at(0, 1, 0)];
     const facing = Math.atan2(iy - oy, ix - ox);
     const spot = (along: number): Point => [at(along, back, 0)[0], at(along, back, 0)[1]];
+    neverOpen.push({ at: [...spot(length / 2), (floor - 1) * FLOOR], out: [ix - ox, iy - oy], half: hole.width / 2, high: hole.top, thick: LEAF.front - LEAF.back, stuff: style.kind === 'door' ? 'wood' : 'iron', isNoWay: true });
     if (style.kind === 'portcullis') {
       add(partOf(style, hole, 'left'), room, spot(length / 2), floor, facing, true);
       return;
@@ -390,7 +395,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
   }
 
   /** Hangs a style's leaves on one side of a way, as far back as they will go. Not at all, if there is no room for them. */
-  function hang(style: DoorStyle, floor: number, id: string, edge: readonly [Point, Point], name: string, { across, fixed, isSeen = false }: { across?: { side: Side; way: ArchedWay }; fixed?: readonly [lean: number, off: number]; isSeen?: boolean } = {}): boolean {
+  function hang(style: DoorStyle, floor: number, id: string, edge: readonly [Point, Point], name: string, { across, fixed, isRoomy = false, mayHide = false }: { across?: { side: Side; way: ArchedWay }; fixed?: readonly [lean: number, off: number]; isRoomy?: boolean; mayHide?: boolean } = {}): boolean {
     const room = storeys.at(floor, id);
     const found = across ?? sideOf(floor, id, edge);
     if (!found) return false;
@@ -436,7 +441,8 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     for (const [isWide, lean, off] of (hasQuiet ? [true, false] : [true]).flatMap((first) => LEANS.flatMap((one) => STAND_OFFS.map((other) => [first, one, other] as const)))) {
       for (const hands of choices) {
         const leaves = hands.map((hand) => stand(hand, lean, off));
-        if (isSeen && (hides(leaves.map(({ leaf }) => leaf), floor, room, edge) || (lean < LEANS[0] && leaves.some(({ leaf }) => isAcross(leaf, floor, room))))) continue;
+        if (!mayHide && hides(leaves.map(({ leaf }) => leaf), floor, room, edge)) continue;
+        if (isRoomy && lean < LEANS[0] && leaves.some(({ leaf }) => isAcross(leaf, floor, room))) continue;
         if (!leaves.every(({ hand, middle, front, leaf }) => isFree(leaf, way.top, floor, room, cell, side, isWide) && isUnderCeiling(hand, middle, front))) continue;
         for (const { hand, middle, front, leaf, open } of leaves) {
           // The right one of two has it, as it has the wicket.
@@ -467,7 +473,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     // Outwards, for inside it every route turns aside at once, past where the leaves would stand.
     const { beyond } = sideOf(floor, cell, edge)!.side;
     // In a passage they stand straight out along its walls, and another portcullis hangs in its front arch.
-    if (beyond) hang(GREAT_DOORS, floor, beyond, edge, `gate ${i}`, kind === 'gatehouse' ? { fixed: [0, BACK_FACE - HALF_WALL - SURROUND.proud] } : {});
+    if (beyond) hang(GREAT_DOORS, floor, beyond, edge, `gate ${i}`, kind === 'gatehouse' ? { fixed: [0, BACK_FACE - HALF_WALL - SURROUND.proud] } : { mayHide: true });
     if (!gatehouse) continue;
     const { passage, arch } = gatehouse;
     if (!isWound) add(partOf(PORTCULLIS, { width: arch.half * 2, springing: arch.springing, top: arch.top }, 'left', true), OUTDOORS, outOfFrame({ ...frame, out }, 0, passage.length - 0.38), floor, Math.atan2(out[1], out[0]), false);
@@ -522,8 +528,8 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     const isSmall = [a, b].some((room) => isPlain(room) && room.cells.length <= 2);
     const styles: DoorStyle[] = isIron ? [isWide ? IRON_DOUBLE : IRON_SINGLE] : !isWide ? [grand ? GRAND_SINGLE : SINGLE]
       : grand ? [GRAND_DOUBLE] : isSmall ? [SINGLE, DOUBLE] : [DOUBLE, SINGLE];
-    // So that the way itself is seen from the others there, if it can be: swung to the other side, or into the other room.
-    if ([true, false].some((isSeen) => order(opening, name).some((id) => styles.some((style) => hang(style, floor, id, edge, name, { isSeen }))))) hung.push({ floor, at: middleOf(edge), kind: isIron ? 'iron gate' : 'door' });
+    // So that the way itself is seen from the others there: swung to the other side, or into the other room, or with no door at all.
+    if ([true, false].some((isRoomy) => order(opening, name).some((id) => styles.some((style) => hang(style, floor, id, edge, name, { isRoomy }))))) hung.push({ floor, at: middleOf(edge), kind: isIron ? 'iron gate' : 'door' });
   }
   // Tall gates across courts, well apart, wherever there is room for them to stand open.
   const crossed: Narrows[] = [];
@@ -533,9 +539,9 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     // They open to whichever side has room beside its walls' own doors.
     const beyond = storeys.cells.get(one.side.beyond!)!.sides.find((side) => side.beyond === one.cell)!;
     const sides = [[one.cell, one.side], [one.side.beyond!, beyond]] as const;
-    if (sides.some(([cell, side]) => hang(IRON_DOUBLE, 1, cell, [side.from, side.to], `across ${cell}`, { across: { side, way: COURT_WAY } }))) crossed.push(one);
+    if (sides.some(([cell, side]) => hang(IRON_DOUBLE, 1, cell, [side.from, side.to], `across ${cell}`, { across: { side, way: COURT_WAY }, mayHide: true }))) crossed.push(one);
   }
-  return { models, pieces, blind, crossed, hung };
+  return { models, pieces, blind, crossed, hung, neverOpen };
 }
 
 

@@ -49,8 +49,10 @@ describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed
   });
 
   it('are by wrong ways out too, in colours unlike each other within a room', () => {
-    // Never one alone, which would mark the right door without a word.
-    for (const own of roomed()) expect(own.length).toBeGreaterThan(1);
+    // One alone is by the right way out, and none hangs by nothing.
+    for (const own of roomed()) if (own.length === 1) expect(isNamed(own[0]), own[0].room).toBe(true);
+    for (const { to } of signs) expect(to).not.toBe('');
+    expect(roomed().some((own) => own.length > 1)).toBe(true);
     for (const own of roomed()) own.forEach((a, i) => own.slice(i + 1).forEach((b) => expect(areUnlike(a.colour, b.colour), `${a.colour} and ${b.colour}`).toBe(true)));
   });
 
@@ -62,16 +64,15 @@ describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed
     }
   });
 
+  it('hang over no mousehole, for Mouse took one for the way that the shield named', () => {
+    for (const { room, floor, at } of signs) for (const hole of dressed.mouseholes.holes) {
+      if (hole.floor === floor) expect(Math.hypot(hole.at[0] - at.x, hole.at[1] + at.z), `${room}, by the hole of ${hole.room}`).toBeGreaterThan(0.4);
+    }
+  });
+
   it('are nearer their own way out than any other, and those the words name much nearer', () => {
     for (const sign of signs) {
       const { room, floor, at, to, door } = sign;
-      // One by nothing hangs well away from the right way out, so that the other is not alone.
-      if (!to) {
-        const named = signs.filter((one) => one.room === room && one.floor === floor && one.to);
-        expect(named, `${floor} ${room}`).toHaveLength(1);
-        expect(Math.hypot(named[0].door.x - at.x, named[0].door.y + at.z), `${floor} ${room}`).toBeGreaterThan(2.5);
-        continue;
-      }
       const least = isNamed(sign) ? 0.45 : 0;
       const far = (one: { x: number; y: number }) => Math.hypot(one.x - at.x, one.y + at.z);
       const own = far(door);

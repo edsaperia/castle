@@ -1002,7 +1002,7 @@ function walkAndDraw(now: number) {
     // Pushing at something shut: it gives a little, with dust and a rattle, and it is said what it wants. One rule for all.
     const isTrying = !isInMinigame && !isClimbing && !scenes.isPlaying && Math.hypot(wish.right, wish.forward) > 0.2;
     const goes = { ...walk.player, yaw: walk.player.yaw - Math.atan2(wish.right, wish.forward) };
-    pushing = pushTick(pushing, castle && isTrying ? pushedAgainst(shutWaysIn(castle.level), goes) : undefined, isTrying, seconds);
+    pushing = pushTick(pushing, castle && isTrying ? pushedAgainst([...shutWaysIn(castle.level), ...castle.dressed.doors.neverOpen], goes) : undefined, isTrying, seconds);
     if (castle && pushing.gives) {
       const { way, at } = pushing.gives;
       const side = Math.sign((walk.player.x - way.at[0]) * way.out[0] + (-walk.player.z - way.at[1]) * way.out[1]) || 1;

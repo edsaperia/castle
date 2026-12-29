@@ -55,6 +55,8 @@ const SAID_FOR = 2.2;
 export const HELD = '“Got you!” By the scarf, too.';
 
 /** Said once, where the dark hides whoever plays (Ed's rule on #94). */
+/** As one comes in on them, before any may be in sight: "And past them, without a sound" was said where a player had seen nobody (#429). */
+export const SOMEBODY = { one: 'There’s a guard in there. And past him, without a sound.', more: 'There are guards in there. And past them, without a sound.' } as const;
 export const IN_THE_DARK = 'It’s dark in there. He’ll hardly see past his nose.';
 
 /** Led off, it is said who has gone: the player is about to be somebody else. */

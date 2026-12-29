@@ -100,6 +100,18 @@
   font-weight: bold;
 }
 
+/* On which side the way is from where they face: under it and smaller, for it goes with where they look, and the way does not. */
+#heist .heist-side {
+  margin-top: 1px;
+  color: #d9d2c4;
+  font-size: 13px;
+  font-style: italic;
+}
+
+[data-narrated='none'] #heist .heist-side {
+  display: none;
+}
+
 /* The offer, where it is answered by walking: the way to each. */
 #heist .heist-offer-way {
   margin-top: 4px;

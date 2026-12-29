@@ -52,7 +52,7 @@ export function forTheEye(line: string): string {
   return forTheEar(line)
     .replace(/^(That’s not the plan\. Back through the same [^,.]+), [^.]*\./, '$1.')
     .replace(/^((?:One|Two|Three|Four|Five|Six) more floors?), [^.]*\./, '$1.')
-    .replace(/^(The [^:.]+?): (up|down) ([^,.]+), to the [^.]*\./, '$1, $2 $3.')
+    .replace(/^((?:The|Straight on and round the corner, the) [^:.]+?): (up|down) ([^,.]+), to the [^.]*\./, '$1, $2 $3.')
     // Round a corner, only to the corner; what is there is said there.
     .replace(/^((?:Left|Right|Straight on|Back the other way)[^:.]*? to the end), then [^.]*\./, '$1.')
     .replace(/^((?:Left|Right|Straight on|Back the other way), then (?:left|right))[^:.]*: the [^.]*\./, '$1.')

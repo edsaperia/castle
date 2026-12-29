@@ -30,7 +30,7 @@ import { isClearIn } from './sight';
 import { withPeople } from './solid';
 import { createLanternLight, type LanternLight } from './lanternLight';
 import { EVADE } from './measures';
-import { besideOf, DINNER, DRAUGHT, habitOf, IN_THE_DARK, resultWords, saysNow, saysOfBells, taskOf, wayOutOf, type Sight } from './words';
+import { besideOf, DINNER, DRAUGHT, habitOf, IN_THE_DARK, resultWords, SOMEBODY, saysNow, saysOfBells, taskOf, wayOutOf, type Sight } from './words';
 
 /** The camera keeps a guard in view who is no further off than this. */
 const KEEPS = metres(12);
@@ -193,6 +193,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
     },
     joins: run.joins,
     ...(isDarkFrom ? { told: IN_THE_DARK } : watch.cup ? { told: DRAUGHT.waits } : watch.dinner && { told: DINNER[watch.dinner] }),
+    intro: run.guards.length > 1 ? SOMEBODY.more : SOMEBODY.one,
     isCutTo: true,
     get body() {
       const { x, y, z, yaw, pitch, vx, vz, vy, standing, crouching = false } = run.player;
