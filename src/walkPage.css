@@ -1,3 +1,5 @@
+@import './leather.css';
+
 /* The page as it is drawn, which a phone's may be sideways (at the end of this file): how large it is, and how far its edges are
    from the phone's notch and corners. The page's own parts use these, never `env(safe-area-…)`, `vw` or `vh`. */
 :root {
@@ -43,8 +45,11 @@ body #controls {
   max-width: calc(100% - 24px);
   margin: 0;
   padding: 10px 16px;
-  border-radius: 12px;
-  background: rgb(250 247 240 / 85%);
+  border-radius: 8px;
+  background: var(--leather-sheet);
+  box-shadow: var(--box-rim);
+  color: var(--cream);
+  font: 16px/1.25 var(--upright);
   text-align: center;
   pointer-events: none;
 }
@@ -75,10 +80,11 @@ body #controls {
   height: calc(var(--reach, 56px) * 2);
   margin: calc(var(--reach, 56px) * -1) 0 0 calc(var(--reach, 56px) * -1);
   box-sizing: border-box;
-  border: 2px solid rgb(255 253 248 / 75%);
+  border: 3px solid var(--brass-bright);
   border-radius: 50%;
-  background: rgb(47 43 38 / 18%);
-  opacity: 0.6;
+  background: var(--leather-thin);
+  box-shadow: var(--round-rim), inset 0 0 0 1px var(--edge);
+  opacity: 0.75;
   pointer-events: none;
 }
 
@@ -88,7 +94,9 @@ body #controls {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: rgb(250 247 240 / 80%);
+  background: var(--brass-face);
+  box-shadow: 0 0 0 1px var(--edge);
+  color: var(--ink);
 }
 
 .stick svg {
@@ -115,10 +123,11 @@ body #controls {
   display: none;
   justify-items: center;
   gap: 4px;
-  color: #fffdf8;
-  font-size: 14px;
-  text-shadow: 0 0 4px rgb(47 43 38 / 80%);
-  opacity: 0.75;
+  background: radial-gradient(closest-side, rgb(20 10 4 / 60%), transparent);
+  color: var(--cream);
+  font: 19px/1.1 var(--hand);
+  text-shadow: 0 0 2px #000, 0 0 4px #000;
+  opacity: 0.9;
   pointer-events: none;
 }
 
@@ -126,7 +135,6 @@ body #controls {
   width: 88px;
   height: 40px;
   fill: currentColor;
-  filter: drop-shadow(0 0 2px rgb(47 43 38 / 70%));
 }
 
 @media (pointer: coarse) {

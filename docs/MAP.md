@@ -40,6 +40,7 @@ One line per part, so that each change edits its own line (Ed, 2026-12-26: refac
 - The page drawn sideways on an upright phone: `src/player/drawnPage.ts` and `turnedSliders.ts`, turned by `src/walkPage.css`; the castle's page uses its `--drawn-…` and `--safe-…` lengths, never `vw`, `vh` or `env(safe-area-…)` ([docs/PLAYER.md](PLAYER.md)).
 - `src/workshop/`: the page that shows the materials and the other props.
 - The buttons of what can be done, at the things themselves: `src/deeds/`, offered as data by walks (`src/heist/walkDeeds.ts`, `src/page/walkDeeds.ts`) and by minigames (`Playing.deeds`) ([docs/DEEDS.md](DEEDS.md)).
+- The look of all that is drawn over the castle, dark leather and brass: `src/leather.css`, its colours, shades and lettering as variables ([docs/LEATHER.md](LEATHER.md)).
 - `src/player/`: the player ([docs/PLAYER.md](PLAYER.md)); what its movement knows of a castle's pieces, the open doors and what it hops onto, `src/castle/pieceLevel.ts` (`npm run holds` walks twelve heists' ways for where it is held). `src/walk/`: the ground it is tried on.
 - Spiral stairs' windows, openings into the rooms beside and niches: chosen in `src/castle/dressCastle.ts` (`chooseWindows`, `choosePeeps`), what stands in a niche in `src/nicheFitting.ts` and `src/props/nicheThings.ts`, the livery runner in `src/props/stairRunner.ts` ([docs/CASTLE.md](CASTLE.md), *Spiral stairs*).
 - Round a spiral stair the walk turns with the steps, and the camera looks across its well: `src/player/winding.ts` ([docs/PLAYER.md](PLAYER.md), [docs/FOX.md](FOX.md)).

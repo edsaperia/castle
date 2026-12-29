@@ -9,8 +9,6 @@ import type { Box } from './settle';
 
 /** What the page has besides, which no button is ever over. */
 const KEPT_CLEAR = ['#move-stick', '#cog', '#controls', '#heist-countdown', '#heist:not(.faded)', '#minigame', '#minigame-now.shown', '#minigame-meter.shown', '#minigame-actions', '#jump', '#crouch', '#play-buttons'] as const;
-/** Fox's words are in the middle of a shade as wide as the page: so much of that is empty, over them and to either side. */
-const SAYS = { over: 40, aside: 110 } as const;
 
 export interface DeedsOnPage extends Deeds {
   /** A picture has been worked out: what was offered in it is drawn, as it is seen from there. `isClear` says whether nothing of the castle is between the eye and a place. */
@@ -82,7 +80,7 @@ export function createDeedsOnPage(surface: HTMLElement, page: DrawnPage, thumbs:
     const kept = KEPT_CLEAR.flatMap((selector) => { const one = document.querySelector<HTMLElement>(selector); return (one && boxOf(one)) ?? []; });
     const says = document.querySelector<HTMLElement>('#heist-says');
     const box = says?.textContent ? boxOf(says) : undefined;
-    return box ? [...kept, { left: box.left + SAYS.aside, right: box.right - SAYS.aside, top: box.top + SAYS.over, bottom: box.bottom }] : kept;
+    return box ? [...kept, box] : kept;
   }
 
   return {
