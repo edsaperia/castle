@@ -1037,7 +1037,12 @@ function walkAndDraw(now: number) {
     if (flock) sounds.hear(flock.advance(seconds, heistPlay.scramble !== undefined || (flock.isComing && heistPlay.clock.state !== 'waiting')));
     if (flock?.isAtGate) castle?.greatDoors.open();
     if (castle && !isInMinigame) sounds.hear(globesInPlay(castle.dressed)?.advance(seconds, walk.player) ?? []);
-    if (castle && !isInMinigame && !scenes.isPlaying) sounds.hear(holeEyesInPlay(castle.dressed)?.advance(seconds, walk.player, fox.animal.name) ?? []);
+    const holes = castle && !isInMinigame && !scenes.isPlaying ? holeEyesInPlay(castle.dressed) : undefined;
+    if (holes) {
+      sounds.hear(holes.advance(seconds, walk.player, fox.animal.name, heistPlay.isOn ? heistPlay.isHoleTheWay : undefined));
+      const tried = holes.takeTried();
+      if (tried && heistPlay.isOn) heistPlay.triesHole(tried);
+    }
     const line = heistPlay.takeLine();
     if (line) scenes.tell(line.words, line.who, secondsToRead(line.words));
     lookForEscapes();

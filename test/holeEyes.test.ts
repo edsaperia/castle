@@ -4,7 +4,7 @@ import { HALF_WALL } from '../src/castle/measures';
 import type { Level } from '../src/player/level';
 
 // A hole at the middle, which looks along +z.
-const SPOT: HoleSpot = { room: 'study', x: 0, y: 0, z: 0, out: [0, 1] };
+const SPOT: HoleSpot = { room: 'study', x: 0, y: 0, z: 0, out: [0, 1], isHome: true };
 /** Somebody stands there for so long, or goes at that pace without getting anywhere, and what comes of it. */
 function stands(z: number, seconds: number, who = 'fox', { pace = 0, y = 0, yaw = 0, eyes = createHoleEyes([SPOT]) } = {}) {
   const heard = [];
@@ -49,11 +49,54 @@ describe('the eyes in a mousehole', () => {
     expect(stands(0.4, 1, 'mouse', { eyes }).stooped).toBe(0);
     // Not with her back to it, nor while she walks by.
     expect(stands(0.4, 1, 'mouse', { yaw: Math.PI }).stooped).toBe(0);
-    expect(stands(0.4, 1, 'mouse', { pace: 0.7 }).stooped).toBe(0);
+    const passed = createHoleEyes([SPOT]);
+    // By at 0.4 off, from 0.5 on one side to 0.5 on the other in a second, looking at the wall.
+    let stoops = 0;
+    for (let i = 0; i <= 60; i++) { passed.advance(1 / 60, { x: i / 60 - 0.5, y: 0, z: 0.4, vx: 1, vz: 0, yaw: 0 }, 'mouse'); if (passed.stoopsTo) stoops++; }
+    expect(stoops).toBe(0);
+    expect(passed.takeTried()).toBeUndefined();
+  });
+
+  it('answer Mouse at whichever hole she tries, at once: pushing at it or standing before it, with somebody at home or nobody (#429)', () => {
+    for (const isHome of [true, false]) for (const push of [0, 0.7, 1.7]) {
+      const eyes = createHoleEyes([{ ...SPOT, isHome }]);
+      // 0.4 s before it, and a picture more. Pushing at the wall is a pace that gets her nowhere.
+      let at = Infinity;
+      for (let i = 1; i <= 120; i++) { eyes.advance(1 / 60, { x: 0, y: 0, z: 0.25, vx: 0, vz: -push, yaw: 0 }, 'mouse'); if (eyes.takeTried()) at = Math.min(at, i / 60); }
+      expect(at, `${isHome} ${push}`).toBeLessThan(0.45);
+    }
+  });
+
+  it('answer her a step aside of it too, facing its wall', () => {
+    const eyes = createHoleEyes([{ ...SPOT, isHome: false }]);
+    // 0.13 off the wall, as near as she can come to it, and 0.2 aside: the hole is 57 degrees off the way she looks.
+    for (let i = 0; i < 30; i++) eyes.advance(1 / 60, { x: 0.2, y: 0, z: 0.13, vx: 0, vz: -0.7, yaw: 0 }, 'mouse');
+    expect(eyes.takeTried()).toBeDefined();
+  });
+
+  it('answer her once for each time that she comes, and she looks 1.3 seconds into one where nobody is', () => {
+    const eyes = createHoleEyes([{ ...SPOT, isHome: false }]);
+    const { stooped, widest, heard } = stands(0.4, 5, 'mouse', { eyes });
+    expect(stooped).toBeCloseTo(1.3, 1);
+    expect([widest, heard.length]).toEqual([0, 0]);
+    expect(eyes.takeTried()).toMatchObject({ room: 'study' });
+    stands(0.4, 5, 'mouse', { eyes });
+    expect(eyes.takeTried()).toBeUndefined();
+    stands(2, 0.2, 'mouse', { eyes });
+    stands(0.4, 1, 'mouse', { eyes });
+    expect(eyes.takeTried()).toBeDefined();
+  });
+
+  it('say nothing to the others, and leave a hole that is her way now to that', () => {
+    const eyes = createHoleEyes([{ ...SPOT, isHome: false }]);
+    stands(0.4, 2, 'fox', { eyes });
+    expect(eyes.takeTried()).toBeUndefined();
+    for (let i = 0; i < 120; i++) eyes.advance(1 / 60, { x: 0, y: 0, z: 0.4, vx: 0, vz: 0, yaw: 0 }, 'mouse', () => true);
+    expect([eyes.takeTried(), eyes.stoopsTo]).toEqual([undefined, undefined]);
   });
 
   it('are on the face of the wall that the hole is in', () => {
-    expect(holeSpots([{ room: 'study', floor: 2, wall: 'w', at: [3, 5], out: [0, 1], isHome: true }, { room: 'attic', floor: 2, wall: 'v', at: [0, 0], out: [0, 1], isHome: false }])).toEqual([{ room: 'study', x: 3, y: 2, z: -(5 + HALF_WALL), out: [0, -1] }]);
+    expect(holeSpots([{ room: 'study', floor: 2, wall: 'w', at: [3, 5], out: [0, 1], isHome: true }, { room: 'attic', floor: 2, wall: 'v', at: [0, 0], out: [0, 1], isHome: false }])).toEqual([{ room: 'study', x: 3, y: 2, z: -(5 + HALF_WALL), out: [0, -1], isHome: true }, { room: 'attic', x: 0, y: 2, z: expect.closeTo(-HALF_WALL, 9), out: [0, -1], isHome: false }]);
   });
 
   it('are seen from low beside the hole, on whichever side is clear, and what is drawn from the height of an eye', () => {
