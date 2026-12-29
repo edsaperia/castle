@@ -63,6 +63,8 @@ export const EVADE = {
    * He leaves off eating for so long first, turns after them but no further than so many radians, and looks for so long. He sees only what moves, but that sooner than another would.
    */
   halfTurn: { within: metres(1.2), notices: 1.8, listens: 0.7, most: 2.4, looks: 1.7 },
+  /** With the draught in his cup: so long after the opening look he is thirsty, if nothing is the matter; and he drinks for so long, as his movement `drinks` does, before he drops. */
+  cup: { waits: 3, drinks: 2.4, /** And so long he is seen as he goes down, if he is seen from close by. */ drops: 1.7 },
   /** Out of the scene, by another way, once so far from anywhere in it. */
   leash: metres(6),
 } as const;

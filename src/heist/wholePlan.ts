@@ -10,7 +10,7 @@ import { findBatsWayIn, isByRope, startsIn, withWayIn } from './batRope';
 import { planFromAnswer, startsOf } from './fromAnswer';
 import { withSomething } from './fuller';
 import type { RoughAsked } from './games';
-import { minuteByMinute } from './cutShort';
+import { lastTouches } from './cutShort';
 import { withoutEmpty } from './leftOut';
 import { withLiftKept } from './liftLink';
 import { withDarkLink, withLinks } from './links';
@@ -55,7 +55,7 @@ export function* wholePlanSteps(dressed: DressedCastle, level: Level, graph: Nav
   const ending = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, lifted.signs) };
   const left = withoutEmpty(withDarkLink(scened, graph, dressed.lamps), ending);
   yield;
-  const plan = minuteByMinute(left, ending, dressed, level);
+  const plan = lastTouches(left, ending, dressed, level);
   return { plan, names, dropped, unkept };
 }
 

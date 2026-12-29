@@ -8,6 +8,7 @@ import type { Pose } from '../../crew/motion';
 import { createModelFigure } from '../../crew/storybook/modelFigure';
 import type { Model } from '../../crew/storybook/readModel';
 import { hangingBar } from '../../props/hangingBar';
+import { mug } from '../../props/mug';
 import { napkin } from '../../props/napkin';
 import { nightcap } from '../../props/nightcap';
 import { cheeseWedge, IN_A_PAW } from '../../props/spitWorks';
@@ -90,6 +91,7 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
   /** And his cheese, for how long he has been at it. */
   let cheese: THREE.Mesh | undefined;
   let nibbled = 0;
+  let cup: THREE.Mesh | undefined;
 
   /** Where a bone is from his feet, as his pose has it. */
   function placeOf(bone: THREE.Object3D, into: THREE.Matrix4) {
@@ -161,6 +163,7 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
       // Out of a pocket.
       out = Math.max(0, Math.min(1, out + (acting.showsTreat ? seconds : -seconds) / COMES_OUT));
       bones.treat.scale.setScalar(body.hasCheese ? GONE : Math.max(GONE, out * (2 - out)));
+      if (body.cup) bones.treat.scale.setScalar(GONE);
       material.color.setRGB(light, light * (body.hasLantern ? 0.96 : 1), light * (body.hasLantern ? 0.86 : 1));
       byLantern.value = body.hasLantern || body.isByCandle ? LANTERN_LIGHTS : 0;
       figure.object.updateMatrixWorld(true);
@@ -175,6 +178,26 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
         cheese.scale.setScalar(IN_A_PAW * (1 - (1 - EATEN) * Math.min(1, nibbled / EATS_IN)));
         cheese.updateMatrixWorld();
       }
+      if (body.cup && !cup) {
+        cup = new THREE.Mesh(mug(), material);
+        cup.name = 'mug';
+        figure.object.add(cup);
+      }
+      if (cup) {
+        cup.visible = body.cup !== undefined;
+        if (body.cup === 'on the floor') {
+          // Where it rolled to, on its side, clear of him whichever way he goes down, in his lantern's light.
+          cup.position.set(metres(-0.5), metres(0.075), metres(-0.84)).applyAxisAngle(UPRIGHT, body.yaw).add(p.set(body.x, body.y, body.z));
+          cup.rotation.set(Math.PI / 2, 0, 0.7 - body.yaw);
+        } else {
+          const isUp = body.cup === 'in his paws' && acting.showsTreat;
+          (isUp ? bones.treat : bones.keys).getWorldPosition(p);
+          cup.position.copy(figure.object.worldToLocal(p));
+          if (isUp) cup.quaternion.copy(figure.object.quaternion).invert().multiply(bones.treat.getWorldQuaternion(q));
+          else cup.rotation.set(0, body.yaw, 0);
+        }
+        cup.updateMatrixWorld();
+      }
       // Under him, wherever a movement has taken him from his place, as to a stool.
       bones.hips.getWorldPosition(p);
       shadow.position.set(p.x, shadow.position.y, p.z);
@@ -186,6 +209,7 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
       bib?.geometry.dispose();
       cap?.geometry.dispose();
       cheese?.geometry.dispose();
+      cup?.geometry.dispose();
       material.dispose();
     },
   };

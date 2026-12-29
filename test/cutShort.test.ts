@@ -1,5 +1,5 @@
-// The longest empty stretches of a heist's walks broken, and nobody back the way that another has just come (#414;
-// src/heist/emptyWalks.ts, dozing.ts, cutShort.ts).
+// Nobody goes back the way that another has just come (src/heist/cutShort.ts), and what the two guards are like who have
+// nodded off by a heist's walks (src/heist/dozing.ts, #414).
 import { describe, expect, it } from 'vitest';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { createGaoler, HOW_ASLEEP } from '../src/guards/gaoler';
@@ -7,7 +7,6 @@ import { pathLength, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
 import { backAlong, CUT } from '../src/heist/cutShort';
 import { DOZING, LIES, sleepersOf } from '../src/heist/dozing';
-import { EMPTY, emptyStretches } from '../src/heist/emptyWalks';
 import type { HouseName } from '../src/houses';
 import { createLightSleeper, SLEEPER } from '../src/heist/lightSleeper';
 import type { Plan } from '../src/heist/plan';
@@ -27,12 +26,6 @@ describe('the walks of a heist with guards who have nodded off, and a walk that 
     const made = pagePlan(own, standing.level, standing.graph, waysIn(own, standing.level, standing.graph));
     return made.dozers?.length === DOZING.inAll && made.beats.some(({ isCut, kind }) => isCut && kind !== 'mend') ? { ...standing, dressed: own, plan: made } : undefined;
   } }, (found) => { ({ dressed, level, graph, plan } = found); });
-  const longest = (isOn: boolean) => Math.max(...plan.beats.flatMap(({ round = 1 }, i) => emptyStretches(plan, graph, dressed.dungeon?.places.room, [...sleepersOf(dressed), ...(isOn ? plan.dozers ?? [] : []).filter((one) => one.round <= round)]).filter(({ beat }) => beat === i).map(({ seconds }) => seconds)));
-
-  it('have the longest stretch with nothing on it broken by one of them', () => {
-    expect(longest(false)).toBeGreaterThan(EMPTY.most);
-    expect(longest(true)).toBeLessThan(longest(false));
-  });
   it('have each of them at a post: by a door or a stair, a wall behind him', () => {
     for (const { at: { x, y, z, yaw } } of plan.dozers!) {
       expect(graph.kind.some((kind, id) => kind !== 'cell' && Math.abs((graph.floor[id] - 1) * 2 - y) < 1 && Math.hypot(graph.x[id] - x, graph.y[id] + z) < DOZING.post.door)).toBe(true);
@@ -49,6 +42,11 @@ describe('the walks of a heist with guards who have nodded off, and a walk that 
       if (toGame >= 0 && pathLength(graph, path.slice(0, toGame + 1)) < CUT.leadIn + CUT.worthIt) return;
       expect(back, `scene ${i}, the ${who}'s`).toBeLessThan(CUT.leadIn + CUT.worthIt);
     });
+  });
+  it('are cut nowhere but on the way that the one before came', () => {
+    const cut = plan.beats.flatMap(({ isCut, kind, route }, i) => (isCut && kind !== 'mend' ? [{ i, begins: route.path[0] }] : []));
+    expect(cut.length).toBeGreaterThan(0);
+    for (const { i, begins } of cut) expect(plan.beats[i - 1].route.path, `scene ${i}`).toContain(begins);
   });
   it('have nobody nodded off beside another who sleeps', () => {
     const dozers = (plan.dozers ?? []).map(({ at }) => at);

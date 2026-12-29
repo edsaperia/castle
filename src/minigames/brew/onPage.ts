@@ -50,6 +50,8 @@ export function brewing(place: BenchPlace, round: Round, seed: number): Playing 
     },
     intro: INTRO,
     button: 'Take',
+    // It is turning, and there is nothing more to do, nor to leave.
+    get isDone() { return run.since !== undefined; },
     meter: undefined,
     meterName: '',
     get seconds() { return run.took; },
