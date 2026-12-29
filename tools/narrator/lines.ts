@@ -1,14 +1,16 @@
 // Every line the narrator can be given in one castle's heist: the briefing, each beat's way as it is told from many places
 // in every room of it, facing every way, hesitating and gone wrong, the cuts, the offers and the ends.
 import * as THREE from 'three';
+import type { CampaignCastle } from '../../src/campaign/castles';
 import { castleSolids, planFor } from '../../src/castle/createCastle';
 import { dressCastle } from '../../src/castle/dressCastle';
 import { settle } from '../../src/castle/wish';
 import { buildNavGraph, clearJoins } from '../../src/guards/navigation';
 import { kindOf } from '../../src/heist/beats';
-import { planFromAnswer } from '../../src/heist/fromAnswer';
+import { wholePlan } from '../../src/heist/wholePlan';
 import { lineFor, segmentsOf, type Guide, type Segment, comingIn, type From } from '../../src/heist/guide';
 import { marksOf, nameRooms } from '../../src/heist/places';
+import { goalOf } from '../../src/heist/scenes/goals';
 import { toSee } from '../../src/heist/scenes/lootWords';
 import type { Beat } from '../../src/heist/plan';
 import { leavingBeats, roundOf } from '../../src/heist/rounds';
@@ -17,21 +19,27 @@ import { theJob, whoDoesWhat } from '../../src/tavern/briefing';
 
 const TURNS = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4);
 
-export function linesOfCastle(seed: number): string[] {
-  const { plan: floors } = planFor(settle({}, seed), seed, true);
-  const dressed = dressCastle(floors);
+/** `castle` is one of the campaign's, as its map begins it; without it, the castle of that seed where nothing is asked for. */
+export function linesOfCastle(seed: number, castle?: Pick<CampaignCastle, 'recipe' | 'opensWithSet'>): string[] {
+  const planned = planFor(settle(castle?.recipe ?? {}, seed), seed, true);
+  const { plan: floors } = planned;
+  const dressed = planned.dressed ?? dressCastle(floors);
   const level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
   const graph = buildNavGraph(dressed.storeys);
   while (!clearJoins(graph, level)(1000));
-  const plan = planFromAnswer(dressed, graph, level)?.plan;
+  const plan = wholePlan(dressed, level, graph)?.plan;
   if (!plan) return [];
   const names = nameRooms(dressed);
   const guide: Guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, plan.signs) };
-  const lines = new Set<string>([theJob(seed, floors), ...[...toSee(plan, names), ...whoDoesWhat(plan)].map(({ words }) => words)]);
+  const lines = new Set<string>([
+    theJob(seed, floors), ...[...toSee(plan, names), ...(castle?.opensWithSet ? toSee(plan, names, true) : []), ...whoDoesWhat(plan)].map(({ words }) => words),
+    // Between the scenes: what the next is for, and what one has made so for another.
+    ...plan.beats.map((_, i) => goalOf(plan, i, names).words), ...plan.beats.flatMap(({ links }) => links?.map(({ words }) => words) ?? []),
+  ]);
 
   function along(beat: Beat) {
     const segments = segmentsOf(graph, beat.route);
-    const act = kindOf(beat.kind).act(names.get(beat.where.room)!, beat.item);
+    const act = kindOf(beat.kind).act(names.get(beat.where.room)!, beat.item, beat.friend);
     segments.forEach((segment, at) => {
       const places = graph.x.flatMap((_, id) => (graph.room[id] === segment.room && graph.floor[id] === segment.out ? [id] : []));
       const some = places.filter((_, i) => i % Math.ceil(places.length / 6) === 0).map((id) => ({ x: graph.x[id], y: graph.y[id] }));
