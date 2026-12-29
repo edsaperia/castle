@@ -214,14 +214,18 @@ export function cellDoorShape(): THREE.BufferGeometry {
 /** The hatch in the door of one who is shut in their own room, for a mouse to look out of: how wide, and from how high to how high. */
 const HATCH = { wide: metres(0.52), from: metres(0.46), to: metres(1.2) } as const;
 
-/** Upright boards from one side of an arch to the other, from so high to its curve; every other one a little thicker, so that the joins are seen and no light is. */
+const BOARD = metres(0.05);
+/** Upright boards from one side of an arch to the other, from so high to its curve; with a dark line at each join, and no light through it. */
 function boards(parts: Parts, from: number, to: number, foot: number, topAt: (x: number) => number): void {
   const count = Math.max(1, Math.round((to - from) / metres(0.17)));
   const wide = (to - from) / count;
   for (let k = 0; k < count; k++) {
     const x = from + wide * (k + 0.5);
     const top = topAt(x);
-    if (top - foot > metres(0.02)) parts.add('Rough timber', box(wide, top - foot, metres(k % 2 ? 0.045 : 0.055), x, (foot + top) / 2));
+    if (top - foot < metres(0.02)) continue;
+    parts.add('Rough timber', box(wide, top - foot, BOARD, x, (foot + top) / 2));
+    const seam = Math.min(top, topAt(x + wide / 2));
+    if (k < count - 1 && seam > foot) parts.add('Wrought iron', box(metres(0.012), seam - foot, BOARD + metres(0.002), x + wide / 2, (foot + seam) / 2));
   }
 }
 
