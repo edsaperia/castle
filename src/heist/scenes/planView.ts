@@ -80,7 +80,7 @@ const [GOLD, UNDER] = ['#ffd98a', '#10233f'] as const;
 /** A press so near to a way or its words is on it, unless it is as near to the other by no more than this, in pixels. */
 const [THUMB, PLAIN] = [24, 14];
 /** How large the pawns are beside the pictures of them, on the side view and on a page, and how far apart they stand, in metres of the table. */
-const [ON_SIDE, ON_PAGE, APART] = [0.4, 0.52, 0.027] as const;
+const [ON_SIDE, ON_PAGE, APART] = [0.4, 0.42, 0.027] as const;
 /** And a token to each side, on the side view and on a page. */
 const [SMALL, LARGE] = [0.0135, 0.018] as const;
 /** From where down the picture the narrator's words are, and the offer's buttons. */
@@ -386,7 +386,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     const stands = 1 - share(0.3, 0.7, down);
     const strength = 1 - share(0.05, 0.45, down);
     const { scale } = front!;
-    const side = layOut(scale, isBeside);
+    const side = layOut(scale, isBeside, asks !== undefined);
     const metre = at([0, 0]).metre;
     const thick = Math.max(1.2, Math.min(2.6, metre * 0.0026));
     const put: Put = ([u, h]) => at(onSide(side, [u, h])).at;

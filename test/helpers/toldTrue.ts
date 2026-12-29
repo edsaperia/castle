@@ -33,6 +33,9 @@ const SAYINGS: readonly { readonly says: RegExp; readonly isSo: (at: At) => bool
   { says: /asleep over the jewelled bell/, isSo: ({ beat }) => takes(beat) === 'bell', isMust: true },
   // It may go unsaid, where there is much to tell and nobody else is helped by it: then which rooms they go through is told before it.
   { says: /shoots? (?!a rope)|a shot to make/, isSo: ({ beat }) => beat.game?.name === 'shot' },
+  // The crossbow is Fox's, whoever's scene it is.
+  { says: /\b(?:she|he) (?:shoots|has a shot)/i, isSo: () => false }, { says: /I turn up with my crossbow/, isSo: ({ beat }) => beat.game?.name === 'shot' && beat.who !== 'fox', isMust: true },
+  { says: /with it, to /, isSo: ({ plan, k, beat }) => beat.kind === 'key' && plan.keys?.some(({ hands, room }) => hands[0].beat === k && hands[1]?.beat === k && room !== beat.where.room) === true, isMust: true },
   { says: /shoots? out the lantern/, isSo: ({ beat }) => /lantern/.test(beat.game?.task ?? '') },
   { says: /rings? the bell/, isSo: ({ beat }) => /bell/.test(beat.game?.task ?? '') },
   { says: /can cross in the dark/, isSo: ({ plan, k }) => plan.darks?.some(({ by }) => by === k) === true, isMust: true },

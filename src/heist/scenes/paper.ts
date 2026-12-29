@@ -12,6 +12,8 @@ type Rect = { readonly left: number; readonly right: number; readonly low: numbe
 /** The side view where there is a page beside it, and where there is none. */
 const BESIDE: Rect = { left: -0.45, right: -0.02, low: -0.165, top: 0.285 };
 const WHOLE: Rect = { left: -0.38, right: 0.38, low: -0.165, top: 0.285 };
+/** And over an offer's buttons. */
+const ASKED: Rect = { ...WHOLE, low: -0.07 };
 /** The page: its middle, its size, and how it is turned. */
 export const PAGE = (() => {
   const [wide, high] = [0.455, 0.47];
@@ -54,8 +56,9 @@ export function sideLines({ side: { blocks, lowest, highest } }: Pick<Pages, 'si
 
 /** The side view as it lies: `beside` from 0, over all of the sheet, to 1, with a page beside it. */
 export interface SideLaid { readonly at: TablePlace; readonly scale: number; readonly from: readonly [number, number] }
-export function layOut({ left, right, low, top }: SideScale, beside: number): SideLaid {
-  const [a, b, c, d] = (['left', 'right', 'low', 'top'] as const).map((edge) => WHOLE[edge] + (BESIDE[edge] - WHOLE[edge]) * beside);
+export function layOut({ left, right, low, top }: SideScale, beside: number, isAsked = false): SideLaid {
+  const whole = isAsked ? ASKED : WHOLE;
+  const [a, b, c, d] = (['left', 'right', 'low', 'top'] as const).map((edge) => whole[edge] + (BESIDE[edge] - whole[edge]) * beside);
   const scale = Math.min((b - a) / (right - left), (d - c) / (top - low));
   return { at: [(a + b) / 2, c + ((d - c) - (top - low) * scale) * 0.3], scale, from: [(left + right) / 2, low] };
 }

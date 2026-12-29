@@ -40,12 +40,14 @@ const TOLD: Partial<Record<Game['name'], (at: AtGame, where: string) => readonly
     if (isTwo) return two('guard', `There are two guards ${where}`, She(who, 'slips by them unseen'));
     return two('guard', watch?.dinner ? `There’s a guard ${where}, waiting for his dinner` : `There’s a guard ${where}`, either([capital(by), She(who, 'waits till he turns')]), watch?.dinner ? undefined : `${She(who, 'slips by a guard')} ${where}`);
   },
+  // The crossbow is Fox's, whoever's scene it is: he comes with it (src/minigames/shot/brought.ts).
   shot({ game: { task = '' }, who, forWhom }, where) {
     const lamps = /lanterns/.test(task) ? 'shoots out the lanterns' : /lantern/.test(task) ? 'shoots out the lantern' : undefined;
-    const all = [lamps, /sack/.test(task) ? 'shoots down a sack' : undefined, /bell/.test(task) ? `${lamps ? 'rings' : 'shoots at'} the bell` : undefined].flatMap((does) => (does ? [verb(who, does)] : []));
+    const all = [lamps, /sack/.test(task) ? 'shoots down a sack' : undefined, /bell/.test(task) ? `${lamps ? 'rings' : 'shoots at'} the bell` : undefined].flatMap((does) => (does ? [verb('fox', does)] : []));
     const dark = forWhom('dark');
-    const does = all.length ? all : [verb(who, 'has a shot to make')];
-    return [{ ...(!dark && { short: '' }), words: `${capital(where)}, ${she(who, '').trim()} ${does.join(', and ')}${dark ? `, ${soThat(who, dark, 'cross in the dark')}` : ''}.`, token: dark ? 'dark' : 'lamp', ...(dark && { state: 'set up' as const }) }];
+    const does = all.length ? all : [verb('fox', 'has a shot to make')];
+    if (who !== 'fox') return [{ words: `${capital(where)}, I turn up with my crossbow, and ${does.join(', and ')}${dark ? `, ${soThat('fox', dark, 'cross in the dark')}` : ''}.`, short: `I turn up with my crossbow, and ${dark ? does.join(', and ') : does[0]}${dark ? `, ${soThat('fox', dark, 'cross in the dark')}` : ''}.`, token: dark ? 'dark' : 'lamp', ...(dark && { state: 'set up' as const }) }];
+    return [{ ...(!dark && { short: '' }), words: `${capital(where)}, I ${does.join(', and ')}${dark ? `, ${soThat(who, dark, 'cross in the dark')}` : ''}.`, token: dark ? 'dark' : 'lamp', ...(dark && { state: 'set up' as const }) }];
   },
   paw({ game: { laid }, who, softly }, where) {
     const takes = (laid as { takes?: string } | undefined)?.takes;

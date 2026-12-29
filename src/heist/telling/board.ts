@@ -76,7 +76,10 @@ export function stepsOf({ phrases }: Pick<Telling, 'phrases'>, plan: ToldPlan & 
     // The last shield by a way out into the room, on their way: they walk in by it.
     const room = page?.room;
     const sign = room === undefined ? undefined : plan.signs?.filter((one) => one.to === room && path.some((node) => Math.hypot(graph.x[node] - one.door.x, graph.y[node] - one.door.y) < 0.6)).at(-1);
-    const name = room !== undefined && names.get(room)?.isNotable ? names.get(room)!.short : undefined;
+    // Or, of a room with no name, what one will see there first.
+    const own = room === undefined ? undefined : names.get(room);
+    const sight = own?.sights?.find(({ isCommon }) => !isCommon)?.words;
+    const name = own?.isNotable ? own.short : sight;
     return {
       words, who, side, line: page?.floor === 'roofs' ? flight : line, isWhole, ...(air && { isAir: true }),
       ...(page && { page: { floor: page.floor, ...(room !== undefined && { room }), ...(name && { name }), ...(sign && { shield: { at: onSheet(sign.door.x, sign.door.y), colour: sign.colour } }) } }),
