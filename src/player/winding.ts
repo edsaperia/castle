@@ -102,13 +102,13 @@ export function swingOn(spiral: Spiral, at: { x: number; z: number; yaw: number 
  */
 const ACROSS = { up: 1.25, down: 1, from: 0.75, to: 2 };
 
-/** How far the camera looks, to the left, from straight across to them, where it stands across the well: it stays there as the look sways; and how far it looks to the side of the steps up, 0 for down to 1. */
-export function acrossOn(spiral: Spiral, { x, z }: { x: number; z: number }, yaw: number): { by: number; up: number } {
+/** How far the camera looks, to the left, from straight across to them, where it stands across the well: it stays there as the look sways. */
+export function acrossOn(spiral: Spiral, { x, z }: { x: number; z: number }, yaw: number): number {
   const looks = turnBetween(Math.atan2(spiral.at[0] - x, spiral.at[1] - z), yaw);
   const size = Math.abs(looks);
   const across = looks > 0 ? ACROSS.up : ACROSS.down;
   const stands = size < ACROSS.from ? (size * across) / ACROSS.from : size < ACROSS.to ? across : across + ((size - ACROSS.to) * (Math.PI - across)) / (Math.PI - ACROSS.to);
-  return { by: Math.sign(looks) * (size - stands), up: Math.min(1, Math.max(0, 0.5 + looks / ACROSS.from / 2)) };
+  return Math.sign(looks) * (size - stands);
 }
 
 /** Where somebody means to get off a spiral stair, where that is known: the height of the landing, and its door. */

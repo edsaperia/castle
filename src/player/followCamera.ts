@@ -158,7 +158,7 @@ export const FOLLOW = {
    * often, in seconds, and only once it has been short for `after`, or for `walking` while the player walks on: a pillar passed at a walk swings nothing, nor does anything while another of its places has the room. In the open, only where it would be at the eye.
    * `wide`: before a wall this near (`wall`), where there is nothing to see that way, as in a doorway turned to its side, it goes round as far as these if
    * less has no room, and at once where it would be at the eye: or there was nobody in the picture and nothing but stone.
-   * At the eye there it goes to either side, and in a corner, where none has `room`, wherever the most is, but `least`; and at the eye before a room as far as `farthest`, with the turn.
+   * At the eye there, in a corner where none has `room`, it goes wherever the most is, but `least`, and to the other side if there is none on this; and at the eye before a room as far as `farthest`, with the turn.
    * On a spiral stair, for one with their back to the newel, before a wall as near as `wallOnStair`, to whichever side has the room, where none of its places has any.
    */
   aside: { short: metres(1.75), room: metres(2.1), enough: metres(2.1), by: [0.3, 0.45, 0.6], against: 0.3, wide: [0.9, 1.2, 1.5], farthest: 0.8, least: metres(1.1), wall: metres(1.5), wallOnStair: metres(2), tryEvery: 0.08, after: 0.3, walking: 0.9 },
@@ -166,10 +166,10 @@ export const FOLLOW = {
   swings: { eases: Math.exp(-5), fastest: 2.2, atHead: 3.5, unseen: 12, easesUnseen: Math.exp(-14) },
   /**
    * There it stands higher, over the steps, wherever it has this much room, and until it has less than `wellWhole`; and the
-   * animal, who hides nothing but the wall, is drawn whole from so near. Looking down the steps it stands higher and nearer (`wellDown`), or the animal is before them, and as high for a small one.
+   * animal, who hides nothing but the wall, is drawn whole from so near. Looking down the steps it stands higher and nearer (`wellDown`), wholly so once it looks so far down for them, or the animal is before them, and as high for a small one.
    */
   well: { behind: metres(2.2), right: 0, above: metres(1), tilt: 0.26, costs: 0 },
-  wellDown: { behind: metres(2), above: metres(1.4) },
+  wellDown: { behind: metres(2), above: metres(1.4), wholeAt: 0.4 },
   /** And on a landing from which the way goes down, from well aside, or the animal stands before the first of the steps; with at least this much room. */
   wellHead: { behind: metres(2.6), right: metres(1.2), above: metres(1), tilt: 0.26, costs: 0 },
   wellHeadRoom: metres(1),
@@ -261,11 +261,11 @@ function lineTo({ behind, right, above }: Place, yaw: number, pitch: number): re
   return [sin * Math.cos(pitch) * behind + cos * right, -Math.sin(pitch) * behind + above, cos * Math.cos(pitch) * behind - sin * right];
 }
 
-/** The place across a spiral stair's well, for a look along `yaw` and one who lacks so much of the fox's height: it stays where it is as the look sways, and so moves about the look. */
-function wellPlace(spiral: Spiral, at: { x: number; z: number }, yaw: number, lacks: number): Place {
-  const { by, up } = acrossOn(spiral, at, yaw);
-  const [behind, above] = (['behind', 'above'] as const).map((key) => FOLLOW.wellDown[key] + (FOLLOW.well[key] - FOLLOW.wellDown[key]) * up);
-  return { ...FOLLOW.well, behind: behind * Math.cos(by), right: -behind * Math.sin(by), above: above + lacks * (1 - up) };
+/** The place across a spiral stair's well, for a look along `yaw`, so far `down` the steps, 0 to 1, and one who lacks so much of the fox's height: it stays where it is as the look sways, and so moves about the look. */
+function wellPlace(spiral: Spiral, at: { x: number; z: number }, yaw: number, down: number, lacks: number): Place {
+  const by = acrossOn(spiral, at, yaw);
+  const [behind, above] = (['behind', 'above'] as const).map((key) => FOLLOW.well[key] + (FOLLOW.wellDown[key] - FOLLOW.well[key]) * down);
+  return { ...FOLLOW.well, behind: behind * Math.cos(by), right: -behind * Math.sin(by), above: above + lacks * down };
 }
 
 /** Whether the animal, with its feet at that height, stands between the camera and a place. */
@@ -328,6 +328,8 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
   /** How far out it was at the last picture. */
   let wasOut = 0;
   let isWinding = false;
+  /** Whether there was room across a spiral stair's well when it was last tried. */
+  let isAcross = false;
   /** How far in to the aim it has come, 0 to 1. */
   let aim = 0;
   /** How far they are walking, 0 standing still to 1. */
@@ -394,15 +396,17 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
     if (isFaced) {
       // At the eye before a wall there is nothing in the picture but stone, and so nothing to lose by going against the turn.
       const sides = isOnStair || isAtEye ? [side, -side] : [side];
-      for (const by of FOLLOW.aside.wide) for (const to of sides) if (roomAt(by * to) >= FOLLOW.aside.room) return by * to;
-      if (!isAtEye) return rather;
-      // In a corner none may have so much: then wherever the most is, if the animal can be seen from there.
-      let [best, most] = [rather, FOLLOW.aside.least as number];
-      for (const by of [...FOLLOW.aside.by, ...FOLLOW.aside.wide]) for (const to of sides) {
-        const has = roomAt(by * to);
-        if (has > most + 0.05) [best, most] = [by * to, has];
+      for (const to of sides) {
+        for (const by of FOLLOW.aside.wide) if (roomAt(by * to) >= FOLLOW.aside.room) return by * to;
+        // In a corner none may have so much: then wherever the most is, if the animal can be seen from there.
+        let [best, most] = [rather, FOLLOW.aside.least as number];
+        if (isAtEye) for (const by of [...FOLLOW.aside.by, ...FOLLOW.aside.wide]) {
+          const has = roomAt(by * to);
+          if (has > most + 0.05) [best, most] = [by * to, has];
+        }
+        if (best !== rather) return best;
       }
-      return best;
+      return rather;
     }
     // Before a room, only as far as that what is straight ahead is still in the picture, and on with the turn.
     if (isAtEye && !isOnStair && roomAt(FOLLOW.aside.farthest * side) >= FOLLOW.aside.room) return FOLLOW.aside.farthest * side;
@@ -527,14 +531,18 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
       if (Math.abs(turnedBy) > 1e-3) turnedTo = Math.sign(turnedBy);
       lastFaced = own.yaw;
       isWinding = spiral !== undefined;
+      const down = Math.min(1, downhill / FOLLOW.wellDown.wholeAt);
       /** Whether there is room across the well for looking so far round, on the steps: then nothing else is asked for. */
       const hasWell = (by: number) => {
         if (!spiral || isOnLanding) return false;
-        const place = wellPlace(spiral, own, own.yaw + by, lacks);
+        const place = wellPlace(spiral, own, own.yaw + by, down, lacks);
         return freeShare(level, [own.x, own.y - EYE_HEIGHT + pivotOver, own.z], lineTo(place, own.yaw + by, own.pitch)) * lengthOf(place) > FOLLOW.wellRoom;
       };
-      if (isAiming || !level.cast || kept.length || isAtHead || (isStraight && !spiral) || hasWell(rather)) aside = rather;
-      else if (sinceAside >= FOLLOW.aside.tryEvery || swing === undefined) [aside, sinceAside] = [asideOf(own, rather, FOLLOW.aside.short, spiral !== undefined), 0];
+      if (isAiming || !level.cast || kept.length || isAtHead || (isStraight && !spiral)) aside = rather;
+      else if (sinceAside >= FOLLOW.aside.tryEvery || swing === undefined) {
+        isAcross = hasWell(rather);
+        [aside, sinceAside] = [isAcross ? rather : asideOf(own, rather, FOLLOW.aside.short, spiral !== undefined), 0];
+      } else if (isAcross) aside = rather;
       const swings = aside;
       // With nobody in the picture there is nothing to lose sight of, and only a wall to look at.
       const [fastest, eases] = wasOut < FOLLOW.gone && hasStarted ? [FOLLOW.swings.unseen, FOLLOW.swings.easesUnseen] : [isAtHead ? FOLLOW.swings.atHead : FOLLOW.swings.fastest, FOLLOW.swings.eases];
@@ -550,7 +558,7 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
       const pivot = [eye.x, eye.y - EYE_HEIGHT + pivotOver, eye.z] as const;
       if (spiral) {
         const was = places[WELL];
-        places[WELL] = wellPlace(spiral, own, yaw, lacks);
+        places[WELL] = wellPlace(spiral, own, yaw, down, lacks);
         if (at === was) at = places[WELL];
       }
       const isInWell = spiral !== undefined && (Math.abs(swings) > 0.2 || !isOnLanding) && freeShare(level, pivot, lineTo(places[WELL], yaw, pitch)) * lengthOf(places[WELL]) > (chosen === WELL ? FOLLOW.wellWhole : FOLLOW.wellRoom);
