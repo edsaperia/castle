@@ -17,6 +17,7 @@ import { createMinigameHud } from './hud';
 import type { Playing, Seen, Spot } from './minigame';
 import { minigameNamed } from './minigames';
 import { crossbowIn } from './fit/crossbow/onPage';
+import { createAnywhere } from './anywhere';
 import { createButton } from './button';
 import { askedFor, asksForCrossbow } from './names';
 import { minigameStage } from './stage';
@@ -100,6 +101,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, deeds:
   let told: ((result: MinigameResult, ends: Spot) => void) | undefined;
   let [round, turn] = [asked?.round ?? 1 as Round, asked?.turn ?? 0];
   const button = createButton();
+  const anywhere = createAnywhere();
   let isHeld = false;
   /** Begun while the player walks, it may go on from where they are. */
   let isJoining = false;
@@ -335,7 +337,9 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, deeds:
         isJoining = false;
         const push = { right: wish.right, up: wish.forward };
         const pressed = button.take();
-        if (!isHeld) own.tick(1 / 60, { ...(own.isPointed || own.isByTouch ? stick(push) : push), ...pressed, isLook, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, deeds: doings, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
+        // Where one walks, only the button itself is a press.
+        const done = own.walksToo ? doings : anywhere.tell(own.deeds ?? [], doings, pressed, 1 / 60);
+        if (!isHeld) own.tick(1 / 60, { ...(own.isPointed || own.isByTouch ? stick(push) : push), ...pressed, isLook, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, deeds: done, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
         [isTurned, left, up, touches, isLook] = [false, 0, 0, [], false];
         if (doings.size) doings = new Map([...doings].map(([id, one]) => [id, { ...one, ...TOLD }]));
         const { x, y, z, yaw, standing, vy, walks } = own.body;

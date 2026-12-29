@@ -1,5 +1,5 @@
 // The bonk as the page plays it: the player's own walk, the guard ahead with a friend by the scruff, his light on the
-// floor, and one button.
+// floor, and one button, at the back of his helmet once he is in reach.
 import type { OpenCastle } from '../../castle/createCastle';
 import { underfootIn } from '../../castle/underfoot';
 import type { Feeling } from '../../crew/acts';
@@ -40,7 +40,8 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName, rescu
   const { level } = castle;
   const house = houseOf(castle.dressed.plan.seed);
   const club: ClubKind = lead.seed % 2 ? 'Loaf' : 'Candlestick';
-  const run = startBonk(lead, level, holdsOf(house, friend), howLitIn(castle));
+  const helmet = HELMETS[house ?? 'scratch'] ?? HELMETS.scratch;
+  const run = startBonk(lead, level, holdsOf(house, friend), howLitIn(castle), helmet);
   const follow = createFollowCamera(level, true);
   const underfoot = underfootIn(castle);
   const [ears, guardEars] = [createEars(lead.seed), createGuardEars(underfoot, lead.seed, house)];
@@ -57,7 +58,7 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName, rescu
   })();
   /** As they swing at his helmet, and then whatever comes of itself. */
   const thanks = () => ((run.swungFor ?? 0) > THANKS && run.isFreed === undefined ? { play: 'wave on' } : {});
-  const swings = () => (run.swungFor !== undefined && run.swungFor < BONK.swings ? { play: 'bonk', strikesAt: HELMETS[house ?? 'scratch'] ?? HELMETS.scratch } : {});
+  const swings = () => (run.swungFor !== undefined && run.swungFor < BONK.swings ? { play: 'bonk', strikesAt: helmet } : {});
   /** Further to the side the nearer he is, where that head would hide more of him. */
   const beside = () => {
     const far = Math.hypot(run.guard.x - run.player.x, run.guard.z - run.player.z);
@@ -90,8 +91,8 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName, rescu
       const now = saysNow(run);
       return { task: taskOf(friend, rescuer), ...(now && { now }) };
     },
-    button: 'Bonk',
-    get isReady() { return run.canBonk; },
+    button: '',
+    get deeds() { return run.deeds; },
     walksToo: true,
     meter: undefined,
     meterName: '',

@@ -1,11 +1,12 @@
 // Somebody patient, as a script: they stay out of the light while he may look, and close in just after he has. The search
 // for a place asks it whether the thing can be done there, and the tests play it.
-import type { Asked } from '../frame';
-import type { BonkRun } from './bonk';
+import { pressed } from '../pressed';
+import { NOTHING_ASKED, type Asked } from '../frame';
+import { BONKS, type BonkRun } from './bonk';
 import { along, lengthOf } from './lead';
 import { LEADING } from './measures';
 
-const NOTHING: Asked = { right: 0, up: 0, press: false, isHeld: false };
+const NOTHING = NOTHING_ASKED;
 
 /** The stick that goes towards a place. */
 export function towards({ x, z, yaw }: BonkRun['player'], to: { x: number; z: number }): Pick<Asked, 'right' | 'up'> {
@@ -25,7 +26,7 @@ export function patience(run: BonkRun): () => Asked {
     const { guard, player, time } = run;
     const wentOnAt = run.happenings.filter(({ kind }) => kind === 'goes on').at(-1)?.at ?? -Infinity;
     if (run.isLooking) return NOTHING;
-    if (run.canBonk) return { ...NOTHING, press: true };
+    if (run.canBonk) return { ...NOTHING, deeds: pressed(run.deeds, BONKS) };
     while (gone < whole && Math.hypot(along(way, gone).x - player.x, along(way, gone).z - player.z) < 0.25) gone += 0.05;
     if (guard.speed === 0) return NOTHING;
     const far = Math.hypot(guard.x - player.x, guard.z - player.z);
