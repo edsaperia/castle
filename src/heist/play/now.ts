@@ -109,8 +109,8 @@ export interface HeistNow {
   litAt: Map<Gaoler, number>;
   isCurtainTold: boolean;
   isSunTold: boolean;
-  /** Seconds that Bat has been walked for, until it is told what his wings do. */
-  batFor: number;
+  /** Whether it has been told what Bat's wings do. */
+  isWingsTold: boolean;
   tolls: number;
   seekingRescue: Generator<void, void> | undefined;
   rescue: Rescue | undefined;
@@ -225,7 +225,7 @@ export function heistNow(): HeistNow {
   heist.litAt = new Map();
   heist.isCurtainTold = false;
   heist.isSunTold = false;
-  heist.batFor = 0;
+  heist.isWingsTold = false;
   heist.tolls = 0;
   /** While a scene past the guards is played: who would come if they were caught there, once that is known. */
   heist.seekingRescue = undefined;

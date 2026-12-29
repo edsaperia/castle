@@ -152,7 +152,7 @@ const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#cop
   fox.become(next);
   if (spot && !opening.hasPlayer) startWalk(placePlayer(spot.x, spot.y + 0.02, spot.z, spot.yaw));
 }, hardness, minigames);
-/** What the jump button is called while somebody walks: Bat leaps with it, and held on it opens his wings. */
+/** What the jump button is called while somebody walks: *Glide* only where it opens Bat's wings, at an edge that he is to go over and in the air. */
 const jumpButton = element('#jump');
 function nameJump(words: string) {
   if (jumpButton.dataset.walks === words) return;
@@ -749,7 +749,8 @@ function walkAndDraw(now: number) {
     if (!isCutting && left !== 0 && settings.view === 'third' && !minigames.isPlaying && !scenes.isPlaying) walk.look(follow?.takeAside() ?? 0, 0);
     if (!isCutting) walk.look(left, up);
     const hasWings = fox.animal.name === 'bat';
-    nameJump(hasWings ? 'Glide' : 'Jump');
+    const isHigh = !walk.player.standing && castle?.level.surfaceBelow(walk.player.x, walk.player.z, walk.player.y, walk.player.y - metres(1.5)) === undefined;
+    nameJump(hasWings && (isHigh || heistPlay.isGliding || heistPlay.isAtEdge(walk.player)) ? 'Glide' : 'Jump');
     const asked = { ...controls.wish(), jump: controls.takeJump(), ...(hasWings && controls.isJumpHeld && { wings: true }) };
     const [{ x: fromX, z: fromZ }, wish] = [walk.player, isCutting || isPause ? { ...asked, right: 0, forward: 0, jump: false } : asked];
     // The opening's climb, a minigame or the walk: one of them has the player.
@@ -771,7 +772,7 @@ function walkAndDraw(now: number) {
       if (round) walk.look(round.turn, 0);
       // Where the camera looks aside for want of room, a push goes the way the picture looks.
       if (settings.view === 'third' && Math.hypot(wish.right, wish.forward) > 0.2) walk.look(follow?.takeAside() ?? 0, 0);
-      abilities.advance(walk, seconds, round?.wish ?? wish);
+      abilities.advance(walk, seconds, heistPlay.glides(walk.player, round?.wish ?? wish));
     }
     // Pushing at something shut: it gives a little, with dust and a rattle, and it is said what it wants. One rule for all.
     const isTrying = !isInMinigame && !isClimbing && !scenes.isPlaying && Math.hypot(wish.right, wish.forward) > 0.2;
@@ -820,7 +821,7 @@ function walkAndDraw(now: number) {
     // A guard that wonders or gives chase shows in its face.
     const feels = feelingOfGuards(guardsPlay.bodies(), walk.player);
     // In first person the fox faces where the player looks; in third it turns to the way it goes, or what it does.
-    const doing = (isClimbing ? opening.doing : scenes.isPlaying ? scenes.doing : undefined) ?? (asked.wings && !isInMinigame && !walk.player.standing && walk.player.vy < 0 ? { ...acts.doing, play: 'glide' } : heistPlay.isCarryingOut === 'Jewelled bell' && !isInMinigame ? { ...acts.doing, isCarrying: true } : acts.doing);
+    const doing = (isClimbing ? opening.doing : scenes.isPlaying ? scenes.doing : undefined) ?? ((asked.wings || heistPlay.isGliding) && !isInMinigame && !walk.player.standing && walk.player.vy < 0 ? { ...acts.doing, play: 'glide' } : heistPlay.isCarryingOut === 'Jewelled bell' && !isInMinigame ? { ...acts.doing, isCarrying: true } : acts.doing);
     // Under the small door in the great ones, or to look in at a mousehole.
     const ducks = !isInMinigame && castle !== undefined && (ducksAt(castle.greatDoors, fox.animal.name, walk.player) || (!scenes.isPlaying && holeEyesInPlay(castle.dressed)?.stoopsTo !== undefined));
     motion!.advance({ ...walk.player, x: own.x, z: own.z, ...(ducks && { crouching: true }) }, shown, isInMinigame ? minigames.facing : isThird ? (scenes.isPlaying ? scenes.facing : undefined) : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(clatter.feels && !isInMinigame && !scenes.isPlaying && { feels: clatter.feels }), ...(took && !scenes.isPlaying && { took }) });

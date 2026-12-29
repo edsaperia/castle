@@ -15,6 +15,7 @@ export const CHECKS: readonly Check[] = [
   { run: 'clatter -', minutes: 1 },
   { run: 'dogsWall 7 -', minutes: 2 },
   { run: 'dogsWork -', minutes: 3 },
+  { run: 'edge -', minutes: 3 },
   { run: 'gaoler', minutes: 1 },
   { run: 'gateShut -', minutes: 2.5 },
   { run: 'graphicsLost', minutes: 2 },
