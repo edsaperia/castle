@@ -74,7 +74,7 @@
 }
 
 .deed.has-ring .deed-rim {
-  background: conic-gradient(#ffc83d var(--share, 0deg), rgb(250 247 240 / 34%) 0);
+  background: conic-gradient(#ffc83d var(--share, 0deg), rgb(250 247 240 / 52%) 0);
 }
 
 .deed.runs-out .deed-rim {
@@ -135,16 +135,15 @@
   scale: 0.94;
 }
 
-/* The way that one is dragged: from its middle to an arrow's head at the end of it. */
+/* The way that one is dragged: from its rim to an arrow's head at the end of it. */
 .deed .deed-line {
-  z-index: -1;
   top: calc(50% - 8px);
   left: 50%;
   display: none;
   width: calc(var(--long, 0px) + 12px);
   height: 16px;
   background: linear-gradient(#faf7f0 0 0) 0 50% / calc(100% - 14px) 5px no-repeat, linear-gradient(#faf7f0 0 0) 100% 50% / 16px 100% no-repeat;
-  clip-path: polygon(0 32%, calc(100% - 16px) 32%, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, calc(100% - 16px) 68%, 0 68%);
+  clip-path: polygon(calc(var(--wide) / 2) 32%, calc(100% - 16px) 32%, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, calc(100% - 16px) 68%, calc(var(--wide) / 2) 68%);
   filter: drop-shadow(0 0 1.5px rgb(24 18 12 / 90%));
   opacity: 0.9;
   rotate: var(--goes, 0rad);

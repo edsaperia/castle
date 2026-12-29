@@ -58,9 +58,12 @@ export function createDeedsView(layer: HTMLElement): DeedsView {
         if (!drawn.has(deed.id)) drawn.set(deed.id, make(deed.id));
         const own = drawn.get(deed.id)!;
         const { element: { style, classList }, parts } = own;
+        // Near the end of its way there is no more of that to be seen than the button covers.
+        const long = line ? Math.hypot(line.x, line.y) : 0;
+        const hasLine = long > RADIUS + 10;
         style.translate = `${(x - RADIUS).toFixed(1)}px ${(y - RADIUS).toFixed(1)}px`;
         // What seldom changes is not written again in every picture.
-        const is = [deed.word, deed.shape?.kind, deed.shape?.kind === 'bent arrow' && deed.shape.turns, key, deed.isIdle, deed.isOn, isHeld, ring?.is, line !== undefined, closes !== undefined].join('|');
+        const is = [deed.word, deed.shape?.kind, deed.shape?.kind === 'bent arrow' && deed.shape.turns, key, deed.isIdle, deed.isOn, isHeld, ring?.is, hasLine, closes !== undefined].join('|');
         if (is !== own.is) {
           own.is = is;
           own.element.setAttribute('aria-label', deed.word);
@@ -69,7 +72,7 @@ export function createDeedsView(layer: HTMLElement): DeedsView {
           else parts.face.textContent = deed.word;
           parts.face.classList.toggle('is-flipped', deed.shape?.kind === 'bent arrow' && deed.shape.turns === 'left');
           parts.key.textContent = key ? keyName(key) : '';
-          for (const [name, isSo] of Object.entries({ 'is-held': isHeld, 'is-idle': deed.isIdle, 'is-on': deed.isOn, 'has-ring': ring !== undefined, 'runs-out': ring?.is === 'runs out', 'has-line': line !== undefined, 'has-key': key !== undefined, closes: closes !== undefined })) classList.toggle(name, isSo === true);
+          for (const [name, isSo] of Object.entries({ 'is-held': isHeld, 'is-idle': deed.isIdle, 'is-on': deed.isOn, 'has-ring': ring !== undefined, 'runs-out': ring?.is === 'runs out', 'has-line': hasLine, 'has-key': key !== undefined, closes: closes !== undefined })) classList.toggle(name, isSo === true);
         }
         if (ring) {
           style.setProperty('--share', `${(ring.share * 360).toFixed(1)}deg`);
@@ -78,7 +81,7 @@ export function createDeedsView(layer: HTMLElement): DeedsView {
         if (closes !== undefined) style.setProperty('--closes', (1 + closes).toFixed(3));
         if (turned !== undefined) style.setProperty('--turned', `${turned.toFixed(3)}rad`);
         if (line) {
-          style.setProperty('--long', `${Math.hypot(line.x, line.y).toFixed(1)}px`);
+          style.setProperty('--long', `${long.toFixed(1)}px`);
           style.setProperty('--goes', `${Math.atan2(line.y, line.x).toFixed(3)}rad`);
         }
       }
