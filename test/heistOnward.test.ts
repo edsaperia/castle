@@ -6,7 +6,7 @@ import { guideOn, wayFrom } from '../src/heist/guide';
 import { HEIST } from '../src/heist/measures';
 import { answeringOf } from '../src/heist/offering';
 import type { Beat, Plan } from '../src/heist/plan';
-import { goingOnAt, createTelling, timelineOf } from '../src/heist/scenes/timeline';
+import { createPlanClock, timelineOf } from '../src/heist/scenes/timeline';
 import { ANOTHER_WAY, doneWords } from '../src/heist/scenes/words';
 import { clearJoins, pathLength, type NavGraph } from '../src/guards/navigation';
 import { metres } from '../src/scale';
@@ -32,6 +32,13 @@ describe('going on from where they stand', () => {
   it('sends nobody back a long way for it', () => {
     const far = { ...graph, x: graph.x.map((x, i) => (i === 5 ? -40 : x)) } as NavGraph;
     expect(onwardFrom(far, guarded, 0, true)!.path).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('goes by a key that is to be brought to its end first, however far round that is', () => {
+    const [far, fetched] = [{ ...graph, x: graph.x.map((x, i) => (i === 5 ? -40 : x)) } as NavGraph, { route }];
+    expect(onwardFrom(far, fetched, 1, false)!.path).toEqual([1, 2, 3, 4]);
+    // By the second place of its own way, in the kitchen.
+    expect(onwardFrom(far, fetched, 1, false, 1)!.path).toEqual([1, 0, 5, 6, 3, 4]);
   });
 
   it('makes a beat’s time shorter by the walk that is spared', () => {
@@ -123,9 +130,9 @@ describe('the offer', () => {
   it('goes straight on from an answer: no way is inked again, and only the next scene is told', () => {
     const { pieces } = timelineOf({ hasThing: false, isLate: false, isSeen: true, isAnswered: true });
     expect(pieces.map(({ part }) => part)).toEqual(['plan', 'down', 'above', 'opening']);
-    expect(pieces[0].seconds).toBeLessThan(timelineOf({ hasThing: false, isLate: false, isSeen: true }).pieces[0].seconds);
-    expect(goingOnAt(0)).toMatchObject({ way: 1, tick: 1, on: 0 });
-    expect(createTelling(false, 0, true).line).toBe(1);
+    const clock = createPlanClock({ told: 0, rubs: 0, isOffer: false, isAnswered: true, isBend: false, isEnd: false, pace: 1 });
+    expect(clock.begins).toBe(0);
+    expect(clock.drawn(0)).toMatchObject({ tick: 1, gives: 1, rubs: 1 });
   });
 });
 

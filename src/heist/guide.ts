@@ -28,6 +28,8 @@ export interface Guide {
   marks?: ReadonlyMap<string, readonly Mark[]>;
   /** The rooms with a mousehole that leads nowhere for the heist: Mouse is sent to no door of her own from there. */
   holes?: ReadonlySet<string>;
+  /** A room that they are to come to first, as for a key that is to be brought on: the beat's own place is not come to before it, though they walk back into it. */
+  first?: string;
   /** The way on from a place to where the beat ends, for one that has to go by somewhere: else the shortest (goingOn.ts). */
   onward?: (from: number, graph?: NavGraph) => PlanRoute | undefined;
   /** The door that whoever is played came into this room by, before a minigame there: the way on is told from it again. */
@@ -726,7 +728,8 @@ export function guideOn(guide: Guide, state: Guiding | undefined, beat: number, 
     const doors = before ? exitsOf(guide.storeys, spot.room, spot.floor, guide.graph).filter(({ to }) => to === before) : [];
     const from: From = doors.length ? comingIn(guide, spot.room, spot.floor, nearestTo(doors, spot)) : { x: spot.x, y: spot.y, facing: spot.yaw };
     const entering = { ...now, room: spot.room, cameFrom: before, visits, still: 0, stood: 0, from };
-    const ahead = now.segments.findIndex((segment, i) => i > now.at && segment.room === spot.room);
+    const toCome = guide.first === undefined ? -1 : now.segments.findIndex((segment, i) => i > now.at && segment.room === guide.first);
+    const ahead = now.segments.findIndex((segment, i) => i > now.at && segment.room === spot.room && (toCome < 0 || i <= toCome));
     if (ahead >= 0) {
       // Ticked: where they went, which they saw, whatever the line last said as they turned.
       now = { ...entering, at: ahead, isWrong: false, tried: undefined, ticked: { words: `${capital((before ? intoFrom(guide, { room: before, floor: now.segments[ahead - 1]?.out ?? spot.floor }, spot.room, now.segments[ahead - 1]?.door) : into(guide, spot.room)) || 'that’s the one')}.`, left: TICKED } };

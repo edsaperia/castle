@@ -30,7 +30,21 @@ describe('what is told of a scene', () => {
   });
   it('is of what is to come: with *will* as they set off, by one joining word, and Fox is “I”', () => {
     const plan = planOf([beat('mouse', 'library'), beat('fox', 'great hall'), beat('mouse', 'cloister'), beat('fox', 'treasure room', { kind: 'pick up', item: { kind: 'Crown' } })]);
-    expect([0, 1, 2, 3].map((i) => told(plan, i).match(/^(First,|Then|Next,|Last of all,) (?:(?:the|our) mouse(?: friend)? will|I’ll) /)?.[1])).toEqual(['First,', 'Then', 'Next,', 'Last of all,']);
+    expect([0, 1, 2, 3].map((i) => told(plan, i).match(/^(First,|Then|Next,|Last of all,|And to finish,|And then, at last,) (?:(?:the|our) mouse(?: friend)? will|I’ll) /)?.[1])).toEqual(['First,', 'Then', 'Next,', expect.stringMatching(/last|finish/i)]);
+  });
+  it('names the rooms on the way that one will know, two at the most, in their order, and each once (Ed, 2026-12-29)', () => {
+    const rooms = ['elsewhere', 'great hall', 'corridor', 'library', 'great hall', 'cloister', 'treasure room'];
+    const graph = { x: rooms.map((_, i) => i * 4), y: rooms.map(() => 0), height: rooms.map(() => 0), floor: rooms.map(() => 1), room: rooms };
+    const goes = (path: number[], where = 'treasure room') => toldOf({ seed: 1, crew: ['mouse'], beats: [{ kind: 'walk', who: 'mouse', round: 1, hour: 20, target: 5, where: { room: where, floor: 1 }, route: { path, length: 9, through: [] } }] } as unknown as Plan, 0, NAMES, graph).phrases[1];
+    expect(goes([0, 1, 2, 3, 4, 6])).toMatchObject({ words: 'Through the great hall, and through the library.', shown: [{ is: 'room', room: 'great hall' }, { is: 'room', room: 'library' }] });
+    // Neither where they begin, nor where they are going, nor one with no name.
+    expect(goes([1, 2, 6])?.words ?? '').not.toMatch(/^Through/);
+  });
+  it('says no two sleepers’ hooks alike', () => {
+    const paw = { game: { name: 'paw', laid: {} } };
+    const plan = planOf([beat('fox', 'library', paw), beat('fox', 'cloister', paw), beat('fox', 'great hall', paw)]);
+    const how = [0, 1, 2].map((i) => told(plan, i).match(/Off (?:they come|come his keys), ([^.]+)\./)![1]);
+    expect(new Set(how).size).toBe(3);
   });
   it('says *Meanwhile* only where the plan has two begin at one hour', () => {
     const plan = planOf([beat('mouse', 'library'), beat('fox', 'great hall'), beat('mouse', 'cloister')]);
@@ -76,7 +90,7 @@ describe('one scene that opens the next before our eyes', () => {
     const between = planOf([beat('mouse', 'library', { kind: 'unlatch' }), beat('fox', 'great hall'), flies], { windows: [window(0, 2)] });
     expect(scenesFrom(between, 0)).toEqual([[0]]);
     expect(told(between)).toMatch(/ She opens a window, so that (?:the|our) bat(?: friend)? can come in\.$/);
-    expect(told(between, 2)).toMatch(/ will come in at the open window, /);
+    expect(told(between, 2)).toMatch(/ will come in at the open window\. And on to the cloister\.$/);
     expect(opensTheNext(planOf([beat('mouse', 'library', { kind: 'unlatch' }), { ...flies, round: 2 }], { windows: [window(0, 1)] }), 0)).toBe(false);
   });
 });

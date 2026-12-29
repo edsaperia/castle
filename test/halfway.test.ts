@@ -29,8 +29,10 @@ describe('a walk in two parts', () => {
   it('is told as what the whole of it is for', () => {
     const { beats, words } = toldOf(planOf(half, crown), 0, names);
     expect(beats).toEqual([0, 1]);
-    expect(words).not.toMatch(/study/);
-    expect(words).toMatch(/^Last of all, .* And there’s the crown\.$/);
+    // The place where the first part ends is no more than a room on the way.
+    expect(words.match(/study[^.]*\./g)).toEqual(['study room.']);
+    expect(words).toMatch(/Through a study room\./);
+    expect(words).toMatch(/^(?:Last of all|And to finish|And then, at last), .* And there’s the crown\.$/);
   });
   it('is told by itself where somebody else has a scene between its two parts', () => {
     const plan = planOf(half, beat('mouse', 'hall'), crown);

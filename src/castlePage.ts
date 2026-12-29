@@ -249,7 +249,6 @@ minigames.tells = (line) => (heistPlay.isOn ? heistPlay.tells(line) : line);
 const scenes = createScenes({
   table: planTableOf(table.at),
   level: () => castle?.level,
-  blueprint: () => blueprint,
   aboutThing: (kind, at, turn) => aboutThing(view, kind, at, turn),
   paws: () => fox.pawsAt(),
   reach(player, facing, at, lean) {
@@ -832,8 +831,8 @@ function walkAndDraw(now: number) {
     // Started again, or switched off, in the middle of a change.
     if (scenes.isPlaying && !heistPlay.isChanging) scenes.stop();
     // One scene is done and the next is somebody else's. The one who took the thing is seen to: no sooner is it said to be taken.
-    if (heistPlay.isChanging && !scenes.isPlaying && blueprint && seenFrom) {
-      const change = heistPlay.changeWith(blueprint.extent);
+    if (heistPlay.isChanging && !scenes.isPlaying && seenFrom) {
+      const change = heistPlay.changeWith();
       if (change) scenes.begin(change, seenFrom, walk.player, motion!.facing);
     }
     heistMusic.follow(heistPlay, fox.animal.name);

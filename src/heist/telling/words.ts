@@ -24,8 +24,14 @@ export const soThat = (who: CrewName, forWho: CrewName, can: string): string => 
 export const hasDone = (who: CrewName, done: string): string => (who === 'fox' ? `I’ve ${done}` : `${marked(who)} has ${done}`);
 
 /** Every joining word there is. */
-export const JOINS = ['First,', 'Next,', 'Then', 'Meanwhile,', 'Last of all,'] as const;
+export const JOINS = ['First,', 'Next,', 'Then', 'Meanwhile,', 'Last of all,', 'And to finish,', 'And then, at last,'] as const;
 export type Joining = (typeof JOINS)[number];
+/** Before the great prize: another in another heist. */
+export const LAST_OF_ALL: readonly Joining[] = JOINS.slice(4);
+export const isLastOfAll = (joins: Joining): boolean => LAST_OF_ALL.includes(joins);
+/** Off a sleeper's hook. */
+export const QUIETLY = ['without a clink', 'and he never stirs', 'ever so softly'] as const;
+export const quietly = (nth: number): string => QUIETLY[nth % QUIETLY.length];
 /** "Then {mouse} will go up", "Next, I’ll go up". */
 export const setsOff = (joins: Joining, who: CrewName, does: string): string => `${joins} ${willDo(who, does)}`;
 
@@ -44,10 +50,16 @@ export const onAgain = (up: number): string => (up > 0 ? 'on up' : up < 0 ? 'on 
  * A room by its name, or by its floor if it has none. Of two alike on two floors no floor is said: that it is up or down is,
  * and the plan shows which.
  */
-const theName = ({ short, isOnly, isOnlyShort }: NamedRoom) => `${isOnly || isOnlyShort ? 'the' : oneOf(short)} ${short}`;
+const theName = ({ short, isOnly, isOnlyShort }: Pick<NamedRoom, 'short' | 'isOnly' | 'isOnlyShort'>) => `${isOnly || isOnlyShort ? 'the' : oneOf(short)} ${short}`;
 export const toPlace = (place: NamedRoom | undefined, floor: number): string => (place?.isNotable ? `to ${theName(place)}` : `to the ${floorName(floor)}`);
 /** In a room on the way, or in the one just told of. */
 export const inPlace = (place: NamedRoom | undefined, isThere: boolean): string => (isThere ? 'in there' : place?.isNotable ? `${/^(bridge|wall-walk)/.test(place.short) ? 'on' : 'in'} ${theName(place)}` : 'on the way');
+
+/** What is told of a way: neither a stair nor a corridor, which look like others, whatever hangs in them. */
+export const isOnTheWay = ({ short, isNotable }: Pick<NamedRoom, 'short' | 'isNotable'>): boolean => isNotable && !/stair|^corridor/.test(short);
+/** "through the kitchen, and across a court": rooms on the way that one knows again. */
+export const through = (place: Pick<NamedRoom, 'short' | 'isOnly' | 'isOnlyShort'>): string => (/^walk along/.test(place.short) ? 'along the wall' : `${/^court$/.test(place.short) ? 'across' : /^bridge/.test(place.short) ? 'over' : 'through'} ${theName(place)}`);
+export const throughRooms = (rooms: readonly NamedRoom[]): string => rooms.map(through).join(', and ');
 
 /** A thing to be taken, and what it lies on, where there is time for that. */
 export const theThing = (who: CrewName, kind: ThingKind): readonly string[] => [`There’s the ${thingName(kind)}`, `${She(who, 'takes')} the ${thingName(kind)}`];
@@ -56,9 +68,9 @@ export const thePrize = (kind: ThingKind): string => `And there’s the ${thingN
 export const thePieces = (kind: ThingKind, many: number): string => (many === 1 ? `There’s ${oneOf(thingName(kind))} ${thingName(kind)} on the way, too.` : `There are ${thingName(kind)}s on the way, too.`);
 
 /** Somebody let out, by how: "The gaoler’s asleep. She picks the lock, and out comes our bat." */
-export function springs(who: CrewName, friend: CrewName, by: 'keys' | 'lock' | 'snatch' | 'paw'): readonly string[] {
+export function springs(who: CrewName, friend: CrewName, by: 'keys' | 'lock' | 'snatch' | 'paw', softly: string): readonly string[] {
   const out = friend === 'fox' ? 'and out I come' : `and out comes ${marked(friend)}`;
-  if (by === 'paw') return ['There’s a gaoler, fast asleep, with the keys on his hook.', `Off they come, without a clink, ${out}.`];
+  if (by === 'paw') return ['There’s a gaoler, fast asleep, with the keys on his hook.', `Off they come, ${softly}, ${out}.`];
   return ['The gaoler’s asleep.', `${She(who, by === 'lock' ? 'picks the lock' : by === 'snatch' ? 'takes the keys on the wing' : 'takes the keys off the wall')}, ${out}.`];
 }
 export { doneTo };
@@ -69,9 +81,9 @@ export const DOES: Readonly<Record<CrewName | 'anybody', readonly string[]>> = {
   anybody: [
     'waits', 'opens the locked door', 'unbars a door on the way', 'takes the bar off a door', 'opens a window', 'brings', 'takes a key', 'goes up behind his back',
     'slips by behind him', 'waits till he turns', 'slips by them unseen', 'slips by the other', 'slips by a guard', 'takes the keys off the wall', 'pulls the lever by the spit',
-    'shoots out the lanterns', 'shoots out the lantern', 'shoots down a sack', 'shoots at the bell', 'has a shot to make', 'lifts it off its hook',
+    'lifts it off its hook',
   ],
-  fox: ['rides up in the lift', 'cuts them down', 'goes from dark to dark', 'crosses by our rope', 'crosses by a beam', 'goes round it', 'goes round a barred door', 'goes along the ledge outside'],
+  fox: ['shoots out the lanterns', 'shoots out the lantern', 'shoots down a sack', 'shoots at the bell', 'has a shot to make', 'rides up in the lift', 'cuts them down', 'goes from dark to dark', 'crosses by our rope', 'crosses by a beam', 'goes round it', 'goes round a barred door', 'goes along the ledge outside'],
   mouse: [
     'sets it going', 'picks the lock', 'finds the stones that are safe', 'opens a puzzle box', 'gets it going', 'starts the great clock', 'gets an old clock going', 'turns off the fountain',
     'brews a sleeping draught', 'goes in at a mousehole', 'puts the great crossbow together',
@@ -86,10 +98,11 @@ export const WHOLE: readonly string[] = [
   'in by the window,', ...[3, 1, 0, -1, -3].map((up) => `${andOn(up)},`), 'and in I go.', 'and out I come.', 'high up.', 'for later.', 'for a locked door.', 'with the key,', 'the key from there,', 'me the key from there.', 'me the key.', 'the key from the wall,', 'the key.', 'too.', 'picks the lock.', 'hauls the door open.',
   ...['go up', 'nip up', 'go down', 'slip down', 'go along', 'go over', 'go all the way up', 'climb right up', 'go all the way down', 'go right down'].map((move) => `and ${move},`),
   ...['come through', 'come in', 'cross in the dark', 'slip by behind him', 'slip past the guard', 'slip past a guard', 'ride up in the lift'].map((can) => `can ${can}.`),
-  'the gaoler’s asleep.', 'there’s a gaoler,', 'fast asleep,', 'with the keys on his hook.', 'off they come,', 'without a clink,', 'without a clink.', 'and goes up with the guard’s dinner,', 'and up goes the guard’s dinner,',
+  'the gaoler’s asleep.', 'there’s a gaoler,', 'fast asleep,', 'with the keys on his hook.', 'off they come,', ...QUIETLY.flatMap((how) => [`${how},`, `${how}.`]), 'and goes up with the guard’s dinner,', 'and up goes the guard’s dinner,',
   'there’s a guard,', 'there’s a guard asleep,', 'there are two guards,', 'the guard,', 'one of the guards,', 'waiting for his dinner.', 'is at his dinner,', 'is looking at his dry fountain,', 'drinks our draught,', 'and down he goes.', 'softly,', 'past him.',
   'there’s a guard on the stairs,', 'past the guard on the stairs.', 'on the stairs.', 'and she goes up behind his back.', 'and he goes up behind his back.', 'and I go up behind his back.', 'and she slips by behind him.', 'and he slips by behind him.', 'and I slip by behind him.',
-  'the lamps are out,', 'it’s pitch dark,', 'by ear.', 'and rings the bell,', 'and rings the bell.', 'and ring the bell.', 'and shoots down a sack,', 'and shoot down a sack,',
+  'the lamps are out,', 'it’s pitch dark,', 'by ear.', 'and ring the bell,', 'and ring the bell.', 'and shoot down a sack,', 'and shoot down a sack.', 'I turn up with my crossbow,', ...['shoot out the lanterns', 'shoot out the lantern', 'shoot at the bell', 'have a shot to make'].flatMap((does) => [`and ${does},`, `and ${does}.`]),
+  'a key in there.', ...[1, 0, -1].flatMap((up) => [`and ${onAgain(up)} with it,`]), 'and back up with it,', 'and back down with it,', 'and back with it,', 'to me,',
   'with his keys on a hook.', 'off come his keys,', 'my cousin’s asleep in there,', 'with the crown on his hook.', 'off it comes,', 'there’s a bat asleep over the jewelled bell.', 'and it never rings.',
   'there are sacks on ropes,', 'round a corner,', 'there are lanterns swinging,', 'there’s a barred door on the way.', 'by the ledge outside.', 'from window to window.', 'half the floor,', 'is a trap.', 'there’s a grille,', 'worked by clockwork.', 'when it strikes,', 'nobody hears a thing.', 'and when it strikes,', 'it opens the vault.',
   'and through the walls.', 'and never touches the floor.', 'in one swoop.', 'there are sacks,', 'there’s a jammed door in the way.', 'there’s a wall in the way.', 'there’s a barricade,', 'there’s a grille down,', 'and a guard on its chain.',

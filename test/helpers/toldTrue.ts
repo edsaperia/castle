@@ -31,7 +31,11 @@ const SAYINGS: readonly { readonly says: RegExp; readonly isSo: (at: At) => bool
   { says: /with his keys on a hook|Off come his keys|guard asleep .*\. Off they come/, isSo: ({ beat }) => beat.game?.name === 'paw' && takes(beat) === undefined, isMust: true },
   { says: /crown on his hook/, isSo: ({ beat }) => takes(beat) === 'crown', isMust: true },
   { says: /asleep over the jewelled bell/, isSo: ({ beat }) => takes(beat) === 'bell', isMust: true },
-  { says: /shoots? (?!a rope)|a shot to make/, isSo: ({ beat }) => beat.game?.name === 'shot', isMust: true },
+  // It may go unsaid, where there is much to tell and nobody else is helped by it: then which rooms they go through is told before it.
+  { says: /shoots? (?!a rope)|a shot to make/, isSo: ({ beat }) => beat.game?.name === 'shot' },
+  // The crossbow is Fox's, whoever's scene it is.
+  { says: /\b(?:she|he) (?:shoots|has a shot)/i, isSo: () => false }, { says: /I turn up with my crossbow/, isSo: ({ beat }) => beat.game?.name === 'shot' && beat.who !== 'fox', isMust: true },
+  { says: /with it, to /, isSo: ({ plan, k, beat }) => beat.kind === 'key' && plan.keys?.some(({ hands, room }) => hands[0].beat === k && hands[1]?.beat === k && room !== beat.where.room) === true, isMust: true },
   { says: /shoots? out the lantern/, isSo: ({ beat }) => /lantern/.test(beat.game?.task ?? '') },
   { says: /rings? the bell/, isSo: ({ beat }) => /bell/.test(beat.game?.task ?? '') },
   { says: /can cross in the dark/, isSo: ({ plan, k }) => plan.darks?.some(({ by }) => by === k) === true, isMust: true },
@@ -82,13 +86,15 @@ export function wrongIn(telling: Telling, plan: Plan, names: ReadonlyMap<string,
   const say = (what: string) => wrong.push(`${telling.beats.join()}: ${what}: “${telling.words}”`);
   const beatsOf = (k: number): At => ({ plan, beat: plan.beats[k], k, soFar });
   // Who.
-  if (!telling.words.startsWith('In by the window') && whoIn(telling.phrases[0].words.split(' will ')[0]) !== plan.beats[telling.beats[0]].who && !/^(?:Then|Last of all,) on /.test(telling.words)) say('it is somebody else’s');
+  if (!telling.words.startsWith('In by the window') && whoIn(telling.phrases[0].words.split(' will ')[0]) !== plan.beats[telling.beats[0]].who && !/^(?:Then|Last of all,|And to finish,|And then, at last,) on /.test(telling.words)) say('it is somebody else’s');
   // To where: up or down, and a room that they come to, by its name; or a floor.
   const firstOf = telling.beats.filter((k) => telling.phrases[0].beat === k || k < telling.phrases[0].beat);
-  const { words } = telling.phrases[0];
+  // Of one who comes in by the air that is told first, and then on to where.
+  const first = telling.phrases[0].shown.some((one) => one.is === 'page' && one.floor === 'roofs') ? telling.phrases.slice(0, 2) : telling.phrases.slice(0, 1);
+  const words = first.map((one) => one.words).join(' ');
   const [from, end] = [plan.beats[firstOf[0]].route.path[0], plan.beats[telling.phrases[0].beat]];
-  const page = telling.phrases[0].shown.find((one) => one.is === 'page');
-  if (page?.is === 'page') {
+  const page = first.at(-1)!.shown.find((one) => one.is === 'page');
+  if (page?.is === 'page' && page.floor !== 'roofs') {
     const up = page.floor - graph.floor[from];
     const told = /star clock/.test(words) ? up : / (?:up|down) /.test(words) ? (/ up /.test(words) ? 1 : -1) : 0;
     if (Math.sign(up) !== Math.sign(told)) say(`it goes ${up} floors`);
@@ -96,7 +102,17 @@ export function wrongIn(telling: Telling, plan: Plan, names: ReadonlyMap<string,
     const [, to] = words.match(/ to (?:the|an?) ([^,.]+)/) ?? [];
     const reached = [...new Set(end.route.path.map((node) => graph.room[node])), end.where.room].flatMap((room) => names.get(room) ?? []);
     if (to && !/star clock|door of the vault/.test(to) && !reached.some(({ short }) => short === to) && !/floor/.test(to)) say(`they do not come to ${to}`);
-    if (to && /^\w+ floor$/.test(to) && to !== floorName(page.floor)) say('it is another floor');
+    if (to && /^\w+ floor$/.test(to) && to !== floorName(page.floor as number)) say('it is another floor');
+  }
+  // By which rooms: each on the way, between its ends, and in the order that they come to them.
+  for (const parts of scenesFrom(plan, telling.beats[0])) {
+    const by = phrases.filter(({ beat, shown }) => parts.includes(beat) && shown.some(({ is }) => is === 'room')).flatMap((one) => one.words.replace(/\.$/, '').split(', and '));
+    const way = parts.flatMap((k) => plan.beats[k].route.path).map((node) => names.get(graph.room[node])?.short);
+    let since = 0;
+    for (const one of by) {
+      const at = way.indexOf(one === 'Along the wall' || one === 'along the wall' ? 'walk along the wall' : one.replace(/^\w+ (?:the|an?) /, ''), since);
+      if (at < 0) say(`they do not come ${one}`); else since = at;
+    }
   }
   // Of a walk in two parts, either.
   for (const parts of scenesFrom(plan, telling.beats[0])) {

@@ -4,7 +4,7 @@
 // reorient"; "The scene cuts could go via the blueprint, which is kind of a progress bar?"). The heist's clock stands still
 // meanwhile. The page asks it each picture where the camera is, where the player is, and what the paws do.
 import { isWorn } from '../../play/carry';
-import type { Blueprint } from '../../castle/blueprint';
+import type { Board } from '../telling/board';
 import type { Doing } from '../../crew/acts';
 import { mixLimb } from '../../crew/acts';
 import type { Limb, Pose } from '../../crew/motion';
@@ -34,7 +34,7 @@ import { climbOut, comesOutOf } from '../climbOut';
 import { downTheTower, type Tower } from './bellTower';
 import { shotOfThing, type LootShot, type Seen } from './lootShots';
 import { clearTo, closingShot, ease, openingShot, shotOfTwo, type Shot } from './shots';
-import { bendAt, createTelling, FREED, goingOnAt, planAt, RUBS_FOR, timelineOf, toRead, TOLD, type Part, type Timeline } from './timeline';
+import { createPlanClock, FREED, paceOf, RUBS_FOR, timelineOf, toRead, TOLD, type Part, type PlanClock, type Timeline } from './timeline';
 
 /** A change, as the heist asks for it. */
 export interface Change {
@@ -83,6 +83,8 @@ export interface Change {
   /** The plan is blown: a guard has whoever ran by the collar, and there the picture stops, and stays. */
   readonly isStopped?: boolean;
   readonly progress: Progress;
+  /** And what lies on the plan, with what is told of the next scene as it is drawn there: a step for each of `phrases`. */
+  readonly board: Board;
   /** What the narrator says: of the scene just done, and of the next. */
   readonly words: readonly [done: string, next: string];
   /** The second of them as it is told, a phrase at a time (../telling/). */
@@ -96,7 +98,6 @@ export interface ScenesPage {
   /** The pictures of the table that the plan lies on, of the tavern they set out from; else the smoky corner's. */
   readonly table?: { readonly slant: string; readonly above: string };
   level(): Level | undefined;
-  blueprint(): Blueprint | undefined;
   /** How large a thing is, and what stands about it, for a shot of it. */
   aboutThing?(kind: ThingKind, at: Seen['at'], turn?: number): Pick<Seen, 'size' | 'around'>;
   /** Where the paws are, as drawn. */
@@ -201,6 +202,7 @@ const [STEPS, LONGEST] = [0.75, 0.85];
 const GREETING = { back: [0.1, 0.9], comes: [0.6, 2], greets: 2.1 } as const;
 /** A press sooner than this is a thumb still walking, in seconds. */
 const TOO_SOON = 1;
+const DRAWN = 2.2;
 /** After a phrase of what is to come, before the next, in seconds. */
 const BREATH = 0.15;
 /** Under a change: that it can be hurried, and, where a thing taken is held in sight, that it waits for a press. */
@@ -212,9 +214,9 @@ const INKING = 1.15;
 /** From one who is away to the next: each of a film's ways in turn. */
 const AWAYS: readonly CutKind[] = ['iris', 'wipe', 'straight', 'wipe'];
 /** How long what is told on the plan besides takes. */
-const toldIn = ({ links, sprung, caught }: Progress): number => (caught?.isNew ? TOLD.leadsOff : sprung || links.some(({ isNew }) => isNew) ? TOLD.gives : 0);
+const toldIn = ({ isGiving, sprung, caught }: Progress): number => (caught?.isNew ? TOLD.leadsOff : sprung || isGiving ? TOLD.gives : 0);
 /** And how long the line that was planned is rubbed out for, after a scene that went another way. */
-const rubsFor = ({ bend }: Progress): number => (bend && !bend.now ? RUBS_FOR : 0);
+const rubsFor = ({ bend }: Progress): number => (bend && !bend.isMidway ? RUBS_FOR : 0);
 /** The share of its taking at which a thing is said to be ours. */
 const SAID_AT = 0.36;
 /** The picture has stood still for so long, in seconds, before anything is said. */
@@ -282,9 +284,13 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   let facing: number | undefined;
   /** The player, as they are now: whoever is next, once the plan is shown. */
   let here: Player | undefined;
-  let telling = createTelling(false);
-  /** Which phrase of what is to come is told, since when, and for how long it is said, or read. */
-  let phrase = { nth: -1, since: 0, lasts: 0 };
+  /** The plan's own clock, in this change. */
+  let clock: PlanClock | undefined;
+  /** Which phrase of what is to come is told, since when, for how long it is said, or read, and how far it has been drawn. */
+  let phrase = { nth: -1, since: 0, lasts: 0, drawn: 0 };
+  /** The time on the plan, in seconds, while it is there; and whether what is to come is told by now. */
+  const planTime = () => time - timeline!.startOf(index);
+  const isTelling = () => clock !== undefined && planTime() >= clock.begins;
 
   /** The words are gone: told to the window too, for a narrator who holds other lines back for them. */
   const hush = () => { says.hidden = true; globalThis.dispatchEvent?.(new CustomEvent<Says>('heist-says', { detail: { words: '', hold() {} } })); };
@@ -298,21 +304,26 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     const own = change;
     const detail: Says = { words, to: who, hold: (seconds) => {
       if (change !== own || !timeline || part !== 'plan') return;
-      if (own.phrases && telling.line) {
+      const till = began - timeline.startOf(index) + seconds + BREATH;
+      if (own.phrases && isTelling()) {
         // Said out, with a breath after it.
-        phrase = { ...phrase, lasts: seconds + BREATH };
-        return stayFor(own);
+        phrase = { ...phrase, lasts: Math.max(drawnIn(own, phrase.nth), seconds + BREATH) };
+        stayFor(own);
+      } else {
+        if (isTelling()) clock!.staysTill(Math.max(clock!.seconds, till)); else clock!.hears(till);
+        timeline = timed(own);
       }
-      const least = telling.least(began - timeline.startOf(index), seconds);
-      if (least > timeline.pieces[index].seconds) timeline = timed(own, least);
     } };
     globalThis.dispatchEvent?.(new CustomEvent<Says>('heist-says', { detail }));
   };
 
+  /** A phrase with a line drawn as it is said takes at least so long, in seconds, however few its words; and each is there to be read, where nobody says it. */
+  const drawnIn = ({ board: { steps } }: Change, nth: number) => (steps[nth] && steps[nth].line.length + steps[nth].side.length > 0 ? DRAWN : 0);
+  const readIn = (own: Change, nth: number) => Math.max(drawnIn(own, nth), toRead(own.phrases![nth]));
   /** The plan stays until the last phrase has been told: as long as this one takes, and time to read the rest. */
   function stayFor(own: Change) {
-    const least = phrase.since - timeline!.startOf(index) + phrase.lasts + own.phrases!.slice(phrase.nth + 1).reduce((sum, words) => sum + toRead(words), 0);
-    if (least > timeline!.pieces[index].seconds) timeline = timed(own, least);
+    clock!.staysTill(phrase.since - timeline!.startOf(index) + phrase.lasts + own.phrases!.reduce((sum, _, nth) => sum + (nth > phrase.nth ? readIn(own, nth) : 0), 0));
+    timeline = timed(own);
   }
   /** What is to come, a phrase after another. */
   function tellOn(own: Change) {
@@ -320,7 +331,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     if (!phrases?.length) return say(own.words[1]);
     if (phrase.nth >= 0 && (time < phrase.since + phrase.lasts || phrase.nth >= phrases.length - 1)) return;
     const nth = phrase.nth + 1;
-    phrase = { nth, since: time, lasts: toRead(phrases[nth]) };
+    phrase = { nth, since: time, lasts: readIn(own, nth), drawn: 0 };
     stayFor(own);
     say(phrases[nth]);
   }
@@ -332,7 +343,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   /** Asked of the device each time, for it can be changed. */
   const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const stakeSeen = ({ seen, kind, turn }: NonNullable<Change['stake']>): Seen => ({ ...seen, ...(kind && page.aboutThing?.(kind, seen.at, turn)) });
-  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, hasStake: own.stake !== undefined, isAnswered: followsAnswer, isStill: isStill(), told: toldIn(own.progress), rubs: rubsFor(own.progress), isBend: own.isBend ?? false, isStopped: own.isStopped ?? false, isTake: own.isTake ?? false, hasBells: own.tower !== undefined, isFlown: own.isFlown ?? false, isStraightOn: own.isStraightOn ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined, isKept: own.says !== undefined, climbsOut: own.climbsOutOf !== undefined && !isStill() });
+  const timed = (own: Change) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, hasStake: own.stake !== undefined, isAnswered: followsAnswer, isStill: isStill(), isBend: own.isBend ?? false, isStopped: own.isStopped ?? false, isTake: own.isTake ?? false, hasBells: own.tower !== undefined, isFlown: own.isFlown ?? false, isStraightOn: own.isStraightOn ?? false, plan: clock!.seconds, escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined, isKept: own.says !== undefined, climbsOut: own.climbsOutOf !== undefined && !isStill() });
 
   /** Nothing of an escape is left in the picture. */
   function putAway() {
@@ -370,7 +381,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     if (collar) page.guard(undefined);
     [collar, before, tower, stake] = [undefined, undefined, undefined, undefined];
     [shots, isHeldAtEnd, index, cast, isLetGo] = [[], false, 0, undefined, false];
-    phrase = { nth: -1, since: 0, lasts: 0 };
+    phrase = { nth: -1, since: 0, lasts: 0, drawn: 0 };
     [isToAnswer, isHurried, answered, chose, meant, heldFor, inking, shownFor, waited] = [false, false, undefined, undefined, undefined, 0, 0, 0, 0];
     planView.hide();
     if (!says.hidden) hush();
@@ -387,7 +398,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       // The plan stays, as far as they got, until the table is under it; or, blown, the picture that has stopped.
       if (change.isStopped) reach('stopped');
       else if (part !== 'plan') { time = timeline!.startOf(timeline!.pieces.length - 1); index = timeline!.pieces.length - 1; reach('plan'); }
-      if (!change.isStopped) drawPlan('plan', 1);
+      if (!change.isStopped) drawPlan('plan', 1, clock!.seconds);
       isHeldAtEnd = true;
       body.classList.add('heist-ended');
       skipWords.hidden = true;
@@ -556,17 +567,19 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
 
   /** Straight over the place of whoever is next, so high that so much of the castle is in sight, or nearer by a share. */
   function over(nearer: number): View {
-    const [u, v] = change!.progress.next?.at ?? change!.progress.offer?.out[0] ?? [0, 0];
+    const [u, v] = change!.progress.next?.at ?? change!.progress.pawns.find(({ who }) => who === change!.from)?.at ?? [0, 0];
     return { x: (u + v) * Math.SQRT1_2, z: -(v - u) * Math.SQRT1_2, y: (planView.tall / 2 / Math.tan((FIELD_OF_VIEW * Math.PI) / 360)) * (1 - nearer), yaw: -EIGHTH, pitch: -Math.PI / 2 };
   }
 
-  /** The plan, at a share of its part. */
-  function drawPlan(now: Part, share: number) {
-    if (now === 'plan' || now === 'down') {
-      const inked: Inked = now === 'down' ? { way: 1, tick: 1, gives: 1, on: 1, table: 1 - within([0.55, 1], share), ...(chose && { chosen: { way: chose, share: 1 } }) }
-        : { ...(change!.isBend ? { way: 1, tick: 1, gives: 1, on: 0, ...bendAt(share) } : followsAnswer ? goingOnAt(share) : planAt(share, toldIn(change!.progress), change!.isOffer, rubsFor(change!.progress))), table: 1, ...(isToAnswer && answered && { chosen: { way: answered, share: Math.min(1, inking / INKING) } }) };
-      planView.draw(now === 'down' ? share : 0, inked, time);
-    } else if (now === 'above') planView.drawOver(over(share * NEARER), 1 - ease(share / 0.8));
+  /** The plan, at a share of its part; and `at` a time of its own. */
+  function drawPlan(now: Part, share: number, at = part === 'plan' ? planTime() : 0) {
+    if (now === 'above') return planView.drawOver(over(share * NEARER), 1 - ease(share / 0.8));
+    const steps = change!.board.steps.length;
+    // As it was drawn it stays, though the voice takes longer over it than was thought.
+    if (phrase.nth >= 0) phrase = { ...phrase, drawn: Math.max(phrase.drawn, Math.min(1, (time - phrase.since) / Math.max(phrase.lasts, 1e-3))) };
+    const inked: Inked = now === 'down' ? { ...clock!.drawn(Infinity), on: 1, step: steps - 1, share: 1, table: 1 - within([0.55, 1], share), ...(chose && { chosen: { way: chose, share: 1 } }) }
+      : { ...clock!.drawn(at), step: phrase.nth, share: phrase.drawn, table: 1, ...(isToAnswer && answered && { chosen: { way: answered, share: Math.min(1, inking / INKING) } }) };
+    planView.draw(now === 'down' ? share : 0, inked, time);
   }
 
   /** The last of the plan, at which an offer waits. */
@@ -597,7 +610,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   /** A press while the plan is told: on to what is to come, and then from phrase to phrase; whether there was any more of it. */
   function toTheNext(): boolean {
     if (!change?.phrases?.length || !timeline || part !== 'plan' || isToAnswer) return false;
-    if (!telling.line) { time = Math.max(time, timeline.startOf(index) + telling.second * timeline.pieces[index].seconds); return true; }
+    if (!isTelling()) { clock!.hurries(planTime()); timeline = timed(change); return true; }
     if (phrase.nth >= change.phrases.length - 1) return false;
     phrase = { ...phrase, lasts: 0 };
     return true;
@@ -621,7 +634,6 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     const shown = part;
     part = next;
     if (!change) return;
-    const blueprint = page.blueprint();
     if (next === 'escape') {
       const { shot } = shots[timeline!.pieces[index].which];
       putAway();
@@ -633,7 +645,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       escape = shot;
     }
     if (next === 'plan') {
-      if (blueprint) planView.show(blueprint, change.progress, change.asks);
+      planView.show(change.progress, change.board, change.asks);
       // A pointer that is locked to the castle has nothing to press with.
       if (change.asks && document.pointerLockElement) document.exitPointerLock();
       if (change.to === undefined) putAway();
@@ -675,7 +687,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       const isAfterAnswer = followsAnswer;
       stop();
       [change, time, isGoneOn, isToAnswer, followsAnswer] = [next, 0, false, next.asks !== undefined, isAfterAnswer && next.isSeen === true && !next.progress.caught?.isNew];
-      telling = createTelling(next.isOffer ?? false, toldIn(next.progress), followsAnswer, rubsFor(next.progress));
+      clock = createPlanClock({ told: toldIn(next.progress), rubs: rubsFor(next.progress), isOffer: next.isOffer ?? false, isAnswered: followsAnswer, isBend: next.isBend ?? false, isEnd: next.to === undefined, pace: paceOf({ isLate: next.isLate, before: next.before ?? 0, isEnd: next.to === undefined, isOffer: next.isOffer ?? false }) });
+      if (next.phrases) clock.staysTill(clock.begins + next.phrases.reduce((sum, _, nth) => sum + readIn(next, nth), 0));
       const table = next.thing ? (next.thing.at.y - player.y) / metres(1) : 0;
       own = next.thing && !isWorn(next.thing.kind) && table >= TABLES[0] && table <= TABLES[1] && page.can('take') && page.can('put away') ? { table } : undefined;
       shots = shotsOf(next);
@@ -759,8 +772,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       // Whoever is next finds their feet while nobody sees.
       else walk().advance(seconds, STAND_STILL);
       if (part === 'escape') say(shots[timeline.pieces[index].which].words, escape?.who);
-      const share = part === 'plan' && index === now.index ? telling.on(now.share) : index === now.index ? now.share : 1;
-      if (part === 'plan' && !chose) { if (telling.line) tellOn(change); else say(change.words[0]); }
+      const share = index === now.index ? now.share : 1;
+      if (part === 'plan' && !chose) { if (isTelling()) tellOn(change); else say(change.words[0]); }
       if (part === 'plan' || part === 'down' || part === 'above') drawPlan(part, share);
       if (part === 'bells') say(change.phrases ? '' : change.words[1]);
       if (part === 'stake') say(change.stake!.words);

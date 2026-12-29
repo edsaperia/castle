@@ -22,35 +22,38 @@ export interface Blueprint {
 }
 
 /** Turns the plan so that its front gate, which faces down its diagonal, is at the foot of the sheet. */
-const upright = ([x, y]: Point): Point => [(x - y) * Math.SQRT1_2, (x + y) * Math.SQRT1_2];
+export const upright = ([x, y]: Point): Point => [(x - y) * Math.SQRT1_2, (x + y) * Math.SQRT1_2];
 const middle = ([ax, ay]: Point, [bx, by]: Point): Point => [(ax + bx) / 2, (ay + by) / 2];
+
+/** The walls of a floor's rooms, with gaps where the doors are. */
+export function wallsOf(storeys: Storeys, floor: number): Line[] {
+  const lines: Line[] = [];
+  for (const { id, sides } of storeys.cells.values()) for (const side of sides) {
+    const [here, there] = [storeys.at(floor, id), storeys.at(floor, side.beyond)];
+    // Each wall once, from the side of a room, or of the cell whose name comes first where there is a room on both.
+    if (!isRoom(here) || here === there || (isRoom(there) && id > side.beyond!)) continue;
+    const stand = storeys.standing(floor, id, side);
+    const [from, to] = [upright(side.from), upright(side.to)];
+    if (stand.kind !== 'wall' || !stand.opening) {
+      if (stand.kind !== 'clear' || !isRoom(there)) lines.push([from, to]);
+      continue;
+    }
+    const gap = wayThrough(stand.opening, side.length).width / side.length / 2;
+    const at = (share: number): Point => [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share];
+    lines.push([from, at(0.5 - gap)], [at(0.5 + gap), to]);
+  }
+  return lines;
+}
 
 export function blueprintOf(plan: FloorPlan): Blueprint {
   const storeys = new Storeys(plan);
   const gate = upright(middle(...plan.gate.edge));
   const outline: Line[] = [];
-  const floors: Line[][] = plan.floors.map(() => []);
+  const floors = plan.floors.map((_, i) => wallsOf(storeys, i + 1));
   const centreOf = (cell: string) => storeys.cells.get(cell)!.centre;
 
   for (const { id, sides } of storeys.cells.values()) {
-    const isInside = storeys.isInside(id);
-    for (const side of sides) {
-      if (isInside && !storeys.isInside(side.beyond)) outline.push([upright(side.from), upright(side.to)]);
-      floors.forEach((lines, i) => {
-        const [here, there] = [storeys.at(i + 1, id), storeys.at(i + 1, side.beyond)];
-        // Each wall once, from the side of a room, or of the cell whose name comes first where there is a room on both.
-        if (!isRoom(here) || here === there || (isRoom(there) && id > side.beyond!)) return;
-        const stand = storeys.standing(i + 1, id, side);
-        const [from, to] = [upright(side.from), upright(side.to)];
-        if (stand.kind !== 'wall' || !stand.opening) {
-          if (stand.kind !== 'clear' || !isRoom(there)) lines.push([from, to]);
-          return;
-        }
-        const gap = wayThrough(stand.opening, side.length).width / side.length / 2;
-        const at = (share: number): Point => [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share];
-        lines.push([from, at(0.5 - gap)], [at(0.5 + gap), to]);
-      });
-    }
+    if (storeys.isInside(id)) for (const side of sides) if (!storeys.isInside(side.beyond)) outline.push([upright(side.from), upright(side.to)]);
   }
   const round = ([from, to]: Line) => { const [x, y] = middle(from, to); return Math.atan2(x, -y); };
   const fromGate = ([from, to]: Line) => { const [x, y] = middle(from, to); return Math.hypot(x - gate[0], y - gate[1]); };

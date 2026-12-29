@@ -19,7 +19,8 @@ import type { HeistNow } from './now';
 import { RUN } from '../scenes/wentWrong';
 import { forTheEye, guided, heardAt, READS, meanwhile } from '../spoken';
 import { WAITER_WORDS } from '../waiterScene';
-import { the } from '../crewNames';
+import { our, the } from '../crewNames';
+import { called, whereIs } from '../places';
 
 /** What telling needs of the rest of the heist's play, besides the heist itself. */
 export interface SaidTools {
@@ -55,6 +56,28 @@ export function createSaid(heist: HeistNow, { roomOf, hud, showCountdown, doorFr
     return heist.reading.words;
   }
 
+  /** The key of a scene that is sent for it, where it hangs in another room than the one it is to be brought to. */
+  function keyOf(beat: Beat) {
+    const own = beat.kind === 'key' ? heist.keys.find(({ key }) => heist.plan!.beats[key.hands[0].beat] === beat) : undefined;
+    const place = own && own.key.room !== beat.where.room ? heist.names!.get(own.key.room) : undefined;
+    return own && place ? { own, place } : undefined;
+  }
+  /** Until it is in their paws, it is that room that they are on their way to: a stranger, told of the hall that they had set out from, looked for the key there. */
+  function keyFirst(): { readonly goal: string; readonly room: string; /** Which place of the beat's way is by it. */ readonly at: number } | undefined {
+    const beat = heist.clock.state === 'running' ? heist.plan!.beats[heist.clock.beat] : undefined;
+    const key = beat && keyOf(beat);
+    if (!key || key.own.handed > 0) return undefined;
+    const { room, at } = key.own.key;
+    const far = beat!.route.path.map((node) => (heist.graph!.room[node] === room ? Math.hypot(heist.graph!.x[node] - at.x, heist.graph!.y[node] + at.z) : Infinity));
+    return { goal: `To ${whereIs(key.place, key.place.floor)}, for the key`, room, at: far.indexOf(Math.min(...far)) };
+  }
+  /** What there is to do where a beat ends. */
+  function actIn(beat: Beat, player: Player): string {
+    const key = keyOf(beat);
+    if (key) return key.own.handed === 0 ? `the key first, from ${called(key.place)}` : `the key goes to ${our(key.own.key.hands[1].who)}`;
+    return kindOf(beat.kind).act(heist.names!.get(beat.where.room)!, beat.item, beat.friend, doorFrom(beat, player));
+  }
+
   /**
    * What is said in a picture of play, once all else is done: blown, only to run; else the line for the beat, or what is
    * near to be done, and the guide's words on the screen.
@@ -73,11 +96,12 @@ export function createSaid(heist: HeistNow, { roomOf, hud, showCountdown, doorFr
     let setting: Guiding | undefined;
     if (heist.clock.state === 'running' || (heist.clock.state === 'waiting' && heist.playing && before === undefined)) {
       const beat = heist.plan.beats[heist.clock.beat];
-      const act = kindOf(beat.kind).act(heist.names!.get(beat.where.room)!, beat.item, beat.friend, doorFrom(beat, player));
+      const act = actIn(beat, player);
+      const first = keyFirst();
       const floor = Math.floor(player.y / 2 + 0.2) + 1;
       const ways = waysFor(heist.clock.beat);
       // In the air it stays as it was told at the edge.
-      const told = isGliding() && heist.guiding ? { state: heist.guiding, cues: [] } : guideOn({ graph: ways, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks, cameIn: heist.cameIn, onward: (from, by = ways) => onwardFrom(by, beat, from, isGameToCome(beat, room)) }, heist.guiding ?? (waiting?.of === beat.route ? waiting.state : undefined), heist.clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw + heist.looksAside, height: player.y }, seconds);
+      const told = isGliding() && heist.guiding ? { state: heist.guiding, cues: [] } : guideOn({ graph: ways, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks, cameIn: heist.cameIn, onward: (from, by = ways) => onwardFrom(by, beat, from, isGameToCome(beat, room), first?.at), ...(first && { first: first.room }) }, heist.guiding ?? (waiting?.of === beat.route ? waiting.state : undefined), heist.clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw + heist.looksAside, height: player.y }, seconds);
       if (heist.clock.state === 'running') [heist.guiding, waiting] = [told.state, undefined];
       else {
         setting = told.state;
@@ -113,7 +137,7 @@ export function createSaid(heist: HeistNow, { roomOf, hud, showCountdown, doorFr
     const words = heist.guiding && (near ?? after(read(heist.guiding, seconds)));
     const shown = setting ?? (heist.clock.state === 'running' ? heist.guiding : undefined);
     if (shown) heist.toSay = guided(shown, near === undefined ? after(shown.words) : heardAt(near), player.y);
-    hud.show(heist.plan, heist.clock, (setting && { words: setting.way ?? setting.words, mood: setting.mood, side: setting.side }) ?? (heist.guiding && { words: words!, mood: heist.guiding.mood, side, ticked: heist.guiding.ticked?.words, arrived: heist.arrived?.words, pieces: heist.arrived?.pieces, isThere: heist.clock.state === 'running' && heist.here === heist.plan.beats[heist.clock.beat].where.room }), before, ending());
+    hud.show(heist.plan, heist.clock, (setting && { words: setting.way ?? setting.words, mood: setting.mood, side: setting.side }) ?? (heist.guiding && { words: words!, mood: heist.guiding.mood, side, ticked: heist.guiding.ticked?.words, arrived: heist.arrived?.words, pieces: heist.arrived?.pieces, isThere: heist.clock.state === 'running' && heist.here === heist.plan.beats[heist.clock.beat].where.room, goal: keyFirst()?.goal }), before, ending());
   }
 
   /** While the plan is on the screen between two scenes: nothing, but for the first of the way once the picture opens on whoever goes on. */
@@ -122,7 +146,7 @@ export function createSaid(heist: HeistNow, { roomOf, hud, showCountdown, doorFr
     const beat = heist.plan.beats[heist.clock.beat];
     if (heist.changing.isOpening && beat && heist.clock.state === 'running') {
       const floor = Math.floor(player.y / 2 + 0.2) + 1;
-      const act = kindOf(beat.kind).act(heist.names!.get(beat.where.room)!, beat.item, beat.friend, doorFrom(beat, player));
+      const act = actIn(beat, player);
       heist.guiding = guideOn({ graph: heist.graph!, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks, cameIn: heist.cameIn }, heist.guiding, heist.clock.beat, beat.route, act, { room: roomOf(player), floor, x: player.x, y: -player.z, yaw: player.yaw + heist.looksAside, height: player.y }, seconds).state;
       heist.toSay = guided(heist.guiding, heist.guiding.words, player.y);
       hud.show(heist.plan, heist.clock, { words: heist.guiding.words, mood: heist.guiding.mood });

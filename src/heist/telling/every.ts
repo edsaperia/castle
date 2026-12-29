@@ -7,7 +7,7 @@ import { everyForm, plain } from '../crewNames';
 import { LOOT, SET_KINDS } from '../loot';
 import { EVERY_WORD, floorName } from '../places';
 import { GREAT_PRIZES } from '../../play/carry';
-import { DOES, HER, JOINS, moves, onAgain, SETS_OFF, SHE, thePieces, thePrize, verb, WHOLE } from './words';
+import { DOES, HER, isOnTheWay, JOINS, LAST_OF_ALL, moves, onAgain, SETS_OFF, SHE, thePieces, through, thePrize, verb, WHOLE } from './words';
 
 const others = (who: CrewName) => everyForm(`{${who}}`).map((one) => one[0].toLowerCase() + one.slice(1));
 const crew = CREW_NAMES.filter((who) => who !== 'fox').flatMap(others);
@@ -23,10 +23,12 @@ export function everyTellingPiece(): string[] {
   const shes = [...new Set(Object.values(SHE))];
   const own = (who: CrewName) => [...DOES.anybody, ...DOES[who]].map((does) => `${SHE[who]} ${verb(who, does)}.`);
   return [...new Set([
-    ...JOINS.filter((joins) => joins !== 'Then'), 'Then,', ...crew.flatMap((one) => [`${one},`, `then ${one},`]),
-    ...sets.flatMap((does) => [`will ${does},`, `I’ll ${does},`]), ...ups.flatMap((up) => [`${onAgain(up)},`, `then ${onAgain(up)},`, `last of all,`]),
+    ...JOINS.filter((joins) => joins !== 'Then'), 'Then,', ...crew.flatMap((one) => [`to ${one},`, `${one},`, `then ${one},`]),
+    ...sets.flatMap((does) => [`will ${does},`, `I’ll ${does},`]), ...ups.flatMap((up) => [`${onAgain(up)},`, `then ${onAgain(up)},`, ...LAST_OF_ALL.map((one) => `${one[0].toLowerCase()}${one.slice(1)}`)]),
     // Where to, and where something is.
     ...[...places, ...floors, 'the door of the vault'].map((one) => `to ${one}.`), ...floors.map((one) => `${one}.`),
+    // And by which.
+    ...rooms.filter((short) => isOnTheWay({ short, isNotable: true })).flatMap((short) => [true, false].map((isOnly) => `${through({ short, isOnly, isOnlyShort: isOnly })}.`)), 'and,',
     ...rooms.flatMap((name, i) => [places[i * 2], places[i * 2 + 1]].map((one) => `${/^(bridge|wall-walk)/.test(name) ? 'on' : 'in'} ${one}.`)), 'in there.', 'on the way.', 'across the room.',
     // What they do: "she" and "he" as they do it, and "I".
     ...CREW_NAMES.flatMap(own), ...shes.filter((one) => one !== 'I').map((one) => `till ${one}’s needed.`), 'till I’m needed.',

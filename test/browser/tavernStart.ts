@@ -223,8 +223,8 @@ const climbed = await page.evaluate(() => (window as any).castleChecks.sounds.he
 assert.ok(climbed.includes('leap') && climbed.includes('paws catch') && !climbed.includes('step on grass'), `heard on the wall: ${climbed.join(', ')}`);
 console.log(`    heard on the wall: ${[...new Set(climbed)].join(', ')}`);
 const first = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats[0].who) as string;
-if (first !== 'fox') {
-  // By the plan, as between any two scenes later on: that is the wall, and what is next.
+// By the plan, whoever is first: that is the wall, and what is next, told before the clock runs (Ed, 2026-12-29, #614).
+{
   await page.waitForFunction(() => (window as any).castleChecks.scenes.isPlaying, null, limit);
   await page.evaluate(() => {
     const w = window as any;
@@ -235,10 +235,11 @@ if (first !== 'fox') {
   await picture('from-the-wall-1-the-fox');
   // Played through, and not put on to where the next one is pointed at: the plan's first picture can take a second to draw,
   // and with little of the plan left the line was then never due.
-  const said = await (await page.waitForFunction(() => { const said: string[] = (window as any).firstSaid; return said.some((words) => /^(First,|Next,|Then|Here|Meanwhile,) (?:the|our) (?:mouse|bat|dog)(?: friend)? will .+\.$/.test(words)) && said; }, null, limit).catch(async () => {
+  const said = await (await page.waitForFunction(() => { const said: string[] = (window as any).firstSaid; return said.some((words) => /^(First,|Next,|Then|Here|Meanwhile,) (?:the|our) (?:mouse|bat|dog)(?: friend)? will .+\.$|^In by the window, .+\.$|^First, I’ll (?!scale the wall).+\.$/.test(words)) && said; }, null, limit).catch(async () => {
     throw new Error(`the first scene is never told of: ${JSON.stringify(await page.evaluate(() => { const { scenes, heist } = (window as any).castleChecks; return { said: (window as any).firstSaid, parts: (window as any).parts, time: scenes.time, isPlaying: scenes.isPlaying, isChanging: heist.isChanging }; }))}`);
   })).jsonValue() as string[];
   await picture('from-the-wall-2-the-plan');
+  assert.equal(await page.evaluate(() => (window as any).castleChecks.heist.clock.state), 'waiting');
   await skipChange(page);
   assert.equal(await page.evaluate(() => (window as any).castleChecks.cut().copied), true);
   console.log(`    the plan goes on to the ${first}, whose beat is first: "${said.filter(Boolean).join(' ')}"`);

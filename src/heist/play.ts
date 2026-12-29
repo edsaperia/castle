@@ -189,7 +189,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** How a minigame begins and ends, and the bat's flight in (`play/begins.ts`). */
   const { isGameToCome, playAt, beginGame, flyIn, isToFly } = createBegins(heist, { minigames, hud, lookForRescue, speak, missed, slips, ledAway, lockUp, tried, isAt, stepAside, spotAt, playAs });
   /** From one of the crew to the next: the changes on the plan, and the cuts (`play/between.ts`). */
-  const { tryCut, goHome, changeWith, goOn, changed, beginCut, cutPhase } = createBetween(heist, { mode, slips, placeOf, hardness, loadOf, held, sprung, gather, missed, answering, wayFrom, faceTheWay, isToGoUp, leverLeft, goOnAs, comeUpBehind, playAs, stepAside, isOnTheWay, minigames, isToFly, flyIn, before: told.before });
+  const { tryCut, goHome, changeWith, goOn, changed, beginCut, cutPhase } = createBetween(heist, { mode, slips, placeOf, hardness, loadOf, held, sprung, gather, missed, answering, wayFrom, faceTheWay, isToGoUp, leverLeft, goOnAs, comeUpBehind, playAs, stepAside, isOnTheWay, minigames, isToFly, flyIn, before: told.before, board: told.board });
 
   function start() {
     if ((heist.game && !heist.game.isOver) || heist.flown === 'flying') minigames.stop();
@@ -281,7 +281,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get cut() { return heist.cut; },
     get isCutting() { return heist.cut !== undefined || (heist.changing !== undefined && !heist.changing.end?.isOver); },
     get isChanging() { return heist.changing !== undefined; },
-    changeWith(extent) { const change = changeWith(extent); return change && toldBy(change, tells); },
+    changeWith() { const change = changeWith(); return change && toldBy(change, tells); },
     goOn,
     changed,
     get asleep() { return heist.asleep; },
@@ -431,9 +431,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (heist.offer && standsAtOffer(player, seconds)) return;
       // Whoever got in first is not whose beat is first.
       const first = heist.plan.beats[0]?.who;
-      if (heist.clock.state === 'waiting' && before === undefined && heist.playing && first && first !== heist.playing) {
-        // By the plan, as between any two scenes: no beat is done yet.
-        heist.changing = { beat: -1, player, isOn: false, isFlown: first === 'bat' && heist.flight !== undefined && heist.flown === 'not yet' };
+      if (heist.clock.state === 'waiting' && before === undefined && heist.playing && first && (first !== heist.playing || (heist.isOver && !told.hasBegun))) {
+        // By the plan, as between any two scenes: no beat is done yet. Where it is still the same one, in at the window that we saw them come to, it is told at once.
+        heist.changing = { beat: -1, player, isOn: false, isSeen: first === heist.playing, isFlown: first === 'bat' && heist.flight !== undefined && heist.flown === 'not yet' };
         return;
       }
       gliding.advance(player, seconds);

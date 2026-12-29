@@ -1,7 +1,7 @@
 // Lines as a pencil draws them by hand (Ed, 2026-12-27: "more pencil-sketch like, as if drawn by hand"): a little wobble,
 // strokes that overrun at the corners, and more or less pressure along the way. It all comes from where the line is, so that
 // the same line is the same in every picture and does not shimmer. Plain numbers, on the blueprint's sheet.
-import type { OnSheet } from './progress';
+import type { OnSheet } from '../telling/strokes';
 
 /** A piece of a stroke with one pressure: 0 light, 1, or 2 firm. */
 export interface Piece { readonly points: readonly OnSheet[]; readonly press: 0 | 1 | 2 }
