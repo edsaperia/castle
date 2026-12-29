@@ -1,5 +1,4 @@
-// The plan's links as they are played: a link's door opens for whoever comes up
-// to it from the side it is barred on and swings open, its key is taken from its nail and handed on, its window's
+// The plan's links as they are played: a link's door opens for whoever comes up to it from the side it is barred on and swings open, its key is taken from its nail and handed on, its window's
 // shutters swing back, and its room goes dark once its lamps are shot out. What they are made of is in `links.ts`; play.ts
 // holds how far each has got, and asks these in each picture.
 import { usedHere } from '../usedWords';

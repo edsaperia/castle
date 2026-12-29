@@ -1,5 +1,6 @@
 // What is said in a heist, in play, and when: in a picture of play, once all else in it is done, the line for the beat
-// whoever is played is on, or what is near to be done instead, as it is read on the screen and heard. `createHeistPlay` gives it the heist as it is now.
+// whoever is played is on, or what is near to be done instead, as it is read on the screen and heard.
+// `createHeistPlay` gives it the heist as it is now.
 import type { NavGraph } from '../../guards/navigation';
 import { machinesInPlay } from '../../machines/live';
 import type { Player } from '../../player/movement';
