@@ -45,7 +45,7 @@ describe.each([1037, 1481, 2369])('a heist at Mousehold, seed %i', (seed) => {
     const things = plan.beats.filter(({ kind }) => kind !== 'walk');
     // Our mouse is freed first, and that is all of the first round (#161, X241).
     expect(things.map(({ kind, item }) => (item ? LOOT[item.kind]!.of : kind))).toEqual(['spring', 'mousehold', 'mousehold', 'mousehold']);
-    expect(things.at(-1)!.item!.kind).toBe('Golden cheese');
+    expect(things.at(-1)!.item!.kind).toBe('Vintage cheese');
     expect(purposeOf(things[0].where.room)).toBe('dungeon');
     expect(purposeOf(things[2].where.room)).toBe('kitchen');
     expect(checkPlan(plan, dressed, graph, level)).toEqual([]);

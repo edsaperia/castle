@@ -16,6 +16,6 @@ it('is so for whoever comes at it from some metres off, and not from further, be
 it('is not so through a wall, on another floor, or for what is no great prize or no thing at all', () => {
   expect(isBeforePrize(prize, from(2), { cast: () => ({}) as never })).toBe(false);
   expect(isBeforePrize(prize, { ...from(2), y: 2 }, open)).toBe(false);
-  expect(isBeforePrize({ item: { ...prize.item!, kind: 'Astrolabe' } }, from(2), open)).toBe(false);
+  expect(isBeforePrize({ item: { ...prize.item!, kind: 'Telescope' } }, from(2), open)).toBe(false);
   expect(isBeforePrize(undefined, from(2), open)).toBe(false);
 });

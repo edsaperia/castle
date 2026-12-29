@@ -62,7 +62,7 @@ export function nextRoundThings(plan: Plan, i: number): ThingKind[] {
 /**
  * The offer, in words (Ed: "The voice says what is held, what is next and how much time is in hand"): "We leave now with the
  * goblet, or we go deeper for the book and the chess king. 40 seconds, and more with each scene." Where the next round is the vault's, that is what it
- * is for, with `vault` what lies in it: "or we try the vault for the orrery."
+ * is for, with `vault` what lies in it: "or we try the vault for the sun and planets."
  */
 export function offerWords(held: readonly ThingKind[], next: readonly ThingKind[], inHand: number, friend?: CrewName, vault?: readonly ThingKind[]): string {
   const leave = `We leave now with ${friend ? `${our(friend)}${held.length ? ', and ' : ''}` : held.length ? '' : 'nothing'}${listed(held)}`;
@@ -91,7 +91,7 @@ export const piecesOf = (had: number, { kind, all }: { readonly kind: ThingKind;
 
 /**
  * For the offer on the screen, so that a stranger knows it at a glance (#94): what is ours by leaving, "We keep our mouse, the
- * silver thimble and one of six amber necklaces". The three sentences are the ones that three strangers of three put first.
+ * silver fish and one of six amber necklaces". The three sentences are the ones that three strangers of three put first.
  */
 export function offerHeld(held: readonly ThingKind[], friend?: CrewName, set?: { readonly kind: ThingKind; readonly all: number }): string {
   const pieces = held.filter((kind) => kind === set?.kind).length;
@@ -99,7 +99,7 @@ export function offerHeld(held: readonly ThingKind[], friend?: CrewName, set?: {
   return own.length ? `We keep ${own.length === 1 ? own[0] : `${own.slice(0, -1).join(', ')} and ${own.at(-1)}`}` : 'We have nothing yet';
 }
 
-/** What there is further in, "There’s still the reliquary". */
+/** What there is further in, "There’s still the music box". */
 export const offerNext = (next: readonly ThingKind[]): string => (next.length ? `There’s still ${listed(next)}` : 'There’s more further in');
 
 /** And what going on puts at stake: a plan that is blown brings nothing home, not even what was held (`verdict.ts`). */
@@ -209,7 +209,7 @@ export function endingWords(out: readonly ThingKind[], left: readonly ThingKind[
 
 /**
  * What each of the crew did, for home: a line each, in the plan's order. `done` is how many of the plan's beats were done;
- * `taken`, the things that were picked up; `blownOn`, the beat the plan was blown on, if it was. "Old fox took the golden salt cellar, and got out by the gate."
+ * `taken`, the things that were picked up; `blownOn`, the beat the plan was blown on, if it was. "Old fox took the silver dog bowl, and got out by the gate."
  */
 export function crewDeeds(plan: Plan, done: number, taken: readonly ThingKind[], blownOn?: number): string[] {
   const locked = plan.friend && !crewAfter(plan, done, blownOn).includes(plan.friend) ? [`${ourFirst(plan.friend)} is still in the dungeon.`] : [];

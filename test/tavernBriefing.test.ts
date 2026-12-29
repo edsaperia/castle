@@ -102,16 +102,16 @@ describe('how it went', () => {
   });
 
   it('after leaving or a scramble, says what came of it in a few words, what was carried out, and what each did', () => {
-    // A salt cellar (15) and a reliquary (35): 50 in all. 45 of 50 and 70 of 60: 5 s behind.
-    const story = { ending: 'Out after round 2 of 3, away with the golden salt cellar and the reliquary.', headline: 'Out after round 2 of 3.', left: 42.3, carried: ['Salt cellar', 'Reliquary'] as const, deeds: ['Old fox took the reliquary.'] };
+    // 45 of 50 and 70 of 60: 5 s behind.
+    const story = { ending: 'Out after round 2 of 3, away with the silver dog bowl and the bishop’s hat.', headline: 'Out after round 2 of 3.', left: 42.3, carried: ['Silver dog bowl', 'Jewelled hat'] as const, deeds: ['Old fox took the bishop’s hat.'] };
     const { words, haul, deeds } = outcomeOf(PLAN, { state: 'done', beat: 2, elapsed: 0, took: [45, 70] }, NAMES, story);
     expect(words).toBe('Out after round 2 of 3. 0:43 to spare.');
-    expect(haul).toEqual(['Golden salt cellar', 'Reliquary']);
-    expect(deeds).toEqual(['Old fox took the reliquary.']);
+    expect(haul).toEqual(['Silver dog bowl', 'Bishop’s hat']);
+    expect(deeds).toEqual(['Old fox took the bishop’s hat.']);
   });
 
   it('adds nothing up for a plan that was blown, for it was thought of and not tried', () => {
-    const story = { ending: '', headline: '', left: 0, carried: ['Reliquary'] as const, deeds: ['That one ran out of time round about the chapel.'], isBlown: true };
+    const story = { ending: '', headline: '', left: 0, carried: ['Jewelled hat'] as const, deeds: ['That one ran out of time round about the chapel.'], isBlown: true };
     expect(outcomeOf(PLAN, { state: 'done', beat: 2, elapsed: 0, took: [45, 70] }, NAMES, story)).toEqual({ words: 'Right. A clean sheet.', beats: [], deeds: story.deeds });
   });
 

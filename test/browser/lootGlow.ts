@@ -12,7 +12,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const page = await browser.newPage({ viewport: { width: 500, height: 400 } });
 page.on('pageerror', (error: Error) => { console.log('ERR', error.message); process.exitCode = 1; });
 await page.goto('http://localhost:4391/castle/heist.html');
-const KINDS = ['Gold candlestick', 'Bracelet', 'Jewelled bell', 'Crown'];
+const KINDS = ['Gold candlestick', 'Music box', 'Jewelled bell', 'Crown'];
 /** How far off, and how high over the thing the eye is, in metres. */
 const FROM: Record<string, [number, number]> = { near: [0.7, 0.35], 'across a room': [6, 0.6], 'from above': [0.5, 1] };
 const seen = await page.evaluate(async ({ KINDS, FROM }: { KINDS: string[]; FROM: Record<string, [number, number]> }) => {

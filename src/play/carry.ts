@@ -7,18 +7,18 @@ import { BOUNCE, FLIGHT_STEP, GRAVITY, HAND_REACH, LOWEST, THROW_LIFT, THROW_SPE
 import { add, dot, length, scale, unit, vec, type Vec } from './vec';
 
 /** What each castle's heist is about, one to a castle, in the campaign's order (src/heist/loot.ts). There is one crown, and it is the last. */
-export const GREAT_PRIZES = ['Golden cheese', 'Jewelled bell', 'Hunting cup', 'Golden egg', 'Honey pot', 'Orrery', 'Crown'] as const;
+export const GREAT_PRIZES = ['Vintage cheese', 'Jewelled bell', 'Hunting cup', 'Golden egg', 'Honey pot', 'Orrery', 'Crown'] as const;
 export type GreatPrize = (typeof GREAT_PRIZES)[number];
 
 export type ThingKind = 'Goblet' | 'Book' | 'Candlestick' | 'Chess king' | 'Chess pawn' | GreatPrize
   // The rest of a heist's loot: Mousehold's, Belfry Crag's, Houndsmoor's, Goosemere's, Bearbridge's, Owlscar's and Foxhall's.
-  | 'Bracelet' | 'Silver thimble' | 'Golden teapot'
-  | 'Moonstone earrings' | 'Silver hand bell' | 'Reliquary'
-  | 'Hunting horn' | 'Salt cellar' | 'Ruby collar'
+  | 'Sausages' | 'Game pie' | 'Honey cake'
+  | 'Brass hand bell' | 'Music box' | 'Jewelled hat'
+  | 'Silver dog bowl' | 'Hunting horn' | 'Ruby collar'
   | 'Silver ewer' | 'Scent bottle' | 'Jewelled book' | 'Silver frog' | 'Pearl fan'
-  | 'Golden king' | 'Silver trout' | 'Amber necklace' | 'Golden beehive' | 'Golden scales'
-  | 'Emerald spectacles' | 'Jet owl' | 'Star globe' | 'Diamond hourglass' | 'Astrolabe'
-  | 'Gold candlestick' | 'Ruby goblet' | 'Golden hen' | 'Jewel casket' | 'Fox cub portrait';
+  | 'Marble king' | 'Silver fish' | 'Amber necklace' | 'Little beehive' | 'Amber bear'
+  | 'Emerald spectacles' | 'Jet owl' | 'Star globe' | 'Diamond hourglass' | 'Telescope'
+  | 'Gold candlestick' | 'Ruby goblet' | 'Golden hen' | 'Jewel box' | 'Fox cub portrait';
 
 export const isGreatPrize = (kind: string): kind is GreatPrize => (GREAT_PRIZES as readonly string[]).includes(kind);
 
@@ -30,37 +30,37 @@ export const THING_SIZES: Readonly<Record<ThingKind, { readonly height: number; 
   'Chess king': { height: metres(0.1), radius: metres(0.022) },
   'Chess pawn': { height: metres(0.055), radius: metres(0.018) },
   'Silver ewer': { height: metres(0.266), radius: metres(0.13) },
-  'Salt cellar': { height: metres(0.2), radius: metres(0.07) },
-  Reliquary: { height: metres(0.24), radius: metres(0.1) },
-  'Jewelled book': { height: metres(0.07), radius: metres(0.14) },
-  'Golden king': { height: metres(0.17), radius: metres(0.04) },
-  Astrolabe: { height: metres(0.24), radius: metres(0.09) },
   'Scent bottle': { height: metres(0.14), radius: metres(0.045) },
-  'Jewel casket': { height: metres(0.13), radius: metres(0.12) },
   'Gold candlestick': { height: metres(0.36), radius: metres(0.07) },
   // As the castle draws it on its stand (src/castle/crown.ts).
   Crown: { height: 0.22, radius: 0.11 },
   // The loot that src/props/lootThings.ts makes.
-  'Silver thimble': { height: metres(0.105), radius: metres(0.043) },
-  Bracelet: { height: metres(0.128), radius: metres(0.056) },
-  'Golden teapot': { height: metres(0.114), radius: metres(0.089) },
-  'Golden cheese': { height: metres(0.209), radius: metres(0.132) },
-  'Moonstone earrings': { height: metres(0.134), radius: metres(0.051) },
-  'Silver hand bell': { height: metres(0.155), radius: metres(0.049) },
+  Sausages: { height: metres(0.283), radius: metres(0.155) },
+  'Game pie': { height: metres(0.161), radius: metres(0.142) },
+  'Honey cake': { height: metres(0.215), radius: metres(0.124) },
+  'Vintage cheese': { height: metres(0.148), radius: metres(0.170) },
+  'Brass hand bell': { height: metres(0.200), radius: metres(0.069) },
+  'Music box': { height: metres(0.189), radius: metres(0.130) },
+  'Jewelled hat': { height: metres(0.275), radius: metres(0.105) },
+  'Silver dog bowl': { height: metres(0.172), radius: metres(0.128) },
+  'Jewelled book': { height: metres(0.221), radius: metres(0.082) },
+  'Marble king': { height: metres(0.279), radius: metres(0.058) },
+  'Silver fish': { height: metres(0.169), radius: metres(0.116) },
+  'Little beehive': { height: metres(0.179), radius: metres(0.085) },
+  'Amber bear': { height: metres(0.190), radius: metres(0.077) },
+  Telescope: { height: metres(0.278), radius: metres(0.140) },
+  'Jewel box': { height: metres(0.193), radius: metres(0.105) },
   'Jewelled bell': { height: metres(0.415), radius: metres(0.150) },
-  'Hunting horn': { height: metres(0.154), radius: metres(0.134) },
-  'Ruby collar': { height: metres(0.136), radius: metres(0.079) },
+  'Hunting horn': { height: metres(0.243), radius: metres(0.157) },
+  'Ruby collar': { height: metres(0.290), radius: metres(0.094) },
   'Hunting cup': { height: metres(0.415), radius: metres(0.166) },
-  'Silver frog': { height: metres(0.094), radius: metres(0.056) },
+  'Silver frog': { height: metres(0.136), radius: metres(0.081) },
   'Pearl fan': { height: metres(0.190), radius: metres(0.141) },
-  'Golden egg': { height: metres(0.421), radius: metres(0.191) },
-  'Silver trout': { height: metres(0.159), radius: metres(0.090) },
-  'Amber necklace': { height: metres(0.148), radius: metres(0.078) },
-  'Golden beehive': { height: metres(0.142), radius: metres(0.062) },
-  'Golden scales': { height: metres(0.241), radius: metres(0.131) },
+  'Golden egg': { height: metres(0.421), radius: metres(0.192) },
+  'Amber necklace': { height: metres(0.148), radius: metres(0.080) },
   'Honey pot': { height: metres(0.744), radius: metres(0.295) },
-  'Emerald spectacles': { height: metres(0.088), radius: metres(0.063) },
-  'Jet owl': { height: metres(0.154), radius: metres(0.045) },
+  'Emerald spectacles': { height: metres(0.138), radius: metres(0.105) },
+  'Jet owl': { height: metres(0.192), radius: metres(0.056) },
   'Star globe': { height: metres(0.222), radius: metres(0.078) },
   'Diamond hourglass': { height: metres(0.203), radius: metres(0.046) },
   Orrery: { height: metres(0.375), radius: metres(0.570) },

@@ -19,6 +19,8 @@ const FILLS = 0.22;
 const BY_IT = [0.3, 0.55, 0.8].map((near) => metres(near));
 /** How much higher over it the camera goes to see it past what stands before it. */
 const LIFTS = [0, 0.22, 0.45];
+/** How much better a thing with a front is seen from before it than from behind. It is less than what hides it counts for. */
+const FACED = 0.8;
 /** So much of it in sight, from first to last, is enough to look no further. */
 const ENOUGH = 0.85;
 /** A great prize as tall as Bearbridge's honey pot is seen from further off than that, or its top is cut off as the shot begins, near to it (#408): the most of the picture's height it may have then, and how far up it the camera looks. */
@@ -52,7 +54,7 @@ export interface Seen {
   /** The triangles, nine numbers each, of what stands about it: the dishes, the candles and the books that may hide it. */
   readonly around?: Float32Array;
 }
-export interface Size { readonly wide: number; readonly deep: number; readonly high: number; readonly turn: number }
+export interface Size { readonly wide: number; readonly deep: number; readonly high: number; readonly turn: number; /** It has a front, and from behind it is nothing that anybody knows: a music box is its lid. */ readonly isFaced?: boolean }
 
 /** The things of a castle's plan, each with its own room. */
 export function seenIn(storeys: { readonly plan: { readonly rooms: readonly { readonly id: string; readonly cells: readonly string[] }[] }; cellAt(x: number, y: number): string | undefined }, at: Spot, room: string): Seen {
@@ -163,7 +165,7 @@ export function shotOfThing(level: Level, seen: Seen, nth = 0, isLast = false): 
       const round = (i / 32) * 2 * Math.PI;
       // The more of the room is behind the thing, over what stands on its table, the better it is known.
       const behind = level.cast?.(about.x, about.y + metres(0.35), about.z, Math.sin(round), 0, Math.cos(round), ROOM)?.distance ?? ROOM;
-      const side = (friend ? 2 * Math.cos(round - friend.facing) : (Math.min(ROOM, behind) / ROOM) * 0.7) + (size && !isLast ? broadFrom(size, round) * 1.4 : 0) - (1 - moves) * 0.5 - lift * 0.6;
+      const side = (friend ? 2 * Math.cos(round - friend.facing) : (Math.min(ROOM, behind) / ROOM) * 0.7) + (size && !isLast ? broadFrom(size, round) * 1.4 : 0) + (size?.isFaced ? -Math.cos(round - size.turn) * FACED : 0) - (1 - moves) * 0.5 - lift * 0.6;
       for (const off of tried) {
         // Too far off, it is lost in the picture; too near, only the room is.
         const known = side + 1 - Math.abs(Math.log(off / most)) * (off > most ? 1.8 : 1);

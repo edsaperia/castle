@@ -313,8 +313,8 @@ describe('the face of one that has a face', () => {
 describe('the loot on the table', () => {
   it.each([
     [['Goblet', 'Candlestick', 'Book', 'Chess king', 'Book', 'Goblet', 'Crown']],
-    [['Jewelled book', 'Jewel casket', 'Reliquary', 'Astrolabe', 'Silver ewer', 'Crown']],
-    [['Salt cellar', 'Golden king', 'Scent bottle', 'Crown']],
+    [['Jewelled book', 'Jewel box', 'Jewelled hat', 'Telescope', 'Silver ewer', 'Crown']],
+    [['Silver dog bowl', 'Marble king', 'Scent bottle', 'Crown']],
   ] as [ThingKind[]][])('is all on the sheet, clear of the candle, each thing apart from the others: %j', (kinds) => {
     const loot = createLoot(kinds, (look) => new THREE.MeshLambertMaterial(look));
     loot.updateMatrixWorld(true);

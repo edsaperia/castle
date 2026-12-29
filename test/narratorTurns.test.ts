@@ -93,8 +93,8 @@ describe('a line for the ear', () => {
 
 it.each([
   ['We leave now with nothing, or we go deeper for the golden chess king and the jewelled book. 900 seconds, and more with each scene.', 'We leave now, or we go deeper, for the golden chess king, and the jewelled book.'],
-  ['We leave now with the reliquary and the astrolabe, or we go deeper for the crown. 13 s behind.', 'We leave now, or we go deeper, for the crown.'],
-  ['We leave now with nothing, or we go deeper for the reliquary, the astrolabe and the crown. 5 seconds, and more with each scene.', 'We leave now, or we go deeper, for the reliquary, for the astrolabe, and the crown.'],
+  ['We leave now with the music box and the telescope, or we go deeper for the crown. 13 s behind.', 'We leave now, or we go deeper, for the crown.'],
+  ['We leave now with nothing, or we go deeper for the music box, the telescope and the crown. 5 seconds, and more with each scene.', 'We leave now, or we go deeper, for the music box, for the telescope, and the crown.'],
   ['We leave now with nothing, or we go deeper. 5 seconds, and more with each scene.', 'We leave now, or we go deeper.'],
   ['We have the crown. 1:05 to spare.', 'We have the crown.'],
   ['The jewelled book is ours.', 'The jewelled book is ours.'],
