@@ -4,7 +4,7 @@ import type { BalanceRun } from './balance';
 import type { Stretch } from './place';
 
 /** What is to be done, and what for, as it begins (#161): by our rope, round a barred door by the ledge, or over a hall by the beam. */
-export const INTROS = { rope: 'And there’s our rope: along it, over their heads.', ledge: 'A barred door. An open window. Round by the ledge, then.', beam: 'Not by the stairs, not tonight: over the hall, by the beam.' } as const;
+export const INTROS = { rope: 'And there’s our rope: along it, over their heads.', ledge: 'A barred door. An open window. Round by the ledge, then.', beam: 'Not by the stairs, not this time: over the hall, by the beam.' } as const;
 export const introFor = ({ kind, isBuilt }: Pick<Stretch, 'kind' | 'isBuilt'>): string => (kind === 'rope' ? INTROS.rope : isBuilt ? INTROS.ledge : INTROS.beam);
 export const TASKS = { ledge: 'Along the ledge, to the far window.', beam: 'Over the hall, by the beam.', rope: 'Across, by the rope.' } as const;
 /** Over a bridge that is let down, on the rope pulled over its gap: the lever on this side is jammed, and that on the far one is not. */

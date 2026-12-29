@@ -1,15 +1,15 @@
 // The rack by the door of a house that is out hunting: its boots are gone, and the leads from the pegs over it, and there is
-// only the mud that they left. But for one boot on its side, one lead, and a glove that somebody dropped. Its back is to
+// only the mud that they left. But for a lead, and what somebody dropped or did not take (`LEFT`). Its back is to
 // the wall at z = 0, and it is round x = 0.
 import * as THREE from 'three';
-import { PAIRS, RACK } from '../bootsFitting';
+import { PAIRS, RACK, rackOf } from '../bootsFitting';
 import type { MaterialLibrary } from '../materials/library';
 import { createRng } from '../rng';
 import { metres } from '../scale';
 import { ball, box, Parts, turned } from './parts';
 
 const plain = (name: string, color: number, roughness: number) => new THREE.MeshStandardMaterial({ name, color, roughness });
-const [LEATHER, SOLE, MUD, TAN, LEAD, IRON] = [plain('Boot leather', 0x5a3420, 0.6), plain('Boot sole', 0x231a14, 0.9), plain('Dried mud', 0x6d5638, 1), plain('Glove leather', 0xd9b25a, 0.8), plain('Lead', 0x8f2a22, 0.8), plain('Peg', 0x3a3a40, 0.5)];
+const [LEATHER, SOLE, MUD, TAN, LEAD, IRON, ASH, STEEL] = [plain('Boot leather', 0x5a3420, 0.6), plain('Boot sole', 0x231a14, 0.9), plain('Dried mud', 0x6d5638, 1), plain('Glove leather', 0xd9b25a, 0.8), plain('Lead', 0x8f2a22, 0.8), plain('Peg', 0x3a3a40, 0.5), plain('Ash', 0xb08a58, 0.8), plain('Boar spear', 0xb9bec4, 0.35)];
 
 /** A tall boot standing at 0 with its toe to +z. */
 function boot(put: (material: THREE.Material, shape: THREE.BufferGeometry) => void): void {
@@ -29,9 +29,10 @@ function glove(put: (material: THREE.Material, shape: THREE.BufferGeometry) => v
   put(LEATHER, turned([[0.05, 0], [0.08, 0.13], [0.076, 0.13], [0.046, 0]], 0, 0, 0, 10).scale(1, 1, 0.24).rotateX(-Math.PI / 2).translate(0, 0.022, -0.05));
 }
 
-export function bootRack(library: MaterialLibrary, pairs: number = PAIRS[0]): THREE.Group {
+export function bootRack(library: MaterialLibrary, version: number = PAIRS[0]): THREE.Group {
+  const { pairs, left: what } = rackOf(version);
   const parts = new Parts(library);
-  const rng = createRng(pairs * 53 + 11);
+  const rng = createRng(version * 53 + 11);
   const big = (shape: THREE.BufferGeometry) => shape.scale(metres(1), metres(1), metres(1));
   const wide = pairs * RACK.place + 2 * RACK.end;
   const { wall, deep, high } = RACK;
@@ -59,9 +60,21 @@ export function bootRack(library: MaterialLibrary, pairs: number = PAIRS[0]): TH
   }
   // The lead that nobody took, over its peg, and the boot, tipped out before it.
   const peg = -wide / 2 + RACK.end + (left + 0.5) * RACK.place;
-  put(LEAD, new THREE.TorusGeometry(0.075, 0.008, 5, 16).scale(0.62, 1.7, 1).translate(peg, high - 0.18, wall + 0.075));
-  put(IRON, new THREE.TorusGeometry(0.014, 0.004, 4, 8).translate(peg, high - 0.32, wall + 0.075));
-  boot((material, shape) => put(material, shape.rotateZ(Math.PI / 2 - 0.06).rotateY(0.7).translate(peg + 0.18, 0.07, wall + deep + 0.14)));
-  glove((material, shape) => put(material, shape.scale(1.5, 1.5, 1.5).rotateY(2.3).translate(peg - 0.5, 0, wall + deep + 0.26)));
+  const lead = (x: number) => {
+    put(LEAD, new THREE.TorusGeometry(0.075, 0.008, 5, 16).scale(0.62, 1.7, 1).translate(x, high - 0.18, wall + 0.075));
+    put(IRON, new THREE.TorusGeometry(0.014, 0.004, 4, 8).translate(x, high - 0.32, wall + 0.075));
+  };
+  lead(peg);
+  if (what === 'boot') boot((material, shape) => put(material, shape.rotateZ(Math.PI / 2 - 0.06).rotateY(0.7).translate(peg + 0.18, 0.07, wall + deep + 0.14)));
+  if (what !== 'spear') glove((material, shape) => put(material, shape.scale(1.5, 1.5, 1.5).rotateY(2.3).translate(what === 'boot' ? peg - 0.5 : peg + 0.1, 0, wall + deep + 0.26)));
+  if (what === 'glove') lead(peg + (left > pairs / 2 ? -2 : 1) * RACK.place);
+  if (what === 'spear') {
+    // A boar spear, leaning in the corner of it: a broad blade, and the bar across that a boar does not come past.
+    const lean = (shape: THREE.BufferGeometry) => shape.rotateX(-0.13).rotateZ(0.05).translate(wide / 2 - 0.13, 0, wall + 0.3);
+    put(ASH, lean(new THREE.CylinderGeometry(0.016, 0.018, 1.55, 8).translate(0, 0.775, 0)));
+    put(STEEL, lean(new THREE.ConeGeometry(0.055, 0.32, 4).scale(1, 1, 0.28).translate(0, 1.75, 0)));
+    put(STEEL, lean(new THREE.CylinderGeometry(0.022, 0.02, 0.12, 8).translate(0, 1.55, 0)));
+    put(STEEL, lean(new THREE.CylinderGeometry(0.009, 0.009, 0.2, 6).rotateZ(Math.PI / 2).translate(0, 1.55, 0)));
+  }
   return parts.build('Boot rack');
 }
