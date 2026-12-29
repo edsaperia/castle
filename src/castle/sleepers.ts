@@ -6,7 +6,7 @@ import type { HouseName } from '../houses';
 import { SMALL_BED } from '../furnitureFitting';
 import { livingOf } from './means';
 import { metres } from '../scale';
-import type { Room } from '../floorplan/floorPlan';
+import { isCell, isJail, type Room } from '../floorplan/floorPlan';
 import type { CastleWindow } from './dressCastle';
 import type { Furnishing, Furnishings, FurnishingKind, RoomFurnishings } from './furnish';
 import type { Footprint } from './footprint';
@@ -129,6 +129,8 @@ export function sleepersIn(own: Within): Sleeper[] {
   const beds = new Set(furnishings.pieces.flatMap((piece) => (furnishings.models[piece.model].kind in COVERS ? [piece.room] : [])));
   return storeys.plan.rooms
     // A room without a window is dark as it is.
+    // Nor does anybody of the house sleep in the bed of whoever is locked up, nor where their door is kept.
+    .filter((room) => !isCell(room) && !isJail(room))
     .filter(({ id }) => beds.has(id) && windows.every(({ room, isOpen, storeys: high }) => room !== id || (!isOpen && high === 1)))
     // A way straight into the open lets the day in, whatever is drawn: only where a heist is sent, or where there are too few without.
     .map((room) => ({ room, isOpen: room.id !== bedside && storeys.plan.openings.some((way) => way.floor === room.floor && way.between.some((cell, k) => room.cells.includes(cell) && !isBuilt(storeys.at(room.floor, way.between[1 - k])))) }))

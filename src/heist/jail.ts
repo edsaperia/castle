@@ -36,8 +36,15 @@ export interface JailAsk {
   readonly full?: ReadonlySet<number>;
 }
 
-/** Whoever is locked up, in the cell whose door is seen best from where one comes in. Undefined if every cell is full. */
-export function heldIn({ graph, dressed, level, inRoom, come, who, by, game, full }: JailAsk): Held | undefined {
+/** Whoever is locked up, and whose room it is, if it is somebody's own. */
+export function heldIn(asked: JailAsk): Held | undefined {
+  const { dungeon, recipe } = asked.dressed.storeys.plan;
+  const held = inACell(asked);
+  return held && dungeon?.isOwnRoom && recipe.frees ? { ...held, roomOf: recipe.frees } : held;
+}
+
+/** In the cell whose door is seen best from where one comes in. Undefined if every cell is full. */
+function inACell({ graph, dressed, level, inRoom, come, who, by, game, full }: JailAsk): Held | undefined {
   const { cells, keys } = dressed.dungeon!.places;
   const [x, y, height] = [graph.x[come], graph.y[come], graph.height[come] + 0.7];
   const fronts = cells.map(({ door: { at: [ax, ay], out: [ox, oy] } }) => ({ x: ax + ox * 0.4, y: ay + oy * 0.4 }));

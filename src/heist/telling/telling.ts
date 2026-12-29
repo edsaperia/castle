@@ -224,8 +224,8 @@ export function tellingOf(plan: ToldPlan, i: number, names: ReadonlyMap<string, 
     }
     if (last.dinner) add(`${She(who, 'pulls the lever by the spit')}${last.dinner.rides ? ', and goes up with the guard’s dinner' : ', and up goes the guard’s dinner'}, ${soThat(who, last.dinner.for, 'slip by behind him')}.`, [token('dinner', 'dinner', link('dinner')?.at ?? at, 'set up', room)]);
     if (last.friend) {
-      const { who: friend, by, node } = last.friend;
-      const [asleep, out] = springs(who, friend, by);
+      const { who: friend, by, node, roomOf } = last.friend;
+      const [asleep, out] = springs(who, friend, by, roomOf);
       add(asleep, [token('asleep', 'gaoler', spot(node), 'there', room)]);
       add(out, [token('friend', `friend ${friend}`, spot(node), 'there', room), { is: 'ring', at: spot(node) }]);
     }

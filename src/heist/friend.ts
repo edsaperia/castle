@@ -15,6 +15,8 @@ export interface Friend {
   readonly who: CrewName;
   readonly cell: number;
   readonly by: 'keys' | 'lock' | 'snatch' | 'paw';
+  /** Whose own room it is that they are shut in, where it is no dungeon (docs/UNDERGROUND.md, *A room of one's own*): the words go by that. */
+  readonly roomOf?: CrewName;
   /** The place of the guards' graph before the door, where they are once they are out. */
   readonly node: number;
   /** How hard that is, for a minigame, and the seed it is laid out from. */

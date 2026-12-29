@@ -65,7 +65,7 @@ const FOR_ANOTHER: readonly string[] = [
 export const ALONE: readonly string[] = [...new Set([
   ...OPENS_ALONE, IN_ALONE['by a window']!, ...everyLineAlone(['Sausages', 'Honey cake', 'Game pie'], 'mouse'),
   ...[
-    AGAIN, HER_OWN_DOOR.replace('The rest of us wait', 'I wait'), INTRO, ...everyPawEnding(['the jail’s keys']), 'Nothing there. We have the keys. Now the mouse’s door, the one with paws at the bars.',
+    AGAIN, HER_OWN_DOOR.replace('The rest of us wait', 'I wait'), INTRO, ...everyPawEnding(['the jail’s keys']), 'Nothing there. We have the keys. Now the mouse’s door, the one with paws at the hatch.',
     'This is our floor.', 'The next landing is ours, by the door on the left as we come to it.', 'Not the one we tried: the door behind us.', 'The door by the red shield, behind us.',
     ...Object.values(MOUSE_SAYS), ...everyShutLine(), ...everyLatchedLine(), ...everyLeverLine(), ...everyLineWrong(), ...Object.values(WARNINGS),
   ].flatMap((line) => (byHimself(line) === line ? [] : [byHimself(line)])),
@@ -113,7 +113,7 @@ export const SOON: readonly string[] = [
   // And of Fox by himself, whose castle is the first that anybody plays.
   ...ALONE,
   // Whoever is locked up here, and why we need them, told among the loot at the table.
-  ...everyLootLine([]).filter((line) => /in the dungeon/.test(line)),
+  ...everyLootLine([]).filter((line) => /in the dungeon|to her room/.test(line)),
   ...CASTLES.flatMap(({ jobs }) => jobs), ...Object.values(AT_HOME).map(({ why }) => why), NO_TIME_LEFT, ...CREW_NAMES.map((who) => `Meanwhile, ${the(who)}.`), ...everyWayIn(), 'First, I’ll scale the wall.', 'Over the wall. The clock starts at the top.',
   'And, the door on the left.', 'Then, the arch on the right.', ...Object.values(WARNINGS), 'We leave now, or we go deeper.', 'We leave now, or we go deeper, and so on.',
   'That’s not the plan.', 'Too far, for the plan.', 'The plan goes up this stair, not down.', 'The plan goes down this stair, not up.', 'Blown! Run!',

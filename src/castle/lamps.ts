@@ -7,7 +7,7 @@ import { walksOf } from './askedRooms';
 import { spiralSteps } from '../architecture/stairs';
 import { direction, distance, leftOf } from '../architecture/plan';
 import { isAtLiftHead, liftPlaceOf } from './machines/liftPlace';
-import { isWayThrough, type Room, type RoomPurpose } from '../floorplan/floorPlan';
+import { isCell, isJail, isWayThrough, type Room, type RoomPurpose } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { cornerOf } from './halfWall';
 import { FLOOR, HALF_WALL, TIMBER_CEILING, VAULT_TOP } from './measures';
@@ -260,7 +260,7 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
    * dark. The rest of the room keeps its dark corners.
    */
   function withWaysLit(room: Room, own: readonly Lamp[]): readonly Lamp[] {
-    if (room.openToSky || LEFT_DARK.has(room.kind) || room.purpose === 'dungeon cell') return own;
+    if (room.openToSky || LEFT_DARK.has(room.kind) || isCell(room)) return own;
     // A room that was asked for, a kitchen and a stable want their walls for what they are.
     if (own.length && (room.purpose || workRooms.get(room.id))) return own;
     const ways = waysOut(room);
@@ -285,8 +285,8 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     // A sunken hall is lit as a hall, whatever it was before: its windows are high and few.
     if (room.kind === 'chamber' && storeys.dropOf(room) > 0) return [...chandeliers(room, 2), ...fire(room), ...candelabra(room, 2)];
     // One lamp for the gaoler, and none for whoever is locked up.
-    if (room.purpose === 'dungeon') return [...torches(room, 3, room.floor), ...chandeliers(room, 1)].slice(0, 1);
-    if (room.purpose === 'dungeon cell') return [];
+    if (isJail(room)) return [...torches(room, 3, room.floor), ...chandeliers(room, 1)].slice(0, 1);
+    if (isCell(room)) return [];
     // Nobody sits by a fire in there.
     if (room.purpose === 'strongroom') return [...torches(room, 3, room.floor), ...chandeliers(room, 1)].slice(0, 1);
     // A mill's works are to be seen.

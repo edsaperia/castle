@@ -6,7 +6,7 @@ import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { MOST_LAMPS } from '../src/castle/lamps';
 import { settle } from '../src/castle/wish';
-import type { FloorPlan } from '../src/floorplan/floorPlan';
+import { isCell, type FloorPlan } from '../src/floorplan/floorPlan';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 
@@ -45,7 +45,7 @@ describe.each(['mousehold', 'houndsmoor', 'foxhall'])('the ways through %s', (id
     const counts = new Map<string, number>();
     for (const { room } of dressed.lamps) if (room) counts.set(room, (counts.get(room) ?? 0) + 1);
     expect(Math.max(...counts.values())).toBeLessThanOrEqual(MOST_LAMPS);
-    for (const { id: room, purpose } of dressed.plan.rooms) if (purpose === 'dungeon cell') expect(counts.get(room)).toBeUndefined();
+    for (const { id: room, purpose } of dressed.plan.rooms) if (isCell({ purpose })) expect(counts.get(room)).toBeUndefined();
   });
 
   it('have every torch on its wall, with its flame in the air', () => {

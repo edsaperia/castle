@@ -82,10 +82,12 @@ function tavern(castle: CampaignCastle, isNext: boolean): string {
 /** Where the road goes over the river. */
 const plank = () => shape(-16, -6, 0, -11, 16, -6, 16, 3, 0, -2, -16, 3) + line(-8, -9, -8, 0) + line(8, -9, 8, 0);
 
-/** The friend who is locked up in a castle, behind bars in its wall. */
+/** The friend who is locked up in a castle, behind bars in its wall; or, in a room of their own, at its window, between its two shutters. */
 function jail(castle: CampaignCastle, who: CrewName): string {
   const [x, y] = [spotOf(castle)[0] + wideOf(castle) * 0.27, spotOf(castle)[1] - 3];
-  const bars = [-6, 0, 6].map((dx) => pen([[x + dx, y], [x + dx, y - 24]], 2.4)).join('');
+  const bars = castle.recipe.keptIn === 'own room'
+    ? [[[x - 12, y - 16], [x + 12, y - 16]], ...[-1, 1].flatMap((side) => [[[x + side * 12, y], [x + side * 20, y + 2], [x + side * 20, y - 20], [x + side * 12, y - 17]], [[x + side * 12, y - 9], [x + side * 20, y - 9]]])].map((line) => pen(line as [number, number][], 2)).join('')
+    : [-6, 0, 6].map((dx) => pen([[x + dx, y], [x + dx, y - 24]], 2.4)).join('');
   return `<g class="jail" data-locked="${who}"><path class="cell" d="M${x - 12} ${y}V${y - 17}Q${x - 12} ${y - 28} ${x} ${y - 28}Q${x + 12} ${y - 28} ${x + 12} ${y - 17}V${y}Z"/>`
     + `<path class="pawn-head" style="--own:${CREW_COLOURS[who]}" transform="translate(${x} ${y - 11}) scale(17)" d="${CREW_HEADS[who]}"/>${path(bars, 'ink')}</g>`;
 }

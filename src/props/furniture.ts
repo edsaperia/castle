@@ -13,7 +13,7 @@ import { bookcase, bookcaseAndLadder, readingTable } from './library';
 import { breadOven, kitchenHearth, panRack, waterButt, workTable } from './kitchen';
 import { cart, hayHeap, stalls, strewnStraw, tackRail, waterTrough } from './stables';
 import { barrels, bottleRack, crates, firewood, ropes, sacks } from './stores';
-import { bench, broomRail, chainedBook, churns, cloakPegs, drawings, herbRail, plainTable, spinningWheel, strawBed } from './homely';
+import { bench, broomRail, chainedBook, churns, cloakPegs, drawings, herbRail, lockShelf, plainTable, spinningWheel, strawBed } from './homely';
 import { bath, foldingScreen, washstand } from './washing';
 
 const BUILDERS: Record<FurnitureKind, (order: Order) => Joinery> = {
@@ -25,7 +25,7 @@ const BUILDERS: Record<FurnitureKind, (order: Order) => Joinery> = {
   'Tall bookcase': bookcase, 'Bookcase and ladder': bookcaseAndLadder, 'Reading table': readingTable,
   Stalls: stalls, 'Tack rail': tackRail, 'Hay heap': hayHeap, 'Water trough': waterTrough, Cart: cart, Straw: strewnStraw,
   'Straw bed': strawBed, Bench: bench, 'Plain table': plainTable, 'Spinning wheel': spinningWheel, 'Chained book': chainedBook, Churns: churns,
-  Brooms: broomRail, Herbs: herbRail, Cloaks: cloakPegs, Drawings: drawings,
+  Brooms: broomRail, Herbs: herbRail, Cloaks: cloakPegs, Drawings: drawings, 'Lock shelf': lockShelf,
   'Cell bench': cellBench, 'Wall chain': wallChain, 'Gaoler table': gaolerTable, 'Key board': keyBoard, 'Turned portrait': turnedPortrait,
 };
 

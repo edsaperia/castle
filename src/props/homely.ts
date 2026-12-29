@@ -270,3 +270,29 @@ export function drawings({ width, height, design }: Order): Joinery {
   }
   return work;
 }
+
+/** What our mouse has over her bed: a shelf of locks that she has opened, with their keys never needed, her picks on two nails under it, and a candle. */
+export function lockShelf({ width, depth, height }: Order): Joinery {
+  const work = new Joinery();
+  const top = height - 0.27;
+  work.solid('pine', box(width, 0.03, depth, 0, top - 0.015, depth / 2));
+  for (const side of [-1, 1]) work.solid('pine', box(0.03, 0.16, depth - 0.05, side * (width / 2 - 0.09), top - 0.11, (depth - 0.05) / 2));
+  const locks = width > 0.7 ? 3 : 2;
+  for (let k = 0; k < locks; k++) {
+    const [size, x, z] = [0.12 - 0.022 * k, -width / 2 + 0.13 + k * 0.17, depth * (k % 2 ? 0.62 : 0.5)];
+    // A padlock with its bow swung open.
+    work.solid(k === 1 ? 'gilding' : 'iron', box(size, size * 0.9, 0.05, x, top + size * 0.45, z)).solid('soot', box(size * 0.16, size * 0.34, 0.004, x, top + size * 0.4, z + 0.026));
+    work.add('iron', new THREE.TorusGeometry(size * 0.33, size * 0.085, 4, 9, Math.PI).rotateY(0.9).translate(x - size * 0.12, top + size * 0.98, z));
+  }
+  const x = width / 2 - 0.1;
+  work.add('clay', lathe([[0.03, 0], [0.055, 0.02], [0.05, 0.022], [0, 0.012]], x, top, depth / 2, 8));
+  work.add('wax', lathe([[0.017, 0], [0.015, 0.13], [0, 0.132]], x, top + 0.012, depth / 2, 6));
+  work.flames.push({ at: new THREE.Vector3(x, top + 0.15, depth / 2), high: 0.05 });
+  // Picks of bent wire, each a little other than the next.
+  work.solid('pine', box(width * 0.5, 0.05, 0.02, -0.04, top - 0.12, 0.01));
+  for (let k = 0; k < 4; k++) {
+    const [at, long] = [-0.04 + (k - 1.5) * width * 0.11, 0.13 + 0.03 * (k % 3)];
+    work.solid('iron', box(0.01, long, 0.01, at, top - 0.13 - long / 2, 0.03)).solid('iron', box(0.035, 0.01, 0.01, at + 0.012 * (k % 2 ? 1 : -1), top - 0.13 - long, 0.03));
+  }
+  return work;
+}

@@ -78,6 +78,12 @@ describe('at the table by himself', () => {
     ]);
   });
 
+  it('of one who is shut in her own room, he says that, and what for', () => {
+    const own = plan(['fox'], ALL.map((beat) => (beat.friend ? { ...beat, friend: { ...beat.friend, roomOf: 'mouse' as const } } : beat)));
+    expect(told(own)[0]).toBe('They’ve sent our mouse to her room without supper, for picking the pantry’s lock. I can’t do locks. She can.');
+    expect(told({ ...own, crew: ['fox', 'bat'] } as Plan)[0]).toBe('First, we check in on an old friend. They’ve sent our mouse to her room without supper, and we need her: she does the locks.');
+  });
+
   it('each thing is seen as he says it', () => {
     expect(toSee(plan(['fox']), NAMES).map(({ shown }) => shown.map(({ kind, friend }) => kind ?? friend?.who))).toEqual([['mouse'], ['Sausages'], ['Game pie'], ['Vintage cheese']]);
   });

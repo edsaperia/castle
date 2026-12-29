@@ -211,6 +211,58 @@ export function cellDoorShape(): THREE.BufferGeometry {
   return shape;
 }
 
+/** The hatch in the door of one who is shut in their own room, for a mouse to look out of: how wide, and from how high to how high. */
+const HATCH = { wide: metres(0.52), from: metres(0.46), to: metres(1.2) } as const;
+
+/** Upright boards from one side of an arch to the other, from so high to its curve; no two of quite one width. */
+function boards(parts: Parts, from: number, to: number, foot: number, topAt: (x: number) => number): void {
+  const count = Math.max(1, Math.round((to - from) / metres(0.17)));
+  const wide = (to - from) / count;
+  for (let k = 0; k < count; k++) {
+    const x = from + wide * (k + 0.5);
+    const top = topAt(x);
+    if (top - foot > metres(0.02)) parts.add('Rough timber', box(wide - metres(0.008), top - foot, metres(k % 2 ? 0.045 : 0.055), x, (foot + top) / 2));
+  }
+}
+
+/** The wall of boards that parts somebody's own room from the one before it, with a frame for its door. As `cellBars`. */
+export function roomBoards(library: MaterialLibrary, way: ArchedWay): THREE.Group {
+  const parts = new Parts(library);
+  const { width, height } = CELL_DOOR;
+  const [frame, letIn] = [metres(0.09), metres(0.04)];
+  const topAt = (x: number) => heightIn(way, Math.max(0, Math.min(way.width, x + way.width / 2))) + letIn;
+  for (const side of [-1, 1]) {
+    const [near, far] = [width / 2 + frame, way.width / 2 + letIn];
+    parts.add('Rough timber', box(frame, height + frame, metres(0.1), side * (width / 2 + frame / 2), (height + frame) / 2));
+    if (far - near > metres(0.03)) boards(parts, side < 0 ? -far : near, side < 0 ? -near : far, 0, topAt);
+  }
+  parts.add('Rough timber', box(frame, width + frame * 2, metres(0.1)), new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(0, height + frame / 2, 0));
+  boards(parts, -width / 2 - frame, width / 2 + frame, height + frame, topAt);
+  return parts.build('Room boards');
+}
+
+/** Its door: boards on two ledges, iron straps and a lock, and in it a hatch with turned rails to look out through. As `cellDoorShape`, of two materials. */
+export function roomDoor(library: MaterialLibrary): THREE.Group {
+  const parts = new Parts(library);
+  const { height, bar, apart } = CELL_DOOR;
+  const width = CELL_DOOR.width - metres(0.008);
+  const [foot, top, thick] = [metres(0.03), height - metres(0.004), metres(0.05)];
+  const [left, right] = [(width - HATCH.wide) / 2, (width + HATCH.wide) / 2];
+  const lying = (y: number, high: number, from: number, to: number, z: number, deep: number) => parts.add('Rough timber', box(high, to - from, deep), new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition((from + to) / 2, y, z));
+  boards(parts, 0, left, foot, () => top);
+  boards(parts, right, width, foot, () => top);
+  boards(parts, left, right, foot, () => HATCH.from);
+  boards(parts, left, right, HATCH.to, () => top);
+  // Ledges behind, and a sill and a head round the hatch.
+  for (const y of [height * 0.12, height * 0.86]) lying(y, metres(0.13), metres(0.03), width - metres(0.03), -thick * 0.75, thick * 0.6);
+  for (const y of [HATCH.from, HATCH.to]) lying(y, metres(0.05), left - metres(0.03), right + metres(0.03), 0, thick * 1.5);
+  // The same gap in the middle as the bars of a cell have, for the paws.
+  for (const k of [-1.5, -0.5, 0.5, 1.5]) parts.add('Rough timber', new THREE.CylinderGeometry(bar * 0.42, bar * 0.42, HATCH.to - HATCH.from, 6).translate(width / 2 + k * apart, (HATCH.from + HATCH.to) / 2, 0));
+  for (const y of [height * 0.12, height * 0.86]) parts.add('Wrought iron', box(width * 0.62, metres(0.045), metres(0.012), width * 0.31, y, thick * 0.6)).add('Wrought iron', new THREE.CylinderGeometry(metres(0.03), metres(0.03), metres(0.11), 7).translate(0, y, thick * 0.4));
+  parts.add('Wrought iron', box(metres(0.15), metres(0.2), metres(0.05), width - metres(0.1), height * 0.43, thick * 0.8));
+  return parts.build('Room door');
+}
+
 /** The cloth that each captive's own things are tied in. */
 export const COLOURS_OF = { mouse: 0x8a7a35, bat: 0x5d4a7a, dachshund: 0x8f3f35 } as const;
 
