@@ -6,7 +6,7 @@
 import type { NavGraph } from '../guards/navigation';
 import type { ThingKind } from '../play/carry';
 import type { CrewName } from './ask';
-import { our, ourFirst, wonWords } from './crewNames';
+import { our, ourFirst, WHOSE, wonWords } from './crewNames';
 import { thingName } from './beats/pickUp';
 import { everySide, linesAlong, type Guide } from './guide';
 import { prizeAmong } from './loot';
@@ -212,7 +212,10 @@ export function endingWords(out: readonly ThingKind[], left: readonly ThingKind[
  * `taken`, the things that were picked up; `blownOn`, the beat the plan was blown on, if it was. "Old fox took the silver dog bowl, and got out by the gate."
  */
 export function crewDeeds(plan: Plan, done: number, taken: readonly ThingKind[], blownOn?: number): string[] {
-  const locked = plan.friend && !crewAfter(plan, done, blownOn).includes(plan.friend) ? [`${ourFirst(plan.friend)} is still in the dungeon.`] : [];
+  /** Where whoever was locked up was: the dungeon, or a room of their own. */
+  const roomOf = plan.beats.find(({ friend }) => friend)?.friend?.roomOf;
+  const jailOf = (who: CrewName) => (roomOf === undefined ? 'the dungeon' : `${roomOf === who ? WHOSE[who] : `${our(roomOf)}’s`} room`);
+  const locked = plan.friend && !crewAfter(plan, done, blownOn).includes(plan.friend) ? [`${ourFirst(plan.friend)} is still in ${jailOf(plan.friend)}.`] : [];
   return [...crewAfter(plan, done, blownOn).map((who) => {
     // The beat a plan was blown on was not done, however long it went on.
     const own = plan.beats.slice(0, done).filter((beat, i) => beat.who === who && i !== blownOn);
@@ -221,8 +224,8 @@ export function crewDeeds(plan: Plan, done: number, taken: readonly ThingKind[],
     const walks = own.some(({ kind, item }) => kind !== 'out' && kind !== 'spring' && !(item && taken.includes(item.kind)));
     const out = own.find(({ kind }) => kind === 'out');
     const deeds = [
-      ...(who === plan.friend ? ['came out of the dungeon'] : []),
-      ...sprung.map((friend) => `let ${our(friend)} out of the dungeon`),
+      ...(who === plan.friend ? [`came out of ${jailOf(who)}`] : []),
+      ...sprung.map((friend) => `let ${our(friend)} out of ${jailOf(friend)}`),
       ...(took.length ? [`took ${listed(took)}`] : []),
       // Said only of one who did nothing else: nobody who has just played it wonders about the rest.
       ...(walks && !took.length && !sprung.length ? ['went on ahead'] : []),

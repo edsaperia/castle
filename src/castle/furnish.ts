@@ -8,7 +8,7 @@ import { direction, leftOf } from '../architecture/plan';
 import { ARMOUR, fitDisplay, fitWeaponRack, SHIELD_BEFORE, SHIELD_FORMS, WEAPON_RACK, type Display, type Weapon } from '../armsFitting';
 import { FURNITURE_KINDS, hasCandles, hasFire, isFlat, isFreeStanding, MANGER, PARTITION, sizesOf, SMALL_BED, stallsIn, type FurnitureKind } from '../furnitureFitting';
 import { fitBanquetTable, fitBookshelf, fitCarpet, fitTapestry, TAPESTRY_DESIGNS, type TapestryDesign } from '../fitting';
-import { isWayThrough, type Room, type RoomPurpose } from '../floorplan/floorPlan';
+import { isCell, isJail, isWayThrough, type Room, type RoomPurpose } from '../floorplan/floorPlan';
 import { hasClock } from '../recipe/recipe';
 import { isAtLiftHead } from './machines/liftPlace';
 import type { StopPurpose } from '../recipe/criticalRoute';
@@ -50,7 +50,7 @@ export type FurnishingKind =
   | FurnitureKind
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
   | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay' | 'Baluster'
-  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars' | 'Drawn curtains' | 'Cushion' | 'Stair runner' | NicheThing;
+  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars' | 'Room boards' | 'Drawn curtains' | 'Cushion' | 'Stair runner' | NicheThing;
 
 /** What stands against a wall or hangs on it, facing out from it. */
 export const AGAINST_WALLS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>([
@@ -192,7 +192,7 @@ const CANDLELIGHT = { strength: 0.6, reach: 4.5 };
 const HEARTHLIGHT = { strength: 1.5, reach: 6.5 };
 /** More portraits than this in a room and it would be a gallery of them. */
 const FEW_PORTRAITS = 3;
-const WORK: ReadonlySet<Purpose> = new Set<Purpose>(['kitchen', 'stable', 'store room', 'dungeon', 'dungeon cell', 'mill', 'strongroom']);
+const WORK: ReadonlySet<Purpose> = new Set<Purpose>(['kitchen', 'stable', 'store room', 'dungeon', 'dungeon cell', 'nursery', 'own room', 'mill', 'strongroom']);
 /** The foot of the taller sort of painting: what is lower than this may stand under one. */
 const PICTURE_FOOT = 0.56;
 /** A table and its benches are met as one block this wide: a little less than they are, to leave a way between them and a pier. */
@@ -411,7 +411,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const kinds = living.homely ?? [];
     // Where it is only cloaks on pegs, most walls are bare.
     if (!kinds.length || lowBefore.has(name) || (kinds.length === 1 && chance(`bare ${name}`) >= 0.3)) return false;
-    const kind: HomelyKind = kinds[Math.floor(chance(room.kind === 'corridor' ? `homely ${room.id}` : `homely ${name}`) * kinds.length)];
+    const kind: HomelyKind = room.purpose === 'nursery' && kinds.includes('Drawings') ? 'Drawings' : kinds[Math.floor(chance(room.kind === 'corridor' ? `homely ${room.id}` : `homely ${name}`) * kinds.length)];
     const design = taste.designOf(kind, room.id, floor);
     // High up on the wall of a hall there is nobody to reach a peg.
     if (floor > room.floor) return false;
@@ -609,7 +609,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   const isOctagon = (room: Room) => room.cells.length === 1 && storeys.cells.get(room.cells[0])!.cell.shape === 'octagon';
 
   /** What a room is dressed as that a heist's plan asked for. Its work rooms are chosen before, and its chapel is a feature of its own. */
-  const ASKED_USES: Partial<Record<RoomPurpose, Use>> = { strongroom: 'strongroom', dungeon: 'dungeon', 'dungeon cell': 'dungeon cell', library: 'library', 'great hall': 'feast', 'guard room': 'guard', 'portrait gallery': 'gallery', 'best bedchamber': 'solar', study: 'plain', 'games room': 'plain', 'bath room': 'plain', 'bell tower': 'plain', mill: 'mill' };
+  const ASKED_USES: Partial<Record<RoomPurpose, Use>> = { strongroom: 'strongroom', dungeon: 'dungeon', 'dungeon cell': 'dungeon cell', nursery: 'nursery', 'own room': 'own room', library: 'library', 'great hall': 'feast', 'guard room': 'guard', 'portrait gallery': 'gallery', 'best bedchamber': 'solar', study: 'plain', 'games room': 'plain', 'bath room': 'plain', 'bell tower': 'plain', mill: 'mill' };
   function useOf(room: Room): Use {
     const asked = room.purpose && ASKED_USES[room.purpose];
     if (asked) return asked;
@@ -702,6 +702,14 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     return stand ? [...leavesIn(id), { at: [stand[0], stand[1]], run: [1, 0], long: STAND_ROOM, wide: STAND_ROOM }] : leavesIn(id);
   }
 
+  /** The middles of the doors in a jail that its furniture goes by. */
+  function cellDoorsIn(room: Room): Point[] | undefined {
+    const { dungeon } = plan;
+    if (!dungeon || !isJail(room)) return undefined;
+    const doors = dungeon.isOwnRoom ? dungeon.cells.map((_, i) => i) : isSprungByBat(plan.recipe) ? airyDoors(dungeon, storeys, leavesIn(room.id)) : undefined;
+    return doors?.map((i): Point => { const [a, b] = dungeon.cells[i].edge; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; });
+  }
+
   /** Whether the poorest house has the one there is of it yet. */
   const hasGood = (kind: FurnishingKind) => models.some((one) => one.kind === kind);
   /** Furnishes a room for a purpose, or for one that its size and place suggest. Says what for, if anything fits. */
@@ -721,11 +729,11 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const lived = (one: Purpose): Purpose => living.purposes?.[one] ?? one;
     const suited = () => asked ?? lived(purposeOf(room, floor.area, neighbours, own('purpose')));
     const isFree = (one: Purpose) => asked === one || !only.has(one as StopPurpose);
-    const choices: readonly Purpose[] = isWayThrough(room) ? [suited(), ...THROUGH_INSTEAD] : asked && WORK.has(asked) ? asked === 'dungeon cell' ? [asked] : [asked, 'store room'] as const : asked && room.kind === 'destinationRoom' ? [asked] : [suited(), ...(room.floor < LOWEST_BEDCHAMBER ? [] : ['bedchamber'] as const), 'study', 'store room'] as const;
+    const choices: readonly Purpose[] = isWayThrough(room) ? [suited(), ...THROUGH_INSTEAD] : asked && WORK.has(asked) ? isCell(room) || asked === 'nursery' ? [asked] : [asked, 'store room'] as const : asked && room.kind === 'destinationRoom' ? [asked] : [suited(), ...(room.floor < LOWEST_BEDCHAMBER ? [] : ['bedchamber'] as const), 'study', 'store room'] as const;
     const isAsked = room.purpose !== undefined;
     // What only one room is to be gives way to a parlour.
     for (purpose of isAsked ? choices : [...new Set(choices.map((one) => (isFree(one) ? one : 'parlour')))]) {
-      const furnished = () => furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: store, sorts: room.floor < 1 ? SORTS_BELOW : undefined, isLit: hasLamp, as: { isAsked, hasClock: hasClock(plan.recipe), hasNoFourPoster: !isAsked && only.has('best bedchamber') }, door: isToBeClear || purpose === 'bell tower' || purpose === 'cloister' ? doorOf(room) : undefined, cellDoors: purpose === 'dungeon' && isSprungByBat(plan.recipe) && plan.dungeon ? airyDoors(plan.dungeon, storeys, leavesIn(room.id)).map((i): Point => { const [a, b] = plan.dungeon!.cells[i].edge; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }) : undefined, greatHearth: greatHearthIn(room), ...(plan.recipe.means !== 'any' && { living, ...(ware === 'humble' && { good: { bed: !hasGood('Single bed'), book: !hasGood('Chained book') } }) }), chance: own });
+      const furnished = () => furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: store, sorts: room.floor < 1 ? SORTS_BELOW : undefined, isLit: hasLamp, as: { isAsked, hasClock: hasClock(plan.recipe), hasNoFourPoster: !isAsked && only.has('best bedchamber') }, door: isToBeClear || purpose === 'bell tower' || purpose === 'cloister' ? doorOf(room) : undefined, cellDoors: cellDoorsIn(room), greatHearth: greatHearthIn(room), ...(plan.recipe.means !== 'any' && { living, ...(ware === 'humble' && { good: { bed: !hasGood('Single bed'), book: !hasGood('Chained book') } }) }), chance: own });
       placed = furnished();
       // With no space for its desk and a bookshelf in the end that is left for them, nobody would know the study for one: it is furnished as any other.
       if (isToBeClear && purpose === 'study' && !['Desk', 'Bookshelf'].every((kind) => placed.some((one) => one.kind === kind))) {
@@ -815,7 +823,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   for (const room of plan.rooms) {
     const use = uses.get(room.id)!;
     if (apart.has(room.id) || looks.has(room.id)) continue;
-    if (use === 'kitchen' || use === 'stable' || use === 'store room' || use === 'library' || use === 'dungeon' || use === 'dungeon cell') furnishChamber(room, use);
+    if (use === 'kitchen' || use === 'stable' || use === 'store room' || use === 'library' || use === 'dungeon' || use === 'dungeon cell' || use === 'nursery' || use === 'own room') furnishChamber(room, use);
   }
   const OF_PURPOSE: Partial<Record<RoomPurpose, Purpose>> = { study: 'study', 'games room': 'games room', 'bath room': 'bath room', 'bell tower': 'bell tower', mill: 'mill', strongroom: 'strongroom' };
   for (const room of plan.rooms) {
@@ -852,7 +860,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       dressWalls(room, [[hangPainting, living.homely ? 0.3 : 0.14], [hangTapestry, 0.09], [hangShield, 0.03], [hangWeapon, 0.02]]);
       continue;
     }
-    if (room.purpose === 'dungeon cell') continue;
+    if (isCell(room)) continue;
     if (isOctagon(room)) {
       // One octagon: a square carpet in the middle of it, and pictures.
       const fit = fitCarpet({ width: 1.55, length: 1.55 });
@@ -880,8 +888,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       rug(0.7);
       dressWalls(room, [[hangPainting, 0.5], [hangTapestry, 0.15]], [[hangBanner, 0.3]]);
     } else if (purpose && WORK.has(purpose)) {
-      // All that is on their walls is of use, and stands before them.
-      dressWalls(room, []);
+      // All that is on their walls is of use, and stands before them; but a child's drawings are in a nursery, if anywhere.
+      dressWalls(room, purpose === 'nursery' ? [[hangHomely, 0.7]] : []);
     } else if (use === 'solar') {
       rug(0.95);
       if (!purpose && ware !== 'humble') standInCorner(room, 'High-backed chair', new Set(rows()[0]?.cells.slice(0, 2)));

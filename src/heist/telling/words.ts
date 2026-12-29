@@ -3,7 +3,7 @@
 // (Ed, 2026-12-29: "Then our mouse opens a window, so that the bat can come in"). Whoever is in one is marked. Plain data.
 import type { CrewName } from '../ask';
 import { thingName } from '../beats/pickUp';
-import { doneTo, doer, marked, plain, willDo } from '../crewNames';
+import { doneTo, doer, marked, plain, WHOSE, willDo } from '../crewNames';
 import { floorName, type NamedRoom } from '../places';
 import type { ThingKind } from '../../play/carry';
 
@@ -68,10 +68,12 @@ export const thePrize = (kind: ThingKind): string => `And there’s the ${thingN
 export const thePieces = (kind: ThingKind, many: number): string => (many === 1 ? `There’s ${oneOf(thingName(kind))} ${thingName(kind)} on the way, too.` : `There are ${thingName(kind)}s on the way, too.`);
 
 /** Somebody let out, by how: "The gaoler’s asleep. She picks the lock, and out comes our bat." */
-export function springs(who: CrewName, friend: CrewName, by: 'keys' | 'lock' | 'snatch' | 'paw', softly: string): readonly string[] {
+export function springs(who: CrewName, friend: CrewName, by: 'keys' | 'lock' | 'snatch' | 'paw', softly: string, roomOf?: CrewName): readonly string[] {
+  // Before a room of somebody's own there is no gaoler: one of the house is on a chair by the door.
+  const [sits, asleep] = roomOf ? [`There’s a guard on a chair by ${WHOSE[roomOf]} door`, `The guard by ${WHOSE[roomOf]} door is asleep.`] : ['There’s a gaoler', 'The gaoler’s asleep.'];
   const out = friend === 'fox' ? 'and out I come' : `and out comes ${marked(friend)}`;
-  if (by === 'paw') return ['There’s a gaoler, fast asleep, with the keys on his hook.', `Off they come, ${softly}, ${out}.`];
-  return ['The gaoler’s asleep.', `${She(who, by === 'lock' ? 'picks the lock' : by === 'snatch' ? 'takes the keys on the wing' : 'takes the keys off the wall')}, ${out}.`];
+  if (by === 'paw') return [`${sits}, fast asleep, with the keys on his hook.`, `Off they come, ${softly}, ${out}.`];
+  return [asleep, `${She(who, by === 'lock' ? 'picks the lock' : by === 'snatch' ? 'takes the keys on the wing' : 'takes the keys off the wall')}, ${out}.`];
 }
 export { doneTo };
 
@@ -98,7 +100,7 @@ export const WHOLE: readonly string[] = [
   'in by the window,', ...[3, 1, 0, -1, -3].map((up) => `${andOn(up)},`), 'and in I go.', 'and out I come.', 'high up.', 'for later.', 'for a locked door.', 'with the key,', 'the key from there,', 'me the key from there.', 'me the key.', 'the key from the wall,', 'the key.', 'too.', 'picks the lock.', 'hauls the door open.',
   ...['go up', 'nip up', 'go down', 'slip down', 'go along', 'go over', 'go all the way up', 'climb right up', 'go all the way down', 'go right down'].map((move) => `and ${move},`),
   ...['come through', 'come in', 'cross in the dark', 'slip by behind him', 'slip past the guard', 'slip past a guard', 'ride up in the lift'].map((can) => `can ${can}.`),
-  'the gaoler’s asleep.', 'there’s a gaoler,', 'fast asleep,', 'with the keys on his hook.', 'off they come,', ...QUIETLY.flatMap((how) => [`${how},`, `${how}.`]), 'and goes up with the guard’s dinner,', 'and up goes the guard’s dinner,',
+  'the gaoler’s asleep.', 'there’s a gaoler,', 'there’s a guard on a chair by her door,', 'the guard by her door is asleep.', 'fast asleep,', 'with the keys on his hook.', 'off they come,', ...QUIETLY.flatMap((how) => [`${how},`, `${how}.`]), 'and goes up with the guard’s dinner,', 'and up goes the guard’s dinner,',
   'there’s a guard,', 'there’s a guard asleep,', 'there are two guards,', 'the guard,', 'one of the guards,', 'waiting for his dinner.', 'is at his dinner,', 'is looking at his dry fountain,', 'drinks our draught,', 'and down he goes.', 'softly,', 'past him.',
   'there’s a guard on the stairs,', 'past the guard on the stairs.', 'on the stairs.', 'and she goes up behind his back.', 'and he goes up behind his back.', 'and I go up behind his back.', 'and she slips by behind him.', 'and he slips by behind him.', 'and I slip by behind him.',
   'the lamps are out,', 'it’s pitch dark,', 'by ear.', 'and ring the bell,', 'and ring the bell.', 'and shoot down a sack,', 'and shoot down a sack.', 'I turn up with my crossbow,', ...['shoot out the lanterns', 'shoot out the lantern', 'shoot at the bell', 'have a shot to make'].flatMap((does) => [`and ${does},`, `and ${does}.`]),

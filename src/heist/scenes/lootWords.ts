@@ -5,7 +5,7 @@
 // is, which he says before that, is in src/tavern/briefing.ts.
 import { CREW_NAMES, type CrewName } from '../ask';
 import { isFoxAlone } from '../alone';
-import { our } from '../crewNames';
+import { our, WHOSE } from '../crewNames';
 import { LOOT } from '../loot';
 import { called, floorName, type NamedRoom } from '../places';
 import type { ThingKind } from '../../play/carry';
@@ -111,9 +111,16 @@ export const NEEDED: Readonly<Record<Exclude<CrewName, 'fox'>, string>> = {
   dachshund: 'and we need her: she breaks through walls',
 };
 
-function friendIn(who: CrewName, i: number): string {
+/** Why one who lives there is shut in their own room (Ed, 2026-12-29: "Mouse isn't locked in prison, just in her rooms"). */
+const FOR_WHAT: Readonly<Partial<Record<CrewName, string>>> = { mouse: 'for picking the pantry’s lock' };
+/** Where they are kept: "They have our bat in the dungeon", "They’ve sent our mouse to her room without supper". */
+const kept = (who: Exclude<CrewName, 'fox'>, isOwnRoom: boolean): string => (isOwnRoom ? `They’ve sent ${our(who)} to ${WHOSE[who]} room without supper` : `They have ${our(who)} in the dungeon`);
+/** Fox by himself has the time to say what for. */
+const keptAlone = (who: Exclude<CrewName, 'fox'>, isOwnRoom: boolean): string => `${kept(who, isOwnRoom)}${isOwnRoom && FOR_WHAT[who] ? `, ${FOR_WHAT[who]}` : ''}. ${CANNOT[who]}`;
+
+function friendIn(who: CrewName, i: number, isOwnRoom = false): string {
   if (who === 'fox') return `${i ? COUNTED[i] : 'First,'} there’s me. They have me in the dungeon.`;
-  return `${i ? `${COUNTED[i]} an old friend.` : 'First, we check in on an old friend.'} They have ${our(who)} in the dungeon, ${NEEDED[who]}.`;
+  return `${i ? `${COUNTED[i]} an old friend.` : 'First, we check in on an old friend.'} ${kept(who, isOwnRoom)}, ${NEEDED[who]}.`;
 }
 
 /** Fox by himself, of whoever is locked up: why he cannot do without them (Ed, 2026-12-29, #161). */
@@ -158,7 +165,7 @@ export function toSee({ beats, seed, set, crew }: Pick<Plan, 'beats' | 'seed' | 
     const wanted = [...things.map(({ item }) => item!.kind).map((kind) => wantedOf(kind, seed)), ...(set ? [setTold(set)] : [])];
     const seen = [...things.map((beat): Omit<ToSee, 'words'> => ({ shown: [shownIn(beat)], kind: beat.item!.kind })), ...pieces(0)];
     return [
-      ...friends.map((beat): ToSee => { const who = beat.friend!.who; return { words: who === 'fox' ? friendIn(who, 0) : `They have ${our(who)} in the dungeon. ${CANNOT[who]}`, shown: [shownIn(beat)] }; }),
+      ...friends.map((beat): ToSee => { const who = beat.friend!.who; return { words: who === 'fox' ? friendIn(who, 0) : keptAlone(who, beat.friend!.roomOf !== undefined), shown: [shownIn(beat)] }; }),
       ...goodies(wanted.map((words) => words.replace(/\.$/, '')), friends.length > 0).map((words, i): ToSee => ({ ...seen[i], words })),
       ...big,
     ];
@@ -166,7 +173,7 @@ export function toSee({ beats, seed, set, crew }: Pick<Plan, 'beats' | 'seed' | 
   const first = opensWithSet ? pieces(0) : [];
   return [
     ...first,
-    ...shown.map((beat, nth): ToSee => { const i = nth + first.length; return { words: beat.friend ? friendIn(beat.friend.who, i) : `${COUNTED[i]} ${told(beat, names, seed)}`, shown: [shownIn(beat)], ...(beat.item && { kind: beat.item.kind }) }; }),
+    ...shown.map((beat, nth): ToSee => { const i = nth + first.length; return { words: beat.friend ? friendIn(beat.friend.who, i, beat.friend.roomOf !== undefined) : `${COUNTED[i]} ${told(beat, names, seed)}`, shown: [shownIn(beat)], ...(beat.item && { kind: beat.item.kind }) }; }),
     ...(first.length ? [] : pieces(shown.length)),
     ...big,
   ];
@@ -184,7 +191,7 @@ export function atStake({ beats, seed }: Pick<Plan, 'beats' | 'seed'>, done: num
 
 /** What Fox says by himself in a castle where one of the crew is locked up, and with some of these things in it, for whoever records it: any of them first, and any other last. */
 export const everyLineAlone = (kinds: readonly ThingKind[], who: Exclude<CrewName, 'fox'>): string[] => [
-  `They have ${our(who)} in the dungeon. ${CANNOT[who]}`, ...new Set(kinds.flatMap((one) => kinds.filter((other) => other !== one).flatMap((other) => goodies([wantedOf(one, 0), wantedOf(other, 0)], true)))),
+  keptAlone(who, true), ...new Set(kinds.flatMap((one) => kinds.filter((other) => other !== one).flatMap((other) => goodies([wantedOf(one, 0), wantedOf(other, 0)], true)))),
 ];
 
 /** Every line of these, for whoever records them: each thing counted, and in each place, named as `places` has them. */
@@ -196,6 +203,7 @@ export function everyLootLine(places: readonly string[]): string[] {
     ...Object.entries(WANTED).flatMap(([kind, ways]) => places.flatMap((_, i) => ways.flatMap((_, seed) => [...COUNTED.map((counted) => `${counted} ${told(beatOf(kind, i), names, seed)}`), atStake({ beats: [beatOf(kind, i)], seed }, 0, names)!.words]))),
     ...Object.keys(PRIZES).flatMap((kind) => { const plan = { beats: [beatOf(kind, 0)], seed: 0 }; return [toSee(plan, top)[0].words, atStake(plan, 0, top)!.words]; }),
     ...CREW_NAMES.flatMap((who) => COUNTED.map((_, i) => friendIn(who, i))),
+    ...COUNTED.map((_, i) => friendIn('mouse', i, true)),
     ...(Object.keys(SEVERAL) as PlanSet['kind'][]).flatMap((kind) => [3, 4, 5, 6].flatMap((many) => Array.from({ length: 7 }, (_, floor) => [[floor + 1], [floor + 1, floor + 2]]).flat().flatMap((floors) => COUNTED.map((counted) => `${counted} ${setTold({ kind, pieces: Array.from({ length: many }, (_, i) => ({ floor: floors[i % floors.length] }) as PlanSet['pieces'][number]) })}`)))),
   ];
 }

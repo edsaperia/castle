@@ -2,7 +2,7 @@
 // other furniture, and `dungeon.ts` says where everything is.
 import * as THREE from 'three';
 import { distance } from '../../architecture/plan';
-import { bundleShape, COLOURS_OF, CELL_DOOR, cellDoorShape, IRON, keyRingShape } from '../../props/dungeon';
+import { bundleShape, COLOURS_OF, CELL_DOOR, cellDoorShape, IRON, keyRingShape, roomDoor } from '../../props/dungeon';
 import { metres } from '../../scale';
 import { lightInRoom } from '../castleLight';
 import type { RoomLamp } from '../daylight';
@@ -38,7 +38,7 @@ export const dungeon = feature({
       const long = distance(...edge);
       const { width, top } = wayThrough(long < 1.5 ? 'grille' : 'greatGrille', long);
       let model = bars.models.findIndex((one) => one.width === width);
-      if (model < 0) model = bars.models.push({ kind: 'Cell bars', width, length: top, version: 0 }) - 1;
+      if (model < 0) model = bars.models.push({ kind: places.isOwnRoom ? 'Room boards' : 'Cell bars', width, length: top, version: 0 }) - 1;
       // Beside the door they are solid. What is over it is over everybody's head.
       const beside = (width - CELL_DOOR.width) / 2;
       const [block, other] = [-1, 1].map((side): Block => ({ width: beside, from: -metres(0.03), to: metres(0.03), height: top, aside: (side * (CELL_DOOR.width + beside)) / 2 }));
@@ -55,19 +55,24 @@ export const dungeon = feature({
     const { places } = made;
     const object = new THREE.Group();
     object.name = 'Dungeon';
-    const shape = cellDoorShape();
     const iron = new THREE.MeshStandardMaterial({ color: IRON, roughness: 0.8 });
+    const shape = places.isOwnRoom ? undefined : cellDoorShape();
+    /** The door in the bars, or that of a room of boards. */
+    const leafOf = (): THREE.Mesh[] => (shape ? [new THREE.Mesh(shape, iron)]
+      : (roomDoor(library).children as THREE.Mesh[]).map((part) => new THREE.Mesh(part.geometry, (part.material as THREE.Material).clone())));
     const shown: { object: THREE.Object3D; rooms: readonly string[] }[] = [];
     /** The castle's objects stay where they were built, so what does move is put in its place by hand. */
-    const turned = (leaf: THREE.Mesh, turn: number) => {
-      leaf.matrix.makeRotationY(turn);
-      leaf.matrixWorld.multiplyMatrices(leaf.parent!.matrixWorld, leaf.matrix);
+    const turned = (leaf: readonly THREE.Mesh[], turn: number) => {
+      for (const part of leaf) {
+        part.matrix.makeRotationY(turn);
+        part.matrixWorld.multiplyMatrices(part.parent!.matrixWorld, part.matrix);
+      }
     };
     const doors = places.cells.map(({ room, door: { at: [x, y, z], out } }, i) => {
       const hinge = new THREE.Group();
-      const leaf = new THREE.Mesh(shape, iron);
-      leaf.receiveShadow = true;
-      hinge.add(leaf);
+      const leaf = leafOf();
+      for (const part of leaf) part.receiveShadow = true;
+      hinge.add(...leaf);
       // Its lock faces the gaoler, who has its hinges on their left.
       const turn = Math.atan2(out[1], out[0]) + Math.PI / 2;
       const along = [Math.cos(turn), Math.sin(turn)];
@@ -141,7 +146,8 @@ export const dungeon = feature({
         if (wall && loose && fallen !== loose.share) wall.fall(fallen = loose.share);
       },
       dispose() {
-        shape.dispose();
+        shape?.dispose();
+        iron.dispose();
         object.traverse((one) => { if (one instanceof THREE.Mesh) { one.geometry.dispose(); (one.material as THREE.Material).dispose(); } });
       },
     };

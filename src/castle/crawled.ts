@@ -1,7 +1,7 @@
 // The passages that Mouse crawls through (docs/WAYS.md, `crawled`): inside the castle's hollow walls, in at a mousehole of one
 // room and out at one of another on the same floor. Found on the finished plan, from its walls alone; which of them somebody
 // is to go by is known once the heist's ways are answered, and the castle is then dressed for those: a mousehole at each end.
-import type { FloorPlan, Passage } from '../floorplan/floorPlan';
+import { isCell, type FloorPlan, type Passage } from '../floorplan/floorPlan';
 import type { PassageMaker } from '../floorplan/passages';
 import type { Point } from '../grid/grid';
 import { metres } from '../scale';
@@ -37,7 +37,8 @@ export function crawlsInside(plan: FloorPlan): Passage[] {
       for (const { room, cell } of wall.rooms) {
         const own = known.get(room);
         const so = ends.get(room) ?? [];
-        if (!own || own.floor !== floor || own.openToSky || !HOLED.has(own.kind) || so.length >= HOLES) continue;
+        // Whoever is locked up would be gone by it.
+        if (!own || isCell(own) || own.floor !== floor || own.openToSky || !HOLED.has(own.kind) || so.length >= HOLES) continue;
         ends.set(room, [...so, { room, cell, at: middleOf(wall), wall: wall.key }]);
       }
     }

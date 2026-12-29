@@ -41,7 +41,7 @@ export const NEXT_STAR: Readonly<Record<Stars, string>> = {
 export function verdictOn({ crew, loot }: SetOut, { kind, escapes }: HeistEnd, freed?: boolean): Verdict {
   if (kind === 'blown') return { isWon: false, stars: 0, why: 'Not this time. Get out before the time runs out, with anything at all, and it’s ours.' };
   if (crew.some((who) => !escapes.some((one) => one.who === who))) return { isWon: false, stars: 0, why: 'Somebody was left behind. Everybody home, and it is won.' };
-  if (freed === false) return { isWon: false, stars: 0, why: 'Your friend is still behind bars. Bring them home, and it is won.' };
+  if (freed === false) return { isWon: false, stars: 0, why: 'Your friend is still locked up. Bring them home, and it is won.' };
   const out = escapes.flatMap(({ carrying }) => carrying);
   // A thing for a thing: of a set, as many as came out.
   const carried = loot.filter(({ kind: one }, i) => out.filter((had) => had === one).length > loot.slice(0, i).filter((before) => before.kind === one).length);

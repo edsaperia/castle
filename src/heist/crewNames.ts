@@ -44,6 +44,9 @@ export const doer = (who: CrewName): string => (who === 'fox' ? 'I' : marked(who
 /** The one something is done to or for: "me", or marked. */
 export const doneTo = (who: CrewName): string => (who === 'fox' ? 'me' : marked(who));
 
+/** Of a thing of theirs, after they have been named: "her room", "my room". */
+export const WHOSE: Readonly<Record<CrewName, string>> = { fox: 'my', mouse: 'her', bat: 'his', dachshund: 'her' };
+
 /** "the mouse", "our mouse": where it is always the one or the other. */
 export const the = (who: CrewName): string => formOf(who, 'the');
 export const our = (who: CrewName): string => formOf(who, 'our');

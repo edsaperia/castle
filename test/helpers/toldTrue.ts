@@ -22,8 +22,8 @@ const seenTo = (kind: 'dinner' | 'water' | 'draught') => (at: At) => at.beat.gam
 /** What he can say of a beat, and whether it is so. `isMust`: wherever it is so, it is to be said. */
 const SAYINGS: readonly { readonly says: RegExp; readonly isSo: (at: At) => boolean; readonly isMust?: true }[] = [
   { says: /There are two guards/, isSo: ({ beat }) => guards(beat) === 2 },
-  { says: /There’s a guard (?!asleep|on the stairs)|slips? by a guard (?!on the stairs)/, isSo: ({ beat }) => guards(beat) === 1 },
-  { says: /two guards|There’s a guard (?!asleep|on the stairs)|slips? by a guard (?!on the stairs)|The guard (?:in|on)|One of the guards/, isSo: ({ beat }) => guards(beat) > 0, isMust: true },
+  { says: /There’s a guard (?!asleep|on the stairs|on a chair by h)|slips? by a guard (?!on the stairs)/, isSo: ({ beat }) => guards(beat) === 1 },
+  { says: /two guards|There’s a guard (?!asleep|on the stairs|on a chair by h)|slips? by a guard (?!on the stairs)|The guard (?:in|on)|One of the guards/, isSo: ({ beat }) => guards(beat) > 0, isMust: true },
   { says: /guard on the stairs/, isSo: ({ beat }) => beat.onStairs !== undefined, isMust: true },
   { says: /The guard .* is at his dinner/, isSo: seenTo('dinner'), isMust: true },
   { says: /is looking at his dry fountain/, isSo: seenTo('water'), isMust: true },
@@ -61,7 +61,7 @@ const SAYINGS: readonly { readonly says: RegExp; readonly isSo: (at: At) => bool
   { says: /unbars? a door on the way/, isSo: ({ plan, k, beat }) => beat.kind !== 'unbar' && plan.doors?.some((door) => door.by === k && door.for !== k && (door.lock ?? 'bar') === 'bar') === true, isMust: true },
   { says: /by the (?:door|way) that .* opened/, isSo: (at) => at.plan.doors?.some((door) => door.for === at.k && isMade(at, (_, by) => by === door.by)) === true },
   { says: /(?:takes?|brings?) .*\bkey\b(?! from)|the key from/, isSo: ({ plan, k, beat }) => plan.keys?.some(({ hands }) => hands.some((one) => one.beat === k && (one.who === beat.who || beat.kind === 'pass'))) === true },
-  { says: /The gaoler’s asleep|There’s a gaoler/, isSo: ({ beat }) => beat.friend !== undefined, isMust: true },
+  { says: /The gaoler’s asleep|There’s a gaoler|a guard on a chair by h|he guard by h(?:er|is) door/, isSo: ({ beat }) => beat.friend !== undefined, isMust: true },
   { says: /picks? the lock/, isSo: ({ beat }) => beat.friend?.by === 'lock' || beat.kind === 'lock', isMust: true },
   { says: /keys on the wing/, isSo: ({ beat }) => beat.friend?.by === 'snatch', isMust: true },
   { says: /pulls? the lever by the spit/, isSo: ({ beat }) => beat.dinner !== undefined, isMust: true },

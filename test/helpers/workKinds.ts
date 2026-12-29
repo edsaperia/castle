@@ -11,3 +11,5 @@ export const DUNGEON_KINDS: ReadonlySet<string> = new Set<FurnitureKind>(['Cell 
 
 /** What only a poor house has, tested in means.test.ts. */
 export const HOMELY_KINDS: ReadonlySet<string> = new Set<FurnitureKind>(['Straw bed', 'Bench', 'Plain table', 'Spinning wheel', 'Chained book', 'Churns', 'Brooms', 'Herbs', 'Cloaks', 'Drawings']);
+/** What only one who is shut in their own room has. */
+export const OWN_ROOM_KINDS: ReadonlySet<string> = new Set<FurnitureKind>(['Lock shelf']);

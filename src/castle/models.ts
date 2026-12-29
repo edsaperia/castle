@@ -28,7 +28,7 @@ import { slippers } from '../props/slippers';
 import { banquetTable, chair, sheetedPiece } from '../props/tables';
 import { wallTapestry } from '../props/wallTapestry';
 import type { Model } from './furnish';
-import { cellBars } from '../props/dungeon';
+import { cellBars, roomBoards } from '../props/dungeon';
 import { wayThrough } from './measures';
 import { packGeometry, type PackedGeometry } from './packed';
 
@@ -113,6 +113,7 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
     case 'Font': return font(library);
     case 'Tomb': return tomb(library);
     // Every way with bars springs from the same height.
+    case 'Room boards': return roomBoards(library, { ...wayThrough(width > 1 ? 'greatGrille' : 'grille', 1), width, top: length });
     case 'Cell bars': return cellBars(library, { ...wayThrough(width > 1 ? 'greatGrille' : 'grille', 1), width, top: length });
     case 'Cushion': return cushion(library, width, length);
     case 'Honey pots': return honeyPots(library, version, isEmpty);

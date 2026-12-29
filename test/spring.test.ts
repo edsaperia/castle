@@ -19,6 +19,7 @@ import { kindOf } from '../src/heist/beats';
 import { sideFrom } from '../src/heist/guide';
 import { nameRooms, type NamedRoom } from '../src/heist/places';
 import { crewAfter, type Beat, type Plan } from '../src/heist/plan';
+import { springs } from '../src/heist/telling/words';
 import { crewDeeds, endingHeadline, endingWords, endOf, offerHeld, offerWords } from '../src/heist/rounds';
 import { toldOf } from './helpers/told';
 import { progressOf } from '../src/heist/scenes/progress';
@@ -278,7 +279,7 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
   it('is told by Fox', () => {
     const names = nameRooms(stone.dressed);
     const name = the(frees!).slice(4);
-    expect(toldOf(plan, plan.beats.indexOf(beat), names, graph).words).toMatch(new RegExp(`to the dungeon.*asleep.*, and out comes (?:the|our) ${name}(?: friend)?\\.$`));
+    expect(toldOf(plan, plan.beats.indexOf(beat), names, graph).words).toMatch(new RegExp(`to the ${stone.dressed.plan.dungeon!.isOwnRoom ? 'nursery.*on a chair by her door, fast' : 'dungeon'}.*asleep.*, and out comes (?:the|our) ${name}(?: friend)?\\.$`));
     expect(doneWords(plan, plan.beats.indexOf(beat), names)).toBe(`Our ${name} is with us.`);
   });
 });
@@ -331,6 +332,13 @@ describe('the words of it', () => {
   it('say what each did, and who is still in the dungeon', () => {
     expect(crewDeeds(plan, 3, ['Crown'])).toEqual(['Old fox let our mouse out of the dungeon.', 'Our mouse came out of the dungeon, and took the crown.']);
     expect(crewDeeds(plan, 2, [], 1)).toEqual(['Old fox went on ahead.', 'Our mouse is still in the dungeon.']);
+  });
+  it('say it of her own room, where she is shut in that', () => {
+    const own = { ...plan, beats: beats.map((beat) => (beat.friend ? { ...beat, friend: { ...beat.friend, roomOf: 'mouse' } } : beat)) } as unknown as Plan;
+    expect(crewDeeds(own, 3, ['Crown'])).toEqual(['Old fox let our mouse out of her room.', 'Our mouse came out of her room, and took the crown.']);
+    expect(crewDeeds(own, 2, [], 1)).toEqual(['Old fox went on ahead.', 'Our mouse is still in her room.']);
+    expect(springs('fox', 'mouse', 'paw', 'without a clink', 'mouse')).toEqual(['There’s a guard on a chair by her door, fast asleep, with the keys on his hook.', 'Off they come, without a clink, and out comes {mouse}.']);
+    expect(kindOf('spring').act({} as NamedRoom, undefined, { who: 'mouse', cell: 0, by: 'paw', node: 0, roomOf: 'mouse' }, 'on the left')).toBe('we have the keys. Now the mouse’s door, the one with paws at the hatch');
   });
   it('count them as one of the crew from the beat that lets them out', () => {
     expect([0, 1, 2, 3].map((done) => crewAfter(plan, done).length)).toEqual([1, 1, 2, 2]);

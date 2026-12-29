@@ -72,6 +72,9 @@ const READINGS: readonly { fits(counts: Counts, room: Room): boolean; reading: R
   { fits: (_, room) => isCorridor(room), reading: { name: 'corridor', landmark: '' } },
   { fits: (_, { kind }) => kind === 'topRoom', reading: { name: 'crown room', landmark: PRIZE } }, // By its great prize: `topRoomOf`.
   { fits: (_, { purpose }) => purpose === 'strongroom', reading: { name: 'vault', landmark: PRIZE } }, // The same.
+  // Where whoever is locked up is shut in their own room (docs/UNDERGROUND.md).
+  { fits: (_, { purpose }) => purpose === 'nursery', reading: { name: 'nursery', landmark: 'the locked door with a hatch in it' } },
+  { fits: (_, { purpose }) => purpose === 'own room', reading: { name: 'little bedchamber', landmark: 'the shelf of locks' } },
   // A jail is one by its cells, whether or not its table found a place.
   { fits: (c, { purpose }) => purpose === 'dungeon' || has(c, 'Gaoler table') || has(c, 'Key board'), reading: { name: 'dungeon', landmark: 'the barred cells' } },
   { fits: (c, { purpose }) => purpose === 'dungeon cell' || has(c, 'Cell bench') || has(c, 'Wall chain'), reading: { name: 'dungeon cell', landmark: 'the plank bed on chains' } },

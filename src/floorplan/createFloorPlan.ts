@@ -204,7 +204,7 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
   return withAnswer(createFloorPlan({ ...recipe, criticalRoute: null }, seed, { radius, searches, edge }), createTopology({ ...recipe, criticalRoute: null }, seed));
 
   function withAnswer(dug: FloorPlan, topology: Topology): FloorPlan {
-    const dungeoned = asked.dungeon || asked.stops.some(({ purpose }) => purpose === 'dungeon') ? withDungeon(dug) : dug;
+    const dungeoned = asked.dungeon || asked.stops.some(({ purpose }) => purpose === 'dungeon') ? withDungeon(dug, recipe.keptIn === 'own room') : dug;
     const plan = withStrongroom({ ...dungeoned, recipe });
     // Each is answered as it was asked. The tower is no part of the answer, and changes none of it.
     const answerFor = (one: FloorPlan) => { const critical = answerCritical(one, asked, topology, dropped); return { ...critical, stops: critical.stops.map((stop, i) => ({ ...stop, asked: original.stops[i] })) }; };

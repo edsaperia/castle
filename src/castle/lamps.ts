@@ -7,7 +7,7 @@ import { walksOf } from './askedRooms';
 import { spiralSteps } from '../architecture/stairs';
 import { direction, distance, leftOf } from '../architecture/plan';
 import { isAtLiftHead, liftPlaceOf } from './machines/liftPlace';
-import { isWayThrough, type Room, type RoomPurpose } from '../floorplan/floorPlan';
+import { isCell, isJail, isWayThrough, type Room, type RoomPurpose } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { cornerOf } from './halfWall';
 import { FLOOR, HALF_WALL, TIMBER_CEILING, VAULT_TOP } from './measures';
@@ -256,13 +256,13 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
   });
 
   /**
-   * With a torch by each doorway that a way goes through and no lamp is near, for nobody is to look for the way on in the
+   * With a torch by each doorway that a way goes through and no lamp is near, or a light over it where there is no wall for one, for nobody is to look for the way on in the
    * dark. The rest of the room keeps its dark corners.
    */
   function withWaysLit(room: Room, own: readonly Lamp[]): readonly Lamp[] {
-    if (room.openToSky || LEFT_DARK.has(room.kind) || room.purpose === 'dungeon cell') return own;
+    if (room.openToSky || LEFT_DARK.has(room.kind) || isCell(room)) return own;
     // A room that was asked for, a kitchen and a stable want their walls for what they are.
-    if (own.length && (room.purpose || workRooms.get(room.id))) return own;
+    if (own.length && ((room.purpose && room.purpose !== 'nursery') || workRooms.get(room.id))) return own;
     const ways = waysOut(room);
     if (!ways.length) return own;
     const lamps = [...own];
@@ -275,6 +275,8 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
         .map(({ id, side }) => ({ id, side, far: Math.hypot((side.from[0] + side.to[0]) / 2 - x, (side.from[1] + side.to[1]) / 2 - y) }))
         .filter(({ far }) => far < (isSpiral ? ON_SPIRAL.near : NEAR_DOOR)).sort((a, b) => a.far - b.far);
       if (nearest) lamps.push(onWall('Wall torch', room.id, nearest.side, height + upFlight(floor, nearest.id)));
+      // Where every wall near it is a window, one hangs from the ceiling within it.
+      else if (room.kind === 'chamber' && floor === room.floor) lamps.push(...chandeliers(room, 1, [cell]));
     }
     if (lamps.length || room.kind === 'straightStair') return lamps;
     return isSpiral ? upSpiral(room, room.floor + 1) : byTheWay(room, []).slice(0, 1);
@@ -285,8 +287,8 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     // A sunken hall is lit as a hall, whatever it was before: its windows are high and few.
     if (room.kind === 'chamber' && storeys.dropOf(room) > 0) return [...chandeliers(room, 2), ...fire(room), ...candelabra(room, 2)];
     // One lamp for the gaoler, and none for whoever is locked up.
-    if (room.purpose === 'dungeon') return [...torches(room, 3, room.floor), ...chandeliers(room, 1)].slice(0, 1);
-    if (room.purpose === 'dungeon cell') return [];
+    if (isJail(room)) return [...torches(room, 3, room.floor), ...chandeliers(room, 1)].slice(0, 1);
+    if (isCell(room)) return [];
     // Nobody sits by a fire in there.
     if (room.purpose === 'strongroom') return [...torches(room, 3, room.floor), ...chandeliers(room, 1)].slice(0, 1);
     // A mill's works are to be seen.

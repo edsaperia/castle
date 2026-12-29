@@ -18,6 +18,7 @@ const NOTHING_GRAND = {
   loot: 'chance',
   hoard: 'mixed',
   means: 'any',
+  keptIn: 'dungeon',
   frees: null,
   climbingTower: 'none',
   grandFeature: 'none',

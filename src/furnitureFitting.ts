@@ -75,6 +75,8 @@ const MAKINGS = {
   Herbs: { designs: ['Onions and herbs'], widths: [1.3, 0.75], depth: 0.19, height: 2, front: 0.36, foot: 1.28 },
   Cloaks: { designs: ['On pegs'], widths: [1.3, 0.8], depth: 0.15, height: 1.9, front: 0.36, foot: 0.7 },
   Drawings: { designs: ['The house', 'The family'], widths: [1.1, 0.55], depth: 0.03, height: 1.8, front: 0.36, foot: 1.22 },
+  // Whose own room it is (docs/UNDERGROUND.md, *A room of one's own*).
+  'Lock shelf': { designs: ['Locks and a candle'], widths: [0.8, 0.6], depth: 0.2, height: 1.35, front: 0.4, foot: 0.75 },
   // A dungeon's.
   'Cell bench': { designs: ['On chains'], widths: [1.7, 1.25], depth: 0.6, height: 1, front: 0.4, foot: 0.275 },
   'Wall chain': { designs: ['With a tally', 'With a drawing'], widths: [0.8], depth: 0.07, height: 1.75, front: 0.4, foot: 0.78 },
@@ -94,7 +96,7 @@ export const footOf = (kind: FurnitureKind): number => metres((MAKINGS[kind] as 
 export const isFreeStanding = (kind: FurnitureKind): boolean => !!(MAKINGS[kind] as Making).isFree;
 
 /** Whether candles burn on it. */
-export const hasCandles = (kind: FurnitureKind, design: string): boolean => kind === 'Desk' || kind === 'Card table' || (kind === 'Console table' && design === 'Candlesticks') || kind === 'Reading table' || kind === 'Gaoler table' || kind === 'Plain table' || kind === 'Chained book';
+export const hasCandles = (kind: FurnitureKind, design: string): boolean => kind === 'Desk' || kind === 'Card table' || (kind === 'Console table' && design === 'Candlesticks') || kind === 'Reading table' || kind === 'Gaoler table' || kind === 'Plain table' || kind === 'Chained book' || kind === 'Lock shelf';
 /** Whether a fire burns in it. */
 export const hasFire = (kind: FurnitureKind): boolean => kind === 'Kitchen hearth';
 

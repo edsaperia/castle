@@ -85,6 +85,8 @@ const isPrize = ({ item }: Beat) => item !== undefined && isGreatPrize(item.kind
 const WORDS = 28;
 /** And of a walk in two parts no more than so many before it: what is met in the second is then told as they come to that. */
 const AT_ONCE = 36;
+/** And never more than this. */
+const MOST = 48;
 const LITTLE = 16;
 
 /** So many rooms of a way are told at the most: each is another thing to remember. */
@@ -92,7 +94,7 @@ const ROOMS = 2;
 /** How surely one knows it for that one: the castle's only library, before one of four guard rooms. */
 const rare = ({ isOnly, isOnlyShort }: NamedRoom) => (isOnly ? 2 : isOnlyShort ? 1 : 0);
 
-interface Draft extends TellingPhrase { /** It is met on the way. */ readonly isMet?: true; /** It is shortened with the one before it. */ readonly isPaired?: true; /** By which rooms: where there is too much even so, it goes. */ readonly isWay?: true; /** In fewer words; empty, if it may be left out. */ readonly short?: string }
+interface Draft extends TellingPhrase { /** It is met on the way. */ readonly isMet?: true; /** It is shortened with the one before it. */ readonly isPaired?: true; /** By which rooms: where there is too much even so, it goes. */ readonly isWay?: true; /** In fewer words; empty, if it may be left out. */ readonly short?: string; /** In the fewest, only where all of it is more than anybody would hear out. */ readonly least?: string }
 const wordsIn = (all: readonly { readonly words: string }[]) => all.reduce((sum, { words }) => sum + words.split(' ').filter(Boolean).length, 0);
 /** As much as there is time for: the last of what may be shorter is shortened first. */
 function fitted(all: readonly Draft[]): Draft[] {
@@ -102,7 +104,8 @@ function fitted(all: readonly Draft[]): Draft[] {
     shorten(i);
     if (left[i].isPaired) shorten(--i);
   }
-  return left.filter(({ words, isWay }) => words && !(isWay && wordsIn(left) > AT_ONCE + 4));
+  const isTooMuch = wordsIn(left) > MOST;
+  return left.map((one) => (isTooMuch && one.least ? { ...one, words: one.least } : one)).filter(({ words, isWay }) => words && !(isWay && wordsIn(left) > AT_ONCE + 4));
 }
 
 export function tellingOf(plan: ToldPlan, i: number, names: ReadonlyMap<string, NamedRoom>, graph: Ways, { undone, isTaken }: SoFar = {}): Telling {
@@ -242,7 +245,7 @@ export function tellingOf(plan: ToldPlan, i: number, names: ReadonlyMap<string, 
     said.push(...inOrder);
 
     /* What it is for. */
-    const add = (words: string, shown: readonly Shown[], short?: string) => { said.push({ beat: end, words, shown, ...(short !== undefined && { short }) }); };
+    const add = (words: string, shown: readonly Shown[], short?: string, least?: string) => { said.push({ beat: end, words, shown, ...(short !== undefined && { short }), ...(least !== undefined && { least }) }); };
     if (brings && brings !== takes) add(`${She(who, 'brings')} ${doneTo(goesTo(brings).who)} the key.`, [token('key', `key ${brings.door}`, at, 'set up')]);
     if (last.kind === 'unbar') for (const door of doors) if (door.by === end) add(`${She(who, 'takes the bar off a door')}, ${soThat(who, beats[door.for].who, 'come through')}.`, [doorToken(door, 'set up')]);
     const opens = windows.find((one) => parts.includes(one.by));
@@ -267,10 +270,13 @@ export function tellingOf(plan: ToldPlan, i: number, names: ReadonlyMap<string, 
       if (isPrize(last)) add(thePrize(kind), shown);
       else add(`${words}, ${/^There/.test(words) ? 'on' : 'from'} ${on}.`, shown, `${words}.`);
     }
-    if (last.dinner) add(`${She(who, 'pulls the lever by the spit')}${last.dinner.rides ? ', and goes up with the guard’s dinner' : ', and up goes the guard’s dinner'}, ${soThat(who, last.dinner.for, 'slip by behind him')}.`, [token('dinner', 'dinner', link('dinner')?.at ?? at, 'set up', room)]);
+    if (last.dinner) {
+      const lever = `${She(who, 'pulls the lever by the spit')}${last.dinner.rides ? ', and goes up with the guard’s dinner' : ', and up goes the guard’s dinner'}`;
+      add(`${lever}, ${soThat(who, last.dinner.for, 'slip by behind him')}.`, [token('dinner', 'dinner', link('dinner')?.at ?? at, 'set up', room)], undefined, `${lever}, for ${doneTo(last.dinner.for)}.`);
+    }
     if (last.friend) {
-      const { who: friend, by, node } = last.friend;
-      const [asleep, out] = springs(who, friend, by, softly);
+      const { who: friend, by, node, roomOf } = last.friend;
+      const [asleep, out] = springs(who, friend, by, softly, roomOf);
       add(asleep, [token('asleep', 'gaoler', spot(node), 'there', room)]);
       add(out, [token('friend', `friend ${friend}`, spot(node), 'there', room), { is: 'ring', at: spot(node) }]);
     }

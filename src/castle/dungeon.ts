@@ -26,6 +26,8 @@ export interface DungeonPlaces {
   /** The gaoler's room, and whether it lies below the ground. */
   room: string;
   isBelow: boolean;
+  /** Whether it is the captive's own room that they are shut in, and this the room before its door (docs/UNDERGROUND.md). */
+  isOwnRoom?: true;
   cells: { room: string; captive: Spot; door: ShutWay; /** Whether its own wall can be broken through. */ hasBreach: boolean }[];
   breach: { room: string; way: ShutWay } | null;
   /** By their table, facing it. */
@@ -55,6 +57,7 @@ export interface Dungeon extends Pick<DungeonPlaces, 'room' | 'isBelow' | 'gaole
 }
 
 const STONES_THICK = metres(0.5);
+const WITHIN_DOOR = 0.35;
 const baseOf = (floor: number) => (floor - 1) * FLOOR;
 export const yawOf = ([dx, dy]: readonly [number, number]): number => Math.atan2(-dx, dy);
 const spotAt = ([x, y]: Point, z: number, facing: readonly [number, number]): Spot => ({ x, y: z, z: -y, yaw: yawOf(facing) });
@@ -121,10 +124,12 @@ export function placeDungeon({ plan }: { plan: { dungeon?: DungeonPlan } }, stor
     const at = middleOf(edge);
     const bench = standing('Cell bench', room);
     // Before the bench, or in the middle, looking out through the bars.
-    const spot: Point = bench ? on(bench, 0, bench.block!.to + 0.16) : [...storeys.cells.get(cell)!.centre];
+    // In a room of their own, where there is a bed before the middle, it is just within the door.
+    const within: Point = [at[0] - out[0] * WITHIN_DOOR, at[1] - out[1] * WITHIN_DOOR];
+    const spot: Point = bench ? on(bench, 0, bench.block!.to + 0.16) : dungeon.isOwnRoom ? within : [...storeys.cells.get(cell)!.centre];
     return {
       room, captive: spotAt(spot, base, [at[0] - spot[0], at[1] - spot[1]]), hasBreach: dungeon.breach?.cell === cell,
-      door: { at, out, half: CELL_DOOR.width / 2, high: CELL_DOOR.height, thick: metres(0.06), wants: 'key', stuff: 'iron' },
+      door: { at, out, half: CELL_DOOR.width / 2, high: CELL_DOOR.height, thick: metres(0.06), wants: 'key', stuff: dungeon.isOwnRoom ? 'wood' : 'iron' },
     };
   });
   const hangs = isSprungByBat(storeys.plan.recipe) ? airyDoors(dungeon, storeys, leaves)[0] : 0;
@@ -140,7 +145,7 @@ export function placeDungeon({ plan }: { plan: { dungeon?: DungeonPlan } }, stor
   const sits = spotAt(gaoler, base, table ? [-face(table)[0], -face(table)[1]] : cells[0].door.out);
   const hook = gaolersHook(storeys.plan, { room: dungeon.room, gaoler: sits, hasTable: table !== undefined });
   return {
-    room: dungeon.room, isBelow: dungeon.floor < 1, cells,
+    room: dungeon.room, isBelow: dungeon.floor < 1, ...(dungeon.isOwnRoom && { isOwnRoom: true as const }), cells,
     breach: breachWay && { room: dungeon.breach!.room, way: { ...breachWay, half: hole!.width / 2, high: hole!.top, thick: STONES_THICK, wants: 'dog', stuff: 'stone' } },
     gaoler: sits,
     keys: hook ? keysOnHook(hook) : board ? spotAt(on(board, 0, KEYS_AT.out), base + KEYS_AT.up, face(board)) : onTheBars(cells[hangs].door, base),

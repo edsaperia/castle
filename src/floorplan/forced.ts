@@ -2,13 +2,13 @@
 // from one to the other, where going round is long. Found on the finished plan, from its cells alone.
 import { cellAt, planCellsOf, type PlanCell, type Side } from '../architecture/planCells';
 import { distance } from '../architecture/plan';
-import type { FloorPlan, Passage, Room } from './floorPlan';
+import { isCell, type FloorPlan, type Passage, type Room } from './floorPlan';
 import type { PassageMaker } from './passages';
 
 /** Rooms that nobody is to break in or out of: stairs, what is out of doors, and the crown's own. */
 const NOT_INTO: ReadonlySet<Room['kind']> = new Set(['stairTower', 'straightStair', 'stairwell', 'bridge', 'wallWalk', 'courtyard', 'cloister', 'topRoom']);
 /** Nor a cell of the dungeon: whoever is locked up there is got out by its door. Nor the strongroom, whose one way in is its door. */
-const isShut = ({ kind, openToSky, purpose }: Room) => openToSky || NOT_INTO.has(kind) || purpose === 'dungeon cell' || purpose === 'strongroom';
+const isShut = (room: Room) => room.openToSky || NOT_INTO.has(room.kind) || isCell(room) || room.purpose === 'strongroom';
 /** A wall as wide as a doorway's at least: 2 m. */
 const LEAST_SIDE = 1;
 /** Room to run up to it, and to come through to: 2.5 m straight before it on either side, looked at so often. */

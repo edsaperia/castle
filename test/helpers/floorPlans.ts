@@ -1,4 +1,4 @@
-import type { FloorPlan, Room, Spot } from '../../src/floorplan/floorPlan';
+import { isCell, type FloorPlan, type Room, type Spot } from '../../src/floorplan/floorPlan';
 import type { Edges } from './separatePaths';
 
 export const spotKey = ({ floor, cell }: Spot) => `${floor}/${cell}`;
@@ -47,5 +47,5 @@ export function unreachedIn(plan: FloorPlan): string[] {
   });
   const found = walkable([...walks(plan), ...joined], spotKey(plan.gate));
   const landings = new Set(plan.stairwells.flatMap(({ cells }) => cells));
-  return plan.rooms.filter(({ floor, cells, kind, purpose }) => kind !== 'stairwell' && purpose !== 'dungeon cell' && !cells.some((cell) => found.has(roomOf(floor, cell)) || landings.has(cell))).map(({ id }) => id);
+  return plan.rooms.filter(({ floor, cells, kind, purpose }) => kind !== 'stairwell' && !isCell({ purpose }) && !cells.some((cell) => found.has(roomOf(floor, cell)) || landings.has(cell))).map(({ id }) => id);
 }
