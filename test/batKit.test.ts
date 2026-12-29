@@ -186,9 +186,9 @@ describe('his hook', () => {
 
   it('is offered for a way down over a battlement, and not over a wall that he could not vault', () => {
     const behind = (high: number) => { const kit = startKit(yard(box(-3, 0, -1, 3, 8, 3), box(-3, 8, -1, 3, 8 + metres(high), -0.7)), at(0, 8, -0.2)); go(kit, 0.05, { up: 0 }); return kit; };
-    expect(behind(2).canGoDown).toBe(false);
+    expect(behind(2).downAt).toBeUndefined();
     const kit = behind(0.9);
-    expect(kit.canGoDown).toBe(true);
+    expect(kit.downAt).toBeDefined();
     kit.goDown();
     expect(kit.rope!.anchor.y).toBeGreaterThan(8 + metres(0.9));
     go(kit, 6, { up: 0, isHeld: true }, ({ doing }) => doing === 'runs');
@@ -200,7 +200,7 @@ describe('his hook', () => {
     const ropes = createRopes();
     const kit = startKit(yard(box(-3, 0, -1, 3, 8, 3)), at(0, 8, -0.7), ropes);
     go(kit, 0.05, { up: 0 });
-    expect(kit.canGoDown).toBe(true);
+    expect(kit.downAt).toBeDefined();
     kit.goDown();
     go(kit, 0.5, { up: 0, isHeld: true });
     const { y } = kit.at;
@@ -234,7 +234,7 @@ describe('his hook', () => {
     expect(kinds(kit).at(-1)).toBe('up the rope');
     go(kit, 0.2, { up: 0 });
     expect(kit.at.y).toBeCloseTo(8, 3);
-    expect(kit.canGoDown).toBe(true);
+    expect(kit.downAt).toBeDefined();
     kit.goDown();
     go(kit, 8, { up: 0, isHeld: true }, ({ doing }) => doing === 'runs');
     expect(kit.at.y).toBeCloseTo(0, 2);
@@ -247,11 +247,11 @@ describe('a rope across, for somebody else', () => {
   const towers = (...more: THREE.BufferGeometry[]) => yard(box(-3, 0, -1, 3, 8, 3), box(-3, 8, -1, 3, 8.4, -0.8), box(-3, 0, -9, 3, 8.4, -6), ...more);
   const aiming = (ropes = createRopes()) => {
     const kit = startKit(towers(), at(0, 8, -0.3), ropes);
-    go(kit, 1.5, { up: 0 }, ({ canGoAcross }) => canGoAcross);
-    expect(kit.canGoAcross).toBe(true);
+    go(kit, 1.5, { up: 0 }, ({ acrossTo }) => acrossTo !== undefined);
+    expect(kit.acrossTo).toBeDefined();
     kit.goAcross();
     go(kit, 0.3, { up: 0 });
-    expect([kit.next, kit.canGoDown]).toEqual(['throw', false]);
+    expect([kit.next, kit.downAt]).toEqual(['throw', undefined]);
     return kit;
   };
   /** Whirls the hook until it reaches, and lets go. */
@@ -268,7 +268,7 @@ describe('a rope across, for somebody else', () => {
   it('is offered only where there is something level to hold it beyond a drop', () => {
     const kit = startKit(yard(box(-3, 0, -1, 3, 8, 3)), at(0, 8, -0.3));
     go(kit, 2, { up: 0 });
-    expect(kit.canGoAcross).toBe(false);
+    expect(kit.acrossTo).toBeUndefined();
     kit.goAcross();
     expect(kit.doing).toBe('runs');
   });
@@ -288,14 +288,14 @@ describe('a rope across, for somebody else', () => {
     // It is no way up: at its end he can only leap, and one from there is enough.
     expect(kit.next).toBe('leap');
     go(kit, 2, { up: 0 });
-    expect(kit.canGoAcross).toBe(false);
+    expect(kit.acrossTo).toBeUndefined();
   });
 
   it('slopes to a lower tower, and he slides down it as anybody does, to where one stands at its far end', () => {
     // The far tower 4 m lower: 4 m down over some 12 m across is steeper than a walk, so it slopes.
     const ropes = createRopes();
     const kit = startKit(yard(box(-3, 0, -1, 3, 8, 3), box(-3, 8, -1, 3, 8.4, -0.8), box(-3, 0, -9, 3, 6.4, -6)), at(0, 8, -0.3), ropes);
-    go(kit, 1.5, { up: 0 }, ({ canGoAcross }) => canGoAcross);
+    go(kit, 1.5, { up: 0 }, ({ acrossTo }) => acrossTo !== undefined);
     kit.goAcross();
     go(kit, 0.3, { up: 0 });
     throwsIt(kit);
@@ -306,7 +306,7 @@ describe('a rope across, for somebody else', () => {
     const [rope] = ropes.all;
     expect(lieOf(rope)).toBe('slopes');
     // Where he stands, at its top, it takes him down.
-    expect(kit.canGoDown).toBe(true);
+    expect(kit.downAt).toBeDefined();
     kit.goDown();
     expect([kit.doing, kinds(kit).at(-1), kit.next]).toEqual(['slides', 'slides down', 'slide']);
     let lowest = Infinity;

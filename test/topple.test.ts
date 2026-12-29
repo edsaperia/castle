@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NOTHING_ASKED, ROUNDS } from '../src/minigames/frame';
+import { HELD, pressed } from '../src/minigames/pressed';
 import type { Way } from '../src/minigames/push/puzzle';
 import { layTopple } from '../src/minigames/topple/lay';
 import { TOPPLE, type PieceKind } from '../src/minigames/topple/measures';
@@ -77,16 +78,29 @@ describe('a hall of things to topple', () => {
     const pieces = [piece(1, 'armour', 1), piece(6, 'bookcase', 1)];
     const run = startTopple({ hall: hall(2), pieces, entry: 0, best: { run: [], turns: 0, ram: 1 }, busts: [] }, 1, 30);
     const before = run.pieces;
-    const hold = (seconds: number) => { for (let k = 0; k < seconds * 60; k++) run.tick(1 / 60, { ...NOTHING_ASKED, right: 1, press: k === 0, isHeld: true }); for (let k = 0; k < 90; k++) run.tick(1 / 60, NOTHING_ASKED); };
-    // Held, but not long enough: it is no tap, and turns nothing; it only rocks, and is not counted.
+    const press = (id: string, seconds: number) => {
+      for (let k = 0; k < seconds * 60; k++) run.tick(1 / 60, { ...NOTHING_ASKED, deeds: pressed(run.arrows, id, k === 0 ? undefined : HELD) });
+      for (let k = 0; k < 90; k++) run.tick(1 / 60, NOTHING_ASKED);
+    };
+    const hold = (seconds: number) => press('ram', seconds);
+    // Held, but not long enough: it only rocks, and is not counted.
     hold(0.3);
     expect([run.rams, run.pieces]).toEqual([0, before]);
     expect(run.happenings.some(({ kind }) => kind === 'rocks')).toBe(true);
     hold(1);
     expect([run.rams, run.pieces.map(({ isDown }) => isDown)]).toEqual([1, [true, false]]);
     expect(run.canUndo).toBe(true);
+    // What is down has no arrows: there is only the other to ram, far along her way.
+    expect(run.arrows).toMatchObject([{ id: 'ram', piece: 1 }]);
     run.undo();
     expect(run.pieces).toEqual(before);
+    // Its bent arrow turns it a quarter for each press, to the right; and one that faces her would only rock.
+    expect(run.arrows).toMatchObject([{ id: 'turn', piece: 0, square: 1 }, { id: 'ram', piece: 0, square: 1 }]);
+    press('turn', 0.05);
+    expect(run.pieces[0].way).toBe(2);
+    expect(run.isFaced).toBe(false);
+    press('turn', 0.05);
+    expect([run.pieces[0].way, run.isFaced]).toEqual([3, true]);
   });
 });
 

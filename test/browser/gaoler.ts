@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const limit = { timeout: 180_000 };
@@ -17,6 +18,7 @@ const server = await preview({ logLevel: 'silent', build: { outDir }, preview: {
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 for (const [castle, seed, wakes] of [['belfry-crag', 202, true], ['mousehold', 1, false]] as const) {
   const page = await browser.newPage({ viewport: { width: 844, height: 390 }, serviceWorkers: 'block' });
+  await pressDeeds(page);
   const errors: string[] = [];
   page.on('pageerror', (error: Error) => errors.push(error.message));
   await page.goto(`http://localhost:4393/castle/?castle=${castle}&heist&tavern=no&seed=${seed}&slack=300`);

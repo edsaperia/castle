@@ -15,6 +15,7 @@ import { letBatIn } from '../helpers/playGlide.ts';
 import { playOut } from '../helpers/playOut.ts';
 import { skipChange } from '../helpers/skipChange.ts';
 import { skipTalk } from '../helpers/skipTalk.ts';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const folder = process.argv[2];
@@ -37,6 +38,7 @@ await context.addInitScript(() => {
   setInterval(() => { const now = document.querySelector('#heist .heist-line')?.textContent ?? ''; if (now && now !== last) heard.push({ beat: beat(), shown: now }); last = now; }, 150);
 });
 const page = await context.newPage();
+await pressDeeds(page);
 const limit = { timeout: 90_000 };
 const errors: string[] = [];
 page.on('pageerror', (error: Error) => errors.push(`${error.message}\n${error.stack ?? ''}`));

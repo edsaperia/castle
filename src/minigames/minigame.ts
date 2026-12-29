@@ -1,5 +1,6 @@
 // What a minigame is to the page that plays it (docs/minigames/shared.md): it finds a place in a castle, begins there at once,
 // and then says, picture by picture, where the body is, what its paws do, where it is seen from and what is said.
+import type { Deed } from '../deeds/deed';
 import type { OpenCastle } from '../castle/createCastle';
 import type { ShutWay } from '../castle/shutWays';
 import type { Doing } from '../crew/acts';
@@ -79,6 +80,16 @@ export interface Playing {
    * still one is the one that holds.
    */
   readonly swipeLooks?: boolean;
+  /**
+   * What can be done now, each with a button at its own thing or under a thumb (docs/DEEDS.md): then the round button in the
+   * corner is put away, and `tick` is told what was done of each, by its id (`Asked.deeds`). `button` still says whether
+   * there is anything to do at all, and what a press of Space would, but for one that `isByDeeds`.
+   */
+  readonly deeds?: readonly Deed[];
+  /** It has no button but those at its things: `button` is '', and while none of them is there, it is still its player's. */
+  readonly isByDeeds?: true;
+  /** Its button stays in the corner, under the thumb that flies, though there are `deeds` besides; and a press anywhere is that one's. */
+  readonly keepsButton?: true;
   /** Small buttons of its own besides, under the task, each with a key on a computer: "Begin again". */
   readonly actions?: readonly { readonly name: string; readonly label: string; readonly key: string; readonly isOff?: boolean }[];
   /** One of those pressed. */

@@ -8,6 +8,8 @@ import { dogsWorkIn, DOG_MOVES } from '../src/heist/dogsWork';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { BESIDE, cellFloorOf, cellPushing, type CellFloor } from '../src/minigames/push/cellsOnPage';
 import type { CellRun } from '../src/minigames/push/cellRun';
+import type { Asked } from '../src/minigames/frame';
+import { pressed } from '../src/minigames/pressed';
 import { roomInPicture } from '../src/minigames/push/place';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { sharedFirstCastles } from './helpers/firstCastle';
@@ -142,7 +144,7 @@ function toward(run: CellRun, floor: CellFloor, cell: number) {
   return { right: right / length, up: up / length };
 }
 
-/** Dog's push played its best way, as a player with the stick and the button would, after `idle` seconds of looking. */
+/** Dog's push played its best way, as a player with the stick and the arrows would, after `idle` seconds of looking. */
 function playOut(playing: ReturnType<typeof cellPushing>, idle = 0) {
   const { run, floor } = playing;
   const still = { right: 0, up: 0, press: false, isHeld: false };
@@ -150,11 +152,12 @@ function playOut(playing: ReturnType<typeof cellPushing>, idle = 0) {
   let [steps, at] = [run.solution(), 0];
   for (let i = 0; i < 20_000 && run.took >= run.time; i++) {
     const next = steps[at];
-    let asked = still;
+    let asked: Asked = still;
     if (next && !run.moving) {
-      if (next.holding !== undefined && run.holding !== next.holding) asked = { ...still, ...toward(run, floor, next.holding), press: true, isHeld: true };
-      else if (next.holding === undefined && run.holding !== undefined) asked = { ...still, press: true, isHeld: true };
-      else asked = { ...still, ...toward(run, floor, next.to) };
+      const { holding, to } = next;
+      const arrow = run.arrows.find(({ kind, cell }) => (holding !== undefined ? kind === 'pull' && cell === holding : kind === 'push' && cell === to));
+      if (holding !== undefined && !arrow) throw new Error('no arrow to pull it by');
+      asked = { ...still, ...((holding !== undefined || !arrow) && toward(run, floor, to)), ...(arrow && { deeds: pressed(run.arrows, arrow.id) }) };
     }
     const wasMoving = run.moving;
     playing.tick!(TICK, asked);

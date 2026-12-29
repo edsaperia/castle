@@ -24,6 +24,8 @@ function plays(run: SwingRun, waits = 0.1, until = (_: SwingRun) => false) {
   let good = 0;
   while (!run.result && run.time < 200 && !until(run)) {
     good = run.ahead?.isGood ? good + TICK : 0;
+    // There is a thing to hold at any moment up to the bell rope, or there would be nothing to press.
+    expect(run.grips === undefined).toBe(run.doing === 'slides' || run.doing === 'bows');
     run.tick(TICK, run.doing === 'hangs' ? good <= waits : run.doing === 'flies' ? run.isNear : true);
   }
   return run;
@@ -64,6 +66,17 @@ describe('the swing', () => {
     expect(run.joined).toBe(run.course.things.length - 1);
     expect(run.y).toBeCloseTo(BODY.feet, 5);
     expect(run.s).toBeCloseTo(run.course.things.at(-1)!.s, 5);
+  });
+
+  it('has its button on the next thing as he flies to it, which stays the same one while he hangs there', () => {
+    const run = startSwing(courseOf(1)!);
+    expect(run.grips).toBe(0);
+    plays(run, 0.1, ({ doing, on }) => doing === 'hangs' && on === 1);
+    expect(run.grips).toBe(1);
+    plays(run, 0.1, ({ doing }) => doing === 'flies');
+    expect(run.grips).toBe(2);
+    plays(run, 0.1, ({ doing }) => doing === 'hangs');
+    expect([run.on, run.grips]).toEqual([2, 2]);
   });
 
   it('is green just where letting go carries him to the next', () => {

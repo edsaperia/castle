@@ -4,6 +4,7 @@ import type { ToSay } from '../narrator/turns';
 import type { CrewName } from './ask';
 import { the } from './crewNames';
 import type { Guiding } from './guide';
+import { DOOR_LINES } from './links';
 
 /** The step a guide's line is about: the room, how often it has been come into, and on a stair the floor passed. */
 export function stepOf({ beat, at, room, mood, visits }: Guiding, height: number): string {
@@ -65,6 +66,9 @@ export function forTheEye(line: string): string {
 
 /** The guide's line. In a doorway, where there is no room, the step is still the one before. */
 export const guided = (guiding: Guiding, words: string, height: number): ToSay => ({ words, brief: joined(forTheEar(words), guiding), step: stepOf(guiding, height), isWrong: guiding.mood === 'wrong', still: guiding.still });
+
+/** At a barred door Fox says only that, for the room behind it is there to be read, and is recorded with no door's name. */
+export const heardAt = (near: string): string => near.replace(/^We unbar the door to .+\.$/, DOOR_LINES.near);
 
 /** What Fox says at the countdown's warnings (countdown.ts). */
 export const WARNINGS = { 30: 'Thirty seconds.', 10: 'Ten seconds. We’re quick about it.' } as const;

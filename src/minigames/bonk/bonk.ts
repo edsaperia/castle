@@ -1,6 +1,7 @@
 // The run of the bonk (docs/minigames/bonk.md): a friend is being led off by the scruff, and another of the crew comes up
 // behind, keeps out of the guard's light when he looks back, and knocks him out by hand: a cartoon bonk, stars, and
 // snoring. Nobody is hurt. Seen, or too slow, and he is off with them. Plain data, with no drawing.
+import { SLACK, type Deed } from '../../deeds/deed';
 import { CALM, think, type Mind } from '../../guards/brain';
 import type { GuardBody } from '../../guards/guards';
 import { ALL_LIT, coneOf, crouchedTuning, facing, hearingOf, lightBefore, sightOf, turnBetween, yawTowards, type Cone, type HowLit } from '../../guards/senses';
@@ -14,7 +15,7 @@ import { withPeople } from '../evade/solid';
 import { along, guardAt, lasts, type Lead, type Spot } from './lead';
 import { BONK, LEADING, leadingTuning } from './measures';
 
-export type BonkKind = 'stops' | 'looks' | 'goes on' | 'unsure' | 'swung wide' | 'bonk' | 'gone';
+export type BonkKind = 'stops' | 'looks' | 'goes on' | 'unsure' | 'bonk' | 'gone';
 
 const STEP = 1 / 60;
 const STRIDES = 2.7;
@@ -24,6 +25,8 @@ export interface Holds { readonly leading: Hold; readonly standing: Hold }
 const HOLDS: Holds = { leading: { right: 0.2, ahead: 0.3, up: 0.3 }, standing: { right: 0.2, ahead: 0.3, up: 0.4 } };
 /** He takes so long to lift them from the one to the other, and they to fall to the floor. */
 const LIFTS = 0.25;
+/** The word is *Bonk*, by this name. */
+export const BONKS = 'bonk';
 /** How light it is before him is looked at once in so many steps. */
 const LOOKS_EVERY = 4;
 const DROPS = 0.35;
@@ -39,14 +42,14 @@ export interface BonkRun {
   readonly friend: Spot & { readonly yaw: number; readonly isHeld: boolean };
   /** Since when whoever plays has been swinging, once they do: it lands `BONK.lands` later. */
   readonly swungFor: number | undefined;
-  /** Whether a press now would do it. */
+  /** Whether he is in reach, from behind. */
   readonly canBonk: boolean;
+  /** The bonk, at the back of his helmet, once he is in reach (docs/DEEDS.md). Nothing else can be pressed. */
+  readonly deeds: readonly Deed[];
   /** What he is at when he stands: about to look round, or looking. */
   readonly looks: 'soon' | 'back' | undefined;
   /** Whether it was a noise that he last turned to. */
   readonly isStartled: boolean;
-  /** Why the last swing met nothing. */
-  readonly missed: 'too far' | 'not from behind' | undefined;
   /** How large his cone is for whoever comes behind, as they are now, by how light it is where he looks. */
   readonly cone: Cone;
   readonly happenings: readonly Happening<BonkKind>[];
@@ -59,7 +62,7 @@ export interface BonkRun {
 
 export const parOf = (lead: Lead): number => Math.round(BONK.looksFor + Math.min(lasts(lead) * 0.7, 28));
 
-export function startBonk(lead: Lead, level: Level, holds: Holds = HOLDS, howLit: HowLit = ALL_LIT): BonkRun {
+export function startBonk(lead: Lead, level: Level, holds: Holds = HOLDS, howLit: HowLit = ALL_LIT, helmet = 1.56): BonkRun {
   const { round, way } = lead;
   const tuning = leadingTuning(round);
   const low = crouchedTuning(tuning);
@@ -67,13 +70,12 @@ export function startBonk(lead: Lead, level: Level, holds: Holds = HOLDS, howLit
   const first = along(way, 0);
   let player: Player = placePlayer(first.x, first.y, first.z, first.yaw);
   let [time, left, number, noises] = [0, 0, 0, 0];
-  /** His own clock, which a swing that misses sends on to his next look. */
+  /** His own clock, which stands while he looks round at a noise. */
   let his = 0;
   let mind: Mind = CALM;
   /** Since when he has been looking round at a noise: his clock stands meanwhile. */
   let startledAt: number | undefined;
   let looking: number = BONK.looksFor;
-  let missed: 'too far' | 'not from behind' | undefined;
   /** Whether he has looked round already since he stopped. */
   let hasLooked = false;
   let swungAt: number | undefined;
@@ -104,12 +106,13 @@ export function startBonk(lead: Lead, level: Level, holds: Holds = HOLDS, howLit
   look();
   const peopled = withPeople(level, () => (downSince === undefined ? [him()] : []));
 
-  function canBonk(): boolean {
-    if (swungAt !== undefined || result) return false;
+  /** Up to `reach` of him, and behind him. */
+  function canBonk(reach: number = BONK.reach): boolean {
+    if (swungAt !== undefined || result || looking > 0) return false;
     const guard = him();
     const [dx, dz] = [player.x - guard.x, player.z - guard.z];
     const far = Math.hypot(dx, dz);
-    if (far > BONK.reach || Math.abs(player.y - guard.y) > metres(0.8) || guard.turned > 0.5) return false;
+    if (far > reach || Math.abs(player.y - guard.y) > metres(0.8) || guard.turned > 0.5) return false;
     // Behind him: on the side away from the way he goes.
     const ahead = facing(guard.yaw);
     return -(dx * ahead.x + dz * ahead.z) / (far || 1) > Math.cos(BONK.behind);
@@ -153,16 +156,9 @@ export function startBonk(lead: Lead, level: Level, holds: Holds = HOLDS, howLit
     }
     const pitch = Math.min(STEEPEST_LOOK, Math.max(-STEEPEST_LOOK, player.pitch + (asked.turnUp ?? 0)));
     player = walkOn(peopled, { ...player, yaw: player.yaw + (asked.turnLeft ?? 0), pitch }, { right: asked.right, forward: asked.up, fast: asked.fast ?? false, crouch: asked.crouch });
-    if (asked.press) {
-      if (canBonk()) {
-        [swungAt, stoodFrom] = [time, player];
-        return;
-      }
-      const guard = him();
-      missed = Math.hypot(player.x - guard.x, player.z - guard.z) > BONK.reach ? 'too far' : 'not from behind';
-      noises++;
-      happens('swung wide');
-      startledAt ??= time;
+    if (asked.deeds?.get(BONKS)?.isPressed && canBonk(BONK.reach * SLACK)) {
+      [swungAt, stoodFrom] = [time, player];
+      return;
     }
     if (guardAt(lead, his).isDone) return end(false);
     if (startledAt === undefined) his += STEP;
@@ -202,8 +198,12 @@ export function startBonk(lead: Lead, level: Level, holds: Holds = HOLDS, howLit
       return downSince !== undefined || swungAt !== undefined ? undefined : turned > 0.5 ? 'back' : isStopped && !hasLooked ? 'soon' : undefined;
     },
     get isStartled() { return startledAt !== undefined; },
-    get missed() { return missed; },
     get canBonk() { return canBonk(); },
+    get deeds() {
+      if (!canBonk(BONK.reach * SLACK)) return [];
+      const { x, y, z } = him();
+      return [{ id: BONKS, at: { x, y: y + metres(helmet), z }, isBeside: true, word: 'Bonk', gesture: { kind: 'press' } as const, far: Math.hypot(player.x - x, player.z - z) / BONK.reach, key: 'Space' }];
+    },
     get cone() { return coneOf(light, player.crouching ? low : tuning); },
     get isFreed() { return isFreed; },
     get result() { return result; },
@@ -232,7 +232,7 @@ export function startBonk(lead: Lead, level: Level, holds: Holds = HOLDS, howLit
       left += seconds;
       for (let isFirst = true; left >= STEP - 1e-9 && !result; isFirst = false) {
         left -= STEP;
-        once(isFirst ? asked : { ...asked, press: false, turnLeft: 0, turnUp: 0 });
+        once(isFirst ? asked : { ...asked, deeds: undefined, turnLeft: 0, turnUp: 0 });
       }
     },
   };

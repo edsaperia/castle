@@ -1,6 +1,6 @@
 // Mouse through her own door (Ed, 2026-12-27: "a regular door with a mouse sized tiny door, she goes through and opens the
 // big door for the others"): she ducks and pushes in at it, it falls to behind her, and on the other side she heaves the bar
-// up for as long as the button is held. Then the big door swings open, and stays so (links.ts).
+// up for as long as its button is held, on the bar itself, whose rim fills as it comes up. Then the big door swings open, and stays so (links.ts).
 import type { Level } from '../player/level';
 import type { Player } from '../player/movement';
 import { bowSeat } from '../minigames/bowSeat';
@@ -9,6 +9,7 @@ import { judge, type Happening } from '../minigames/frame';
 import type { Body, Friend, Playing, Seen, Spot } from '../minigames/minigame';
 import type { HeardAt } from '../sounds/ears';
 import { metres } from '../scale';
+import { liftDeed } from './walkDeeds';
 import type { CrewName } from './ask';
 import { our } from './crewNames';
 import { hungAt, mouseDoorAside } from '../castle/ownLeaves';
@@ -80,7 +81,9 @@ export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, fr
     round: 1,
     who: who ?? 'mouse',
     isCutTo: true,
-    tick(seconds, { isHeld }) {
+    tick(seconds, { isHeld: isDown, deeds }) {
+      // By the bar's own button, or anywhere on the right half of the picture, or Space.
+      const isHeld = isDown || [...(deeds?.values() ?? [])].some((one) => one.isHeld);
       if (result) return;
       time += seconds;
       since += seconds;
@@ -120,13 +123,14 @@ export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, fr
       }
       return { ...seat, distance: 10 };
     },
-    // Where the hint would be is the bar's own meter.
     get says() { return { task: doing === 'bar' ? words.heave : words.task, ...(doing === 'back' ? { now: words.off } : {}) }; },
     get button() { return doing === 'bar' ? 'Lift' : ''; },
     get isReady() { return doing === 'bar'; },
-    get meter() { return doing === 'bar' ? lifted : undefined; },
+    // Whoever had hold of it as they came up to it has it still.
+    get deeds() { return doing === 'bar' || (doing === 'up' && !isThrough) ? [liftDeed(one.door, lifted)] : []; },
+    // Its rim says how far up it is.
+    meter: undefined,
     meterName: 'Bar',
-    meterIs: 'done',
     get seconds() { return time; },
     par: 4,
     another: '',

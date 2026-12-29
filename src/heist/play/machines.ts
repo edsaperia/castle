@@ -15,6 +15,8 @@ import { machinesInPlay } from '../../machines/live';
 import { setGuardsInPlay } from '../../guards/live';
 import { isSameRope } from '../../ropes/ropes';
 import { cue } from '../guide';
+import { SLACK } from '../../deeds/deed';
+import { pullDeed } from '../walkDeeds';
 import type { HeistMinigames, HeistNow } from './now';
 import type { HeistHud } from '../hud';
 
@@ -116,10 +118,10 @@ export function createMachines(heist: HeistNow, { minigames, hud }: MachinesTool
     for (const run of machinesInPlay(heist.castle.dressed)) if (run.machine.parts.some(({ id }) => id === WINCH) && (run.faultOf(WINCH) === 'shut' || LEVERS.some((id) => run.faultOf(id)))) for (const id of [WINCH, ...LEVERS]) run.mend(id);
   }
 
-  /** Whoever is played, come up to a machine's lever that is still to be thrown: up they jump, and hang on it till it goes over. */
+  /** Whoever is played, come up to a machine's lever that is still to be thrown, drags it over by its button: up they jump, and hang on it till it goes. */
   function throwLever(player: Player): boolean {
-    const found = heist.castle && levers.come(machinesInPlay(heist.castle.dressed).filter(({ machine: { name, parts } }) => !parts.some(({ id }) => id === WINCH) || (name === heist.plan?.rope?.bridge && isBridgeDown())), player, cooksNow(heist.plan!, heist.clock) !== undefined || heist.plan?.rope?.for === heist.clock.beat);
-    if (!heist.castle || !found) return false;
+    const found = heist.castle && levers.come(machinesInPlay(heist.castle.dressed).filter(({ machine: { name, parts } }) => !parts.some(({ id }) => id === WINCH) || (name === heist.plan?.rope?.bridge && isBridgeDown())), player, cooksNow(heist.plan!, heist.clock) !== undefined || heist.plan?.rope?.for === heist.clock.beat, SLACK);
+    if (!heist.castle || !found || !heist.deeds.offer(pullDeed(`${found.run.machine.name} ${found.lever.id}`, found.lever, found.far)).isDone) return false;
     cue('right');
     const { level } = heist.castle;
     // It is on their way, and no game of the beat's: that is still to come, or is over, as it was before.

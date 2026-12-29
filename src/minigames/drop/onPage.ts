@@ -117,8 +117,9 @@ export function dropping(drop: Drop, level: Pick<Level, 'cast'>, friend: { reado
     },
     intro: INTRO,
     told: TOLD,
-    // Nothing to let go of while it falls, or is fetched.
-    get button() { return run.held ? 'Let go' : 'Wait'; },
+    button: '',
+    isByDeeds: true,
+    get deeds() { return run.deeds; },
     meter: undefined,
     meterName: '',
     get seconds() { return run.spent; },

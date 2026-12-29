@@ -12,6 +12,7 @@ import { build, preview } from 'vite';
 import { untilBegunHere } from '../helpers/sentOn.ts';
 import { playOut } from '../helpers/playOut.ts';
 import { playBeat, skipChange } from '../helpers/skipChange.ts';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [asked = '-', pictures = '-'] = process.argv.slice(2);
@@ -22,6 +23,7 @@ await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
 const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4399, strictPort: true } });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const page = await (await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', deviceScaleFactor: 2 })).newPage();
+await pressDeeds(page);
 const errors: string[] = [];
 page.on('pageerror', (error: Error) => errors.push(error.message));
 const checks = <T>(read: string) => page.evaluate((read: string) => new Function('checks', `return ${read}`)((window as any).castleChecks), read) as Promise<T>;

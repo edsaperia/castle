@@ -29,7 +29,8 @@ export async function toWatch(page: Page): Promise<number> {
         const { friend } = heist.plan.beats[heist.clock.beat] ?? {};
         const door = friend && friend.by !== 'keys' && friend.by !== 'paw' && castle().dungeon.cells[friend.cell].door;
         const at = door ? { x: door.x - Math.sin(door.yaw) * 0.6, y: door.y, z: door.z - Math.cos(door.yaw) * 0.6 } : heist.endOf(heist.clock.beat);
-        if (!minigames.isPlaying && at) placePlayer(at.x, at.y + 0.02, at.z, 0);
+        // Not while something to press is being pressed (pressDeeds.ts).
+        if (!minigames.isPlaying && at && !(window as any).castleChecks.deeds().some(({ deed }: any) => deed.key === 'KeyE')) placePlayer(at.x, at.y + 0.02, at.z, 0);
       });
     }
     // Long enough to land and be cut away from: a cut waits until they stand.

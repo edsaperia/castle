@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parOf, startBonk } from '../src/minigames/bonk/bonk';
+import { NOTHING_DONE, SLACK } from '../src/deeds/deed';
+import { BONKS, parOf, startBonk } from '../src/minigames/bonk/bonk';
 import { along, guardAt, lasts, leadOff, lengthOf } from '../src/minigames/bonk/lead';
 import { BONK, LEADING } from '../src/minigames/bonk/measures';
+import { patience } from '../src/minigames/bonk/patience';
+import { pressed } from '../src/minigames/pressed';
 import { shotOf } from '../src/minigames/bonk/shot';
 import { metres } from '../src/scale';
 import { saysNow } from '../src/minigames/bonk/words';
@@ -38,7 +41,7 @@ describe.each(ROUNDS)('the bonk, round %i', (round) => {
   const runs = (kind: Parameters<typeof playBonk>[1]) => SEEDS.map((seed) => playBonk(startBonk(leadOff(WAY, round, seed), OPEN), kind));
   it('is done, unheard and in good time, by whoever closes in just after he has looked', () => {
     for (const run of runs('patient')) {
-      expect(run.happenings.map(({ kind }) => kind).filter((kind) => ['unsure', 'swung wide', 'gone'].includes(kind))).toEqual([]);
+      expect(run.happenings.map(({ kind }) => kind).filter((kind) => ['unsure', 'gone'].includes(kind))).toEqual([]);
       expect(run.isFreed).toBe(true);
       expect(run.time).toBeLessThan(parOf(run.lead) + BONK.falls + 4);
     }
@@ -84,19 +87,25 @@ describe('bonking', () => {
     expect(goes.time).toBeCloseTo(BONK.looksLeast, 1);
     expect(waits.guard.x).toBeGreaterThan(goes.guard.x + 0.2);
   });
-  it('from too far off is a miss, which he hears, and does nothing else', () => {
+  it('has its button at the back of his helmet, only from behind him and in reach, and a little past it once it is there', () => {
     const run = startBonk(leadOff(WAY, 1, 3), OPEN);
     while (run.isLooking) run.tick(1 / 60, NOTHING);
-    run.tick(1 / 60, { ...NOTHING, press: true });
-    expect(run.happenings.map(({ kind }) => kind)).toEqual(['swung wide', 'stops']);
-    expect(run.guard.down).toBe(0);
+    expect(run.deeds).toEqual([]);
+    // Pressed all the same, as by a thumb that is late, it does nothing, and he hears nothing.
+    run.tick(1 / 60, { ...NOTHING, press: true, deeds: new Map([[BONKS, { ...NOTHING_DONE, isPressed: true }]]) });
+    expect([run.swungFor, run.happenings]).toEqual([undefined, []]);
+    const ask = patience(run);
+    while (!run.deeds.length) run.tick(1 / 60, ask());
+    const [{ at, far, word }] = run.deeds;
+    expect(at).toMatchObject({ x: run.guard.x, z: run.guard.z });
+    expect(word).toBe('Bonk');
+    expect(far).toBeGreaterThan(1);
+    expect(far).toBeLessThanOrEqual(SLACK);
+    run.tick(1 / 60, { ...NOTHING, deeds: pressed(run.deeds, BONKS) });
+    expect(run.swungFor).toBeDefined();
   });
-  it('says why a swing met nothing, and when he is about to look and when he does', () => {
+  it('says when he is about to look, and when he does', () => {
     const lead = leadOff(WAY, 1, 3);
-    const far = startBonk(lead, OPEN);
-    while (far.isLooking) far.tick(1 / 60, NOTHING);
-    far.tick(1 / 60, { ...NOTHING, press: true });
-    expect([far.missed, saysNow(far)]).toEqual(['too far', 'Too far off. He heard that.']);
     const run = startBonk(lead, OPEN);
     const said: string[] = [];
     while (run.time < lasts(lead) - 1 && !run.result) {

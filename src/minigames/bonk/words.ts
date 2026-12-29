@@ -4,8 +4,6 @@ import { our, ourFirst, the } from '../../heist/crewNames';
 import type { MinigameResult } from '../frame';
 import type { BonkRun } from './bonk';
 
-const SAID_FOR = 2;
-
 /** `friend` is whoever is in his grip, where that is known. Fox is the one who tells it. */
 export const taskOf = (friend: CrewName | undefined, rescuer?: CrewName): string => `He’s got ${!friend ? 'your friend' : friend === 'fox' ? 'me' : our(friend)}. ${!rescuer ? 'Up' : `So ${the(rescuer)} comes up`} behind him, and bonk.`;
 
@@ -13,13 +11,12 @@ export const taskOf = (friend: CrewName | undefined, rescuer?: CrewName): string
 export const everyTask = (): string[] => CREW_NAMES.flatMap((friend) => CREW_NAMES.filter((who) => who !== friend).map((who) => taskOf(friend, who)));
 
 export function saysNow(run: BonkRun): string | undefined {
-  const { happenings, time, guard, canBonk, isFreed } = run;
-  const latest = (kind: string) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
+  const { happenings, guard, canBonk, isFreed } = run;
   if (isFreed === false || run.isLooking) return undefined;
   if (run.swungFor !== undefined && run.guard.down === 0) return undefined;
   if (happenings.some(({ kind }) => kind === 'bonk')) return 'Out like a candle.';
-  if (canBonk) return 'Now!';
-  if (latest('swung wide')) return run.missed === 'too far' ? 'Too far off. He heard that.' : 'Not from the front. He heard that.';
+  // His button is up, and says it.
+  if (canBonk) return undefined;
   if (run.isStartled) return 'He heard something. Out of his light!';
   if (guard.state !== 'patrolling') return 'He’s seen something. Out of his light!';
   if (run.looks === 'soon') return 'He’s stopped. He’s about to look back.';

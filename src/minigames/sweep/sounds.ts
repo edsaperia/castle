@@ -24,8 +24,7 @@ export function createSweepEars(run: SweepRun, gallery: Gallery): (animal: strin
     last = now;
     for (const { kind, number } of run.happenings) {
       if (number <= told) continue;
-      if (kind === 'crouched') add('breath in', 0.6 * loud, pitch);
-      else if (kind === 'dashed') add('leap', loud, 1.1 * pitch);
+      if (kind === 'dashed') add('leap', loud, 1.1 * pitch);
       else if (kind === 'landed') add('paws catch', 0.7 * loud, pitch);
       else if (kind === 'whisker') add('clean spring', 1, 1.2);
       else if (kind === 'seen') add('who is there', 1, 1, { at: placeAt(gallery, { far: run.lanes.long, side: 0 }, metres(1.5)), near: metres(10) });

@@ -94,9 +94,8 @@ export interface HeistPlay {
   readonly guiding: Guiding | undefined;
   /** For the browser checks: whether the castle's own great prize is drawn on its stand. */
   readonly isPrizeOnStand: boolean | undefined;
-  /** Bat's way down on his wings (docs/WAYS.md, *Over the edge*): whether he is in the air, whether the jump button takes him over from where he stands, and what the player wishes, as it is at the edge and in the air. */
+  /** Bat's way down on his wings (docs/WAYS.md, *Over the edge*): whether he is in the air, and what the player wishes, as it is at the edge and in the air. */
   readonly isGliding: boolean;
-  isAtEdge(player: Player): boolean;
   glides(player: Player, wish: Wish): Wish;
   /** Where the player was at the last picture. */
   readonly player: Player | undefined;
