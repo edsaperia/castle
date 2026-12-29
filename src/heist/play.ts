@@ -23,6 +23,7 @@ import { kindOf } from './beats';
 import { atTheGate, startClock, tick, type Clock } from './clock';
 import { beginScene, loseTime, runDown, sceneSeconds, startCountdown, shareBetween, warningBetween, type Countdown } from './countdown';
 import { createHeistHud } from './hud';
+import { chestBy, type ChestAt } from './chestBy';
 import { heistInPlay, setHeistInPlay, type DoorInPlay, type KeyInPlay, type Carried, type ThingToTake, type WindowInPlay } from './live';
 import type { ShutWay } from '../castle/shutWays';
 import { planFromAnswer, startsOf } from './fromAnswer';
@@ -98,7 +99,9 @@ import { roundShut } from './walledUp';
 import { withoutEmpty } from './leftOut';
 import { begunFrom, isGathered, shortOf, standsBeside } from './goingOn';
 import type { Gaoler, Noise } from '../guards/gaoler';
-import { asleepIn, gaolerOf } from '../guards/live';
+import { asleepIn, gaolerOf, setDozing } from '../guards/live';
+import { houseOf } from '../houses';
+import { dozersFor } from './dozing';
 import { createLightSleeper, SLEEPER, SLEEPER_SAYS, stirCurtains, type LightSleeper, type SleeperSays } from './lightSleeper';
 import { createScramble } from './blown';
 import { createOfferChoice, type Answer } from './offering';
@@ -338,6 +341,8 @@ export interface HeistNow {
   countdown: ReturnType<typeof startCountdown>;
   isCounting: boolean;
   things: ThingToTake[];
+  /** The chest that the mouse came in, beside where she begins. */
+  chest?: ChestAt;
   doors: DoorInPlay[];
   keys: KeyInPlay[];
   windows: WindowInPlay[];
@@ -529,6 +534,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   heist.isSunTold = false;
   heist.batFor = 0;
   const scramble = createScramble();
+  let hasDozers = false;
   heist.tolls = 0;
   /** While a scene past the guards is played: who would come if they were caught there, once that is known. */
   heist.seekingRescue = undefined;
@@ -620,6 +626,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     heist.castle?.snuffed.clear();
     // The rest of the house too: some were woken, and one who sleeps soundly slept lightly by the end.
     if (heist.castle) for (const { own } of asleepIn(heist.castle.dressed)) own.reset();
+    if (heist.castle) setDozing(heist.castle.dressed, undefined);
+    hasDozers = false;
     if (heist.castle) {
       openAgain(heist.castle.dressed);
       const train = trainIn(heist.castle.dressed.machines);
@@ -634,6 +642,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [heist.metOnStairs, heist.stairTime] = [undefined, 0];
     if (heist.castle?.dungeon) for (const { friend } of heist.plan?.beats ?? []) if (friend) heist.prisoners.set(friend.who, friend.cell);
     heist.things = (heist.plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, turn: item.turn, isTaken: false }] : []));
+    const hers = heist.plan?.beats.find(({ who }) => who === 'mouse')?.route.path ?? [];
+    heist.chest = heist.castle && heist.graph && chestBy(heist.castle.level, heist.plan?.starts?.find(({ who }) => who === 'mouse'), hers.slice(0, 12).map((id) => ({ x: heist.graph!.x[id], z: -heist.graph!.y[id] })));
     // And a set's pieces, each on its piece of furniture (sets.ts).
     const set = heist.plan?.set;
     if (set) heist.things.push(...set.pieces.map(({ at, turn }) => ({ kind: set.kind, at, turn, isTaken: false })));
@@ -724,6 +734,14 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     speak(heist.playing, laterWords(prize.kind));
   }
 
+  /** From the last round's first scene on, a guard or two has nodded off where the way goes back through old rooms (dozing.ts): never in the room that somebody is played in. */
+  function nodOff(room: string | undefined) {
+    const { plan, castle, graph, clock } = heist;
+    if (hasDozers || !plan || !castle || !graph || heist.placing || (plan.beats[clock.beat]?.round ?? 1) < Math.max(2, ...plan.beats.map(({ round = 1 }) => round))) return;
+    hasDozers = true;
+    const taken = new Set([...asleepIn(castle.dressed).map((one) => one.room), ...(castle.dungeon ? [castle.dungeon.room] : []), ...(room ? [room] : []), ...[...heist.spots.values()].flatMap((at) => roomOf(at as Player) ?? [])]);
+    setDozing(castle.dressed, dozersFor(plan, graph, castle.level, taken, houseOf(castle.dressed.plan.seed)));
+  }
   /** By the gaoler's table, and by whoever else is asleep in the castle (docs/ASLEEP.md): whoever runs there rouses them, and whoever they see then is had up, for so many seconds. */
   function pastSleepers(player: Player, room: string | undefined, seconds: number) {
     if (!heist.playing || !heist.castle) return;
@@ -963,7 +981,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   const linksNow = (): LinksNow => ({ plan: heist.plan, castle: heist.castle, graph: heist.graph, doors: heist.doors, keys: heist.keys, windows: heist.windows, dark, clock: heist.clock, playing: heist.playing, spots: heist.spots });
 
   function showInPlay() {
-    if (heist.castle && heist.plan) setHeistInPlay({ dressed: heist.castle.dressed, things: heist.things, signs: heist.plan.signs ?? [], doors: heist.doors, keys: heist.keys, windows: heist.windows });
+    if (heist.castle && heist.plan) setHeistInPlay({ dressed: heist.castle.dressed, things: heist.things, signs: heist.plan.signs ?? [], chest: heist.chest, doors: heist.doors, keys: heist.keys, windows: heist.windows });
   }
 
   /** A scene begun at a link (linksInPlay.ts): the beat's clock stands while it is played, and goes on by what it took. */
@@ -2100,6 +2118,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         heist.clock = tick(heist.plan, heist.clock, seconds, isDone, Infinity);
         // Once the beat with a link's shot is done, its room's lamps are out, and stay out.
         for (const kind of LINK_KINDS) kind.ticked?.(linksNow());
+        nodOff(room);
         // Not in the picture a beat ends in: the next scene's time is added once the player is in it, where they see it added.
         if (heist.clock.beat === beatBefore) count(seconds);
       }

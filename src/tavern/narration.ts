@@ -52,7 +52,7 @@ export function narrate(into: HTMLElement, line: (i: number) => Line | 'wait' | 
       said.replaceChildren(make('p', 'tavern-hint', 'Nearly ready…'));
       return;
     }
-    said.replaceChildren(...(now.who ? [make('p', 'tavern-who', labelOf(now.who))] : []), make('p', 'tavern-line', now.words), ...(now.goesOn ? [] : [make('p', 'tavern-hint', 'Press to go on')]));
+    said.replaceChildren(...(now.who ? [make('p', 'tavern-who', labelOf(now.who))] : []), make('p', 'tavern-line', now.words), make('p', 'tavern-hint', now.goesOn ? 'Press for the next' : 'Press to go on'));
     on(now);
   }
   const next = () => {

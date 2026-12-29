@@ -24,6 +24,7 @@ import { everyLiftLine } from '../../src/heist/liftWords';
 import { everyVaultLine } from '../../src/heist/vaultWords';
 import { everyLinkLine } from '../../src/heist/links';
 import { everyOutAct } from '../../src/heist/rounds';
+import { everyLastWord } from './endings';
 import { everyEnding, everyIntro } from './intros';
 import { LOOT, SET_KINDS } from '../../src/heist/loot';
 import { everySetSaying } from '../../src/heist/sets';
@@ -42,6 +43,9 @@ export const SELDOM: readonly string[] = [
   ...everyLootLine(EVERY_WORD.rooms.map(({ name }) => `the ${name}`)),
   ...EVERY_WORD.rooms.filter(({ name }) => !/^(stables|open|crown)/.test(name)).map(({ name }) => `And, ${/bedchamber/.test(name) ? 'hidden in' : 'in'} a ${name}.`),
 ];
+
+/** What is said as a scene is over: never in a heist's first minutes, so it can come with the last file. */
+export const ENDINGS: readonly string[] = [...everyEnding(), ...everyLastWord()];
 
 export const ALWAYS: readonly string[] = [
   // And of the great prizes, which the verbs above are not said of: put together from these, as each thing is.
@@ -63,11 +67,9 @@ export const ALWAYS: readonly string[] = [
   'Then: out by the gate; or deeper.', 'Out over the wall: the way we came.', 'Out the way we came.', 'Deeper.',
   // Springing a friend (`beats/`), and home with them.
   ...['my', ...CREW_NAMES.filter((who) => who !== 'fox').map((who) => `${the(who)}’s`)].flatMap((their) => [`The keys first, and then ${their} door.`, `We have the keys. Now ${their} door.`, `Our mouse picks the lock on ${their} door, on the left.`, `The bat flies for the keys, and then ${their} door.`]),
-  ...CREW_NAMES.flatMap((who) => [`These are in ${our(who)}’s way. And then the dog is in theirs.`, `Out after round 1 of 3, with ${our(who)}.`, overTheWall(who), `For ${who === 'fox' ? 'me' : our(who)}, then ${who === 'fox' ? 'me' : our(who)}.`]), ...everyForm(LEAVES_A_ROPE), ROPE_WORDS, 'The one with the barred cells.',
+  ...CREW_NAMES.flatMap((who) => [`Out after round 1 of 3, with ${our(who)}.`, overTheWall(who), `For ${who === 'fox' ? 'me' : our(who)}, then ${who === 'fox' ? 'me' : our(who)}.`]), ...everyForm(LEAVES_A_ROPE), ROPE_WORDS, 'The one with the barred cells.',
   // As a minigame begins.
   beginning(undefined), IN_THE_DARK, ...everyTask(), ...everyIntro(),
-  // And as one is over.
-  ...everyEnding(),
   ...Object.values(WARNINGS),
   // Of a castle's machines, at the table.
   CLOCK_LINE,
