@@ -16,6 +16,7 @@ import type { Beat, Plan } from '../../src/heist/plan';
 import type { Level } from '../../src/player/level';
 import { createMeshLevel } from '../../src/player/meshLevel';
 import { planInHooks } from './castleInHooks';
+import { wrongInPlan } from './toldTrue';
 
 /** How many steps the whole plan is made in, and one more (`wholePlanSteps`). */
 const PLAN_STEPS = 9;
@@ -67,6 +68,10 @@ export function checkPlannedHeists(heists: readonly (readonly [id: string, seed:
     it('has no candles to put out where somebody sleeps in the dark', () => {
       const dark = dressed.windows.flatMap(({ room, isCurtained }) => (isCurtained ? [room] : []));
       expect(dark).not.toContain(plan.beats.find(({ game }) => game?.name === 'swoop')?.game!.room ?? '');
+    });
+
+    it('has all that is told of its scenes come true, and tells of all that is met in them (#614)', () => {
+      expect(wrongInPlan(plan, nameRooms(dressed), graph)).toEqual([]);
     });
 
     it('passes every check of the plan', () => {

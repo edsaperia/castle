@@ -10,7 +10,7 @@ import { kindOf } from '../../src/heist/beats';
 import { wholePlan } from '../../src/heist/wholePlan';
 import { lineFor, segmentsOf, type Guide, type Segment, comingIn, type From } from '../../src/heist/guide';
 import { marksOf, nameRooms } from '../../src/heist/places';
-import { goalOf } from '../../src/heist/scenes/goals';
+import { tellingOf } from '../../src/heist/telling/telling';
 import { toSee } from '../../src/heist/scenes/lootWords';
 import type { Beat } from '../../src/heist/plan';
 import { tellerAt } from '../../src/heist/alone';
@@ -34,8 +34,8 @@ export function linesOfCastle(seed: number, castle?: Pick<CampaignCastle, 'recip
   const guide: Guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, plan.signs) };
   const lines = new Set<string>([
     ...begins(seed, floors, castle?.jobs), ...[...toSee(plan, names), ...(castle?.opensWithSet ? toSee(plan, names, true) : []), ...whoDoesWhat(plan)].map(({ words }) => words),
-    // Between the scenes: what the next is for, and what one has made so for another.
-    ...plan.beats.map((_, i) => tellerAt(plan, i)(goalOf(plan, i, names).words)), ...plan.beats.flatMap(({ links }, i) => links?.map(({ words }) => tellerAt(plan, i)(words)) ?? []),
+    // Before each scene, all that is told of it; and after it, what one has made so for another.
+    ...plan.beats.map((_, i) => tellerAt(plan, i)(tellingOf(plan, i, names, graph).words)), ...plan.beats.flatMap(({ links }, i) => links?.map(({ words }) => tellerAt(plan, i)(words)) ?? []),
   ]);
 
   /** `tells`: as it is told by then, by Fox alone or of all of them. */

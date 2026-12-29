@@ -1,8 +1,8 @@
 // Why each castle of the campaign is empty, and until when (src/campaign/atHome.ts, #429).
 import { describe, expect, it } from 'vitest';
+import { inTheAir } from '../src/heist/scenes/inTheAir';
 import { AT_HOME, atHomeIn, FAR_OFF } from '../src/campaign/atHome';
 import { CASTLES } from '../src/campaign/castles';
-import { inTheAir } from '../src/heist/scenes/goals';
 import type { Plan } from '../src/heist/plan';
 import { effectsIn, groupWith } from '../src/sounds/effects';
 import { whoDoesWhat } from '../src/tavern/briefing';

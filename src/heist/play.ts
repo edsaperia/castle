@@ -49,6 +49,7 @@ import { createCounting } from './play/counting';
 import { createGoToTried } from './play/goToTried';
 import { createMaking } from './play/making';
 import { createBetween } from './play/between';
+import { createTold } from './telling/live';
 import { createBeatPlay } from './play/beat';
 import { createStory } from './play/story';
 import { createSwitches } from './play/switches';
@@ -82,6 +83,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** The beats done whose minigame was never met, or was gone round. */
   const missed = new Set<number>();
   const slips = createSlips();
+  /** What is told of a scene before it is played (`telling/`). */
+  const told = createTold(heist, missed);
+  /** What of it is still to be said as they walk: none of it over the plan, of the next. */
+  let asTheyWalk: readonly string[] = [];
   const scramble = createScramble();
   const speak = (who: CrewName, words: string, isUrgent = false) => { [heist.lines, heist.lineLeft] = isUrgent ? [[{ who, words }], 0] : [[...heist.lines, { who, words }], heist.lineLeft]; };
   /** The great prize passed by, and walked out; and all that is taken (`play/prize.ts`). */
@@ -106,6 +111,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   function reset(isAgain = true) {
     heist.attempt++;
+    asTheyWalk = [];
     if ((heist.game && !heist.game.isOver) || heist.flown === 'flying') minigames.stop();
     heist.flown = 'not yet';
     [heist.game, heist.owed, heist.isOver] = [undefined, 0, false];
@@ -171,7 +177,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** How a minigame begins and ends, and the bat's flight in (`play/begins.ts`). */
   const { isGameToCome, playAt, beginGame, flyIn, isToFly } = createBegins(heist, { minigames, hud, lookForRescue, speak, missed, slips, ledAway, lockUp, tried, isAt, stepAside, spotAt, playAs });
   /** From one of the crew to the next: the changes on the plan, and the cuts (`play/between.ts`). */
-  const { tryCut, goHome, changeWith, goOn, changed, beginCut, cutPhase } = createBetween(heist, { mode, slips, placeOf, hardness, loadOf, held, sprung, gather, missed, answering, wayFrom, faceTheWay, isToGoUp, leverLeft, goOnAs, comeUpBehind, playAs, stepAside, isOnTheWay, minigames, isToFly, flyIn });
+  const { tryCut, goHome, changeWith, goOn, changed, beginCut, cutPhase } = createBetween(heist, { mode, slips, placeOf, hardness, loadOf, held, sprung, gather, missed, answering, wayFrom, faceTheWay, isToGoUp, leverLeft, goOnAs, comeUpBehind, playAs, stepAside, isOnTheWay, minigames, isToFly, flyIn, before: told.before });
 
   function start() {
     if ((heist.game && !heist.game.isOver) || heist.flown === 'flying') minigames.stop();
@@ -208,7 +214,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   hardness.listen(() => { if (heist.made && heist.clock.state === 'waiting') heist.plan = paced(heist.made, hardness.times); });
 
   /** The offer after a round, leaving, and the end (`play/leaving.ts`). */
-  const { offerAfter, standsAtOffer, answer, leave, getAway, ranOut, ending, isRiding, scrambleOn, placeRide } = createLeaving(heist, { hud, minigames, tried, scramble, held, sprung, keptNow, placeOf, whereEach, roomOf, faceTheWay, gather });
+  const { offerAfter, standsAtOffer, answer, leave, getAway, ranOut, ending, isRiding, scrambleOn, placeRide } = createLeaving(heist, { hud, minigames, tried, scramble, held, sprung, keptNow, placeOf, whereEach, roomOf, faceTheWay });
   /** What a heist came to, once it is over (`play/story.ts`). */
   const { endNow, storyNow } = createStory(heist, { held, ending, sprung, ranOut });
   /** What `?try=` goes to (`play/goToTried.ts`). */
@@ -216,7 +222,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** The countdown, as it runs (`play/counting.ts`). */
   const { count, showCountdown, noise } = createCounting(heist, { comeUp, keptNow, isRiding, minigames, setPhase, scramble, leave, hud });
   /** A beat as it is played, and what comes of its end (`play/beat.ts`). */
-  const { playBeat, endBeat } = createBeatPlay(heist, { beginGame, playAt, linksNow, throwLever, goUp, springs, goOnWith, setPhase, takeSet, isWellIn, isToGoUp, leverLeft, walkItOut, nodOff, count, missed, slips, getAway, offerAfter, goHome });
+  const { playBeat, endBeat } = createBeatPlay(heist, { beginGame, playAt, linksNow, throwLever, goUp, springs, goOnWith, setPhase, takeSet, isWellIn, isToGoUp, leverLeft, walkItOut, nodOff, count, missed, slips, getAway, offerAfter, goHome, wantsThePlan: told.wantsThePlan });
   /** What is said in a picture of play, and when (`play/said.ts`). */
   const { tell, tellChange, tellCut } = createSaid(heist, { roomOf, hud, showCountdown, doorFrom, isGameToCome, isToGoUp, leverLeft, waysFor, linksNow, ending, isGliding: () => gliding.isFlying });
 
@@ -314,8 +320,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (is !== 'now') speak('mouse', HOLE_SAYS[is], true);
     },
     takeLine() {
+      if (heist.changing) asTheyWalk = [];
       if (heist.lineLeft > 0) return undefined;
-      const said = heist.lines.shift();
+      const [next, ...rest] = heist.lines.length ? [] : asTheyWalk;
+      if (next !== undefined) asTheyWalk = rest;
+      const said = heist.lines.shift() ?? (next === undefined ? undefined : { who: 'fox' as const, words: next });
       if (said) heist.lineLeft = secondsToRead(said.words);
       return said && { ...said, words: tells(said.words) };
     },
@@ -427,6 +436,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (heist.clock.state === 'running' && playBeat(player, room, seconds)) return;
       heist.arrived = heist.arrived && heist.arrived.left > seconds ? { ...heist.arrived, left: heist.arrived.left - seconds } : undefined;
       if (endBeat(beatBefore, wasRunning, player)) return;
+      if (before === undefined) asTheyWalk = [...asTheyWalk, ...told.asTheyWalk()];
       tell(player, room, seconds, before);
     },
     reset: () => reset(),

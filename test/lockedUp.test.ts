@@ -10,7 +10,7 @@ import type { NamedRoom } from '../src/heist/places';
 import { crewAfter, type Plan } from '../src/heist/plan';
 import { crewDeeds, endOf } from '../src/heist/rounds';
 import { routeTo } from '../src/heist/route';
-import { everyGoal, goalOf } from '../src/heist/scenes/goals';
+import { toldOf } from './helpers/told';
 import { progressOf } from '../src/heist/scenes/progress';
 import { createSlips } from '../src/heist/slips';
 import { caughtWords, doneWords } from '../src/heist/scenes/words';
@@ -126,11 +126,9 @@ describe.each([103, 104, 111])('somebody locked up in castle %i', (seed) => {
     expect(progressOf(plan, at + 1, graph, spot, extent).sprung).toBe(locked.caught);
     expect(doneWords(plan, at, names)).toMatch(/ (is|am) with (us|you again)\.$/);
     // What whoever comes is there for; of himself Fox says "me".
-    const errand = (caught: CrewName) => goalOf({ ...plan, beats: plan.beats.map((beat, i) => (i === at ? { ...beat, who: 'bat', friend: { ...beat.friend!, who: caught } } : beat)) }, at, names).words;
-    expect(errand('mouse')).toMatch(/ (?:the|our) bat(?: friend)? will spring (?:the|our) mouse from the dungeon\.$/);
-    expect(errand('fox')).toMatch(/ (?:the|our) bat(?: friend)? will spring me from the dungeon\.$/);
-    expect(everyGoal([], [])).toEqual(expect.arrayContaining([errand('mouse'), errand('fox')]));
-    expect(everyGoal([], []).filter((line) => /springs? old fox/.test(line))).toEqual([]);
+    const errand = (caught: CrewName) => toldOf({ ...plan, beats: plan.beats.map((beat, i) => (i === at ? { ...beat, who: 'bat', friend: { ...beat.friend!, who: caught } } : beat)) }, at, names, graph).words;
+    expect(errand('mouse')).toMatch(/ to the dungeon\..*, and out comes (?:the|our) mouse(?: friend)?\.$/);
+    expect(errand('fox')).toMatch(/ to the dungeon\..*, and out I come\.$/);
   });
 });
 

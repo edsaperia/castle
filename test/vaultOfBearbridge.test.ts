@@ -11,7 +11,8 @@ import type { NavGraph } from '../src/guards/navigation';
 import { goesBehindWater } from '../src/heist/behindWater';
 import type { Beat, Plan } from '../src/heist/plan';
 import type { HeistNow } from '../src/heist/play/now';
-import { goalOf, STOPS_THE_MILL } from '../src/heist/scenes/goals';
+import { nameRooms } from '../src/heist/places';
+import { toldOf } from './helpers/told';
 import { VAULT, vaultOf } from '../src/heist/vault';
 import { VAULT_LINES } from '../src/heist/vaultWords';
 import { heistRecipe } from '../src/heist/writeAsk';
@@ -63,7 +64,8 @@ describe.each([1, 13, 14])('Bearbridge %i', (seed) => {
     expect(plan.beats[by]).toMatchObject({ who: 'dachshund', game: { name: 'hoist', isRough: true, laid: { isBeforeVault: true } } });
     expect(plan.beats.filter(({ game }) => game?.name === 'sluice' || game?.name === 'hoist')).toHaveLength(1);
     expect(goesBehindWater(plan.beats, dressed.plan)).toBe(true);
-    expect(goalOf(plan, by, new Map()).does).toBe(STOPS_THE_MILL);
+    expect(toldOf(plan, by, nameRooms(dressed), graph).words).toMatch(/ She stops the mill\. The guard goes to see why, and up he goes on the hoist\./);
+    expect(toldOf(plan, goesIn, nameRooms(dressed), graph).words).toMatch(/ The river has run off by then, and the vault’s open\. /);
     expect(whoDoesWhat(plan).filter(({ words }) => words === LINES.table)).toHaveLength(1);
   });
 

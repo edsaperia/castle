@@ -24,15 +24,16 @@ import type { Asleep } from './asleep';
 import type { Counting } from './counting';
 import type { Leaving } from './leaving';
 import type { Between } from './between';
+import type { Told } from '../telling/live';
 
 /** What this needs of the rest of the heist's play, besides the heist itself. */
-export interface BeatPlayTools extends Pick<Begins, 'beginGame' | 'playAt'>, Pick<Standings, 'linksNow'>, Pick<Machines, 'throwLever' | 'goUp' | 'isToGoUp' | 'leverLeft'>, Pick<Jail, 'springs'>, Pick<Caught, 'goOnWith' | 'setPhase'>, Pick<Prize, 'takeSet' | 'isWellIn' | 'walkItOut'>, Pick<Asleep, 'nodOff'>, Pick<Counting, 'count'>, Pick<Leaving, 'getAway' | 'offerAfter'>, Pick<Between, 'goHome'> {
+export interface BeatPlayTools extends Pick<Begins, 'beginGame' | 'playAt'>, Pick<Standings, 'linksNow'>, Pick<Machines, 'throwLever' | 'goUp' | 'isToGoUp' | 'leverLeft'>, Pick<Jail, 'springs'>, Pick<Caught, 'goOnWith' | 'setPhase'>, Pick<Prize, 'takeSet' | 'isWellIn' | 'walkItOut'>, Pick<Asleep, 'nodOff'>, Pick<Counting, 'count'>, Pick<Leaving, 'getAway' | 'offerAfter'>, Pick<Between, 'goHome'>, Pick<Told, 'wantsThePlan'> {
   /** The beats done whose minigame was never met, or was gone round. */
   missed: Set<number>;
   slips: Slips;
 }
 
-export function createBeatPlay(heist: HeistNow, { beginGame, playAt, linksNow, throwLever, goUp, springs, goOnWith, setPhase, takeSet, isWellIn, isToGoUp, leverLeft, walkItOut, nodOff, count, missed, slips, getAway, offerAfter, goHome }: BeatPlayTools) {
+export function createBeatPlay(heist: HeistNow, { beginGame, playAt, linksNow, throwLever, goUp, springs, goOnWith, setPhase, takeSet, isWellIn, isToGoUp, leverLeft, walkItOut, nodOff, count, missed, slips, getAway, offerAfter, goHome, wantsThePlan }: BeatPlayTools) {
   /**
    * A beat, in a picture of it: what begins as its player comes to it, whoever is let out, what is taken, and whether it is
    * done by now. Whether that is all of the picture: a minigame has begun, or something is to be seen.
@@ -132,6 +133,12 @@ export function createBeatPlay(heist: HeistNow, { beginGame, playAt, linksNow, t
         heist.changing = { beat: beatBefore, player, isOn: false, isOffer: true };
         return true;
       }
+    }
+    // The same one goes on, and there is something to tell of that: over the plan, as of anybody.
+    if (wasRunning && heist.clock.state === 'running' && heist.clock.beat > beatBefore && !heist.offer && heist.plan.beats[heist.clock.beat]?.who === heist.playing && wantsThePlan(heist.clock.beat)) {
+      heist.changing = { beat: beatBefore, player, isOn: false };
+      heist.arrived = undefined;
+      return true;
     }
     // Taken, and straight on: what one came for is seen to be taken, though nobody else is next.
     const got = wasRunning && heist.clock.state === 'running' && heist.clock.beat > beatBefore && !heist.offer && heist.plan.beats[heist.clock.beat]?.who === heist.playing ? heist.plan.beats[beatBefore].item : undefined;

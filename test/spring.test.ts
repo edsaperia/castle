@@ -20,7 +20,7 @@ import { sideFrom } from '../src/heist/guide';
 import { nameRooms, type NamedRoom } from '../src/heist/places';
 import { crewAfter, type Beat, type Plan } from '../src/heist/plan';
 import { crewDeeds, endingHeadline, endingWords, endOf, offerHeld, offerWords } from '../src/heist/rounds';
-import { everyGoal, goalOf } from '../src/heist/scenes/goals';
+import { toldOf } from './helpers/told';
 import { progressOf } from '../src/heist/scenes/progress';
 import { FACE, shotOfTwo } from '../src/heist/scenes/shots';
 import { FREED, timelineOf } from '../src/heist/scenes/timeline';
@@ -271,10 +271,8 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
 
   it('is told by Fox', () => {
     const names = nameRooms(stone.dressed);
-    const goal = goalOf(plan, plan.beats.indexOf(beat), names);
     const name = the(frees!).slice(4);
-    expect(goal.words).toMatch(new RegExp(` ${beat.who === 'fox' ? 'I’ll' : 'will'} spring (?:the|our) ${name}(?: friend)? from the dungeon\\.$`));
-    expect(everyGoal([], [])).toContain(goal.words);
+    expect(toldOf(plan, plan.beats.indexOf(beat), names, graph).words).toMatch(new RegExp(`to the dungeon.*asleep.*, and out comes (?:the|our) ${name}(?: friend)?\\.$`));
     expect(doneWords(plan, plan.beats.indexOf(beat), names)).toBe(`Our ${name} is with us.`);
   });
 });

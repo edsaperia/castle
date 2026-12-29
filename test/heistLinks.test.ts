@@ -14,7 +14,7 @@ import { planFromAnswer } from '../src/heist/fromAnswer';
 import { canComeBefore, darkWords, doorLine, doorFact, doorWords, everyLinkLine, findDoorLink, isIn, keyWords, LINK_DARK, LINK_DOOR, LINK_KEY, madeLinks, passWords, windowWords, withDarkLink, withLinks } from '../src/heist/links';
 import { withScenes } from '../src/heist/watches';
 import type { Guide } from '../src/heist/guide';
-import { goalOf } from '../src/heist/scenes/goals';
+import { toldOf } from './helpers/told';
 import { clearOf, marksOf, nameRooms } from '../src/heist/places';
 import type { Beat, LinkDoor, LinkKey, Plan, PlanRoute } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
@@ -368,15 +368,16 @@ describe('the words of a link', () => {
 // Small plans made by hand: only the beats' who, kind, round and way in matter to these.
 const beat = (who: Beat['who'], round: number, kind = 'walk', comesIn?: string) => ({ who, round, kind, ...(comesIn && { comesIn: { name: comesIn } }) }) as unknown as Beat;
 
-describe('the goal of a scene that takes a key on its way', () => {
+describe('what is told of a scene that takes a key on its way', () => {
   it('says so, and not only where it goes (#366: Dog’s walk to the guard room came to nothing)', () => {
     const walk = { kind: 'walk', who: 'dachshund', round: 1, where: { room: 'guard', floor: 1 }, route: { path: [0, 1], length: 5, through: [] }, needs: [], leaves: [], slower: {}, words: '', hour: 21, target: 10 };
     const link = { kind: 'key', for: 'fox', beat: 2, words: keyWords('dachshund', 'fox'), at: { x: 0, y: 0, z: 0 } };
-    const plan = (more: object) => ({ seed: 1, crew: ['fox', 'dachshund'], beats: [{ ...walk, ...more }] }) as unknown as Plan;
-    expect(goalOf(plan({ hand: 1, links: [link] }), 0, new Map()).does).toBe('takes a key, so that I can open a door');
-    // Without the key it is only where it goes; with a thing to take there, the thing.
-    expect(goalOf(plan({}), 0, new Map()).does).not.toContain('key');
-    expect(goalOf(plan({ hand: 1, links: [link], item: { kind: 'Crown', at: { x: 0, y: 0, z: 0 } } }), 0, new Map()).does).not.toContain('key');
+    const plan = (more: object) => ({ seed: 1, crew: ['fox', 'dachshund'], beats: [{ ...walk, ...more }], ...('hand' in more && { keys: [{ room: 'guard', at: { x: 0, y: 0, z: 0 }, door: 0, hands: [{ who: 'dachshund', beat: 0 }, { who: 'fox', beat: 2 }] }] }) }) as unknown as Plan;
+    const words = (more: object) => toldOf(plan(more), 0).words;
+    expect(words({ hand: 1, links: [link] })).toMatch(/ She takes a key in there, for me\./);
+    // Without the key it is only where it goes; with a thing to take there, that too.
+    expect(words({})).not.toContain('key');
+    expect(words({ hand: 1, links: [link], item: { kind: 'Crown', at: { x: 0, y: 0, z: 0 } } })).toMatch(/a key .* And there’s the crown\.$/);
   });
 });
 

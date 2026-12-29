@@ -1,19 +1,15 @@
 // What is shown between two scenes of a heist, and at its end (src/heist/scenes/): when each part is, what is on the plan,
 // what is said, and that no camera goes through the stone of a real castle.
-import { isGreatPrize } from '../src/play/carry';
 import { readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { blueprintOf } from '../src/castle/blueprint';
 import { buildLand, buildStone, openCastle, packLand, packStone, planFor, type OpenCastle } from '../src/castle/createCastle';
 import { CREW_NAMES } from '../src/heist/ask';
-import { LOOT } from '../src/heist/loot';
-import { writeAsk } from '../src/heist/writeAsk';
 import type { NamedRoom } from '../src/heist/places';
 import type { Beat, Plan } from '../src/heist/plan';
 import cells from '../src/heist/scenes/pieces.json';
 import { findEscapes, HOLDS, lookAt, type Escapes, type Outside } from '../src/heist/scenes/escapes';
-import { everyGoal, goalOf } from '../src/heist/scenes/goals';
 import { outsideOf } from '../src/heist/scenes/outside';
 import { marksShown, onSheet, partOf, progressOf, type Mark } from '../src/heist/scenes/progress';
 import { clearTo, closingShot, openingShot, roundOf, viewOf } from '../src/heist/scenes/shots';
@@ -322,82 +318,6 @@ describe('a camera round somebody', () => {
   it('looks at what it is of', () => {
     expect(lookAt({ x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: -1 })).toMatchObject({ pitch: Math.PI / 4 });
     expect(Math.abs(lookAt({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }).yaw)).toBeCloseTo(Math.PI, 6);
-  });
-});
-
-describe('the goal of a scene', () => {
-  const SEEDS = Array.from({ length: 48 }, (_, seed) => seed);
-  const KINDS = ['Silver ewer', 'Salt cellar', 'Reliquary', 'Jewelled book', 'Golden king', 'Astrolabe', 'Scent bottle', 'Jewel casket', 'Bracelet'] as const;
-  /** What rooms are called in these heists, the way they are said. */
-  const PLACES = [...new Set(SEEDS.flatMap((seed) => writeAsk(seed).stops.map(({ purpose }) => `the ${purpose === 'way' ? 'great hall' : purpose}`)))];
-  const room = (name: string) => ({ room: name, kind: 'hall', name, isOnly: true }) as unknown as NamedRoom;
-  /** A heist as they are written: its stops in order, one after the other. */
-  const heistOf = (seed: number) => {
-    const stops = writeAsk(seed).stops.filter(({ wayIn }) => !wayIn);
-    let hour = 23.5;
-    const beats = stops.map((stop, i) => {
-      const item = stop.thing ? { kind: stop.thing } : undefined;
-      const own = beat(stop.who, stop.round ?? 1, [0, 1], { kind: item ? 'pick up' : 'walk', where: { room: `r${i}`, floor: 1 }, hour, target: 60, ...(item && { item: item as Beat['item'] }) });
-      hour += 60 / 3600;
-      return own;
-    });
-    return { plan: { seed, beats } as unknown as Plan, names: new Map(stops.map(({ purpose }, i) => [`r${i}`, room(purpose === 'way' ? 'great hall' : purpose)])) };
-  };
-  it('is one short sentence for every scene of 48 heists, that says who and what, and promises only what is there', () => {
-    const said = new Set<string>();
-    const every = new Set(everyGoal(KINDS.map((kind) => LOOT[kind]!.name), PLACES));
-    for (const seed of SEEDS) {
-      const { plan, names } = heistOf(seed);
-      plan.beats.forEach((own, i) => {
-        const { joins, words, does } = goalOf(plan, i, names);
-        expect(words).toMatch(/^(Next,|Then|Here|Last of all,) (I’ll|(?:the|our) (?:mouse|bat|dog)(?: friend)? will) .+\.$/);
-        // With *will*, and "our mouse friend" at the longest, where it was a name (Ed, 2026-12-28): so three words more than before.
-        expect(words.split(' ').length, words).toBeLessThanOrEqual(13);
-        // *First* was the climb over the wall.
-        expect(joins).not.toBe('First,');
-        expect(joins === 'Last of all,').toBe(isGreatPrize(own.item?.kind ?? ''));
-        // The thing is named if and only if there is one, and no guard, rope or window is.
-        for (const kind of KINDS) expect(does.includes(LOOT[kind]!.name), words).toBe(own.item?.kind === kind);
-        expect(words).not.toMatch(/guard(?! room)|rope|window|climb|shot|paw\b/);
-        // Of the one who tells it, "I", and the verb goes with it.
-        expect(words.includes(' I’ll ')).toBe(own.who === 'fox');
-        expect(words).not.toMatch(/ (I’ll|will) \w+s /);
-        expect(every.has(words), words).toBe(true);
-        said.add(does.replace(/ the .*/, ''));
-      });
-      const joins = plan.beats.map((_, i) => goalOf(plan, i, names).joins);
-      joins.slice(1).forEach((one, i) => expect(one).not.toBe(joins[i]));
-    }
-    // Not the same few words each time.
-    expect(said.size).toBeGreaterThan(18);
-  });
-  it('says Meanwhile only where the plan has two things going on at once', () => {
-    const { plan, names } = heistOf(3);
-    const beats = plan.beats.map((one, i) => (i === 2 ? { ...one, hour: plan.beats[1].hour } : one));
-    // A longer beat before it does not make it so.
-    expect(goalOf({ ...plan, beats: plan.beats.map((one, i) => (i === 1 ? { ...one, target: 500 } : one)) }, 2, names).joins).not.toBe('Meanwhile,');
-    expect(goalOf(plan, 2, names).joins).not.toBe('Meanwhile,');
-    expect(goalOf({ ...plan, beats }, 2, names).words).toMatch(/^Meanwhile, /);
-  });
-  it('is of the way in by the air for the bat’s first scene, and of no other', () => {
-    const { plan, names } = heistOf(7);
-    const i = plan.beats.findIndex(({ who }) => who === 'bat');
-    const beats = plan.beats.map((one, k) => (k === i ? { ...one, comesIn: { name: 'glide' } as unknown as Beat['comesIn'] } : one));
-    expect(goalOf({ ...plan, beats }, i, names).words).toMatch(/ (?:the|our) bat(?: friend)? will (glide down to a window|drop in at a window|come in by the sky)\.$/);
-  });
-  it('is of the shot where a scene has one', () => {
-    const { plan, names } = heistOf(5);
-    const i = plan.beats.findIndex(({ item }) => !item);
-    const beats = plan.beats.map((one, k) => (k === i ? { ...one, game: { name: 'shot' } as unknown as Beat['game'] } : one));
-    expect(goalOf({ ...plan, beats }, i, names).does).toMatch(/shot|steady paw|takes aim/);
-  });
-  it('is of the guards where a scene has them, whatever else is done there, and of as many as there are', () => {
-    const { plan, names } = heistOf(5);
-    const i = plan.beats.findIndex(({ item }) => item && !isGreatPrize(item.kind));
-    const guarded = (count: number) => ({ ...plan, beats: plan.beats.map((one, k) => (k === i ? { ...one, game: { name: 'evade', watch: { guards: Array(count).fill({}) } } as unknown as Beat['game'] } : one)) });
-    expect(goalOf(guarded(2), i, names).does).toMatch(/ the guards( the slip)?$/);
-    expect(goalOf(guarded(1), i, names).does).toMatch(/ the guard( the slip)?$/);
-    expect(everyGoal([], [])).toContain('Here our mouse will evade the guards.');
   });
 });
 

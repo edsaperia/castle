@@ -8,7 +8,7 @@ import { SLEEPER_SAYS } from '../src/heist/lightSleeper';
 import type { NamedRoom } from '../src/heist/places';
 import type { Beat, Plan } from '../src/heist/plan';
 import { offerWords } from '../src/heist/rounds';
-import { goalOf } from '../src/heist/scenes/goals';
+import { toldOf } from './helpers/told';
 import { toSee } from '../src/heist/scenes/lootWords';
 import type { Change } from '../src/heist/scenes/scenes';
 import { everyLastLine } from '../src/heist/scenes/words';
@@ -102,6 +102,7 @@ describe('at the table by himself', () => {
   });
 
   it('the first thing he does is first', () => {
-    expect([goalOf(plan(['fox']), 0, NAMES).joins, goalOf(plan(['fox', 'bat']), 0, NAMES).joins]).toEqual(['First,', 'Next,']);
+    expect(toldOf(plan(['fox']), 0, NAMES).words).toMatch(/^In by the window, and on to the dungeon\. /);
+    expect(toldOf({ ...plan(['fox']), starts: [] }, 0, NAMES).words).toMatch(/^First, I’ll /);
   });
 });

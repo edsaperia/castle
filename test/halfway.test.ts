@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { endsWith, stopsOf, type Beat, type Plan } from '../src/heist/plan';
 import type { NamedRoom } from '../src/heist/places';
-import { goalOf } from '../src/heist/scenes/goals';
+import { toldOf } from './helpers/told';
 import { outcomeOf } from '../src/tavern/briefing';
 import type { Clock } from '../src/heist/clock';
 
@@ -27,8 +27,14 @@ describe('a walk in two parts', () => {
     expect(outcomeOf(planOf(half, crown), clock, names).beats).toHaveLength(1);
   });
   it('is told as what the whole of it is for', () => {
-    const { does } = goalOf(planOf(half, crown), 0, names);
-    expect(does).not.toMatch(/study/);
-    expect(goalOf(planOf(half, crown), 0, names).joins).toBe('Last of all,');
+    const { beats, words } = toldOf(planOf(half, crown), 0, names);
+    expect(beats).toEqual([0, 1]);
+    expect(words).not.toMatch(/study/);
+    expect(words).toMatch(/^Last of all, .* And there’s the crown\.$/);
+  });
+  it('is told by itself where somebody else has a scene between its two parts', () => {
+    const plan = planOf(half, beat('mouse', 'hall'), crown);
+    expect([0, 1, 2].map((i) => toldOf(plan, i, names).beats)).toEqual([[0], [1], [2]]);
+    expect(toldOf(plan, 0, names).words).toMatch(/study room/);
   });
 });

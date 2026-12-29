@@ -14,7 +14,7 @@ import type { Clock } from '../src/heist/clock';
 import { beenHere, type LinksNow } from '../src/heist/play/links';
 import type { Beat, Plan } from '../src/heist/plan';
 import { clearOf, marksOf, nameRooms } from '../src/heist/places';
-import { goalOf } from '../src/heist/scenes/goals';
+import { toldOf } from './helpers/told';
 import type { LaidCells } from '../src/minigames/push/cellsOnPage';
 import type { Level } from '../src/player/level';
 import { firstCastleInHooks } from './helpers/firstCastle';
@@ -55,7 +55,7 @@ describe('the sacks that Dog shifts', () => {
     expect(after.who).toBe(link.for);
     expect(link.beat).toBeGreaterThan(by);
     expect(link.words).toMatch(/^(The dog|Our dog(?: friend)?) shifts the sacks, so that (?:the|our) (?:mouse|bat|dog)(?: friend)? can come through\.$/);
-    expect(goalOf(plan, by, names).words).toMatch(/ (?:the|our) dog(?: friend)? will shift the sacks, so that (?:the|our) (?:mouse|bat)(?: friend)? can come through\.$/);
+    expect(toldOf(plan, by, names, graph).words).toMatch(/ There are sacks .*\. She shifts them, so that (?:the|our) (?:mouse|bat)(?: friend)? can come through\./);
     expect(farToThem(own)).toBeLessThanOrEqual(SHIFT.soon);
     // It is on their way, where a sack of hers stood: and there they are told whose work it is, in that scene and in none before.
     const { rooms } = plan.beats[by].game!.laid as LaidCells;
@@ -80,7 +80,7 @@ describe('the sacks that Dog shifts', () => {
     const by = late.beats.findIndex(({ game }) => game?.name === 'push');
     expect(by).toBe(own.by);
     expect(late.beats[by].links ?? []).toEqual(bare.beats[by].links ?? []);
-    expect(goalOf(late, by, names).words).not.toMatch(/shifts? the sacks/);
+    expect(toldOf(late, by, names, graph).words).not.toMatch(/shifts? them, so that/);
   });
 });
 

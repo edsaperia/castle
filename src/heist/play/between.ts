@@ -7,7 +7,6 @@ import type { Player } from '../../player/movement';
 import type { PrototypeMode } from '../../prototypes/mode';
 import { isInJump } from '../climbOut';
 import { awayByRope, zipLineOf } from '../zipLine';
-import { isStraightOn } from '../allFour';
 import { offItsHook } from '../bellHook';
 import { untilBrewed } from '../draught';
 import { outWords } from '../carryOut';
@@ -26,7 +25,8 @@ import type { createOfferChoice } from '../offering';
 import { meanwhile } from '../spoken';
 import { backupWords, slippedWords, WHY_NOT } from '../scenes/wentWrong';
 import { isAnother, onSheet, progressOf } from '../scenes/progress';
-import { goalOf } from '../scenes/goals';
+import { opensTheNext } from '../telling/telling';
+import type { Told } from '../telling/live';
 import { towerOf } from '../scenes/bellTower';
 import { awayWords, caughtWords, doneWords, homeWords, oursWords, OVER_THE_WALL } from '../scenes/words';
 import type { Cut, HeistMinigames, Spot, HeistNow } from './now';
@@ -51,7 +51,7 @@ const CLOSE_BY = 1;
 const cutCue = ({ kind, from, to }: Cut, phase: CutPhase) => globalThis.dispatchEvent?.(new CustomEvent('heist-cut', { detail: { kind, from, to, phase } }));
 
 /** What this needs of the rest of the heist's play, besides the heist itself. */
-export interface BetweenTools extends Pick<Where, 'placeOf' | 'gather' | 'wayFrom' | 'faceTheWay' | 'goOnAs' | 'stepAside' | 'isOnTheWay'>, Pick<Prize, 'loadOf' | 'held'>, Pick<Jail, 'sprung'>, Pick<Machines, 'isToGoUp' | 'leverLeft'>, Pick<Caught, 'comeUpBehind'>, Pick<Begins, 'isToFly' | 'flyIn'> {
+export interface BetweenTools extends Pick<Where, 'placeOf' | 'gather' | 'wayFrom' | 'faceTheWay' | 'goOnAs' | 'stepAside' | 'isOnTheWay'>, Pick<Prize, 'loadOf' | 'held'>, Pick<Jail, 'sprung'>, Pick<Machines, 'isToGoUp' | 'leverLeft'>, Pick<Caught, 'comeUpBehind'>, Pick<Begins, 'isToFly' | 'flyIn'>, Pick<Told, 'before'> {
   mode: Pick<PrototypeMode, 'isOn'>;
   slips: Slips;
   hardness: HardnessChoice;
@@ -62,7 +62,7 @@ export interface BetweenTools extends Pick<Where, 'placeOf' | 'gather' | 'wayFro
   minigames: HeistMinigames;
 }
 
-export function createBetween(heist: HeistNow, { mode, slips, placeOf, hardness, loadOf, held, sprung, gather, missed, answering, wayFrom, faceTheWay, isToGoUp, leverLeft, goOnAs, comeUpBehind, playAs, stepAside, isOnTheWay, minigames, isToFly, flyIn }: BetweenTools) {
+export function createBetween(heist: HeistNow, { mode, slips, placeOf, hardness, loadOf, held, sprung, gather, missed, answering, wayFrom, faceTheWay, isToGoUp, leverLeft, goOnAs, comeUpBehind, playAs, stepAside, isOnTheWay, minigames, isToFly, flyIn, before }: BetweenTools) {
   /**
    * A cut to `to`, once the player stands (never in the air, on a rope or on a wall): its kind by the moment, or as asked.
    * The page then copies the picture and begins it.
@@ -151,11 +151,13 @@ export function createBetween(heist: HeistNow, { mode, slips, placeOf, hardness,
     if (heist.changing.locks) {
       const { own: { caught, springer, cell }, from, begins, nth } = heist.changing.locks;
       const { door } = heist.castle!.dungeon!.cells[cell];
+      const told = before(beat + 1)!;
+      const backup = backupWords(heist.plan.seed, nth);
       return {
         from: heist.playing, to: springer, side: 'right', isLate: heist.countdown.left < HURRIED, before: heist.changes, kind: heist.choice !== 'moment' ? heist.choice : 'wipe', isSeen: true, tellsTheWay: true,
         progress: progressOf(heist.plan, beat + 1, heist.graph, (who) => (who === springer ? begins : standsAt(who)), extent, undefined, { isSeen: true, caught: { who: caught, at: from, to: door, isNew: true } }),
         // That there is a plan for it, and what it is: who comes, and for whom.
-        words: [caughtWords(caught), [backupWords(heist.plan.seed, nth), goalOf(heist.plan, beat + 1, heist.names).words].filter(Boolean).join(' ')],
+        words: [caughtWords(caught), told.words], phrases: [...(backup ? [backup] : []), ...told.phrases.map(({ words }) => words)],
       };
     }
     if (!heist.changing.isOffer && !heist.changing.isFlown && beat >= 0) gather(beat + 1, player);
@@ -183,6 +185,9 @@ export function createBetween(heist: HeistNow, { mode, slips, placeOf, hardness,
     heist.cameFrom = undefined;
     // The first time that somebody is on their way to the bells, those are seen first.
     const tower = !heist.leaving && heist.plan.beats.findIndex(({ where }) => where.room === heist.castle!.dressed.bells?.room) === beat + 1 ? towerOf(heist.castle!.dressed.bells!, heist.plan.beats[beat + 1], heist.graph) : undefined;
+    // One scene opens the next before our eyes: that was told with it, and there is no plan between.
+    const isOpened = !heist.leaving && opensTheNext(heist.plan, beat);
+    const told = before(beat + 1)!;
     return {
       ...(tower && { tower }),
       // Out of the chest that she came in, the first time that she is seen, if she is there still; and not on another try, whose opening is short.
@@ -190,13 +195,14 @@ export function createBetween(heist: HeistNow, { mode, slips, placeOf, hardness,
       from: heist.playing, to, side: at ? wipeFrom(wayFrom(to, beat + 1) - at.yaw) : 'right', isLate: heist.countdown.left < HURRIED, before: heist.changes,
       // Leaving, straight on to the next who is still inside.
       kind: heist.choice !== 'moment' ? heist.choice : heist.leaving ? 'straight' : chooseCut({ to, isFirstMeeting: !heist.met.has(to), left: heist.countdown.left, isSudden: false }),
-      isSeen: heist.changing.isSeen, isFlown: heist.changing.isFlown, isStraightOn: !heist.leaving && beat >= 0 && isStraightOn(heist.plan.beats[beat]), tellsTheWay: heist.changing.isSeen && answering.now === 'press',
+      isSeen: heist.changing.isSeen, isFlown: heist.changing.isFlown, isStraightOn: isOpened, tellsTheWay: heist.changing.isSeen && answering.now === 'press',
       holds: hardness.isLearning, thing: heist.leaving || heist.changing.isSeen ? undefined : item && heist.things.find((one) => one.at === item.at && !one.isShown),
       ...(!heist.leaving && !heist.changing.isSeen && heist.freed ? { friend: heist.freed } : {}),
       // Whoever has walked out is seen to be away.
       ...(heist.leaving && { escapes: [{ who: heist.playing, load: loadOf(heist.playing), words: awayByRope(zipLineOf(heist.plan, heist.castle!.ropes), heist.playing, awayWords(heist.playing)) }] }),
       progress: came ? { ...progress, pawns: progress.pawns.map((one) => (one.who === to ? { ...one, at: came, goes: one.at } : one)) } : progress,
-      words: [beat < 0 ? OVER_THE_WALL : doneWords(heist.hasBrewed ? heist.plan : untilBrewed(heist.plan), beat, heist.names, missed.has(beat), backup()), goalOf(heist.plan, beat + 1, heist.names).words],
+      words: [beat < 0 ? OVER_THE_WALL : doneWords(heist.hasBrewed ? heist.plan : untilBrewed(heist.plan), beat, heist.names, missed.has(beat), backup()), isOpened ? told.phrases[0].words : told.words],
+      ...(!isOpened && { phrases: told.phrases.map(({ words }) => words) }),
     };
   }
 
