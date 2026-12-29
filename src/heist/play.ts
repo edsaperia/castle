@@ -251,6 +251,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     shutNow: latched.shutNow,
     asOpen: latched.asOpen,
     isAtDoor: latched.isAt,
+    guardsAhead: latched.guardsAhead,
+    peeks: latched.peeks,
     heardOfDoors: latched.heard,
     get keys() { return heist.keys; },
     get keysHeld() { return keysHeld(heist); },

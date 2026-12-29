@@ -80,6 +80,9 @@ export interface HeistPlay {
   asOpen<T>(work: () => T): T;
   /** Whether whoever is played stands at one: the camera leans to show it past them. */
   isAtDoor(player: Player): boolean;
+  /** The guards of a scene that this walk has yet to come to, for whoever peeks at them; and that somebody does. */
+  guardsAhead(): readonly GuardBody[];
+  peeks(is: boolean): void;
   /** What is to be heard of them since last asked. */
   heardOfDoors(): readonly HeardAt[];
   /** The links' keys (links.ts), and how many hands each has reached, for the checks. */

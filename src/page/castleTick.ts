@@ -1,6 +1,7 @@
 // What the castle's own does in each picture of the page: something shut that is pushed at, its great doors, the bell,
 // whoever is asleep in it or out on the lake, its globes and its mouseholes.
-import { holeEyesInPlay } from '../castle/holeEyes';
+import { HOLE_EYES, holeEyesInPlay, type HoleSpot } from '../castle/holeEyes';
+import { PEEK_KEY, type Deeds } from '../deeds/deed';
 import type { OpenCastle } from '../castle/createCastle';
 import { wakeAll } from '../guards/live';
 import type { Player } from '../player/movement';
@@ -18,13 +19,14 @@ import type { WorldSounds } from '../sounds/world';
 /** What the castle's own needs of the page. */
 export interface CastleTickTools {
   heistPlay: HeistPlay;
+  deeds: Deeds;
   sounds: Pick<WorldSounds, 'hear'>;
   /** Why this castle is empty, and what ends the time here. */
   atHome: AtHome | undefined;
   theyComeHome(loud: number): void;
 }
 
-export function createCastleTick({ heistPlay, sounds, atHome, theyComeHome }: CastleTickTools) {
+export function createCastleTick({ heistPlay, deeds, sounds, atHome, theyComeHome }: CastleTickTools) {
   /** Whoever is played pushing at something shut, and for how long (castle/shutPush.ts). */
   let pushing: Pushing = { since: 0 };
 
@@ -54,6 +56,9 @@ export function createCastleTick({ heistPlay, sounds, atHome, theyComeHome }: Ca
     else if (heistPlay.tolls && (heistPlay.tolls - 1) % (atHome?.heard.every ?? 1) === 0) theyComeHome(1);
   }
 
+  /** Mouse, with her eye to a mousehole that somebody lives in, for as long as the button is held. */
+  const peeksIn = ({ x, y, z }: HoleSpot): boolean => deeds.offer({ id: `peek in ${x} ${z}`, at: { x, y: y + HOLE_EYES.up, z }, isBeside: true, word: 'Peek', shape: { kind: 'eye' }, gesture: { kind: 'hold' }, key: PEEK_KEY }).isHeld;
+
   /** Whoever is asleep in the castle or out on its lake, its globes and its mouseholes. */
   function household(castle: OpenCastle | undefined, player: Player, seconds: number, animal: string, { isInMinigame, isInScene }: { isInMinigame: boolean; isInScene: boolean }) {
     tolls(castle);
@@ -67,7 +72,7 @@ export function createCastleTick({ heistPlay, sounds, atHome, theyComeHome }: Ca
     if (!isInMinigame) sounds.hear(globesInPlay(castle.dressed)?.advance(seconds, player) ?? []);
     const holes = !isInMinigame && !isInScene ? holeEyesInPlay(castle.dressed) : undefined;
     if (holes) {
-      sounds.hear(holes.advance(seconds, player, animal, heistPlay.isOn ? heistPlay.isHoleTheWay : undefined));
+      sounds.hear(holes.advance(seconds, player, animal, ...(heistPlay.isOn ? [heistPlay.isHoleTheWay, peeksIn] : [])));
       const tried = holes.takeTried();
       if (tried && heistPlay.isOn) heistPlay.triesHole(tried);
     }

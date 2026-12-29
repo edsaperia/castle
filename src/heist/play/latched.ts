@@ -4,6 +4,7 @@
 import type { ShutWay } from '../../castle/shutWays';
 import { SLACK } from '../../deeds/deed';
 import { asleepIn, gaolerOf, guardsInPlay, setGuardsInPlay, type GuardsInPlay } from '../../guards/live';
+import type { GuardBody } from '../../guards/guards';
 import type { Player } from '../../player/movement';
 import { metres } from '../../scale';
 import type { HeardAt } from '../../sounds/ears';
@@ -51,8 +52,9 @@ export function createLatched(heist: HeistNow, { noise, show }: LatchedTools) {
   let roused: { readonly door: LatchedDoor; ago: number } | undefined;
   /** Those that are solid just now. */
   let solid: readonly LatchedDoor[] = [];
-  /** The guards who are seen through a gap, before their scene begins. */
-  let seen: { readonly play: GuardsInPlay; readonly watch: Watch; for: number } | undefined;
+  /** The guards of the scene to come, and for how long they have gone their round. */
+  let ahead: { readonly play: GuardsInPlay; readonly watch: Watch; for: number } | undefined;
+  let isPeeking = false;
 
   /** Whether whoever is played walks, and is in no scene. */
   const isOnWalk = () => heist.clock.state === 'running' || heist.clock.state === 'waiting' ? !heist.changing && !heist.cut && heist.flown !== 'flying' && !(heist.game && !heist.game.isOver) : false;
@@ -142,23 +144,21 @@ export function createLatched(heist: HeistNow, { noise, show }: LatchedTools) {
     return isHeld && heldFor > TAP ? 'gently' : undefined;
   }
 
-  /** Guards on their round behind a door that is ajar: seen before their scene begins. */
+  /** The guards of the scene to come, on their round from now on: seen through the gap of a door that is ajar, or by whoever peeks. */
   function showGuards(seconds: number) {
     const { castle } = heist;
-    const watch = castle && isOnWalk() ? watchToCome() : undefined;
-    const isAjar = watch && !heist.isOnStairs && all.some(({ door, share }) => door.room === watch.room && share > 0);
-    if (!isAjar || (seen && seen.watch !== watch)) {
-      if (seen && castle && guardsInPlay(castle.dressed) === seen.play) setGuardsInPlay(undefined);
-      seen = undefined;
+    const watch = castle && isOnWalk() && !heist.isOnStairs ? watchToCome() : undefined;
+    if (ahead?.watch !== watch) {
+      hideGuards();
+      const own = watch && { watch, for: 0, play: { dressed: castle!.dressed, bodies: () => guardsOnRound(watch, own!.for), lightOf: () => LIT } };
+      ahead = own;
     }
-    if (!isAjar) return;
-    if (!seen) {
-      const own = { watch, for: 0, play: { dressed: castle!.dressed, bodies: () => guardsOnRound(watch, own.for), lightOf: () => LIT } };
-      seen = own;
-    }
-    seen.for += seconds;
-    setGuardsInPlay(seen.play);
+    if (!ahead) return;
+    ahead.for += seconds;
+    if (isPeeking || all.some(({ door, share }) => door.room === ahead!.watch.room && share > 0)) setGuardsInPlay(ahead.play);
+    else hideGuards();
   }
+  const hideGuards = () => { if (ahead && heist.castle && guardsInPlay(heist.castle.dressed) === ahead.play) setGuardsInPlay(undefined); };
 
   return {
     get all(): readonly LatchedInPlay[] { return all; },
@@ -166,8 +166,8 @@ export function createLatched(heist: HeistNow, { noise, show }: LatchedTools) {
     again() {
       putSolid([]);
       [all, lookedFor, hold, unseen, heard, roused] = [[], -1, undefined, undefined, [], undefined];
-      if (seen && heist.castle && guardsInPlay(heist.castle.dressed) === seen.play) setGuardsInPlay(undefined);
-      seen = undefined;
+      hideGuards();
+      [ahead, isPeeking] = [undefined, false];
     },
     /** For the browser checks: the door of this beat is found shut, though they stand by it already. */
     shutNow() { [all, lookedFor] = [all.filter(({ door }) => door.beat !== heist.clock.beat), heist.clock.beat - 1]; look(true); },
@@ -213,6 +213,9 @@ export function createLatched(heist: HeistNow, { noise, show }: LatchedTools) {
       return LATCHED_WORDS[by.some(({ is }) => is === 'guard') ? 'guard' : by.length ? 'sleeper' : 'nobody'];
     },
     isAt: (player: Player): boolean => isOnWalk() && all.some((one) => isShutYet(one) && farFrom(one.door, player) < REACH),
+    /** Whoever is played leans out to look; and who of the scene to come is there to be seen. */
+    peeks(is: boolean) { isPeeking = is; },
+    guardsAhead: (): readonly GuardBody[] => ahead?.play.bodies() ?? [],
     /** Whether something that is pushed at is one of these. */
     isOne: (way: ShutWay): boolean => all.some(({ door }) => door === way),
     /** What is to be heard of them since last asked. */
