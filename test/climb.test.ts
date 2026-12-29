@@ -66,6 +66,17 @@ describe('the clean spring, shown before the first press that counts', () => {
     showing.tick(TICK, { ...NOTHING_ASKED, press: true });
     expect([run.leaps, showing.words]).toEqual([3, undefined]);
   });
+  it('then waits for them, the paws as they were, until they do something (#161)', () => {
+    const run = startClimb(drawn(holds, 1));
+    const showing = createShowing(run, true);
+    for (let seconds = 0; showing.isOn && seconds < 20; seconds += TICK) showing.tick(TICK, NOTHING_ASKED);
+    const [time, grip, leaps] = [run.time, run.grip, run.leaps];
+    // A minute of reading.
+    for (let i = 0; i < 60 / TICK; i++) showing.tick(TICK, NOTHING_ASKED);
+    expect([run.time, run.grip, run.leaps, showing.words]).toEqual([time, grip, leaps, SHOWS.yours]);
+    showing.tick(TICK, { ...NOTHING_ASKED, press: true });
+    expect(run.leaps).toBe(leaps + 1);
+  });
   it('is shown until somebody has made one on this device, and never where nothing is kept', () => {
     const kept = new Map<string, string>();
     const store = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => { kept.set(key, value); } };

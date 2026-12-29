@@ -29,6 +29,8 @@ import type { Answer } from '../offering';
 import { canAnswer, wayMeant, type Asks } from './offerButtons';
 import { createPlanView, type Inked } from './planView';
 import type { Progress } from './progress';
+import type { ChestAt } from '../chestBy';
+import { climbOut, comesOutOf } from '../climbOut';
 import { downTheTower, type Tower } from './bellTower';
 import { shotOfThing, type LootShot, type Seen } from './lootShots';
 import { clearTo, closingShot, ease, openingShot, shotOfTwo, type Shot } from './shots';
@@ -58,6 +60,8 @@ export interface Change {
   readonly isFlown?: boolean;
   /** Whoever is next goes on at once where this one left off: a cut to them, and no plan. */
   readonly isStraightOn?: boolean;
+  /** Whoever is next is in this chest as they are found, and climbs out of it to where they begin. */
+  readonly climbsOutOf?: ChestAt;
   /** What the scene was for, if that is a thing: it is taken now, and seen to be. */
   readonly thing?: ThingToTake;
   /** Or if it is a friend, who comes out now. */
@@ -70,6 +74,8 @@ export interface Change {
   readonly isTake?: boolean;
   /** And kept in their paws after, to be walked out with. */
   readonly isKept?: boolean;
+  /** Where the game is learnt: the thing that is taken stays in the paws, with its line, until a press (#161). */
+  readonly holds?: boolean;
   /** Said as their face is seen, where nothing is taken then. */
   readonly says?: string;
   /** In the middle of a scene: nobody has got anywhere, but the plan has another line now, and goes on with whoever it is. */
@@ -193,6 +199,8 @@ const [STEPS, LONGEST] = [0.75, 0.85];
 const GREETING = { back: [0.1, 0.9], comes: [0.6, 2], greets: 2.1 } as const;
 /** A press sooner than this is a thumb still walking, in seconds. */
 const TOO_SOON = 1;
+/** Under a change: that it can be hurried, and, where a thing taken is held in sight, that it waits for a press. */
+const [SKIP, GO_ON] = ['Press to skip', 'Press to go on'];
 /** The longest that the plan stays for a minigame still being placed for the scene after it, in seconds (#267). */
 export const PLACING_WAIT = 3;
 /** The paw inks the one of an offer's ways that is chosen in this, in seconds. */
@@ -220,7 +228,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   says.hidden = true;
   const skipWords = document.createElement('p');
   skipWords.id = 'heist-skip';
-  skipWords.textContent = 'Press to skip';
+  skipWords.textContent = SKIP;
   skipWords.hidden = true;
   body.append(says, skipWords);
 
@@ -233,6 +241,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   let escape: Escape | undefined;
   /** At the end of a heist, the finished plan is held until the tavern is there. */
   let isHeldAtEnd = false;
+  /** A thing taken is held in sight until a press, and that press has come. */
+  let isLetGo = false;
   /** The offer has still to be answered; and whether the change that begins follows on from an answer, with the plan there already. */
   let isToAnswer = false;
   let isHurried = false;
@@ -295,7 +305,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   /** Asked of the device each time, for it can be changed. */
   const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const stakeSeen = ({ seen, kind, turn }: NonNullable<Change['stake']>): Seen => ({ ...seen, ...(kind && page.aboutThing?.(kind, seen.at, turn)) });
-  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, hasStake: own.stake !== undefined, isAnswered: followsAnswer, isStill: isStill(), told: toldIn(own.progress), rubs: rubsFor(own.progress), isBend: own.isBend ?? false, isStopped: own.isStopped ?? false, isTake: own.isTake ?? false, hasBells: own.tower !== undefined, isFlown: own.isFlown ?? false, isStraightOn: own.isStraightOn ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined, isKept: own.says !== undefined });
+  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, hasStake: own.stake !== undefined, isAnswered: followsAnswer, isStill: isStill(), told: toldIn(own.progress), rubs: rubsFor(own.progress), isBend: own.isBend ?? false, isStopped: own.isStopped ?? false, isTake: own.isTake ?? false, hasBells: own.tower !== undefined, isFlown: own.isFlown ?? false, isStraightOn: own.isStraightOn ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined, isKept: own.says !== undefined, climbsOut: own.climbsOutOf !== undefined && !isStill() });
 
   /** Nothing of an escape is left in the picture. */
   function putAway() {
@@ -332,7 +342,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     putAway();
     if (collar) page.guard(undefined);
     [collar, before, tower, stake] = [undefined, undefined, undefined, undefined];
-    [shots, isHeldAtEnd, index, cast] = [[], false, 0, undefined];
+    [shots, isHeldAtEnd, index, cast, isLetGo] = [[], false, 0, undefined, false];
     [isToAnswer, isHurried, answered, chose, meant, heldFor, inking, shownFor, waited] = [false, false, undefined, undefined, undefined, 0, 0, 0, 0];
     planView.hide();
     if (!says.hidden) hush();
@@ -340,6 +350,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     body.classList.remove('in-change', 'heist-ended', 'heist-stopped', 'change-opens');
     [change, timeline, part, closing, opening, cut, start, stand, arms, grip, doing, facing, own] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, {}, undefined, undefined];
     holding = { out: 0, up: 0, away: 0 };
+    begins = undefined;
   }
 
   function finish() {
@@ -356,6 +367,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       return;
     }
     goOn();
+    // Hurried on before they were out.
+    if (begins && change.to && here && Math.hypot(here.x - begins.x, here.y - begins.y, here.z - begins.z) > 0.01) page.become(change.to, begins);
     const from: FollowView | undefined = change.isFlown ? { ...over(NEARER), distance: 10, isFirstPerson: false } : undefined;
     stop();
     left = from;
@@ -492,6 +505,17 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     } else own.carried = { x: load.x, y: load.y, z: load.z, turn: load.yaw, size: 1 };
   }
 
+  /** Where whoever is in a chest begins, once they are out of it: in it until then. */
+  let begins: Player | undefined;
+  /** Out of the chest, seen from where the picture has begun: it was worked out for where they are to stand. */
+  function comeOut(walk: Walk, chest: ChestAt, share: number, seconds: number) {
+    const to = begins ??= walk.player;
+    const at = climbOut(chest, to, share);
+    facing = at?.facing;
+    doing = at ? { feels: at.standing ? 'sly' : 'delighted' } : {};
+    walk.advance(seconds, STAND_STILL, () => (at ? { ...to, x: at.x, y: at.y, z: at.z, vx: 0, vz: 0, vy: at.vy, standing: at.standing, crouching: at.crouching } : to));
+  }
+
   /** The end of a plan that is blown: he has them, and at the height of it the picture stops. */
   function stopping(walk: Walk, now: { part: Part; share: number; seconds: number; index: number }, seconds: number) {
     if (now.index !== index) { index = now.index; reach(now.part); }
@@ -520,9 +544,18 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   /** The last of the plan, at which an offer waits. */
   const asksAt = () => { const i = timeline!.pieces.findIndex((one) => one.part === 'plan'); return timeline!.startOf(i) + timeline!.pieces[i].seconds - 1e-3; };
 
+  /** Where a thing taken is held in sight until a press: the end of the closing shot that shows it. */
+  const heldAt = () => { const i = timeline!.pieces.findIndex((one) => one.part === 'closing'); return timeline!.startOf(i) + timeline!.pieces[i].seconds - 1e-3; };
+  const isHolding = () => change?.holds === true && change.thing !== undefined && !isLetGo && timeline !== undefined && timeline.pieces.some((one) => one.part === 'closing');
+
   /** At once to the next: the end of a change between scenes, or the next of those who are getting away. */
   function skip() {
     if (!change || !timeline || isHeldAtEnd) return;
+    // Held in sight: it cannot be hurried before it is in the paws, and a press then lets it go on, from the end of the shot that holds it.
+    if (isHolding()) {
+      if (time >= heldAt() - 1e-6) [isLetGo, skipWords.textContent] = [true, SKIP];
+      return;
+    }
     // It only hurries the drawing of the two ways on, and never chooses.
     if (isToAnswer) { [time, isHurried] = [Math.max(time, asksAt()), true]; return; }
     if (change.isStopped && part === 'caught') return;
@@ -643,6 +676,11 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
         time = Math.max(time, asksAt() + 1e-3);
       }
       time += seconds;
+      if (isHolding() && time >= heldAt()) {
+        time = heldAt();
+        skipWords.textContent = GO_ON;
+        skipWords.hidden = false;
+      }
       if (isToAnswer) {
         time = Math.min(time, asksAt());
         if (part === 'plan' && time >= asksAt() - 1e-6) heldFor += seconds;
@@ -681,6 +719,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       if (part === 'closing' && (change.isTake || change.thing)) say(now.share > SAID_AT ? change.words[0] : '');
       else if (part === 'closing' && change.says) say(change.says);
       else if (part === 'escape') getAway(walk(), (time - timeline.startOf(index)) / (timeline.pieces[index].seconds / escape!.seconds), seconds);
+      else if (part === 'opening' && change.climbsOutOf && opening && !isStill()) comeOut(walk(), change.climbsOutOf, now.share, seconds);
       // Whoever is next finds their feet while nobody sees.
       else walk().advance(seconds, STAND_STILL);
       if (part === 'escape') say(shots[timeline.pieces[index].which].words, escape?.who);
@@ -716,7 +755,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       if (part === 'stake') return from((stake ??= shotOfThing(level, stakeSeen(change.stake!), 1, change.stake!.isPrize))(isStill() ? 0.5 : share));
       if (part === 'bells') return from((tower ??= downTheTower(level, change.tower!))(isStill() ? 1 : share));
       if (!here) return own;
-      opening ??= openingShot(level, { who: change.to ?? change.from, at: here, facing: here.yaw }, own);
+      opening ??= openingShot(level, { who: change.to ?? change.from, at: here, facing: here.yaw }, own, change.climbsOutOf && !isStill() ? comesOutOf(change.climbsOutOf) : undefined);
       const view = opening(isStill() ? 1 : share);
       return from(view, own.isFirstPerson && share > 0.93 ? 0 : 10);
     },

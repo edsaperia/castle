@@ -31,8 +31,23 @@ function canGo(plan: Plan, i: number): boolean {
   return !isTold;
 }
 
-function without(plan: Plan, i: number, guide: Guide): Plan {
+/** A beat that now has another way than it was told with, and what is said of it said of that way. */
+export function toldAnew(guide: Guide, was: Beat, beat: Beat): Beat {
   const { graph, names } = guide;
+  const place = names.get(beat.where.room);
+  if (!place) return beat;
+  const act = kindOf(beat.kind).act(place, beat.item, beat.friend);
+  // The way in one sentence, said anew for the way it is now, with what follows it; or, for a link's own scene, as it was.
+  const [before, now] = [was.route, beat.route].map((route) => wordsFor(graph, route, place, act, names));
+  const isOwn = beat.words.startsWith(before.words);
+  return {
+    ...beat, words: isOwn ? now.words + beat.words.slice(before.words.length) : beat.words, named: { ...beat.named, rooms: isOwn ? now.named : beat.route.through },
+    stages: linesAlong(guide, beat.route, act).map(({ room, words }) => ({ room, words })),
+  };
+}
+
+function without(plan: Plan, i: number, guide: Guide): Plan {
+  const { graph } = guide;
   const gone = plan.beats[i];
   const [from, end] = [gone.route.path[0], gone.route.path.at(-1)!];
   const moved = (k: number) => (k > i ? k - 1 : k);
@@ -41,19 +56,7 @@ function without(plan: Plan, i: number, guide: Guide): Plan {
   // Whoever comes next goes on from where the last one is, in a new round and where they keep together: that is the one before now.
   const after = i > 0 ? beats.findIndex(({ kind }, k) => k >= i && !LINK_KINDS.has(kind)) : -1;
   const follows: (readonly [number, number])[] = after >= 0 && after !== next ? [[after, (isGathered({ beats }, after) ? beats[after - 1] : beats.slice(0, i).reverse().find(({ kind }) => !LINK_KINDS.has(kind)) ?? beats[i - 1]).route.path.at(-1)!]] : [];
-  const begin = (k: number, start: number) => {
-    const beat = begunFrom(graph, beats[k], start);
-    const place = names.get(beat.where.room);
-    if (!place) return void (beats[k] = beat);
-    const act = kindOf(beat.kind).act(place, beat.item, beat.friend);
-    // The way in one sentence, said anew for the way it is now, with what follows it; or, for a link's own scene, as it was.
-    const [was, now] = [beats[k].route, beat.route].map((route) => wordsFor(graph, route, place, act, names));
-    const isOwn = beat.words.startsWith(was.words);
-    beats[k] = {
-      ...beat, words: isOwn ? now.words + beat.words.slice(was.words.length) : beat.words, named: { ...beat.named, rooms: isOwn ? now.named : beat.route.through },
-      stages: linesAlong(guide, beat.route, act).map(({ room, words }) => ({ room, words })),
-    };
-  };
+  const begin = (k: number, start: number) => { beats[k] = toldAnew(guide, beats[k], begunFrom(graph, beats[k], start)); };
   for (const [k, start] of [[next, from] as const, ...follows]) if (k >= 0 && beats[k].route.path[0] === end) begin(k, start);
   // Who begins a later scene further on does so where somebody has walked: if nobody has now, they begin where they are.
   const isWalked = (by: readonly Beat[], start: number) => by.some(({ route }) => route.path.includes(start));

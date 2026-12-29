@@ -9,6 +9,8 @@ import { withAllFour } from './allFour';
 import { findBatsWayIn, isByRope, startsIn, withWayIn } from './batRope';
 import { planFromAnswer, startsOf } from './fromAnswer';
 import { withSomething } from './fuller';
+import type { RoughAsked } from './games';
+import { minuteByMinute } from './cutShort';
 import { withoutEmpty } from './leftOut';
 import { withLiftKept } from './liftLink';
 import { withDarkLink, withLinks } from './links';
@@ -27,7 +29,7 @@ export interface WholePlan { plan: Plan; names: Map<string, NamedRoom>; dropped:
  * The whole plan of a castle, a step at a time: it stops after each, so that whoever makes it can let other work go on
  * between them, as the checks do in a hook for each (test/helpers/plannedHeists.ts). Undefined if nothing can be planned.
  */
-export function* wholePlanSteps(dressed: DressedCastle, level: Level, graph: NavGraph): Generator<void, WholePlan | undefined> {
+export function* wholePlanSteps(dressed: DressedCastle, level: Level, graph: NavGraph, rough?: RoughAsked): Generator<void, WholePlan | undefined> {
   const own = startsOf(dressed, graph);
   const climb = last(findOpeningClimb({ dressed, level }, graph, own.find(({ who }) => who === 'fox'), OPENING_ROUND, dressed.plan.seed));
   yield;
@@ -48,11 +50,14 @@ export function* wholePlanSteps(dressed: DressedCastle, level: Level, graph: Nav
   yield;
   const lifted = withAllFour(withSet(kept, dressed, graph), guide, dressed, level, clearOf(dressed, level));
   yield;
-  const scened = withScenes(lifted, dressed, level, names, graph);
+  const scened = withScenes(lifted, dressed, level, names, graph, rough);
   yield;
-  const plan = withoutEmpty(withDarkLink(scened, graph, dressed.lamps), { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, lifted.signs) });
+  const ending = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, lifted.signs) };
+  const left = withoutEmpty(withDarkLink(scened, graph, dressed.lamps), ending);
+  yield;
+  const plan = minuteByMinute(left, ending, dressed, level);
   return { plan, names, dropped, unkept };
 }
 
 /** The whole plan of a castle at once, or undefined if nothing can be planned in it. */
-export const wholePlan = (dressed: DressedCastle, level: Level, graph: NavGraph): WholePlan | undefined => last(wholePlanSteps(dressed, level, graph));
+export const wholePlan = (dressed: DressedCastle, level: Level, graph: NavGraph, rough?: RoughAsked): WholePlan | undefined => last(wholePlanSteps(dressed, level, graph, rough));

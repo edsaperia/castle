@@ -20,6 +20,8 @@ export interface MinigameHud {
 }
 
 export const seconds = (time: number): string => (time < 59.5 ? `${Math.round(time)} s` : `${Math.floor(Math.round(time) / 60)}:${String(Math.round(time) % 60).padStart(2, '0')}`);
+/** How long the words and the meter take to fade, in seconds, and a little over: `transition` in minigames.css. */
+const FADES = 0.3;
 const times = (count: number, one: string, many: string) => (count === 0 ? undefined : count === 1 ? one : `${count} ${many}`);
 
 export function tally({ seconds: took, par, clean, mistakes, noises }: MinigameResult, counts: Playing['counts']): string {
@@ -106,6 +108,15 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
   card.id = 'minigame-card';
   card.hidden = true;
   let telling: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * Once faded, what was said and the meter's name are taken off the page, unless they are shown again meanwhile: words that
+   * are only faded are still read out, by a screen reader or whoever reads the page's text (#161: a verdict was still in it
+   * a scene later).
+   */
+  const empty = () => setTimeout(() => {
+    if (!now.classList.contains('shown')) put(now, '');
+    if (!meter.classList.contains('shown')) put(meterName, '');
+  }, FADES * 1000);
   const jumpWords = jump?.textContent ?? '';
   const put = (element: HTMLElement, words: string) => { if (element.textContent !== words) element.textContent = words; };
   /** The countdown at its largest, for the page as large as it is now. */
@@ -223,7 +234,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       put(now, verdict);
       now.classList.add('shown', 'verdict');
       keepClear();
-      telling = setTimeout(() => now.classList.remove('shown'), 2600);
+      telling = setTimeout(() => { now.classList.remove('shown'); empty(); }, 2600);
     },
     refuse(words) {
       this.hide();
@@ -239,6 +250,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       now.classList.remove('shown');
       meter.classList.remove('shown');
       aim.classList.remove('shown');
+      empty();
       // Every one that `show` has put there: one left behind would hide the stick from whoever walks on.
       page.classList.remove(...[...page.classList].filter((name) => name === 'minigame' || name.startsWith('minigame-')));
       if (jump) put(jump, jump.dataset?.walks ?? jumpWords);

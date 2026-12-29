@@ -119,8 +119,15 @@ interface Shown {
   dispose(): void;
 }
 
-/** Lets the page draw and answer before more work is done. */
-const pause = () => new Promise((resolve) => setTimeout(resolve));
+/** How long the work goes on before a picture may be drawn, in milliseconds (#267). */
+const SLICE = 40;
+/** When a picture could last be drawn. */
+let pausedAt = 0;
+/**
+ * Lets a picture be drawn between two pieces of the work, once the work has gone on for `SLICE`: a pause after each piece,
+ * however small, let the tavern's picture in each time, and on a slow phone each of those takes a long while (#267).
+ */
+const pause = () => (performance.now() - pausedAt < SLICE ? Promise.resolve() : new Promise<void>((resolve) => setTimeout(() => { pausedAt = performance.now(); resolve(); })));
 
 /** Dark sheets across the doors in the open, for when the rooms behind them are not drawn. They face out. */
 function darkDoors(doors: readonly OuterDoor[], material: THREE.Material): Shown['sheets'] {

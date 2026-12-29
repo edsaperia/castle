@@ -1,0 +1,110 @@
+# Glossary
+
+Literal, stable names for the game's parts, added as they are decided. Geometry in [docs/GENERATOR.md](GENERATOR.md).
+
+- **castle recipe**: the set of properties a castle is asked for (destination rooms, paths, symmetry, more as the design grows).
+- **size** (of a castle): how far it reaches from its middle, in grid units: 24 usually, 14 at least.
+- **wish**: what the address or the form asks of a castle by name; the page and the seed settle the rest.
+- **seed**: the whole number that, with a recipe, fixes one castle.
+- **topology**: the graph of destination rooms and paths that a recipe asks for, before any shapes.
+- **destination room**: a room the paths lead to, such as the special room at the top.
+- **path**: a route through the castle between rooms.
+- **floor plan**: the topology laid out on the sketch grid, floor by floor.
+- **sketch grid**: the castle's grid, after Ed's sketch of a half-octagon cell.
+- **grid square**: one of the upright squares, side ≈ 1.207, that the ground is divided into.
+- **cut**: how a grid square is split between its main cell and its gap cell: **even cut**, **octagon cut** or **offset octagon cut**.
+- **main cell** / **gap cell**: the two families of cells, centred on corners where both coordinates are even / both odd.
+- **octagon**, **diamond**, **tilted square**: the pure cell shapes (edge 1, edge 1, edge ≈ 1.707).
+- **joining cell**: a cell that mixes shapes; Ed's sketch is a **half octagon** (half tilted square, half octagon).
+- **pattern**: a way the page fills a patch of the grid with cuts: **Classic** (all octagon cuts), **Tilted squares** (all even), **Island** (octagon cuts in a middle block, even outside) or **Random** (from the seed).
+- **floor**: one storey of the columns the cells rise into; **floor height** 2 units.
+- **room**: one or more joined cells, open to each other, with a height in floors or open to the sky.
+- **arcade** / **doorway**: an arch that fills its edge but for half a pier at each end / a narrower arch in a wall.
+- **rib vault**: a ceiling of ribs from a cell's corners to its middle, with curved **webs** between.
+- **landing**: the level side of a spiral stair, where its doors are.
+- **merlon** / **crenel** / **wall-walk**: the upright and the gap of a battlement / the path behind it.
+- **gallery**: an arcaded upper walkway open to a taller room or a court.
+- **buttress** / **flying buttress**: a pier against an outside wall / a half arch over a lower roof to a pier beyond it.
+- **broach spire**: a spire square at the foot and octagonal above.
+- **compound pillar**: a clustered pier, a core with a shaft under each rib and arch it carries, on a moulded plinth, the shafts with moulded bases and capitals under one abacus. Grand rooms have them; humbler rooms keep plain columns.
+- **pinnacle**: a small spired pier on a tower's corner.
+- **crossing**, **nave**, **aisle**, **transept**, **choir**, **apse**: the parts of a cathedral plan.
+- **high bridge**: a walkway on one arch between two towers.
+- **rooms in sequence**: rooms that a route walks through one after another, made of its corridor and the free cells beside it, in castles with large or grand rooms. One is a **way through** (`isWayThrough`).
+- **critical route** / **stop** / **way**: the rooms and ways that one of a heist's crew uses, in order, which a castle is built round / a room on it, for a **purpose** / how they get from one stop to the next. A **fork** is a room on a way with more than one way on. **kind** (of a way): how a stretch of it is gone along: on foot, or by a **passage**, which is a way that only its owner takes, such as a beam or a pipe. **way in**: where one of the crew gets into the castle: by a window, over the wall, from above, in a chest or underneath. **place**: a room a heist asks for by what it is and who comes there. **crossing**: a place where one of the crew has a stop and another comes later; **shared stop**: one that is a stop of both; **overlooked**: one that Fox sees from a gallery above.
+- **link** (of a heist): what one of the crew makes so for another's later scene, shown on the plan between two scenes: a **key** handed on, a **rope** let down, a **door** unbarred, a room gone **dark** or a **window** opened from inside. A **dinner** sent up and a **lift** set going are links that are only said.
+- **junction** / **waypoint**: in a topology, a place where paths meet or split / where a path just goes on, such as the foot or head of a stair.
+- **top room**: the special destination room on the top floor.
+- **material**: a surface made by code from a seed, such as *ashlar wall*; most repeat without a seam. **brushwork**: the short strokes every texture is painted over with.
+- **ashlar wall** / **carved stone** / **rubble wall**: smooth white squared blocks, the main stone / smooth white jointless stone for surrounds and tracery / rough mixed stones in mortar.
+- **carried light**: the little candlelight the player casts ahead, strongest where it is dark.
+- **prop**: a small object built from geometry and materials, such as a chandelier, candelabrum, wall torch, painting, banner, door or lectern.
+- **terrain**: the land the castle stands on, made from a seed; its ground is a **heightfield**.
+- **castle site**: the flat, dry disc near the map's middle where the castle goes; its **relief** is its highest ground less its lowest.
+- **lake level**: the height of a lake's surface, where it would spill over. **snow line** / **tree line**: where snow starts on level ground / above which no tree grows.
+- **feature**: one thing a castle has besides its walls, floors, roofs and land, such as its doors or its garden, in a file of its own under `src/castle/features/` with a line in the list of features.
+- **wide vault** / **half pier**: a vault spanning up to 3 cells from pier to pier, under a great arch or over a high hall / the pier against the wall at each end of a great arch.
+- **balustrade**: a low rail on small stone posts, along a flight or a landing.
+- **bay**: a cell or two of a corridor or room that opens to it with no wall between, and leads nowhere else.
+- **midstream piers**: the row of piers in the middle of a river or gorge that the castle's vaults over it stand on.
+- **railings** / **forecourt**: tall iron bars with spear points, in bays between stone posts / the railed ground before a gate.
+- **entrance**: what stands before a gate: a **gatehouse** (two round towers forward of the wall, with a vaulted passage), a **porch** (a carved arch under a gable at the head of a flight of steps) or a plain gate. **machicolation**: battlements that stand out on corbels, with holes between them.
+- **moat** / **ditch**: water, or on rock a dry cut, round the castle or across its front. **drawbridge**: the timber deck let down on chains from the gatehouse. **barbican**: the walled court beyond the bridge, with its gate in its side. **approach**: the road from where the player starts up to the front gate.
+- **grounds** / **plot**: the lawns and garden plots round a castle / one square of them with a path round it: a lawn, beds, a knot garden or a maze.
+- **garden piece**: something that stands in a court or the grounds, such as a statue, fountain or hedge; **centrepiece**: the large one in the middle of a court; **avenue**: matching pairs beside the way to a gate. **knot garden**: low hedges in a pattern, with flowers between. **topiary**: a bush clipped to a shape. **arbour**: an arch over a path with roses on it.
+- **drawn sideways**: the whole page turned a quarter, on a phone whose own page is upright, so that it is right for a phone held sideways.
+- **arms**: shields (**heater**, **round**, **kite**), weapons, a **trophy** (a fan of weapons behind a shield), a **weapon rack** and a **suit of armour**; a **guard room** is a chamber mostly hung with them.
+- **crew**: the animals the player can play as, which differ only in looks: **fox**, **mouse**, **bat** and **dachshund**, chosen by **Play as** in the cog. **habits**: an animal's own stride and its own way of standing, walking and falling. **reach**: how its paws get to what it climbs or hangs from.
+- **clip**: one movement kept in a model file, such as *walk*. **performer**: what chooses an animal's clips and blends them. **feeling**: what its face shows: alert, sly, afraid, delighted or straining. **ray** (the bat's): one of the five long fingers of a wing, folded behind him or spread. **rib**: the plain bat's, along its arm. **temper**: what one of them feels in what it does, and how restless it is. **plain fox**, **plain mouse**, **plain bat**, **plain dachshund**: the ones before the storybook ones, drawn until those files arrive.
+- **slip** / **backup plan**: a part of a heist that did not go by the plan / the other line that Fox has for it, drawn on the plan as the first is rubbed out. **the stop**: the end of a plan that is blown, where the picture stands still with a guard's paw on a collar.
+- **tavern**: the corner where the crew plan their heist, the game's opening scene. **the plan** (there): the sheet on its table with this castle's blueprint. **empty stool**: the place left at the table for the player. **regard**: what one of the crew is looking at.
+- **the film** (of the briefing): the shots of what there is to take, each where it stands in the castle, before the plan is told. **job**: Fox's first line in a castle, what sort of job it is. **stake**: what is deepest in of the next round, seen before an offer.
+- **opening** (of a heist): from the tavern's table to the top of the castle's wall. **the flight**: its shot round the castle. **foothold**: where that ends, a stretch of outside wall with the fox part of the way up it. **hardness**: *Easy*, *Usual* or *Hard*, how much time a heist's beats have. **briefing**: the narrator's lines at the table before they set out. **home**: back at the table when a heist is over, with the **loot** (what was taken) on the plan.
+- **Fox**, **Mouse**, **Bat**, **Dog**: what we call the crew among ourselves, in docs and code; never in the game, on the screen or aloud (Ed, 2026-12-28: "those aren't their names"). There they are *the dog*, *our dog* and, rarely, *our dog friend*, and Fox, who tells it, is *I* and *me*, and now and then *old fox*: a line has them marked and `spokenOf` in `src/heist/crewNames.ts` says how ([docs/NARRATOR.md](NARRATOR.md)). Fox and Bat are *he*, Mouse and Dog are *she* (Ed, 2026-12-27).
+- **scene** (of a heist): a stretch played as one of the crew. **goal**: the one sentence that says what the next scene is for. **change**: what is shown between two scenes. **closing shot** / **opening shot**: the camera round to the face as a scene ends / from a wide shot of the room in behind the shoulder of whoever is next. **escape**: the shot of one of the crew getting away at the end. **key light**: the small light on the face in a shot. **pawn**: a carved bust of one of the crew that stands on the plan where they are.
+- **purpose**: what a chamber is for, such as a bedchamber or a study, which decides its furniture. **four-poster**, **canopy**, **truckle** and **day bed**; **console table** (narrow, against a wall); **vanity** (a dressing table with a mirror); **washstand** (basin and ewer, or a stone sink).
+- **wall lantern**: an iron cage with a candle in it, on a bracket outside: by the front gate and by the window that a heist's climber comes in by.
+- **campaign**: the heist's seven castles on a road, small to large. **stars**: one to three for a castle, its best kept. **won**: everybody home; it opens the next. **free play**: any castle, by its seed, with nothing kept.
+- **house**: whose castle it is, an animal with two colours and a beast: **Crumb** (mice), **Dangle** (bats), **Drool** (hounds), **Honk** (geese), **Scratch** (bears), **Hoot** (owls), **Swank** (foxes), **Nod** (cats), **Fleece** (sheep). **habit** (a guard's): the one thing his house's guards do that can be learnt, such as Crumb's biscuit. **morion**: a guard's plumed helmet. **gaoler**: the one asleep at the dungeon's table; his **soundness** is how much of a noise he misses.
+- **rough** (of a minigame): new, and being tried in heists: every heist has one where its castle can, and it can be left. **try**: `?try=<name>` in the address, a heist begun at the beat that has it.
+- **strongroom**: a castle's vault, as the code calls it, behind its **great door**; **stand**: where the thing worth most is, in it. **opener**: what the door opens by, such as the star clock's striking.
+- **clock** (a castle's): the machine in a bell tower that tells the hour outside. **strike**: what its bells do at a quarter or an hour. **face** / **hands**: where it tells the hour.
+- **machine** / **part**: something in a castle that works, such as its clock / one piece of it, which drives the next. **fault**: why a part does not go: missing, broken, jammed or shut.
+- **great prize**: what a castle's heist is about, on the stand in its top room: Foxhall's is the crown, the only one in the game. **keepsake**: a thing that is nothing to anybody else, as the fox cub's portrait. **hoard**: whose loot a castle has, one of the seven castles' or things drawn from all of them (**mixed**).
+- **minigame**: a short piece of play that a heist's plan can place as a beat. **round**: how far into the heist it is, 1 to 5, and so how hard. **par**: the seconds it is meant to take.
+- **weak wall** / **walled up**: a wall between two rooms that Dog could break, where going round is long / the one of them in a heist's castle that is a doorway shut with loose stones until she does.
+- **set**: one prize in several pieces over the rooms of a floor or two in a larger castle's last round, such as gold candlesticks, each taken by whoever passes it (`src/heist/sets.ts`).
+- **sign**: a small shield of one plain colour by a way out, which a heist's words can name; wrong ways out have them too.
+- **the bank shot**: Fox's minigame of cutting ropes round a corner with a bolt off shields. **by a whisker**: past a bell so nearly that time slows and a second comes back.
+- **the steady paw**: Fox's minigame of a sleeping guard's keys, brought along a crooked **hook** from **dip** to dip between his breaths; in Foxhall's vault, the crown, behind a sleeping **cousin**.
+- **the sweep**: Fox's minigame of dashes from dark to dark under swinging lanterns.
+- **the beam and the ledge**: Fox balancing, over a hall or along a wall outside, between the **gusts**; **lean**: how far over Fox is; **slip**: over too far, and hanging by the paws. **Fox's ledge**: the castle's own, between two open windows, round a door that is barred from the far side. **let down**: of a high bridge, whose timber middle then hangs open at night, with a lever at each side.
+- **the climb**: the minigame up the castle's outside wall, to the **open window** (a high one with its casements open, which a heist's fox comes in by) or over the battlements. **hold**: something the paws can take: a **stone**, a **loose stone**, **ivy**, a **ledge** (to rest on) or a **beam** (for the hook). **clean spring**: a leap pressed just as the paws land, which goes further. **fumble**: one pressed far too soon.
+- **table** (tavern): which tavern a castle has, who sits there and what they wear. **outfit**: what the crew wear, in five steps: rags, patched, leather, hard leather, banded mail. **freed friend**: whom a heist springs from the dungeon, who sits down at home after a win.
+- **theme** (music): one piece for the heist, in its own mode, metre and leading instrument: *On Soft Paws*, *Nimble Fingers* or *The Crooked Stair*. **part**: what one player plays in it. **performance**: a theme as played from a seed, with its ornaments and the players' small unevenness.
+- **tension** / **level**: how pressed the music is, in five levels by the seconds left on the countdown: *Swagger*, *On plan*, *Slipping*, *Nearly blown*, *Blown*. **collapse**: the two bars in which it falls apart, once, as the plan is blown. **scene** (music): what is played at one part of a heist, such as *The road* or *The crown room*. **cue**: a short sound in time and in tune with the bar being played, such as *taken*.
+- **narrator**: Fox, telling his own plan, aloud and in words. **phrase**: a piece of a line between two stops, and one recording. **brief line**: what he says to one who walks, the whole line being for one who stops or asks.
+- **tread** / **underfoot**: what one of the crew sounds like on their feet / the kind of floor or ground a step falls on: stone, tile, wood, rug, grass or gravel.
+- **mode** / **final** / **added note**: the scale a theme is in / its home note / a note from outside the mode, allowed only where the theme lists it (*musica ficta*).
+- **gittern** (small bright lute), **vielle** (fiddle), **shawm** / **bombard** (loud double reed, high / low), **psaltery** (plucked metal strings), **tabor** (small drum with a snare), **buzzing bridge** (the hurdy-gurdy's rattle): the band's less known instruments. **estampie**: a mediaeval dance whose tunes are each played twice, with an open and then a closed ending. **hocket**: one tune cut between two players, a note each.
+- **past the guards**: the minigame that is a walk through a room with guards on their **rounds**, unseen. **hide**: a place in it that none of them ever sees. **margin**: how many seconds early or late one can be on the way found past them and still be unseen.
+- **led off**: caught, and taken away by the scruff. **the bonk**: the minigame in which another of the crew comes up behind that guard and knocks him out by hand, in a cartoon's way. **rescuer**: whoever comes.
+- **the glide**: the minigame of the bat's flight, down out of the sky and in at an open window. **ring**: a hoop of fireflies on its **way**; its **middle** is half its radius. **spot**: the light on the next ring where the bat will cross it. **flap**: what the button gives, a few times. **brush**: flying at stone.
+- **the drop**: the minigame in which Bat lets things go on guards' heads and into friends' paws. **mark** (of the drop): where it would fall if let go now, green when that is a hit. **ring** (of the drop): the circle round whoever it is for. **seat**: the one place it is seen from. **bringing**: a drop for another of the crew, where their own way goes later.
+- **one swoop**: the minigame in which Bat flies one drawn line and puts out every candle. **breath**: how long the line may be. **style**: what his tricks are worth: a **roll**, a **loop** or a **close shave**, wings open again only just before a candle.
+- **the echo**: the minigame in which Bat flies in the dark by memory. **cry**: what shows the next few things across his way, each **ringing** for a moment. **hangs** / **stands**: to be gone under / over.
+- **chequered tiles**: the floor of the castle's halls, dark and light tiles of 1.14 m that lie to its grid, a **tile** being a square of Dog's boards. **standing** (of a minigame): what it is played with, there in the castle whether or not it is played.
+- **the barge**: Dog's minigame of sliding on a hall's chequered tiles. **charge** (hers): one run of it. **force**: how hard she is wound up, 1 to 4, and so how much she breaks before she stops. **barricade** / **bars**: what is over the way out / how much force it takes.
+- **the topple**: Dog's minigame of dominoes. **run** (of the topple): what comes down for one ram. **weight** (of the barricade): how many a run must bring down to break it. **reach** (of a thing that falls): how many squares it falls over.
+- **candlelit hall**: a hall with candles on stands about its floor, besides its lamps. **snuffed**: of a candle or torch of the castle's, put out until the heist begins again.
+- **the swing**: the minigame in which Bat swings through rooms and never touches the floor. **row**: how many tricks in it are joined, one to the next. **bell rope**: the last thing he swings on.
+- **lie** (of a rope): what it is good for: it **hangs** (a way up and down), is **level** (to walk along) or **slopes** (to slide down). **stands** (of a rope): where one stands to get on it, at its top and its foot.
+- **ropeway**: where a castle has a place for Bat's rope, from one open window to another. **over and across**: Bat's scene over the roofs to one of them, where he strings it.
+- **kit** (Bat's): all that he can do over the roofs, to be tried with no task. **hook** (his): three prongs on a rope, thrown by hand. **hold** (for it): where it would catch.
+- **the tray**: Dog's minigame down through the castle on a shield. **course**: the line she rides. **dig in**: her paws, held in, to turn sharper and be wound up round a bend.
+- **the tug**: Dog's minigame of tug of war. **pull** / **heave**: his turn at the chain / hers. Hauled far enough he **loses his temper** and pulls with all he has, and she lets go of the chain.
+- **the great wheel**: Dog's minigame of walking in the gate's treadwheel, which lets the drawbridge down.
+- **the wheel that stopped**: the scene in which a guard goes to see why his treadwheel has stopped, with Dog behind it.
+- **the ram**: Dog's minigame of breaking a way open. **blow**: one run at it, which has to be just so hard. **knock**: a tap, which tells how hard.
+- **the shot**: the minigame with the crossbow. **mark**: what there is to hit: a **lantern**, a **rope** (with a sack on it) or a **bell**.
+- **brush** / **lean** / **crash** (of things that can fall): touched at a walk, which rocks them / pushed at for most of a second, or run into, which has them over. **pair**: two of them with the way between. **room left**: what there is between one and a body on the middle of a way.
