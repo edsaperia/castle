@@ -88,6 +88,8 @@ export interface Playing {
   readonly deeds?: readonly Deed[];
   /** It has no button but those at its things: `button` is '', and while none of them is there, it is still its player's. */
   readonly isByDeeds?: true;
+  /** Its button stays in the corner, under the thumb that flies, though there are `deeds` besides; and a press anywhere is that one's. */
+  readonly keepsButton?: true;
   /** Small buttons of its own besides, under the task, each with a key on a computer: "Begin again". */
   readonly actions?: readonly { readonly name: string; readonly label: string; readonly key: string; readonly isOff?: boolean }[];
   /** One of those pressed. */

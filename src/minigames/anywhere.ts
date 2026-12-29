@@ -11,6 +11,8 @@ interface Press { readonly press: boolean; readonly isHeld: boolean }
 export interface Anywhere {
   /** What has been done of the deeds, with such a press counted as one on the only one there is, if it is at a thing. */
   tell(deeds: readonly Deed[], doings: ReadonlyMap<string, Done>, { press, isHeld }: Press, seconds: number): ReadonlyMap<string, Done>;
+  /** For a game that keeps its button in the corner besides (`Playing.keepsButton`): a press that was heard as that one's, a little beside a deed, is not the deed's too. */
+  apart(doings: ReadonlyMap<string, Done>, press: boolean, seconds: number): ReadonlyMap<string, Done>;
 }
 
 export function createAnywhere(): Anywhere {
@@ -18,6 +20,10 @@ export function createAnywhere(): Anywhere {
   /** Which one was held so, up to the last tick. */
   let held: string | undefined;
   return {
+    apart(doings, press, seconds) {
+      since = press ? 0 : since + seconds;
+      return new Map([...doings].map(([id, own]) => [id, own.isPressed && since <= own.heldFor + SAME ? { ...own, isPressed: false, isDone: false } : own]));
+    },
     tell(deeds, doings, { press, isHeld }, seconds) {
       since = press ? 0 : since + seconds;
       const [only] = deeds;

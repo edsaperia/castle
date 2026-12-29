@@ -338,7 +338,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, deeds:
         const push = { right: wish.right, up: wish.forward };
         const pressed = button.take();
         // Where one walks, only the button itself is a press.
-        const done = own.walksToo ? doings : anywhere.tell(own.deeds ?? [], doings, pressed, 1 / 60);
+        const done = own.walksToo ? doings : own.keepsButton ? anywhere.apart(doings, pressed.press, 1 / 60) : anywhere.tell(own.deeds ?? [], doings, pressed, 1 / 60);
         if (!isHeld) own.tick(1 / 60, { ...(own.isPointed || own.isByTouch ? stick(push) : push), ...pressed, isLook, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, deeds: done, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
         [isTurned, left, up, touches, isLook] = [false, 0, 0, [], false];
         if (doings.size) doings = new Map([...doings].map(([id, one]) => [id, { ...one, ...TOLD }]));
