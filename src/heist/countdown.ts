@@ -19,7 +19,7 @@ export const COUNTDOWN = {
   /** At so many seconds left it warns, by look, sound and music: then more urgently, larger and warmer. */
   warn: 30,
   low: 10,
-  /** Before that, at such shares of what there was as the scene began, who or what ends it is heard far off: where that is so many seconds before the first warning, or it would run into it. */
+  /** Before that, at such shares of what there was as the scene began, who or what ends it is heard far off: only in a scene so long that the last of them is so many seconds before the first warning, or there would be too many to tell apart, and they would stop meaning anything. */
   shares: { half: 1 / 2, quarter: 1 / 4 },
   apart: 10,
   /** How long an addition, "+0:45", is shown beside the clock. */
@@ -86,10 +86,8 @@ export function warningBetween(before: number, after: number): 30 | 10 | undefin
 
 /** Which share of the scene's time is all that is left, of time passing from `before` seconds to `left`, if it has just come to that. */
 export function shareBetween(before: number, { left, full = 0 }: Pick<Countdown, 'left' | 'full'>): 'half' | 'quarter' | undefined {
-  return (['quarter', 'half'] as const).find((share) => {
-    const mark = full * COUNTDOWN.shares[share];
-    return mark >= COUNTDOWN.warn + COUNTDOWN.apart && before > mark && left <= mark;
-  });
+  if (full * COUNTDOWN.shares.quarter < COUNTDOWN.warn + COUNTDOWN.apart) return undefined;
+  return (['quarter', 'half'] as const).find((share) => before > full * COUNTDOWN.shares[share] && left <= full * COUNTDOWN.shares[share]);
 }
 
 /** Time passes in play. It never goes below zero. */

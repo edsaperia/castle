@@ -71,7 +71,7 @@ describe('the countdown', () => {
     expect(warningBetween(60, 45)).toBeUndefined();
   });
 
-  it('comes to half and to a quarter of what the scene began with, once each, and not where the first warning is about to come', () => {
+  it('comes to half and to a quarter of what the scene began with, once each, and only in a scene long enough to tell them and the warnings apart', () => {
     const begun = beginScene(startCountdown(100), PLAN, 0);
     expect(begun.full).toBe(begun.left);
     const full = 240;
@@ -80,9 +80,9 @@ describe('the countdown', () => {
     expect(shareBetween(61, { left: 60, full })).toBe('quarter');
     // One long picture past both is the nearer of them.
     expect(shareBetween(130, { left: 50, full })).toBe('quarter');
-    // A quarter of 140 s is 35 s: no sooner than the warning at 30.
+    // A quarter of 140 s is 35 s, about when the warning at 30 comes: neither of them is heard.
     expect(shareBetween(36, { left: 34, full: 140 })).toBeUndefined();
-    expect(shareBetween(71, { left: 70, full: 140 })).toBe('half');
+    expect(shareBetween(71, { left: 70, full: 140 })).toBeUndefined();
     // Before any scene has begun.
     expect(shareBetween(71, { left: 0 })).toBeUndefined();
   });

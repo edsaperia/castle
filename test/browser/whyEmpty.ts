@@ -59,8 +59,8 @@ for (const castle of asked.length ? asked : Object.keys(AT_HOME)) {
   const [before, silent] = [await count(), await page.evaluate(() => ((window as any).castleChecks.sounds.heard as string[]).length)];
   const heardAgain = (was: number) => page.waitForFunction(([name, was]: [string, number]) => ((window as any).castleChecks.sounds.heard as string[]).filter((one) => one === name).length > was, [heard, was], { timeout: 10_000 });
   const full = await page.evaluate(() => (window as any).castleChecks.heist.countdown.full) as number;
-  const shares = [full / 2, full / 4].filter((mark) => mark >= 40);
-  assert.ok(shares.length, `the scene began with ${full} s`);
+  // A shorter scene has only the warnings.
+  const shares = full >= 160 ? [full / 2, full / 4] : [];
   for (const mark of shares) {
     const was = await count();
     await runTo(mark - 0.5);
