@@ -35,4 +35,20 @@ describe('a body among furniture', () => {
     const shut = createMeshLevel([floor, ...pieces, box(-0.5, 0, 0.2, 0.5, 2, 0.21)]);
     for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) expect(push(shut, wedged, yaw, 2).z).toBeLessThan(0.2);
   });
+
+  it('looks for a way out a little at a time, for as long as there is none: a phone has 60 of these a second', () => {
+    const level = createMeshLevel([floor, ...pieces, box(-0.5, 0, 0.2, 0.5, 2, 0.21)]);
+    let asked = 0;
+    const counted = { ...level, nearest: (...at: Parameters<typeof level.nearest>) => { asked++; return level.nearest(...at); } };
+    let player: Player = { ...wedged, yaw: 1 };
+    let most = 0;
+    for (let k = 0; k < 120; k++) {
+      asked = 0;
+      player = tick(counted, player, { ...STAND_STILL, forward: 1 });
+      most = Math.max(most, asked);
+    }
+    expect(player.wedged).toBeDefined();
+    // All ways at once were some 640.
+    expect(most).toBeLessThan(80);
+  });
 });
