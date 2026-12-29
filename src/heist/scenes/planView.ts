@@ -398,10 +398,13 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     if (strength > 0) {
       drawFront(put, thick, strength);
       // The scenes of this round that are done, faintly, each with its tick; the last of them is ticked now.
+      // At the end of it all, they are the picture.
+      const faint = steps.length || offer ? 0.3 : 0.7;
       past.forEach((one, i) => {
         const isLast = i === past.length - 1 && !isSeen;
-        sideInk(one.side, steep, INKS[one.who], thick * 0.9, (isLast ? 0.75 - 0.4 * share(0, 0.3, ink.step + ink.share) : 0.3) * strength);
+        sideInk(one.side, steep, INKS[one.who], thick * 0.9, (isLast ? 0.75 - 0.4 * share(0, 0.3, ink.step + ink.share) : faint) * strength);
         const [x, y] = sideOf(one.end);
+        pen.globalAlpha = strength;
         drawTick(pen, [x, y - SMALL * metre], SMALL * metre * 0.95, (isLast ? ink.tick : 1) * strength);
       });
     }
