@@ -13,6 +13,8 @@ export interface View {
   readonly pitch: number;
   /** How far the eye is below where it is standing, as when crouched. */
   readonly lowered?: number;
+  /** The height of what it is right over, where that is nearer below it than a player's eye is over their feet: which floor it is on goes by it. */
+  readonly over?: number;
   /** Where what is in sight is worked out from, all round, if not from the eye: inside a room whose lid is off (`castle/lid.ts`). */
   readonly sightFrom?: { readonly x: number; readonly y: number; readonly z: number };
   /** And from these too, all round, with it: in each room of a board that reaches across several (Dog's push on cells). */

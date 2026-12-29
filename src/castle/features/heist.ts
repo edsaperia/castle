@@ -11,7 +11,7 @@ import { crown as crownShape } from '../../props/crown';
 import { thingShape } from '../../props/playThings';
 import { signShield } from '../../props/signShield';
 import { lightInRoom } from '../castleLight';
-import { AFTER_GLOW, createLootGlow } from '../lootGlow';
+import { AFTER_GLOW, createLootGlow, lootMaterial } from '../lootGlow';
 import { isRoom } from '../storeys';
 import { CROWN } from '../crown';
 import { feature } from '../feature';
@@ -26,8 +26,8 @@ export const heist = feature({
   view: ({ materials: { library, light } }) => ({ castle: { plan, dressed } }) => {
     const object = new THREE.Group();
     object.name = 'Heist things';
-    // Drawn after their glow, so that each stands out before it, and gleams a little of itself.
-    const material = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3d3222, transparent: true });
+    // Drawn after their glow, so that each stands out before it, in its own colours.
+    const material = lootMaterial();
     // Each kind is made as it is first to be seen: a castle has only its own.
     const meshes = new Map<ThingKind, THREE.InstancedMesh>();
     const meshOf = (kind: Exclude<ThingKind, 'Crown'>) => {
