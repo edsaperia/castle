@@ -10,6 +10,25 @@ const RARE = 0.75;
 
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 
+/** Which of the ways out, as the guide counts them (`tell` in src/heist/guide.ts), and what it calls them. A new castle is rolled at every try, so any of them can come with any side. */
+const WHICH = ['', 'only ', 'other ', 'only other ', 'farther ', 'farthest ', 'left-hand ', 'middle ', 'right-hand ', 'last ', 'first ', 'second ', 'third ', 'fourth ', 'fifth ', 'sixth ', 'seventh ', 'eighth ', 'ninth ', 'tenth '];
+const PLURAL = ['door', 'arch', 'iron gate', 'way out'];
+const COLOURS = ['red', 'blue', 'green', 'gold', 'white', 'black'];
+/** The pieces of any direction: which way out, by which shield, and on which side. */
+const DIRECTIONS = [
+  ...PLURAL.flatMap((what) => WHICH.map((which) => `the ${which}${what},`)), ...['stair', 'spiral stair', 'open stairwell'].flatMap((what) => WHICH.slice(0, 15).map((which) => `the ${which}${what},`)),
+  ...COLOURS.flatMap((colour) => [`by the ${colour} shield,`, `by the ${colour} shield.`]), 'straight on,', 'straight on.',
+  ...['up', 'down'].flatMap((way) => ['stair', 'spiral stair', 'open stairwell'].map((what) => `${way} the ${what},`)),
+  ...['the', 'back through the same'].flatMap((which) => [`${which} doorway of loose stones,`, `${which} doorway of loose stones.`]),
+  'out by the open window,', 'we crawl in at the mousehole,', 'then along the wall.', 'and along our rope,', 'and along our rope.', 'and along the ledge,', 'and along the ledge.',
+  // A court, by a way out called that, or back the way they came.
+  ...['the court', 'a court', 'another court'].flatMap((court) => [`into ${court},`, `into ${court}.`]), 'back,', 'back.',
+  // What there is to take hangs there, where it is on no table and no stand (`TAKEN` below has it never whole).
+  'from its hook.',
+  // After one of them in the same line, she is "she", and he "he" (`again` in src/tavern/briefing.ts).
+  'she,', 'he,',
+];
+
 /** What a line may come to need that a few castles do not show: the sides, the colours, the floors and the numbers. */
 const ATOMS = [
   ...['on the left', 'on the right', 'ahead on the left', 'ahead on the right', 'straight ahead', 'behind us', 'at the far end'].flatMap((side) => [`${side},`, `${side}.`]),
@@ -17,8 +36,6 @@ const ATOMS = [
   ...['red', 'blue', 'green', 'gold', 'white', 'black'].flatMap((colour) => ['door', 'arch', 'stair', 'spiral stair', 'way through'].map((what) => `the ${what} by the ${colour} shield,`)),
   ...NUMBERS.slice(1, 9).flatMap((n, i) => (i ? [`up ${n} floors,`, `down ${n} floors,`, `${n} floors,`, `${n} more floors,`] : [`up ${n} floor,`, `down ${n} floor,`, `${n} floor,`, `${n} more floor,`])),
   ...['nine', 'ten', 'eleven', 'twelve'].map((n) => `${n} floors,`),
-  ...NUMBERS.slice(1).map((n, i) => `about ${n} minute${i ? 's' : ''} for all of it.`),
-  ...Array.from({ length: 18 }, (_, i) => `about ${i + 13} minutes for all of it.`),
   ...Array.from({ length: 9 }, (_, i) => floorName(i)).flatMap((floor) => [`the ${floor}.`, `to the ${floor}.`, `on the ${floor}.`, `on the ${floor},`]),
   ...['the gate', 'the way we came', 'our way over the wall', 'the passage under the wall'].flatMap((way) => ['behind us', 'on the left', 'on the right', 'straight ahead'].map((side) => `${way} is ${side},`)),
   ...['along this wall', 'round the corner'].flatMap((where) => [`${where},`, `${where}.`]),
@@ -55,20 +72,8 @@ function inTwo(seen: Map<string, { phrase: Phrase; castles: number }>): void {
     seen.set(keyOf(leads), { phrase: leads, castles: ALL });
   }
 }
-/** From where a side is told: "the second door on the right" and "as we step off". Whole, there would be one for each way out, side and beginning. */
-const FROM_WHERE = /^(.+) (as we come in|from where we start|as we step off)$/;
-/** And of a thing and what it stands on: "we take", "the silver frog" and "from the long table". */
+/** Made of a thing and what it stands on, whole there would be one for each of both: "we take", "the silver frog" and "from the long table". */
 const TAKEN = /^we take the .+ from .+$/;
-function fromWhere(seen: Map<string, { phrase: Phrase; castles: number }>): void {
-  for (const [key, { phrase }] of [...seen]) if (TAKEN.test(phrase.words)) seen.delete(key);
-  for (const [key, { phrase, castles }] of [...seen]) {
-    const [, side] = phrase.words.match(FROM_WHERE) ?? [];
-    if (!side) continue;
-    seen.delete(key);
-    const own: Phrase = { words: side, fall: 'goes on', breath: 0 };
-    seen.set(keyOf(own), { phrase: own, castles: Math.max(castles, seen.get(keyOf(own))?.castles ?? 0) });
-  }
-}
 /** Kept, however few castles it was heard in. */
 const ALL = Infinity;
 
@@ -84,7 +89,7 @@ export function choosePhrases(castles: readonly (readonly string[])[], always: r
   add(ATOMS, 0);
   add(seldom, 0);
   inTwo(seen);
-  fromWhere(seen);
+  for (const [key, { phrase }] of [...seen]) if (TAKEN.test(phrase.words)) seen.delete(key);
   const kept = new Set(seen.keys());
   const atoms = new Set(ATOMS);
   // The longest first: what is left to make it of is shorter.
@@ -97,6 +102,8 @@ export function choosePhrases(castles: readonly (readonly string[])[], always: r
   }
   // What was made of a phrase that has since gone is given back its own.
   for (const [key, { phrase }] of rare) if (!keysFor(phrase, kept)) kept.add(key);
+  // And the pieces of the directions, for those that no castle here has shown: last, so that what is said whole stays whole.
+  for (const piece of DIRECTIONS) kept.add(piece);
   // Atoms that nothing here needs are left out only if others make them too.
   return [...kept].sort();
 }
@@ -106,17 +113,21 @@ const OFTEN = 0.3;
 
 /**
  * Which file each phrase is in, of three that are fetched one after another (`src/castlePage.ts`): the first is what most
- * castles say, and `soon`, the lines that any heist may have at once; the second what any of the castles gathered says, and
- * `always`, the lines that no castle has to be looked at for; and the third the rest: things and rooms few castles have together.
+ * castles say, and `soon`, the lines that any heist may have at once. The rest are shared evenly between the other two, the
+ * likeliest in the second: what the most of the castles gathered say, then `always`, the lines that no castle has to be looked at
+ * for, and then things and rooms few castles have together, and the last words of scenes. As long to say, a phrase is as large.
  */
 export function filesOf(phrases: readonly string[], castles: readonly (readonly string[])[], soon: readonly string[], always: readonly string[]): { later: string[]; seldom: string[] } {
   const all = new Set(phrases);
   const used = (lines: readonly string[]) => new Set(lines.flatMap(phrasesOf).flatMap((phrase) => keysFor(phrase, all) ?? []));
   const often = new Map<string, number>();
   for (const lines of castles) for (const key of used(lines)) often.set(key, (often.get(key) ?? 0) + 1);
-  const first = used(soon);
+  const [first, second] = [used(soon), used(always)];
   const isFirst = (key: string) => first.has(key) || (often.get(key) ?? 0) >= OFTEN * castles.length;
-  const second = used(always);
-  const isSecond = (key: string) => often.has(key) || second.has(key);
-  return { later: phrases.filter((key) => !isFirst(key) && isSecond(key)), seldom: phrases.filter((key) => !isFirst(key) && !isSecond(key)) };
+  const likely = (key: string) => (often.get(key) ?? 0) + (second.has(key) ? 0.5 : 0);
+  const rest = phrases.filter((key) => !isFirst(key)).sort((a, b) => likely(b) - likely(a) || (a < b ? -1 : 1));
+  const half = rest.join('').length / 2;
+  let letters = 0;
+  const later = new Set(rest.filter((key) => (letters += key.length) <= half));
+  return { later: phrases.filter((key) => later.has(key)), seldom: rest.filter((key) => !later.has(key)).sort() };
 }
