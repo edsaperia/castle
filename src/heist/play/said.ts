@@ -17,7 +17,7 @@ import { KEYS, LINK_KINDS, type LinksNow } from './links';
 import type { Beat, Plan } from '../plan';
 import type { HeistNow } from './now';
 import { RUN } from '../scenes/wentWrong';
-import { forTheEye, guided, READS, meanwhile } from '../spoken';
+import { forTheEye, guided, heardAt, READS, meanwhile } from '../spoken';
 import { WAITER_WORDS } from '../waiterScene';
 import { the } from '../crewNames';
 
@@ -110,7 +110,7 @@ export function createSaid(heist: HeistNow, { roomOf, hud, showCountdown, doorFr
     const side = near === LEVER_LINE && pullSide ? `${pullSide[0].toUpperCase()}${pullSide.slice(1)}.` : near === undefined || near === DOOR_LINES.mouses ? heist.guiding?.side : undefined;
     const words = heist.guiding && (near ?? after(read(heist.guiding, seconds)));
     const shown = setting ?? (heist.clock.state === 'running' ? heist.guiding : undefined);
-    if (shown) heist.toSay = guided(shown, near ?? after(shown.words), player.y);
+    if (shown) heist.toSay = guided(shown, near === undefined ? after(shown.words) : heardAt(near), player.y);
     hud.show(heist.plan, heist.clock, (setting && { words: setting.way ?? setting.words, mood: setting.mood, side: setting.side }) ?? (heist.guiding && { words: words!, mood: heist.guiding.mood, side, ticked: heist.guiding.ticked?.words, arrived: heist.arrived?.words, pieces: heist.arrived?.pieces, isThere: heist.clock.state === 'running' && heist.here === heist.plan.beats[heist.clock.beat].where.room }), before, ending());
   }
 
