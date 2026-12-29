@@ -31,12 +31,10 @@ import { createSaid } from './play/said';
 import { isBeforePrize } from './beforePrize';
 import { HARDNESS, paced, type HardnessChoice } from './hardness';
 import { planningShare } from './measures';
-import { CUT_CHOICES, CUT_NAMES, cutFromAddress, type CutChoice } from './cuts';
 import type { CrewName } from './ask';
 import { WINGS } from './friend';
 import type { PlanRoute } from './plan';
 import { createScramble } from './blown';
-import { createOfferChoice } from './offering';
 import { createSlips } from './slips';
 import { createWhere } from './play/where';
 import { createAsleep } from './play/asleep';
@@ -51,6 +49,7 @@ import { createMaking } from './play/making';
 import { createBetween } from './play/between';
 import { createBeatPlay } from './play/beat';
 import { createStory } from './play/story';
+import { createSwitches } from './play/switches';
 import { heistNow, type HeistMinigames, type Spot } from './play/now';
 import type { HeistPlay } from './play/heistPlay';
 
@@ -70,42 +69,13 @@ export const secondsToRead = (words: string): number => Math.max(LINE_SHOWN, wor
  * minigames.
  */
 export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before: Element | null, again: () => void, playAs: (who?: CrewName, spot?: Spot) => void, hardness: HardnessChoice, minigames: HeistMinigames, page: HTMLElement = document.body, tried: Tried = triedOn(globalThis.location?.search ?? '')): HeistPlay {
-  const label = document.createElement('label');
-  label.className = 'tick';
-  label.innerHTML = '<input id="heist-switch" type="checkbox" /> Heist';
-  panel.insertBefore(label, before);
-  const toggle = label.querySelector('input')!;
-  toggle.checked = mode.isOn();
-  toggle.addEventListener('change', () => {
-    toggle.blur();
-    mode.set(toggle.checked);
-  });
-  // Which transitions to see, to compare them: by the moment, or always one; and one to try at once.
-  const store = (() => { try { return localStorage; } catch { return undefined; } })();
   /** What the heist has now (play/now.ts). */
   const heist = heistNow();
+  const { toggle, answering } = createSwitches(heist, mode, panel, before, () => tryCut());
   /** Who stands where, and which way they face (`play/where.ts`). */
   const { placeOf, whereEach, roomOf, spotAt, wayFrom, faceTheWay, hasSetOut, stepAside, isAt, isOnTheWay, goOnAs, gather, toTheStart } = createWhere(heist, { playAs, hardness });
   /** What stands in the castle to be played with, what it shuts, and what the links have there (`play/standing.ts`). */
   const { dark, linksNow, showInPlay, standThings, comeUp, shutThings, waysFor } = createStandings(heist, { roomOf });
-
-  heist.choice = cutFromAddress(globalThis.location?.search ?? '') ?? (CUT_CHOICES.find((one) => one === store?.getItem('castle heist cuts')) ?? 'moment');
-  const cuts = document.createElement('label');
-  cuts.className = 'heist-cuts';
-  cuts.innerHTML = `Cuts <select id="heist-cuts">${CUT_CHOICES.map((one) => `<option value="${one}">${one === 'moment' ? 'by the moment' : CUT_NAMES[one]}</option>`).join('')}</select> <button type="button" id="heist-try-cut">Try a cut</button>`;
-  panel.insertBefore(cuts, before);
-  const chooser = cuts.querySelector('select')!;
-  chooser.value = heist.choice;
-  chooser.addEventListener('change', () => {
-    heist.choice = chooser.value as CutChoice;
-    store?.setItem('castle heist cuts', heist.choice);
-    chooser.blur();
-  });
-  const answering = createOfferChoice(panel, before, store, globalThis.location?.search ?? '');
-  cuts.querySelector('button')!.addEventListener('click', (event) => {
-    (event.currentTarget as HTMLElement).blur();
-    tryCut();
-  });
 
   /** The beats done whose minigame was never met, or was gone round. */
   const missed = new Set<number>();
