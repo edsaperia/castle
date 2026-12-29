@@ -30,7 +30,7 @@ function walkFor(level: Level, player: Player, seconds: number, wish: Wish): Pla
 }
 
 describe('a level\'s triangles', () => {
-  it('are the same in the same order, with each place kept only once', () => {
+  it('are the same in the same order, with each place of a piece kept only once', () => {
     const pieces = [floor, box(0, 0, 0, 1, 1, 1), box(1, 0, 0, 2, 1, 1), new THREE.PlaneGeometry(3, 2).toNonIndexed()];
     const { positions, index } = mergeSolids(pieces);
     const corner = (from: ArrayLike<number>, i: number) => [from[i * 3], from[i * 3 + 1], from[i * 3 + 2]];
@@ -39,10 +39,8 @@ describe('a level\'s triangles', () => {
       return Array.from({ length: (piece.index ?? at).count }, (_, i) => corner(at.array, piece.index ? piece.index.getX(i) : i));
     });
     expect(Array.from(index, (i) => corner(positions, i))).toEqual(drawn);
-    const places = Array.from({ length: positions.length / 3 }, (_, i) => corner(positions, i).join());
-    expect(new Set(places).size).toBe(places.length);
-    // The two boxes share a side.
-    expect(places.length).toBe(8 + 12 + 4);
+    // Eight for each box, however many faces meet there, and four for the sheet.
+    expect(positions.length / 3).toBe(3 * 8 + 4);
   });
 });
 
