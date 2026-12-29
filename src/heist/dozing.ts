@@ -19,10 +19,12 @@ export const DOZING = {
   most: { round: 6, old: 2 }, least: metres(5),
   /** By a long walk he lies so near the way, where a walk past him within a metre or so stirs him, and is so far off the middle of the stretch at the most, as a share of its half. */
   close: metres(2.2), offMiddle: 0.85,
-  /** How sharp his ears are there, for a gaoler's 1: a walk straight past stirs him and never wakes him, at a new player's pace either (`EMPTY.pace`). */
+  /** How sharp his ears are there, for a gaoler's 1: a walk straight past stirs him and never wakes him, however slow, and one who goes gently does not even stir him. */
   ears: 2.2,
   /** How far to each side of him he takes up; the room to go by between that and a body on any way; and how near a way he is, to be seen, and heard. */
   aside: metres(0.42), room: metres(0.15), near: metres(5),
+  /** And from anybody else who sleeps on that floor, in whichever room. */
+  apart: metres(12),
   /** How far he is from a doorway, for nobody to come in upon him. */
   door: metres(1.3),
 } as const;
@@ -131,6 +133,7 @@ export function dozersFor({ plan, graph, level, house, round, taken, jail, aslee
       && !level.nearest(x, -y, floor + LOW, floor + metres(1.2), DOZING.aside)
       && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([i, j]) => Math.abs((level.surfaceBelow(x + i * DOZING.aside, -y + j * DOZING.aside, floor + 0.1, floor - 0.2) ?? 9) - floor) <= LOW)
       && !doors.some((door) => Math.hypot(graph.x[door] - x, graph.y[door] - y) < DOZING.door)
+      && ![...asleep, ...found].some(({ at }) => Math.abs(at.y - floor) < 1 && Math.hypot(at.x - x, at.z + y) < DOZING.apart)
       && !things.some((one) => Math.abs(one.y - floor) < 1.5 && Math.hypot(one.x - x, one.z + y) < DOZING.door);
     /** So far along him, from what is before him to what is behind. */
     const body = [-before + DOZING.aside, (behind - before) / 2, behind - DOZING.aside];

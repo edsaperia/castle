@@ -41,6 +41,12 @@ describe.each([['goosemere', 12], ['bearbridge', 6]] as const)('the walks of %s 
       expect(back, `scene ${i}, the ${who}'s`).toBeLessThan(CUT.leadIn + CUT.worthIt);
     });
   });
+  it('have nobody nodded off beside another who sleeps', () => {
+    const dozers = (plan.dozers ?? []).map(({ at }) => at);
+    dozers.forEach((a, i) => {
+      for (const b of [...sleepersOf(dressed).map(({ at }) => at), ...dozers.slice(i + 1)]) if (Math.abs(a.y - b.y) < 1) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThanOrEqual(DOZING.apart);
+    });
+  });
   it('are of a plan that holds', () => expect(checkPlan(plan, dressed, graph, level)).toEqual([]));
 });
 
@@ -68,7 +74,19 @@ describe('somebody asleep close by a walk', () => {
     return told;
   }
   it('stirs for one who walks by, and sleeps on', () => expect(goesBy(WALK_SPEED, false)).toEqual(['stirs']));
-  it('wakes for nobody who only walks by, as slowly as a new player and as near as one can', () => expect(goesBy(EMPTY.pace, false, metres(0.8))).not.toContain('wakes'));
+  it('wakes for nobody who only walks by, however slowly and as near as one can', () => {
+    for (let share = 0.41; share <= 1; share += 0.05) expect(goesBy(WALK_SPEED * share, false, metres(0.8)), `${share}`).not.toContain('wakes');
+  });
+  it('has nothing of one who goes gently, at half a walk', () => expect(goesBy(WALK_SPEED / 2, false)).toEqual([]));
+  it('is not told of to one who cannot see him', () => {
+    const own = createGaoler({ at: { x: 0, y: 0, z: 0, yaw: 0 }, soundness: SLEEPER.soundness, how: HOW_ASLEEP.lying });
+    const [sharp, usual] = [createLightSleeper(DOZING.ears), createLightSleeper()];
+    own.hears(0.8);
+    expect(own.state).toBe('stirring');
+    const still = { x: metres(3), y: 0, z: 0, vx: 0, vz: 0, standing: true, crouching: false } as unknown as Player;
+    expect(sharp.tick(1 / 60, own, still, () => false)).toBeUndefined();
+    expect(usual.tick(1 / 60, own, still, () => false)).toBe('stirs');
+  });
   it('has nothing of one who creeps', () => expect(goesBy(CROUCH_SPEED, true)).toEqual([]));
   it('wakes for one who runs', () => expect(goesBy(FAST_SPEED, false)).toContain('wakes'));
 });
