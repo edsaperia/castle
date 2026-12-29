@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { castleSolids, planFor } from '../src/castle/createCastle';
+import { castleSolids, planFor, type Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
 import { settle } from '../src/castle/wish';
@@ -18,7 +18,9 @@ import { HOLE_SAYS } from '../src/heist/holeWords';
 import { ON_A_LEVEL, THANKS, WHISPERS } from '../src/heist/friend';
 import { LOOT, SET_KINDS } from '../src/heist/loot';
 import { endingHeadline, everyOutAct, offerWords } from '../src/heist/rounds';
-import { everyGoal } from '../src/heist/scenes/goals';
+import { everyGoal, goalOf } from '../src/heist/scenes/goals';
+import { wholePlanSteps, type WholePlan } from '../src/heist/wholePlan';
+import { planInHooks } from './helpers/castleInHooks';
 import { everyLinkLine } from '../src/heist/links';
 import { everyLastLine } from '../src/heist/scenes/words';
 import { everySetSaying } from '../src/heist/sets';
@@ -128,5 +130,35 @@ describe.each([12, 31])('all that he is given to say in castle %i', (seed) => {
     expect(ways.length).toBeGreaterThan(20);
     expect(unsaid([theJob(seed, floors), ...[...toSee(plan, guide.names), ...whoDoesWhat(plan)].map(({ words }) => words)])).toEqual([]);
     expect(unsaid([...ways, ...ways.map(forTheEar)])).toEqual([]);
+  });
+});
+
+/** A seed that none of the gathered castles has (tools/narrator/lines.gather.ts): the campaign rolls a new one at every try. */
+const FRESH = 7;
+/** How many steps the whole plan is made in, and one more (`wholePlanSteps`). */
+const PLAN_STEPS = 9;
+// The castles that everybody plays. All the gathered ones were free play's, and he was silent at the first direction of a heist.
+describe.each(CASTLES.map(({ id }) => id))('all that he is given to say in the campaign’s %s', (id) => {
+  const castle = CASTLES.find((one) => one.id === id)!;
+  let [planned, dressed, level, graph, whole] = [] as unknown as [Planned, DressedCastle, Level, NavGraph, WholePlan];
+  planInHooks(settle(castle.recipe, FRESH), FRESH, true, (own) => { planned = own; });
+  beforeAll(() => { dressed = planned.dressed ?? dressCastle(planned.plan); });
+  beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); });
+  beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); });
+  let steps: ReturnType<typeof wholePlanSteps> | undefined;
+  for (let i = 0; i < PLAN_STEPS; i++) beforeAll(() => {
+    if (whole) return;
+    const next = (steps ??= wholePlanSteps(dressed, level, graph)).next();
+    if (next.done) whole = next.value!;
+  });
+
+  it('is recorded: its briefing, each beat’s way from its first direction on, and the plan between scenes [to be recorded]', () => {
+    const { plan, names } = whole;
+    const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, plan.signs) };
+    const ways = plan.beats.flatMap(({ route, kind, where, item, friend }) => linesAlong(guide, route, kindOf(kind).act(names.get(where.room)!, item, friend)).map(({ words }) => words));
+    expect(ways.length).toBeGreaterThan(plan.beats.length);
+    const between = plan.beats.flatMap(({ links }, i) => [goalOf(plan, i, names).words, ...(links?.map(({ words }) => words) ?? [])]);
+    expect(unsaid([...toSee(plan, names, castle.opensWithSet), ...whoDoesWhat(plan)].map(({ words }) => words))).toEqual([]);
+    expect(unsaid([...ways, ...ways.map(forTheEar), ...between])).toEqual([]);
   });
 });

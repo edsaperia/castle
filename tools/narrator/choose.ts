@@ -10,6 +10,21 @@ const RARE = 0.75;
 
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 
+/** Which of the ways out, as the guide counts them (`tell` in src/heist/guide.ts), and what it calls them. A new castle is rolled at every try, so any of them can come with any side. */
+const WHICH = ['', 'only ', 'other ', 'only other ', 'farther ', 'farthest ', 'left-hand ', 'middle ', 'right-hand ', 'last ', 'first ', 'second ', 'third ', 'fourth ', 'fifth ', 'sixth ', 'seventh ', 'eighth ', 'ninth ', 'tenth '];
+const PLURAL = ['door', 'arch', 'iron gate', 'way out'];
+const COLOURS = ['red', 'blue', 'green', 'gold', 'white', 'black'];
+/** The pieces of any direction: which way out, by which shield, and on which side. */
+const DIRECTIONS = [
+  ...PLURAL.flatMap((what) => WHICH.map((which) => `the ${which}${what},`)), ...['stair', 'spiral stair', 'open stairwell'].flatMap((what) => ['', 'other '].map((which) => `the ${which}${what},`)),
+  ...COLOURS.flatMap((colour) => [`by the ${colour} shield,`, `by the ${colour} shield.`]), 'straight on,', 'straight on.',
+  'up the open stairwell,', 'down the open stairwell,', 'out by the open window,', 'we crawl in at the mousehole,', 'then along the wall.',
+  // What every heist takes from, but a table or a stand: a hook (`TAKEN` below has it never whole).
+  'from its hook.',
+  // After one of them in the same line, she is "she", and he "he" (`again` in src/tavern/briefing.ts).
+  'she,', 'he,',
+];
+
 /** What a line may come to need that a few castles do not show: the sides, the colours, the floors and the numbers. */
 const ATOMS = [
   ...['on the left', 'on the right', 'ahead on the left', 'ahead on the right', 'straight ahead', 'behind us', 'at the far end'].flatMap((side) => [`${side},`, `${side}.`]),
@@ -83,6 +98,8 @@ export function choosePhrases(castles: readonly (readonly string[])[], always: r
   }
   // What was made of a phrase that has since gone is given back its own.
   for (const [key, { phrase }] of rare) if (!keysFor(phrase, kept)) kept.add(key);
+  // And the pieces of the directions, for those that no castle here has shown: last, so that what is said whole stays whole.
+  for (const piece of DIRECTIONS) kept.add(piece);
   // Atoms that nothing here needs are left out only if others make them too.
   return [...kept].sort();
 }
