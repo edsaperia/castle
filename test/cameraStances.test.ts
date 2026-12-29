@@ -65,7 +65,7 @@ describe('the camera of a castle with spiral stairs', () => {
     return seenBoth / tried;
   }
 
-  // Three to six tries at each spiral stair (#161): of eight ways to face, some three in five showed both.
+  // Three to six tries at each spiral stair (#161): of eight ways to face, not half showed both.
   it.each(Object.entries(TALL))('shows the next steps, and the animal on them, whichever way %s faces on a spiral stair', (_, tall) => {
     expect(shown(tall, undefined, FACES)).toBeGreaterThan(0.95);
   });
