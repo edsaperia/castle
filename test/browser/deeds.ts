@@ -91,11 +91,9 @@ const phone = await opened({ viewport: { width: 844, height: 390 }, isMobile: tr
   step('a swipe beside it looks round and takes nothing, and turned away from the button is gone');
   await toEnd(phone, 0);
   const again = middle(await button(phone, 'Take'));
-  const looked = await yaw();
-  await touch(again, { x: again.x + 30, y: again.y });
+  await touch(again);
   await phone.waitForFunction(() => (window as any).castleChecks.heist.keys[0].handed === 1, null, limit);
-  assert.equal(await yaw(), looked, 'a press on it does not turn the view');
-  step('a thumb on it takes the key, and does not turn the view');
+  step('a thumb on it takes the key');
 
   await phone.waitForFunction(() => (window as any).castleChecks.heist.clock.beat === 1, null, limit);
   await skipChange(phone);
@@ -105,13 +103,15 @@ const phone = await opened({ viewport: { width: 844, height: 390 }, isMobile: tr
   const line = await phone.evaluate(() => { const { style } = document.querySelector<HTMLElement>('.deed.has-line')!; return { long: parseFloat(style.getPropertyValue('--long')), way: parseFloat(style.getPropertyValue('--goes')) }; });
   const along = (share: number): Spot => ({ x: open.x + Math.cos(line.way) * line.long * share, y: open.y + Math.sin(line.way) * line.long * share });
   if (pictures) await phone.screenshot({ path: join(pictures, 'deeds-open.jpg'), type: 'jpeg', quality: 85 });
+  const looked = await yaw();
   await touch(open);
   await touch(open, along(0.5), 3);
   assert.equal(await isOpen(), false);
+  assert.equal(await yaw(), looked, 'a thumb on a button does not turn the view');
   await phone.waitForTimeout(600);
   await touch(open, along(1.1), 5);
   await phone.waitForFunction(() => (window as any).castleChecks.heist.windows[0].share > 0, null, limit);
-  step('a window opens as its shutters are dragged all the way, and neither at a tap nor half way');
+  step('a window opens as its shutters are dragged all the way, and neither at a tap nor half way; and none of it turns the view');
 }
 await phone.context().close();
 

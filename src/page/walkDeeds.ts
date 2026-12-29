@@ -2,7 +2,7 @@
 // where there is something to get over or on to; Bat's wings in the air; and a crouch, while a guard is about,
 // or with something in their paws that jingles.
 import type { OpenCastle } from '../castle/createCastle';
-import type { Deed, Done } from '../deeds/deed';
+import type { Deed, Done, Place } from '../deeds/deed';
 import type { DeedsOnPage } from '../deeds/onPage';
 import { asleepIn, gaolerOf, guardsInPlay } from '../guards/live';
 import { jumpTo } from '../player/jumpTo';
@@ -15,6 +15,9 @@ const ABOUT = { far: metres(9), hears: metres(4), high: metres(2) } as const;
 /** It is looked round again only so often; and what was found stays so long after it is lost, so that no button flickers. In seconds. */
 const LOOKS = 0.15;
 const STAYS = { jump: 0.3, crouch: 1.2 } as const;
+
+/** So much of the way to where a jump is felt for now is gone in a second, as a power. */
+const GOES_ALONG = 10;
 
 export interface WalkDeedsPage {
   deeds: DeedsOnPage;
@@ -41,13 +44,13 @@ export function guardAbout({ dressed, level }: Pick<OpenCastle, 'dressed' | 'lev
 
 export function createWalkDeeds({ deeds, isCrouching, toggleCrouch }: WalkDeedsPage) {
   let looked = 0;
-  let jump: { deed: Deed; left: number } | undefined;
+  let jump: { deed: Deed; to: Place; left: number } | undefined;
   let about: { far: number; left: number } | undefined;
   let last: Done | undefined;
 
   function look(castle: OpenCastle, player: Player, yaw: number) {
     const to = jumpTo(castle.level, player, yaw);
-    if (to) jump = { deed: { id: 'jump', at: to, word: 'Jump', gesture: { kind: 'hold' }, key: 'Space' }, left: STAYS.jump };
+    if (to) jump = { deed: jump?.deed ?? { id: 'jump', at: to, word: 'Jump', gesture: { kind: 'hold' }, key: 'Space' }, to, left: STAYS.jump };
     const far = guardAbout(castle, player);
     if (far <= 1) about = { far, left: STAYS.crouch };
   }
@@ -72,6 +75,11 @@ export function createWalkDeeds({ deeds, isCrouching, toggleCrouch }: WalkDeedsP
       last = undefined;
       if (isHigh) return { jump: false, isHeld: deeds.offer({ id: 'wings', at: 'right thumb', word: 'Glide', gesture: { kind: 'hold' }, key: 'Space', isAnywhere: true }).isHeld };
       if (jump && (jump.left -= seconds) <= 0) jump = undefined;
+      // It is felt for anew as they walk, a step at a time, and its button goes along with that smoothly.
+      if (jump) {
+        const [{ at }, { to }, k] = [jump.deed as { at: Place }, jump, 1 - Math.exp(-GOES_ALONG * seconds)];
+        jump.deed = { ...jump.deed, at: { x: at.x + (to.x - at.x) * k, y: at.y + (to.y - at.y) * k, z: at.z + (to.z - at.z) * k } };
+      }
       // Where something else can be done, that is what they are there for.
       if (!jump || isCrouching() || deeds.offered.some(({ deed: { id }, isShown }) => isShown && !['jump', 'crouch'].includes(id))) return NO_JUMP;
       last = deeds.offer(jump.deed);

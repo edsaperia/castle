@@ -27,7 +27,7 @@ const STARTS = ['shot', 'box', 'cogs', 'brew'];
 const OWN: Readonly<Record<string, string>> = { pipes: 'castle=goosemere&seed=15', sluice: 'castle=bearbridge&seed=2', hoist: 'castle=bearbridge&seed=2', wheel: 'castle=houndsmoor&seed=3', stopped: 'castle=houndsmoor&seed=3', haul: 'castle=foxhall&seed=4' };
 const SIZES = [{ name: 'sideways', width: 844, height: 390 }, { name: 'small sideways', width: 667, height: 375 }, { name: 'upright', width: 390, height: 844 }];
 /** Everything that stands on the screen in a minigame: the heist's words and clock, the cog, the minigame's own, and the thumbs'. */
-const BOXES = ['#heist', '#heist-countdown', '#cog', '#minigame', '#minigame-now', '#minigame-meter', '#minigame-actions', '#move-stick', '#jump'];
+const BOXES = ['#heist', '#heist-countdown', '#cog', '#minigame', '#minigame-now', '#minigame-meter', '#minigame-actions', '#move-stick', '#jump', '.deed.is-there'];
 /** The longest line that any minigame says, and a little more. */
 const LONG = 'Dig in before the river pulls: watch the red spots, and let go of the chain the moment that it turns.';
 
