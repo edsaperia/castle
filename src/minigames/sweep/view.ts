@@ -56,21 +56,11 @@ export function createSweepView({ group, carried }: MinigameStage, gallery: Gall
     return { chain: add(new THREE.Mesh(link, iron)), frame: add(new THREE.Mesh(frame, iron)), glass: add(new THREE.Mesh(pane, glass)), pool: add(new THREE.Mesh(flat, pool)), cone: add(new THREE.Mesh(cone, light(0.09))) };
   });
 
-  const markMaterial = keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, fog: false }));
-  // A paw print, on the floor, and seen through Fox, who stands before it.
-  const mark = add(new THREE.Group());
+  // The way of each dash, in dots, seen through Fox, who stands before them: its arrow is where it lands.
   const pad = keep(new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2));
-  for (const [x, z, wide, long] of [[0, 0.09, 0.13, 0.1], [-0.14, -0.06, 0.05, 0.065], [-0.05, -0.13, 0.05, 0.07], [0.05, -0.13, 0.05, 0.07], [0.14, -0.06, 0.05, 0.065]] as const) {
-    const part = new THREE.Mesh(pad, markMaterial);
-    part.position.set(metres(x), metres(0.03), metres(z));
-    part.scale.set(metres(wide), 1, metres(long));
-    mark.add(part);
-  }
-  const ring = add(new THREE.Mesh(keep(new THREE.RingGeometry(0.86, 1, 32).rotateX(-Math.PI / 2)), markMaterial));
-  const dots = add(new THREE.InstancedMesh(pad, keep(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, depthTest: false, depthWrite: false, fog: false })), DOTS));
+  const dots = add(new THREE.InstancedMesh(pad, keep(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, depthTest: false, depthWrite: false, fog: false })), DOTS * 4));
   dots.setColorAt(0, new THREE.Color(1, 1, 1));
-  mark.traverse((one) => { one.renderOrder = 5; });
-  ring.renderOrder = dots.renderOrder = 5;
+  dots.renderOrder = 5;
   const end = add(new THREE.Mesh(keep(new THREE.PlaneGeometry(gallery.lanes.half * 2, metres(0.12)).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0xffc94d, transparent: true, opacity: 0.55, depthWrite: false, fog: false }))));
   const yaw = yawOf(gallery);
   const last = placeAt(gallery, { far: gallery.lanes.long, side: 0 }, metres(0.03));
@@ -105,25 +95,16 @@ export function createSweepView({ group, carried }: MinigameStage, gallery: Gall
         lamp.cone.scale.set(one.pool * now.size, far - CHAIN, one.pool * now.size);
         (lamp.pool.material as THREE.MeshBasicMaterial).color.setHex(now.caught !== undefined ? 0xff5a2a : 0xffb64a);
       });
-      const isAiming = !now.dash && now.caught === undefined && !now.isAcross;
-      mark.visible = ring.visible = dots.visible = isAiming;
-      if (!isAiming) return;
-      const { fox, aims } = now;
-      const to = placeAt(gallery, aims);
-      const turn = yaw - Math.atan2(aims.side - fox.side, aims.far - fox.far);
-      mark.position.set(to.x, to.y, to.z);
-      mark.rotation.y = turn;
-      ring.position.set(to.x, to.y + metres(0.03), to.z);
-      ring.scale.setScalar(metres(now.isHeld ? 0.27 : 0.33));
-      markMaterial.opacity = now.isHeld ? 0.95 : 0.4;
-      const long = Math.hypot(aims.far - fox.far, aims.side - fox.side);
       dots.count = 0;
-      for (let far = metres(0.5); far < long - metres(0.3) && dots.count < DOTS; far += metres(0.24)) {
-        const k = far / long;
-        const on = { far: fox.far + (aims.far - fox.far) * k, side: fox.side + (aims.side - fox.side) * k };
-        const at = placeAt(gallery, on, metres(0.03));
-        dots.setColorAt(dots.count, darkness(gallery.lanes.lights, on, now.time, now.size) < 0 ? lit : clear);
-        dots.setMatrixAt(dots.count++, matrix.compose(spare.set(at.x, at.y, at.z), none, small));
+      for (const { to } of now.reach) {
+        const long = Math.hypot(to.far - now.fox.far, to.side - now.fox.side);
+        for (let far = metres(0.5), used = 0; far < long - metres(0.3) && used < DOTS; far += metres(0.24), used++) {
+          const k = far / long;
+          const on = { far: now.fox.far + (to.far - now.fox.far) * k, side: now.fox.side + (to.side - now.fox.side) * k };
+          const at = placeAt(gallery, on, metres(0.03));
+          dots.setColorAt(dots.count, darkness(gallery.lanes.lights, on, now.time, now.size) < 0 ? lit : clear);
+          dots.setMatrixAt(dots.count++, matrix.compose(spare.set(at.x, at.y, at.z), none, small));
+        }
       }
       dots.instanceMatrix.needsUpdate = true;
       if (dots.instanceColor) dots.instanceColor.needsUpdate = true;

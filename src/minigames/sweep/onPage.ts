@@ -1,6 +1,8 @@
 // The sweep as the page plays it: Fox on the floor as a body that crouches and runs, and the picture behind.
+import type { Deed } from '../../deeds/deed';
 import type { Minigame, Playing } from '../minigame';
 import { metres } from '../../scale';
+import type { Reach } from './floor';
 import { CAMERA, DASH } from './measures';
 import { findGallery, placeAt, yawOf, type Gallery } from './place';
 import { createSweepEars } from './sounds';
@@ -8,6 +10,9 @@ import { startSweep, type SweepRun } from './sweep';
 import { createSweepView, type SweepView } from './view';
 import { resultWords, saysNow, TASK } from './words';
 
+/** What each arrow is called, for whoever hears the page; and its key: where the left hand is. */
+const WORDS: Readonly<Record<Reach['id'], string>> = { left: 'Left', right: 'Right', 'two ahead': 'Two ahead', across: 'Across' };
+const KEYS: Readonly<Record<Reach['id'], string>> = { left: 'KeyA', right: 'KeyD', 'two ahead': 'KeyW', across: 'KeyS' };
 /** The picture goes after Fox this fast. */
 const FOLLOWS = 7;
 
@@ -16,11 +21,12 @@ function play(gallery: Gallery): Playing & { run: SweepRun } {
   const yaw = yawOf(gallery);
   let view: SweepView | undefined;
   let [far, side] = [0, 0];
-  /** The way Fox looks: the way of the dash, or where it would go. */
+  /** The way Fox looks: the way of the dash, or straight on. */
   const looks = () => {
-    const { dash, fox, aims } = run;
-    const [from, to] = dash ? [dash.from, dash.to] : [fox, aims];
-    return yaw - Math.atan2(to.side - from.side, Math.max(0.001, to.far - from.far));
+    const { dash } = run;
+    if (!dash) return yaw;
+    const { from, to } = dash;
+    return yaw - Math.atan2(to.side - from.side, to.far - from.far);
   };
   return {
     round: gallery.round,
@@ -46,7 +52,15 @@ function play(gallery: Gallery): Playing & { run: SweepRun } {
       return { task: TASK, ...(now && { now }) };
     },
     intro: 'Lanterns, all down the way. Through the dark, then.',
-    get button() { return run.caught !== undefined ? 'Seen' : run.isHeld ? 'Let go' : 'Hold'; },
+    button: '',
+    isByDeeds: true,
+    isAllButton: true,
+    get deeds() {
+      return run.reach.map(({ id, to }): Deed => {
+        const [at, on] = [to, { far: to.far * 2 - run.fox.far, side: to.side * 2 - run.fox.side }].map((one) => placeAt(gallery, one, metres(0.05)));
+        return { id, at, word: WORDS[id], shape: { kind: 'arrow', way: on }, gesture: { kind: 'press' }, key: KEYS[id] };
+      });
+    },
     get meter() { return 1 - run.seen; },
     meterName: 'Dark',
     get seconds() { return run.took; },

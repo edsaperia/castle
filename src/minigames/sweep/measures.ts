@@ -5,8 +5,6 @@ import type { Round } from '../frame';
 
 /** A dash goes this fast. */
 export const DASH = { pace: metres(9.5) } as const;
-/** The stick this far up asks for the dark place after the next, and this far down for another side of the one Fox is in. */
-export const ASKS = { far: 0.55, near: -0.55 } as const;
 /** Between two dashes there is no less than this. */
 export const REST = 0.12;
 /** The lanterns hang in rows this far apart, the first so far from the start, and the end so far past the last. */
