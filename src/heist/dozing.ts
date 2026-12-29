@@ -25,6 +25,8 @@ export const DOZING = {
   aside: metres(0.42), room: metres(0.15), near: metres(5),
   /** In a whole heist there are no more than so many: of two strangers the first was something to both, and the third "a chore" (#414). */
   inAll: 2,
+  /** From so far off, in plain sight, Fox says that he sleeps lightly: a stranger ran in at three of them before the words came. */
+  warns: metres(8),
   /** Each has a post, as a guard has: so near a door or a stair, and with a wall so near behind him. */
   post: { door: metres(3.5), wall: metres(0.8) },
   /** And from anybody else who sleeps on that floor, in whichever room. */
