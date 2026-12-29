@@ -116,6 +116,8 @@ interface Shown {
   features: FeatureView[];
   /** The props of each feature that has some. */
   props: FurnishingsView[];
+  /** Draws the shadows, and the colours of the light through the glass, of all of it whatever is in sight. */
+  drawSunlight(): void;
   dispose(): void;
 }
 
@@ -146,6 +148,34 @@ function darkDoors(doors: readonly OuterDoor[], material: THREE.Material): Shown
   return { batch, parts };
 }
 
+/**
+ * Where the shadows are drawn. Three.js would make this itself, with a picture in full colour beside the depths that nobody
+ * ever looks at: 16 MB of a phone's memory (#267). A target must have some colour, so it is of one channel. The rest is as
+ * WebGLShadowMap has it for its usual shadows, whose type is therefore not to be changed.
+ */
+function depthOnly({ x: width, y: height }: THREE.Vector2): THREE.WebGLRenderTarget {
+  const depthTexture = new THREE.DepthTexture(width, height, THREE.UnsignedIntType);
+  depthTexture.format = THREE.DepthFormat;
+  depthTexture.compareFunction = THREE.LessEqualCompare;
+  depthTexture.minFilter = depthTexture.magFilter = THREE.LinearFilter;
+  return new THREE.WebGLRenderTarget(width, height, { format: THREE.RedFormat, depthTexture });
+}
+
+/** Remembers which parts of something are drawn, and how much of each. Gives what makes it so again. */
+function howItIsShown(object: THREE.Object3D): () => void {
+  const parts: (() => void)[] = [];
+  object.traverse((one) => {
+    const { visible } = one;
+    const [range, count] = one instanceof THREE.Mesh ? [{ ...(one.geometry as THREE.BufferGeometry).drawRange }, one instanceof THREE.InstancedMesh ? one.count : 0] : [undefined, 0];
+    parts.push(() => {
+      one.visible = visible;
+      if (range) (one as THREE.Mesh).geometry.setDrawRange(range.start, range.count);
+      if (one instanceof THREE.InstancedMesh) one.count = count;
+    });
+  });
+  return () => { for (const part of parts) part(); };
+}
+
 export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMaterials): CastleView {
   const isPhone = window.matchMedia('(pointer: coarse)').matches;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -159,9 +189,12 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   direct.castShadow = true;
   // Fine enough for a window's bars on a computer; a phone's chip gets a quarter of it.
   direct.shadow.mapSize.setScalar(isPhone ? 2048 : 4096);
+  direct.shadow.map = depthOnly(direct.shadow.mapSize);
   direct.shadow.bias = -0.0006;
   direct.shadow.normalBias = 0.035;
   Object.assign(direct.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 5, far: 150 });
+  // Three.js does this as it makes the map, which is made already.
+  direct.shadow.camera.updateProjectionMatrix();
   direct.target.position.set(0, 4, 0);
 
   const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, NEAREST, FURTHEST);
@@ -214,6 +247,13 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
     for (const one of [plain, cloth, ...curtains]) one.dispose();
     materials.light.setSunThroughGlass(sunThroughGlass.texture);
   }
+  // The shadows and the glass's colours are drawn once, and are gone when a phone takes the graphics away and gives them
+  // back. Three.js, which hears of it first, draws all else again by itself.
+  canvas.addEventListener('webglcontextrestored', () => {
+    shown?.drawSunlight();
+    stoodAt = '';
+    changed = true;
+  });
   const groupOf = (children: THREE.Object3D[]) => {
     const group = new THREE.Group();
     group.add(...children);
@@ -373,6 +413,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       object.add(shafts.object);
       const next: Shown = {
         object, rooms, outside, sheets, sightlines, storeys: dressed.storeys, stone, shafts, land, tufts, features, props: [],
+        drawSunlight() {},
         dispose() {
           object.traverse((one) => {
             if (one instanceof THREE.InstancedMesh) one.dispose();
@@ -414,11 +455,20 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       light.direct.updateMatrixWorld();
       // Everything casts its shadow, in sight or not, so this once it is all there. The dark sheets are not things.
       sheets.batch.mesh.visible = false;
-      renderer.shadowMap.needsUpdate = true;
-      camera.position.set(0, 500, 0);
-      camera.rotation.set(Math.PI / 2, 0, 0);
-      renderer.render(scene, camera);
-      mapSunThroughGlass(sheet, stone.meshes.filter(({ name }) => name === 'Stained glass from outside'), curtainsInTheSun(dressed, seen.direct.direction));
+      const asItIsWhole = howItIsShown(object);
+      next.drawSunlight = () => {
+        const asItWas = howItIsShown(object);
+        asItIsWhole();
+        for (const one of features) one.showAll?.();
+        for (const one of next.props) one.object.visible = false;
+        renderer.shadowMap.needsUpdate = true;
+        camera.position.set(0, 500, 0);
+        camera.rotation.set(Math.PI / 2, 0, 0);
+        renderer.render(scene, camera);
+        mapSunThroughGlass(sheet, stone.meshes.filter(({ name }) => name === 'Stained glass from outside'), curtainsInTheSun(dressed, seen.direct.direction));
+        asItWas();
+      };
+      next.drawSunlight();
       stoodAt = '';
       changed = true;
     },

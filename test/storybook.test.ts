@@ -93,6 +93,36 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       expect(meshOf(figure).geometry.getAttribute('position').count).toBe(triangles * 3);
     });
 
+    it('is one shape however many are drawn, which goes with the last of them', () => {
+      // A model of its own, which none of the other tests draw.
+      fox.model!.give(bytes());
+      const [first, second] = [createFigure(fox), createFigure(fox)];
+      const { geometry } = meshOf(first);
+      expect(meshOf(second).geometry).toBe(geometry);
+      let gone = 0;
+      geometry.addEventListener('dispose', () => gone++);
+      first.dispose();
+      first.dispose();
+      expect(gone).toBe(0);
+      second.dispose();
+      expect(gone).toBe(1);
+      const next = createFigure(fox);
+      expect(meshOf(next).geometry).not.toBe(geometry);
+      next.dispose();
+    });
+
+    it('keeps of its face\'s shapes only the corners they move, and moves those as they say', () => {
+      const shapes = meshOf(figure).geometry.morphAttributes.position!;
+      expect(shapes.reduce((sum, { array }) => sum + array.length, 0)).toBe(model.shapes.reduce((sum, { by }) => sum + by.length, 0));
+      model.shapes.forEach(({ name, corners, by }, k) => {
+        const shape = shapes[k] as THREE.BufferAttribute;
+        expect([shape.name, shape.count]).toEqual([name, model.triangles.length]);
+        const wanted = new Map(Array.from(corners, (corner, i) => [corner, [...by.subarray(i * 3, i * 3 + 3)]]));
+        const wrong = Array.from(model.triangles).findIndex((corner, i) => (wanted.get(corner) ?? [0, 0, 0]).some((much, j) => shape.getComponent(i, j) !== much || [shape.getX(i), shape.getY(i), shape.getZ(i)][j] !== much));
+        expect(wrong).toBe(-1);
+      });
+    });
+
     it('ties every corner to its bones with whole weights', () => {
       for (let i = 0; i < model.weights.length; i += 4) {
         const sum = model.weights[i] + model.weights[i + 1] + model.weights[i + 2] + model.weights[i + 3];

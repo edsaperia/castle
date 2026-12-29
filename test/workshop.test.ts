@@ -64,3 +64,20 @@ it('fails when the browser gives no more threads', async () => {
   Thread.refuses = true;
   expect(await soFar(outcome(createWorkshop().make('land', land)))).toEqual({ failed: 'No more threads.' });
 });
+
+it('lets go the threads that have nothing to do, and never one at work', async () => {
+  const workshop = createWorkshop();
+  const [made, waited] = [outcome(workshop.make('land', land)), outcome(workshop.make('stone', stone))];
+  Thread.all[0].tell('message', { data: { id: Thread.all[0].orders[0].id, result: 'land' } });
+  expect(await soFar(made)).toEqual({ result: 'land' });
+  workshop.letGo();
+  expect(Thread.all.map(({ isStopped }) => isStopped)).toEqual([true, false]);
+  Thread.all[1].tell('message', { data: { id: Thread.all[1].orders[0].id, result: 'stone' } });
+  expect(await soFar(waited)).toEqual({ result: 'stone' });
+  // Asked for more, it begins again; and only those that are named are let go.
+  const again = outcome(workshop.make('land', land));
+  Thread.all[2].tell('message', { data: { id: Thread.all[2].orders[0].id, result: 'more land' } });
+  expect(await soFar(again)).toEqual({ result: 'more land' });
+  workshop.letGo([0]);
+  expect(Thread.all.map(({ isStopped }) => isStopped)).toEqual([true, true, false]);
+});

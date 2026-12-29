@@ -103,6 +103,8 @@ export interface FeatureView {
   object?: THREE.Object3D;
   /** The player sees something else now, from somewhere else, or looking another way. */
   showFor?(seen: InSight): void;
+  /** Draws all of it, for shadows that are drawn again, until `showFor` is next called: for one that chooses its own corners. */
+  showAll?(): void;
   /** Before every picture: the time in seconds. */
   move?(seconds: number): void;
   dispose?(): void;

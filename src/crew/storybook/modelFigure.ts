@@ -23,6 +23,28 @@ const ROPE_HOLD = 1.78;
 const HANGS_FROM_CHEST = /^(cape[LMR]|scarf)1$/;
 const COLOUR = new THREE.Color();
 
+/**
+ * What one shape of the face does to each corner, worked out as it is asked for from the model's own short list. Few corners
+ * are of the face, and written out for all of them the shapes of a few animals are megabytes (#267).
+ */
+class ShapeAttribute extends THREE.BufferAttribute {
+  private readonly moves: ReadonlyMap<number, number>;
+  constructor({ name, corners, by }: Model['shapes'][number], private readonly triangles: Model['triangles']) {
+    super(by, 3);
+    this.moves = new Map(Array.from(corners, (corner, i) => [corner, i]));
+    this.name = name;
+    // One for each corner that is drawn, not for each that moves.
+    (this as { count: number }).count = triangles.length;
+  }
+  override getComponent(index: number, component: number) {
+    const k = this.moves.get(this.triangles[index]);
+    return k === undefined ? 0 : this.array[k * 3 + component];
+  }
+  override getX(index: number) { return this.getComponent(index, 0); }
+  override getY(index: number) { return this.getComponent(index, 1); }
+  override getZ(index: number) { return this.getComponent(index, 2); }
+}
+
 /** Every triangle with corners of its own: places, normals, colours, bones, and what each shape of the face does to them. */
 export function modelGeometry(model: Model): THREE.BufferGeometry {
   const { places, triangles, faces, uvs, joints, weights, shapes } = model;
@@ -66,18 +88,27 @@ export function modelGeometry(model: Model): THREE.BufferGeometry {
   geometry.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4));
   geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4));
   geometry.morphTargetsRelative = true;
-  geometry.morphAttributes.position = shapes.map(({ name, corners, by }) => {
-    const moves = new Map(Array.from(corners, (corner, i) => [corner, i]));
-    const array = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      const k = moves.get(triangles[i]);
-      if (k !== undefined) array.set(by.subarray(k * 3, k * 3 + 3), i * 3);
-    }
-    const attribute = new THREE.BufferAttribute(array, 3);
-    attribute.name = name;
-    return attribute;
-  });
+  geometry.morphAttributes.position = shapes.map((shape) => new ShapeAttribute(shape, triangles));
   return geometry;
+}
+
+/** The geometry of each model that is drawn now, and by how many: everyone drawn from one model shares it. */
+const inUse = new Map<Model, { geometry: THREE.BufferGeometry; by: number }>();
+function takeGeometry(model: Model): { geometry: THREE.BufferGeometry; giveBack(): void } {
+  const known = inUse.get(model) ?? { geometry: modelGeometry(model), by: 0 };
+  inUse.set(model, known);
+  known.by++;
+  let isTaken = true;
+  return {
+    geometry: known.geometry,
+    giveBack() {
+      if (!isTaken) return;
+      isTaken = false;
+      if (--known.by > 0) return;
+      inUse.delete(model);
+      known.geometry.dispose();
+    },
+  };
 }
 
 /** The painted cloth, which its file's coming waits for (`source.ts`); where there is no browser, plain white. */
@@ -119,7 +150,7 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 const RADIANS = Math.PI / 180;
 
 export function createModelFigure(animal: Animal, model: Model, material: THREE.MeshLambertMaterial, shadow: THREE.Mesh): Figure & { readonly bones: Readonly<Record<string, THREE.Bone>>; readonly mesh: THREE.SkinnedMesh } {
-  const geometry = modelGeometry(model);
+  const { geometry, giveBack } = takeGeometry(model);
   dressFor(material, model);
   const number: Record<string, number> = {};
   const all = model.bones.map(({ name, at }, i) => {
@@ -369,7 +400,7 @@ export function createModelFigure(animal: Animal, model: Model, material: THREE.
       return attachments.belt.getWorldPosition(new THREE.Vector3());
     },
     dispose() {
-      geometry.dispose();
+      giveBack();
       mesh.skeleton.dispose();
       const dark = shadow.material as THREE.MeshBasicMaterial;
       dark.map?.dispose();
