@@ -17,6 +17,8 @@ const COLOURS = ['red', 'blue', 'green', 'gold', 'white', 'black'];
 /** The pieces of any direction: which way out, by which shield, and on which side. */
 const DIRECTIONS = [
   ...PLURAL.flatMap((what) => WHICH.map((which) => `the ${which}${what},`)), ...['stair', 'spiral stair', 'open stairwell'].flatMap((what) => WHICH.slice(0, 15).map((which) => `the ${which}${what},`)),
+  // "Straight on and round the corner, the left-hand way out.": where that is all, the voice falls on it.
+  'straight on and round the corner,', 'straight on and round the corner.', ...[...PLURAL, 'stair', 'spiral stair', 'open stairwell'].flatMap((what) => ['', 'other ', 'only other ', 'left-hand ', 'right-hand '].map((which) => `the ${which}${what}.`)),
   ...COLOURS.flatMap((colour) => [`by the ${colour} shield,`, `by the ${colour} shield.`]), 'straight on,', 'straight on.',
   ...['up', 'down'].flatMap((way) => ['stair', 'spiral stair', 'open stairwell'].map((what) => `${way} the ${what},`)),
   ...['the', 'back through the same'].flatMap((which) => [`${which} doorway of loose stones,`, `${which} doorway of loose stones.`]),
