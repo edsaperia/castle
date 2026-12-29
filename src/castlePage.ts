@@ -42,7 +42,7 @@ import { AHEAD, WORN, createScenes } from './heist/scenes/scenes';
 import { createEscapeProps } from './heist/scenes/escapeProps';
 import { findEscapes, type Escapes } from './heist/scenes/escapes';
 import { escapesNow } from './heist/zipLine';
-import { OPENING_GOAL } from './heist/scenes/goals';
+import { inTheAir, OPENING_GOAL } from './heist/scenes/goals';
 import { aboutThing } from './castle/thingAbout';
 import { createKeyLight } from './heist/scenes/keyLight';
 import { outsideOf } from './heist/scenes/outside';
@@ -218,7 +218,7 @@ addEventListener('heist-cue', (event) => {
 // And each cut's own: a wipe and an iris are heard as they begin, a straight cut on the instant the picture changes.
 // The countdown: a scene's time added, and its warnings at half a minute and ten seconds left, heard in the music and said by Fox.
 addEventListener('heist-countdown', (event) => {
-  const { added, warning } = (event as CustomEvent<{ added?: number; warning?: 30 | 10 }>).detail;
+  const { added, warning, share } = (event as CustomEvent<{ added?: number; warning?: 30 | 10; share?: 'half' | 'quarter' }>).detail;
   if (added) heistMusic.cue('time added');
   else if (warning) {
     heistMusic.cue(warning === 30 ? 'half a minute' : 'ten seconds');
@@ -228,7 +228,7 @@ addEventListener('heist-countdown', (event) => {
     if (castle) stirAll(castle.dressed);
     // Shown and not said: he is saying how long there is. In a minigame there is no room for it.
     if (warning === 30 && atHome?.soon && !scenes.isPlaying && !minigames.isPlaying) scenes.tell(atHome.soon, fox.animal.name as CrewName, 4, false);
-  }
+  } else if (share && atHome) theyComeHome(FAR_OFF[share]); // Far off still: nobody stirs, and nothing is said.
 });
 /** What ends the time here is heard, over the player: the horns, the geese, or else the bell. */
 function theyComeHome(loud: number) {
@@ -524,8 +524,12 @@ addEventListener('heist-says', (event) => {
   // The last of the plan's lines is taken away after Fox has begun to say, at home, how it went.
   if (words || toldAtHome === undefined) narrator.tell(aloud(words), hold);
 });
-// In the air, what the first of them is to do, where there is a wall for it.
-addEventListener('castle opening', (event) => { if ((event as CustomEvent<string>).detail === 'air' && typeof heistPlay.openingClimb === 'object') scenes.tell(OPENING_GOAL.words, OPENING_GOAL.who, 4.5); });
+// In the air, that the tavern's night is over, where it is day here; and what the first of them is to do, where there is a wall for it.
+addEventListener('castle opening', (event) => {
+  if ((event as CustomEvent<string>).detail !== 'air') return;
+  const words = inTheAir(isDayNow(), typeof heistPlay.openingClimb === 'object');
+  if (words) scenes.tell(words, OPENING_GOAL.who, 4.5);
+});
 /** Whether it is day outside, dawn and dusk not counted. */
 const isDayNow = () => {
   const { hour, season } = skyOver(seedNow, asked.sky);

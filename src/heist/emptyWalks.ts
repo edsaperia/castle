@@ -1,14 +1,14 @@
-// The empty stretches of a heist's walks, by the clock at a new player's pace (#414): where nothing happens and there is
-// nobody to creep by. Things that can fall do not count, for the player who walked by one every 16 s on Dog's long walk in
-// Goosemere said that nothing happens on it. Plain data.
+// The longest stretches of a heist's walks with nothing on them that somebody has to mind: beside those the two guards who
+// have nodded off lie (dozing.ts), for there one comes upon them best. It is no measure of how good a walk is: walking is fun
+// (Ed, docs/RULINGS.md), and none is cut or filled for what this says. Plain data.
 import { stepLength, type NavGraph } from '../guards/navigation';
 import { metres } from '../scale';
 import type { Beat, Plan } from './plan';
 
 export const EMPTY = {
-  /** As three strangers walked, finding their way by the words: 1.05 m a second. */
+  /** As strangers walked, finding their way by the words: 1.05 m a second. */
   pace: metres(1.05),
-  /** No stretch of so many seconds is to be without anything. */
+  /** A stretch of so many seconds is one for him. */
   most: 60,
   /** Whoever is near the way is somebody to creep by. */
   near: metres(4),

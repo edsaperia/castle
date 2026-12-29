@@ -1,17 +1,18 @@
-// Where a scene leaves out the first of its walk (#414): what would be back the way that somebody else has just come, and what
-// has nothing on it for more than a minute even so (emptyWalks.ts, dozing.ts). The picture changes there anyway, from one of
-// the crew to another, so it goes to where the walk begins to be worth it, and the pawn walks the rest on the plan. Plain data.
+// Where a scene leaves out the first of its walk (#414): what would be back the way that somebody else has just come, the one
+// walk that is not through a place never seen before. The picture changes there anyway, from one of the crew to another, so it
+// goes to where their own way begins, and the pawn walks the rest on the plan. No walk is cut for being long, or for having
+// nothing on it: walking is fun (docs/RULINGS.md). Plain data.
 import type { DressedCastle } from '../castle/dressCastle';
 import { pathLength, type NavGraph } from '../guards/navigation';
 import type { Level } from '../player/level';
 import { metres } from '../scale';
-import { placesToDoze, sleepersOf, withDozers } from './dozing';
-import { EMPTY, thingsAlong } from './emptyWalks';
+import { withDozers } from './dozing';
+import { thingsAlong } from './emptyWalks';
 import type { Guide } from './guide';
 import { toldAnew } from './leftOut';
 import { LINK_KINDS, throughOf } from './links';
 import { HEIST } from './measures';
-import type { Beat, Plan, PlanDozer } from './plan';
+import type { Beat, Plan } from './plan';
 
 export const CUT = {
   /** Back the way another came, a scene begins so far before that is over, 6 m, to find one's feet; and so much is to be spared, 12 m. */
@@ -76,38 +77,10 @@ export function withoutGoingBack(plan: Plan, guide: Guide, jail?: string): Plan 
   return plan;
 }
 
-/** Nor begins with more than a minute of nothing, but for who might be asleep there. */
-export function withoutEmptyStart(plan: Plan, guide: Guide, dressed: DressedCastle, asleep: readonly PlanDozer[]): Plan {
-  const { graph } = guide;
-  const jail = dressed.dungeon?.places.room;
-  for (let i = 1; i < plan.beats.length; i++) {
-    if (!canCut(plan, i)) continue;
-    const { route: { path }, round = 1 } = plan.beats[i];
-    const things = thingsAlong(plan, graph, i, jail, [...sleepersOf(dressed), ...asleep.filter((one) => one.round <= round)]);
-    const found = things.findIndex((is, k) => is && k > 0);
-    const first = found < 0 ? path.length - 1 : found;
-    const seconds = (from: number) => pathLength(graph, path.slice(from, first + 1)) / EMPTY.pace;
-    if (seconds(0) <= EMPTY.most) continue;
-    // From the first place that is near enough, and on to one where they can stand.
-    for (let most = path.findIndex((_, k) => seconds(k) <= EMPTY.most); most < first; most++) {
-      const at = beginBy(plan, graph, i, most, jail);
-      if (at === 0 || seconds(at) > EMPTY.most) continue;
-      plan = begunAt(plan, guide, i, at);
-      break;
-    }
-  }
-  return plan;
-}
-
 /**
- * A plan whose walks begin where they are worth it, and with the few guards who have nodded off by them. A walk is cut only
- * where nobody could have: not for want of more of them. `isBegun` is once somebody has set out, when its scenes stay as they are.
+ * A plan with its last touches: nobody goes back the way another came, and two guards have nodded off by it. `isBegun` is
+ * once somebody has set out, when its scenes stay as they are.
  */
-export function minuteByMinute(plan: Plan, guide: Guide, dressed: DressedCastle, level: Pick<Level, 'nearest' | 'surfaceBelow' | 'cast'>, isBegun = false): Plan {
-  const { graph } = guide;
-  if (!isBegun) {
-    plan = withoutGoingBack(plan, guide, dressed.dungeon?.places.room);
-    plan = withoutEmptyStart(plan, guide, dressed, placesToDoze(plan, graph, dressed, level));
-  }
-  return withDozers(plan, graph, dressed, level);
+export function lastTouches(plan: Plan, guide: Guide, dressed: DressedCastle, level: Pick<Level, 'nearest' | 'surfaceBelow' | 'cast'>, isBegun = false): Plan {
+  return withDozers(isBegun ? plan : withoutGoingBack(plan, guide, dressed.dungeon?.places.room), guide.graph, dressed, level);
 }

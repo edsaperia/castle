@@ -47,6 +47,7 @@ They walk, run, turn, wonder, search, fall and get up by themselves, as their bo
 | `hauls` | 1.0, round | Both paws on a rope 0.2 m before him, all his weight on it, sinking at the knees. |
 | `holds tight` | 1.6, round | On the same rope, off the floor: his knees wrapped round it, his eyes on the top. |
 | `dangles` | 2.4, round | The same rope has him: he hangs back from it by his paws, looks to one side and the other for somebody, and runs on nothing. |
+| `drinks` | 2.4 | His halberd stands by itself, his lantern goes down, and his mug up in both paws, till his head is right back (`cup` of a `GuardBody` says where the mug is: on his belt, in his paws or on the floor). `fall` can follow. |
 | `habit begins`, then `habit` | 0.3 to 0.9 | Crumb sets down his lantern and eats a biscuit; Dangle goes up to hang from a bar 2.6 m up; Drool follows his nose. Honk stretches out his neck and honks; Scratch goes up and down with his back against whatever is behind him, his eyes shut, and hums; Hoot's head goes right round, to his left, in 7 s, stopping before and after; Swank struts, his nose too high to see what is under it. |
 | `habit ends` | the same | Back to his post. |
 | `begs`, then `begging` (Crumb) | 0.35 | Eyes shut and nose up, his right paw out for his dinner, which beckons. |

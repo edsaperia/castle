@@ -60,8 +60,6 @@ export interface Dozed {
   readonly jail?: string;
   /** Who sleeps in the house already, those who nodded off in an earlier round too. */
   readonly asleep?: readonly Asleep[];
-  /** Only at a post. */
-  readonly isPosted?: boolean;
 }
 /** One of them, and how many seconds the empty stretch was that he lies by: 0 in an old room. */
 interface Found extends Dozer { readonly breaks: number }
@@ -70,7 +68,7 @@ interface Found extends Dozer { readonly breaks: number }
  * somebody to creep by (emptyWalks.ts), and as the last one does, in the rooms that are the most of what is walked again.
  * None where a game is still to come or a scene ends, nor where there are others, nor in a house whose guards are the plain ones.
  */
-export function dozersFor({ plan, graph, level, house, round, taken, jail, asleep = [], isPosted = false }: Dozed): Found[] {
+export function dozersFor({ plan, graph, level, house, round, taken, jail, asleep = [] }: Dozed): Found[] {
   const { beats, signs = [], seed } = plan;
   const lies = house && LIES[house];
   if (!lies) return [];
@@ -159,7 +157,7 @@ export function dozersFor({ plan, graph, level, house, round, taken, jail, aslee
         const spot = `${Math.round(x * 10)} ${Math.round(y * 10)}`;
         if (tried.has(spot)) continue;
         tried.add(spot);
-        if (nearest(x, y) > near || (isPosted && !posts.some((id) => Math.hypot(graph.x[id] - x, graph.y[id] - y) < DOZING.post.door)) || !isClear(x, y)) continue;
+        if (nearest(x, y) > near || !posts.some((id) => Math.hypot(graph.x[id] - x, graph.y[id] - y) < DOZING.post.door) || !isClear(x, y)) continue;
         // In plain sight from the way, down on the floor as he is: not behind a table.
         const [dx, dy, dz] = [x - graph.x[id], LYING - EYES, -(y - graph.y[id])];
         const far = Math.hypot(dx, dy, dz);
@@ -168,7 +166,7 @@ export function dozersFor({ plan, graph, level, house, round, taken, jail, aslee
         for (let w = 0; w < 8; w++) {
           const [cos, sin] = [Math.cos((w * Math.PI) / 4), Math.sin((w * Math.PI) / 4)];
           const wall = level.cast?.(x, floor + 0.5, -y, cos, 0, sin, 3)?.distance ?? 3;
-          if ((best && wall >= best.wall - 0.02) || (isPosted && wall > behind + DOZING.post.wall)) continue;
+          if ((best && wall >= best.wall - 0.02) || wall > behind + DOZING.post.wall) continue;
           // What is behind him is that way: a yaw of 0 looks to -z.
           if (wall > behind && body.every((far) => isClear(x + cos * far, y - sin * far))) best = { x, y, yaw: Math.atan2(cos, sin), wall };
         }
@@ -179,21 +177,19 @@ export function dozersFor({ plan, graph, level, house, round, taken, jail, aslee
 }
 
 /** Everybody there is a place for, for each round of a plan. */
-function dozersOf(plan: Plan, graph: NavGraph, dressed: DressedCastle, level: Dozed['level'], house: HouseName | undefined, isPosted: boolean): (Found & PlanDozer)[] {
+function dozersOf(plan: Plan, graph: NavGraph, dressed: DressedCastle, level: Dozed['level'], house: HouseName | undefined): (Found & PlanDozer)[] {
   const jail = dressed.dungeon?.places.room;
   const dozers: (Found & PlanDozer)[] = [];
   for (const round of [...new Set(plan.beats.map(({ round = 1 }) => round))].sort((a, b) => a - b)) {
     const asleep = [...sleepersOf(dressed), ...dozers];
     const taken = new Set([...asleep.map(({ room }) => room), ...(jail ? [jail] : [])]);
-    dozers.push(...dozersFor({ plan, graph, level, house, round, taken, ...(jail && { jail }), asleep, isPosted }).map((one) => ({ ...one, round })));
+    dozers.push(...dozersFor({ plan, graph, level, house, round, taken, ...(jail && { jail }), asleep }).map((one) => ({ ...one, round })));
   }
   return dozers;
 }
-/** Where a guard could have nodded off, all through the plan: what a walk is not cut for (cutShort.ts). */
-export const placesToDoze = (plan: Plan, graph: NavGraph, dressed: DressedCastle, level: Dozed['level'], house = houseIn(dressed)): PlanDozer[] => dozersOf(plan, graph, dressed, level, house, false);
 /** The plan with the few who have: by its longest empty stretches, each at a post. */
 export function withDozers(plan: Plan, graph: NavGraph, dressed: DressedCastle, level: Dozed['level'], house = houseIn(dressed)): Plan {
-  const dozers = dozersOf(plan, graph, dressed, level, house, true).sort((a, b) => b.breaks - a.breaks).slice(0, DOZING.inAll).sort((a, b) => a.round - b.round).map(({ room, round, at }) => ({ room, round, at }));
+  const dozers = dozersOf(plan, graph, dressed, level, house).sort((a, b) => b.breaks - a.breaks).slice(0, DOZING.inAll).sort((a, b) => a.round - b.round).map(({ room, round, at }) => ({ room, round, at }));
   return { ...plan, dozers };
 }
 /** Those whom the house has asleep (docs/ASLEEP.md), in the drawing's coordinates. */

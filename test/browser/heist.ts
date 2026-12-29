@@ -335,7 +335,7 @@ async function keyScene(i: number, isTold: boolean) {
       const near = { x: there.x + ((me.x - there.x) / far) * 2.5, y: there.y, z: there.z + ((me.z - there.z) / far) * 2.5 };
       await placeAt(near, facing(near, there));
       if (isTold && playing === hands[k - 1].who) {
-        await page.waitForFunction((line: string) => document.querySelector('#heist .heist-line')?.textContent === line, other === 'fox' ? 'So the key comes to me.' : `So the key goes to ${({ dachshund: 'our dog', mouse: 'our mouse', bat: 'our bat' } as Record<string, string>)[other]}.`, { timeout: 10_000 });
+        await page.waitForFunction((line: string) => document.querySelector('#heist .heist-line')?.textContent === line, other === 'fox' ? 'So the key comes over to me, just here.' : `So the key goes over to ${({ dachshund: 'our dog', mouse: 'our mouse', bat: 'our bat' } as Record<string, string>)[other]}, just here.`, { timeout: 10_000 });
         if (pictures && k === hands.length - 1) {
           await page.waitForTimeout(800);
           await picture('heist-link-key-given');

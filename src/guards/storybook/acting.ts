@@ -100,7 +100,9 @@ export function createGuardActing(model: Model, nth = 0): GuardActing {
       const { clip, at } = layers[layers.length - 1];
       const put = clip.puts[thing];
       const now = at * clip.seconds;
-      return put && now >= put[0] - 1e-6 && now <= put[1] + 1e-6 ? put.slice(2) : undefined;
+      // Down already, as he drops with his cup empty, it is not picked up to be put down again.
+      const isDown = layers[layers.length - 2]?.clip.puts[thing] !== undefined;
+      return put && (isDown || now >= put[0] - 1e-6) && now <= put[1] + 1e-6 ? put.slice(2) : undefined;
     },
     get showsTreat() {
       const { clip, at } = layers[layers.length - 1];

@@ -1,7 +1,7 @@
 // What Fox says whatever the castle: the names, and each thing that can be taken, however the lines between scenes use them.
 import { CREW_NAMES } from '../../src/heist/ask';
 import { LEAVES_A_ROPE } from '../../src/heist/batRope';
-import { everyForm, our, the } from '../../src/heist/crewNames';
+import { beforehand, doing, everyForm, our, the } from '../../src/heist/crewNames';
 import { ROPE_WORDS } from '../../src/heist/games/balance';
 import { overTheWall } from '../../src/tavern/opening';
 import { EVERY_WORD } from '../../src/heist/places';
@@ -16,8 +16,10 @@ import { beginning, WARNINGS } from '../../src/heist/spoken';
 import { AT_HOME } from '../../src/campaign/atHome';
 import { CLOCK_LINE, everyWayIn, HER_OWN_DOOR, NO_TIME_LEFT } from '../../src/tavern/briefing';
 import { everyTask } from '../../src/minigames/bonk/words';
-import { DINNER, IN_THE_DARK } from '../../src/minigames/evade/words';
-import { LEVER_LINE } from '../../src/heist/dinnerWords';
+import { TO_HIS_CUP } from '../../src/heist/draughtWords';
+import { DINNER, DRAUGHT, IN_THE_DARK } from '../../src/minigames/evade/words';
+import { dinnerDoes, LEVER_LINE, ridesDoes } from '../../src/heist/dinnerWords';
+import { waterDoes } from '../../src/heist/fountainWords';
 import { FOR_US } from '../../src/minigames/wheel/words';
 import { everyLeverLine } from '../../src/heist/leverWords';
 import { everyLiftLine } from '../../src/heist/liftWords';
@@ -47,7 +49,13 @@ export const SELDOM: readonly string[] = [
 /** What is said as a scene is over: never in a heist's first minutes, so it can come with the last file. */
 export const ENDINGS: readonly string[] = [...everyEnding(), ...everyLastWord()];
 
+/** What one of them does for another where a castle has a dinner lift or a fountain, or Bat's rope: as it is done, and told of at the table before it is (`beforehand`). */
+const FOR_ANOTHER: readonly string[] = [
+  ...CREW_NAMES.flatMap((other) => [...(other === 'mouse' ? [] : [doing('mouse', ridesDoes(other))]), doing('mouse', waterDoes(other)), ...CREW_NAMES.map((who) => doing(who, dinnerDoes(who, other)))]).map((words) => `${words}.`), LEAVES_A_ROPE,
+].flatMap(everyForm).flatMap((line) => [line, beforehand(line)]);
+
 export const ALWAYS: readonly string[] = [
+  ...FOR_ANOTHER,
   // And of the great prizes, which the verbs above are not said of: put together from these, as each thing is.
   ...VERBS, ...['take', 'swipe', 'lift'].flatMap((verb) => [`Will ${verb},`, `I’ll ${verb},`]), 'We take, for, and, then, here, last of all.',
   // The links between their scenes (#194).
@@ -74,7 +82,7 @@ export const ALWAYS: readonly string[] = [
   // Of a castle's machines, at the table.
   CLOCK_LINE,
   // Of a dinner sent up to a guard, and of whoever is in the kitchen for it.
-  LEVER_LINE, ...Object.values(DINNER),
+  LEVER_LINE, ...Object.values(DINNER), ...Object.values(DRAUGHT), TO_HIS_CUP,
   // Of the briefing, and home: what is said depends on how hard it is, and on how it went.
   // Why a castle is empty, and until when; and at half a minute left.
   ...Object.values(AT_HOME).flatMap(({ why, soon }) => (soon ? [why, soon] : [why])), NO_TIME_LEFT,

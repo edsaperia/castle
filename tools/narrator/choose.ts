@@ -16,10 +16,14 @@ const PLURAL = ['door', 'arch', 'iron gate', 'way out'];
 const COLOURS = ['red', 'blue', 'green', 'gold', 'white', 'black'];
 /** The pieces of any direction: which way out, by which shield, and on which side. */
 const DIRECTIONS = [
-  ...PLURAL.flatMap((what) => WHICH.map((which) => `the ${which}${what},`)), ...['stair', 'spiral stair', 'open stairwell'].flatMap((what) => ['', 'other '].map((which) => `the ${which}${what},`)),
+  ...PLURAL.flatMap((what) => WHICH.map((which) => `the ${which}${what},`)), ...['stair', 'spiral stair', 'open stairwell'].flatMap((what) => WHICH.slice(0, 15).map((which) => `the ${which}${what},`)),
   ...COLOURS.flatMap((colour) => [`by the ${colour} shield,`, `by the ${colour} shield.`]), 'straight on,', 'straight on.',
-  'up the open stairwell,', 'down the open stairwell,', 'out by the open window,', 'we crawl in at the mousehole,', 'then along the wall.',
-  // What every heist takes from, but a table or a stand: a hook (`TAKEN` below has it never whole).
+  ...['up', 'down'].flatMap((way) => ['stair', 'spiral stair', 'open stairwell'].map((what) => `${way} the ${what},`)),
+  ...['the', 'back through the same'].flatMap((which) => [`${which} doorway of loose stones,`, `${which} doorway of loose stones.`]),
+  'out by the open window,', 'we crawl in at the mousehole,', 'then along the wall.', 'and along our rope,', 'and along our rope.', 'and along the ledge,', 'and along the ledge.',
+  // A court, by a way out called that, or back the way they came.
+  ...['the court', 'a court', 'another court'].flatMap((court) => [`into ${court},`, `into ${court}.`]), 'back,', 'back.',
+  // What there is to take hangs there, where it is on no table and no stand (`TAKEN` below has it never whole).
   'from its hook.',
   // After one of them in the same line, she is "she", and he "he" (`again` in src/tavern/briefing.ts).
   'she,', 'he,',
