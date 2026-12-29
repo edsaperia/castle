@@ -8,6 +8,8 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { CHECKS } from '../../tools/browserChecks/list.ts';
+import { untilBegunHere } from '../helpers/sentOn.ts';
 import { skipChange } from '../helpers/skipChange.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -19,11 +21,11 @@ await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
 const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4434, strictPort: true } });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const errors: string[] = [];
-async function open(search: string) {
+async function open(search: string, castle = seed) {
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: pictures === '-' ? 1 : 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
   const page = await context.newPage();
   page.on('pageerror', (error: Error) => errors.push(error.message));
-  await page.goto(`http://localhost:4434/castle/?heist&seed=${seed}${search}`);
+  await page.goto(`http://localhost:4434/castle/?heist&seed=${castle}${search}`);
   return { page, touch: await context.newCDPSession(page) };
 }
 const push = async (touch: any) => {
@@ -31,9 +33,12 @@ const push = async (touch: any) => {
   await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 100, y: 230 }] });
 };
 
+/** The castle that `tried` begins this game at, which triedSeeds1.test.ts and 2 hold to have it. */
+const castleWith = (name: string) => CHECKS.find(({ run }) => run.startsWith(`tried ${name} `))!.run.split(' ')[2];
+
 for (const name of ['box', 'cogs', 'brew']) {
-  const { page, touch } = await open(`&try=${name}`);
-  await page.waitForFunction(() => (window as any).castleChecks?.heist.clock.state === 'running', null, limit);
+  const { page, touch } = await open(`&try=${name}`, castleWith(name));
+  await untilBegunHere(page, limit.timeout);
   // Along the plan's way with the thumb held, turned by the check.
   await page.evaluate(() => {
     const { heist, player, face } = (window as any).castleChecks;
