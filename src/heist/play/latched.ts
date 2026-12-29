@@ -147,7 +147,8 @@ export function createLatched(heist: HeistNow, { noise, show }: LatchedTools) {
   /** The guards of the scene to come, on their round from now on: seen through the gap of a door that is ajar, or by whoever peeks. */
   function showGuards(seconds: number) {
     const { castle } = heist;
-    const watch = castle && isOnWalk() && !heist.isOnStairs ? watchToCome() : undefined;
+    // One who may be at his dinner by now, or asleep of his cup, is not shown on his round: that is settled as his scene begins.
+    const watch = castle && isOnWalk() && !heist.isOnStairs && !beatNow()?.game?.fed ? watchToCome() : undefined;
     if (ahead?.watch !== watch) {
       hideGuards();
       const own = watch && { watch, for: 0, play: { dressed: castle!.dressed, bodies: () => guardsOnRound(watch, own!.for), lightOf: () => LIT } };
@@ -206,7 +207,8 @@ export function createLatched(heist: HeistNow, { noise, show }: LatchedTools) {
     /** What is said by one, before the way's own line. */
     says(player: Player): string | undefined {
       if (heist.clock.state !== 'running' || heist.leaving?.isBlown) return undefined;
-      const one = all.find((own) => isShutYet(own) && farFrom(own.door, player) < TOLD);
+      // From one of its own two rooms, and not through the wall of a third.
+      const one = all.find((own) => isShutYet(own) && farFrom(own.door, player) < TOLD && (heist.here === undefined || heist.here === own.door.room || heist.here === own.door.other));
       if (!one) return undefined;
       if (one.share >= LATCHED.peeps) return LATCHED_WORDS.ajar;
       const by = heardAt(one.door, LATCHED.bang, listeners());

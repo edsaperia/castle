@@ -79,7 +79,8 @@ if (!isAtGuard) {
 
   await setsOut();
   const at = await button();
-  assert.match(await line(), /^It’s shut, and somebody’s asleep near it\. (We|I) draw it open slowly\. ./);
+  // What was said as they walked at it stays a little.
+  await page.waitForFunction(() => /^It’s shut, and somebody’s asleep near it\. (We|I) draw it open slowly\. ./.test(document.querySelector('#heist .heist-line')?.textContent ?? ''), null, limit);
   await picture('door-shut');
   step(`*Open* is at its handle, and it is told that somebody would hear: "${await line()}"`);
 
