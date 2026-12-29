@@ -167,12 +167,13 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, deeds:
 
   // The button is held for as long as any of them is: a finger on the right half, the mouse, the round button or Space.
   const press = (by: string) => button.press(by, playing !== undefined && !playing.result && !isHeld);
+  /** Where one walks, a finger on the picture looks round, and only a button itself is a press. */
+  const isWalked = (own: Playing) => own.walksToo === true || own.isSteered === true;
   /** Of a finger on the picture, which looks round where one walks. */
   const ON_PICTURE = 'finger';
   surface.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'touch' && page.placeOf(event).x < page.width / 2) return;
-    // Where one walks, the right thumb looks round: only the button itself is a press.
-    if (!playing || playing.result || playing.walksToo) return;
+    if (!playing || playing.result || isWalked(playing)) return;
     press(`${ON_PICTURE} ${event.pointerId}`);
     pressedAt.set(event.pointerId, { x: event.clientX, y: event.clientY });
   });
@@ -341,8 +342,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, deeds:
         isJoining = false;
         const push = { right: wish.right, up: wish.forward };
         const pressed = button.take();
-        // Where one walks, only the button itself is a press.
-        const done = own.walksToo ? doings : own.keepsButton ? anywhere.apart(doings, pressed.press, 1 / 60) : anywhere.tell(own.deeds ?? [], doings, pressed, 1 / 60);
+        const done = isWalked(own) ? doings : own.keepsButton ? anywhere.apart(doings, pressed.press, 1 / 60) : anywhere.tell(own.deeds ?? [], doings, pressed, 1 / 60);
         if (!isHeld) own.tick(1 / 60, { ...(own.isPointed || own.isByTouch ? stick(push) : push), ...pressed, isLook, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, deeds: done, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
         [isTurned, left, up, touches, isLook] = [false, 0, 0, [], false];
         if (doings.size) doings = new Map([...doings].map(([id, one]) => [id, { ...one, ...TOLD }]));
