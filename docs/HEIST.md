@@ -498,7 +498,7 @@ Tried in 26 scenes of 24 castles (seeds 100 to 123), somebody can come in 20.
 
 ## The timeline page
 
-`heist.html` shows a castle's plan as a timeline, for any seed (`heist.html?seed=12`, and the castle page's recipe in the address): each beat as a bar as long as its target, then each beat's whole sentence, its lines as a player who follows them is given them room by room, and how often a walker who knows only those words would have to guess, its kind, place, hour, target, the length of its way, and anything the check finds wrong. *Play it* opens the castle with the heist on.
+`heist.html` shows a castle's plan as a timeline, for any seed (`heist.html?seed=12`, and the castle page's recipe and sky in the address: by night unless it says `time=noon`, for by day the guards see further, and the scenes past them are other ones): each beat as a bar as long as its target, then each beat's whole sentence, its lines as a player who follows them is given them room by room, and how often a walker who knows only those words would have to guess, its kind, place, hour, target, the length of its way, and anything the check finds wrong. *Play it* opens the castle with the heist on.
 
 ## Checks
 

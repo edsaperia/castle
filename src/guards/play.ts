@@ -10,7 +10,7 @@ import { setGuardsInPlay } from './live';
 import { isTimber, type DrawnBridge } from '../castle/drawnBridges';
 import { buildNavGraph, clearJoins, type NavGraph } from './navigation';
 import { planPatrols } from './patrols';
-import { howLitIn, setDaylight } from './howLit';
+import { howLitIn, setSky } from './howLit';
 import { daylightOf, type Place } from './senses';
 import { GUARDS } from './tuning';
 import './guards.css';
@@ -101,7 +101,7 @@ export function createGuardsPlay(mode: PrototypeMode, page: HTMLElement = docume
   return {
     open(next, shown) {
       [castle, sky] = [next, shown];
-      setDaylight(next.dressed, daylightOf(shown));
+      setSky(next.dressed, shown);
       start();
     },
     advance(seconds, player) {
