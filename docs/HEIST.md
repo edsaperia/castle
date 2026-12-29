@@ -8,6 +8,7 @@ Each part has a document of its own:
 - [heist/telling.md](heist/telling.md): what Fox tells of each scene before it is played.
 - [heist/scenes.md](heist/scenes.md): between the turns of the crew: the change on the plan, the cuts, getting away, and when it goes wrong.
 - [heist/links.md](heist/links.md): what one of the crew makes so for another: doors, keys, dark rooms, windows, the lift; and pushing at something shut.
+- [heist/latched.md](heist/latched.md): doors that are only shut, opened in passing, gently or with a shove.
 - [heist/guards.md](heist/guards.md): the guards with a story (on the landing, at his dinner, with the draught in his cup, by the fountain), and being caught.
 - [heist/jail.md](heist/jail.md): springing a friend.
 - [heist/rounds.md](heist/rounds.md): the offer to leave or go deeper, blown, the countdown, and whoever has nodded off.

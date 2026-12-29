@@ -32,11 +32,13 @@ export interface SaidTools {
   leverLeft(): Part | undefined;
   waysFor(beat: number): NavGraph;
   linksNow(): LinksNow;
+  /** What is said by a door that is only shut (`play/latched.ts`). */
+  latchedSays(player: Player): string | undefined;
   ending(): string | undefined;
   isGliding(): boolean;
 }
 
-export function createSaid(heist: HeistNow, { roomOf, hud, showCountdown, doorFrom, isGameToCome, isToGoUp, leverLeft, waysFor, linksNow, ending, isGliding }: SaidTools) {
+export function createSaid(heist: HeistNow, { roomOf, hud, showCountdown, doorFrom, isGameToCome, isToGoUp, leverLeft, waysFor, linksNow, latchedSays, ending, isGliding }: SaidTools) {
   const leverLooks = createLeverLooks();
   /** The first line, told before they set out: it stays so while they look round, and as they go. It is of the way, and not of the plan, which is a new one as its minigames are placed. */
   let waiting: { of: Plan['beats'][number]['route']; state: Guiding } | undefined;
@@ -89,7 +91,7 @@ export function createSaid(heist: HeistNow, { roomOf, hud, showCountdown, doorFr
     // What is said near a link, in place of the way's line: the first kind of them that has a line (play/links.ts).
     const atLinks = new Map(LINK_KINDS.map((kind) => [kind, kind.near?.(heist, linksNow(), player, room)]));
     const atLink = [...atLinks.values()].find((one) => one !== undefined);
-    const first = LINK_KINDS.map((kind) => kind.first?.(heist, linksNow(), player, room)).find((one) => one !== undefined);
+    const first = latchedSays(player) ?? LINK_KINDS.map((kind) => kind.first?.(heist, linksNow(), player, room)).find((one) => one !== undefined);
     const after = (words: string) => (first ? `${first} ${words}` : words);
     // And in the kitchen of a dinner that somebody waits for, the lever is told of until it is pulled.
     const toPull = room !== undefined && room === heist.plan.beats[heist.clock.beat]?.where.room ? leverLeft() : undefined;

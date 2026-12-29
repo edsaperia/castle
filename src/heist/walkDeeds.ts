@@ -6,6 +6,7 @@ import { knobOf } from '../machines/levers';
 import type { Part } from '../machines/machine';
 import type { LinkDoor, LinkWindow } from './plan';
 import type { GlideDown } from './glides';
+import { handleOf, type LatchedInPlay } from './latched';
 
 /** A bar is so high on its door, and a cell's lock on its own: where the paws are. */
 const [BAR_HIGH, LOCK_HIGH] = [metres(1), metres(0.9)];
@@ -27,5 +28,11 @@ export function openDeed({ at, out: [ox, oz], width, foot, top }: Pick<LinkWindo
   // To the right of one who looks out of it.
   return { id: `open ${at.x} ${at.y} ${at.z}`, at: { x: at.x, y, z: at.z }, word: 'Open', gesture: { kind: 'drag', to: { x: at.x - oz * (width / 2), y, z: at.z + ox * (width / 2) } }, far, ...byPaw };
 }
+/**
+ * A door that is only shut, by its handle: drawn along the way that it swings, or tapped for a shove. `from` is how far open it
+ * was as they took hold of it. Where somebody would hear, its rim is how much quiet is left in it. `aside` is which way it swings
+ * for them as they see it, where its handle is out of their sight: then it is under their thumb.
+ */
+export const openLatchedDeed = (one: LatchedInPlay, from: number, isListened: boolean, far: number, aside?: 'left' | 'right'): Deed => ({ id: `open door ${one.door.at.join(' ')}`, at: aside ? 'right thumb' : handleOf(one, 0), word: 'Open', gesture: { kind: 'drag', to: aside ?? handleOf(one, 1), from }, ...(isListened && { ring: { share: 1 - one.strain, is: 'runs out' } }), far, ...byPaw });
 /** Bat over the edge: out over it, where he goes. */
 export const glideDeed = ({ id, at, out: [ox, oz], clear }: Pick<GlideDown, 'id' | 'at' | 'out' | 'clear'>, far: number): Deed => ({ id, at: { x: at.x + ox * clear, y: at.y + metres(1.1), z: at.z + oz * clear }, word: 'Glide', gesture: { kind: 'press' }, far, key: 'Space' });

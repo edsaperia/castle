@@ -30,12 +30,14 @@ import type { Told } from '../telling/live';
 
 /** What this needs of the rest of the heist's play, besides the heist itself. */
 export interface BeatPlayTools extends Pick<Begins, 'beginGame' | 'playAt'>, Pick<Standings, 'linksNow'>, Pick<Machines, 'throwLever' | 'goUp' | 'isToGoUp' | 'leverLeft'>, Pick<Jail, 'springs'>, Pick<Caught, 'goOnWith' | 'setPhase'>, Pick<Prize, 'takeSet' | 'isWellIn' | 'walkItOut'>, Pick<Asleep, 'nodOff'>, Pick<Counting, 'count'>, Pick<Leaving, 'getAway' | 'offerAfter'>, Pick<Between, 'goHome'>, Pick<Told, 'wantsThePlan'> {
+  /** Whether the door of a room is shut before them yet (`play/latched.ts`). */
+  isShutBefore(room: string, here: string | undefined): boolean;
   /** The beats done whose minigame was never met, or was gone round. */
   missed: Set<number>;
   slips: Slips;
 }
 
-export function createBeatPlay(heist: HeistNow, { beginGame, playAt, linksNow, throwLever, goUp, springs, goOnWith, setPhase, takeSet, isWellIn, isToGoUp, leverLeft, walkItOut, nodOff, count, missed, slips, getAway, offerAfter, goHome, wantsThePlan }: BeatPlayTools) {
+export function createBeatPlay(heist: HeistNow, { beginGame, isShutBefore, playAt, linksNow, throwLever, goUp, springs, goOnWith, setPhase, takeSet, isWellIn, isToGoUp, leverLeft, walkItOut, nodOff, count, missed, slips, getAway, offerAfter, goHome, wantsThePlan }: BeatPlayTools) {
   /**
    * A beat, in a picture of it: what begins as its player comes to it, whoever is let out, what is taken, and whether it is
    * done by now. Whether that is all of the picture: a minigame has begun, or something is to be seen.
@@ -51,7 +53,7 @@ export function createBeatPlay(heist: HeistNow, { beginGame, playAt, linksNow, t
       beginGame({ name: 'evade', ...beat.onStairs }, true);
       if (!heist.game!.isOver) return true;
     }
-    if (beat.game && heist.game?.beat !== heist.clock.beat && beginsAt(beat.game, room, player)) {
+    if (beat.game && heist.game?.beat !== heist.clock.beat && beginsAt(beat.game, room, player) && !isShutBefore(beat.game.room, room)) {
       beginGame(beat.game);
       if (!heist.game!.isOver) return true;
     }
