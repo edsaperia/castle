@@ -1,8 +1,12 @@
 name: checks
 
+# A draft gets the quick part alone: the typecheck, the build and what Fox has still to record. Marked ready for review, it
+# gets all of it, some 25 machines for as many minutes, and only then is there a `checks` to be green. So a batch stays a
+# draft while pull requests are joined on it, and is marked ready once, when it is closed (docs/CHECKS.md).
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -15,9 +19,11 @@ concurrency:
 
 jobs:
   test:
+    if: ${{ !github.event.pull_request.draft }}
     uses: ./.github/workflows/tests.yml
 
   browser:
+    if: ${{ !github.event.pull_request.draft }}
     uses: ./.github/workflows/browser.yml
 
   build:
@@ -36,7 +42,7 @@ jobs:
   # typecheck and the build all passed. `always()`, because a job skipped for a failed need would not show red.
   checks:
     needs: [test, browser, build]
-    if: always()
+    if: ${{ always() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - name: All passed
