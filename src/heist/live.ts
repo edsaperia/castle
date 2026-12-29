@@ -7,7 +7,7 @@ import type { Sign } from './signs';
 
 /** A thing in somebody's paws, for as long as that is shown: where its foot is, how far it is turned, and its size beside its own. */
 export interface Carried { x: number; y: number; z: number; turn: number; size: number; /** How far it leans as it swings, in radians. */ tips?: number; /** A noise that it has just made, seen to spread over the floor from there: how far it is heard, and how much of that way it has come, from 0 to 1. */ spreads?: { x: number; y: number; z: number; reach: number; share: number } }
-export interface ThingToTake { kind: ThingKind; at: { x: number; y: number; z: number }; turn?: number; isTaken: boolean; /** It was taken, and has been lost again on the way out. */ isLost?: boolean; carried?: Carried }
+export interface ThingToTake { kind: ThingKind; at: { x: number; y: number; z: number }; turn?: number; isTaken: boolean; /** It was taken, and has been lost again on the way out. */ isLost?: boolean; carried?: Carried; /** It has been seen to be taken, though its scene goes on. */ isShown?: boolean }
 /** A door that a link keeps shut (links.ts), and how far it is open: 0 shut and barred, 1 open. Solid until wholly open. */
 export interface DoorInPlay { /** The same door all along; only the beats it is for can come later (lockedUp.ts). */ door: LinkDoor; share: number; /** Somebody has hold of its bar: it opens no further by itself. */ isHeld?: boolean; /** How far its mouse door is pushed open, from 0 to 1. */ flap?: number }
 /** A key that a link hands on (links.ts), and how many of its hands it has reached: 0 still on its nail. */

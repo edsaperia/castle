@@ -10,7 +10,7 @@ import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { piecesOf, withPieces } from '../src/castle/pieceLevel';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
-import { cooksNow, hatchOf, isDinnerUp, keepDown } from '../src/heist/dinner';
+import { cooksNow, hatchOf, isDinnerUp, keepDown, leverToThrow } from '../src/heist/dinner';
 import { dinnerDoes, ridesDoes } from '../src/heist/dinnerWords';
 import { goingUp, TAKES as PARTS, WAITER_PAR, WAITER_WORDS } from '../src/heist/waiterScene';
 import { NOTHING_ASKED } from '../src/minigames/frame';
@@ -19,7 +19,7 @@ import { nameRooms } from '../src/heist/places';
 import type { Beat, Plan } from '../src/heist/plan';
 import { goalOf } from '../src/heist/scenes/goals';
 import { withScenes } from '../src/heist/watches';
-import { createLevers } from '../src/machines/levers';
+import { createLevers, LEVER_REACH } from '../src/machines/levers';
 import { startMachine } from '../src/machines/run';
 import { startEvade, type EvadeRun } from '../src/minigames/evade/evade';
 import { evading } from '../src/minigames/evade/onPage';
@@ -59,6 +59,22 @@ function plannedIn(dressed: DressedCastle, level: Level): { plan: Plan; graph: N
   const graph = buildNavGraph(dressed.storeys);
   while (!clearJoins(graph, level)(1000));
   return { graph, plan: withScenes(planFromAnswer(dressed, graph, level)!.plan, dressed, level, nameRooms(dressed), graph) };
+}
+/** Whether somebody on that floor can walk to within `reach` of a place, round whatever stands there: a flood of steps of 10 cm. */
+function comesWithin(level: Level, from: { x: number; y: number; z: number }, to: { x: number; z: number }, reach: number): boolean {
+  const step = metres(0.1);
+  const seen = new Set(['0 0']);
+  const open: [number, number][] = [[0, 0]];
+  for (let next = open.shift(); next && seen.size < 40_000; next = open.shift()) {
+    const [i, k] = next;
+    if (Math.hypot(from.x + i * step - to.x, from.z + k * step - to.z) < reach) return true;
+    for (const [a, b] of [[i + 1, k], [i - 1, k], [i, k + 1], [i, k - 1]] as const) {
+      if (seen.has(`${a} ${b}`)) continue;
+      seen.add(`${a} ${b}`);
+      if (!level.nearest(from.x + a * step, from.z + b * step, from.y + 0.15, from.y + 0.8, BODY_RADIUS)) open.push([a, b]);
+    }
+  }
+  return false;
 }
 const isHis = ({ game }: Beat) => game?.fed !== undefined;
 
@@ -313,11 +329,28 @@ it('dinner is up once the machine that brings it goes, and not while its flue is
   expect([isDinnerUp([run]), isDinnerUp([])]).toEqual([false, false]);
 });
 
-it('tells of the lever in the kitchen’s beat, and for a moment after it to the same one', () => {
-  const beats = [{ who: 'fox' }, { who: 'fox', dinner: { for: 'fox' } }, { who: 'fox' }, { who: 'fox' }] as Beat[];
-  const at = (beat: number, elapsed: number, state: 'running' | 'done' = 'running', own = beats) => own.indexOf(cooksNow({ beats: own }, { state, beat, elapsed })!);
-  expect([at(0, 1), at(1, 60), at(2, 5), at(2, 9), at(3, 1), at(1, 1, 'done')]).toEqual([-1, 1, 1, -1, -1, -1]);
-  expect(at(2, 5, 'running', [beats[0], { ...beats[1], who: 'mouse' }, beats[2]])).toBe(-1);
+it('keeps whoever is in the kitchen at it until its lever is thrown, and tells of it no longer than that (#574)', () => {
+  const beats = [{ who: 'fox' }, { who: 'fox', dinner: { for: 'fox' } }, { who: 'fox' }] as Beat[];
+  expect(([[0, 'running'], [1, 'running'], [2, 'running'], [1, 'done']] as const).map(([beat, state]) => cooksNow({ beats }, { state, beat }) === beats[1])).toEqual([false, true, false, false]);
+  for (const { dressed, level, plan } of served) {
+    const run = startMachine(hatchOf(dressed)!.machine);
+    // As it is found in a heist, by whoever is still far from it.
+    createLevers().come([run], { x: 1e6, y: 0, z: 0 }, true);
+    const lever = leverToThrow([run])!;
+    // It is in the room that they are sent to, with somewhere to stand by it, and to be got to from there.
+    const kitchen = plan.beats.find(({ dinner }) => dinner)!.where.room;
+    expect([lever.kind, lever.room]).toEqual(['lever', kitchen]);
+    const { graph } = plannedIn(dressed, level);
+    const end = plan.beats.find(({ dinner }) => dinner)!.route.path.at(-1)!;
+    const floor = hatchOf(dressed)!.part.at.y - hatchOf(dressed)!.part.reach!;
+    expect(comesWithin(level, { x: graph.x[end], y: floor, z: -graph.y[end] }, lever.at, LEVER_REACH), `castle ${dressed.plan.seed}`).toBe(true);
+    // One that is stuck keeps nobody there.
+    run.fail(lever.id, 'jammed');
+    expect(leverToThrow([run])).toBeUndefined();
+    run.mend(lever.id);
+    createLevers().come([run], { x: lever.at.x, y: lever.at.y - 0.7, z: lever.at.z }, true)!.throws();
+    expect(leverToThrow([run])).toBeUndefined();
+  }
 });
 
 it('says who does it for whom', () => {

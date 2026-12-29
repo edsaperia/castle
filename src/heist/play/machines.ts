@@ -10,7 +10,7 @@ import { carriersIn, SPEED } from '../../castle/machines/lift';
 import { aboutOf, heightOf } from '../../castle/carriers';
 import { asLiftSets, guardOnStairs } from '../stairGuard';
 import { goingUp } from '../waiterScene';
-import { cooksNow, hatchOf, isDinnerUp, keepDown } from '../dinner';
+import { cooksNow, hatchOf, isDinnerUp, keepDown, leverToThrow } from '../dinner';
 import { machinesInPlay } from '../../machines/live';
 import { setGuardsInPlay } from '../../guards/live';
 import { isSameRope } from '../../ropes/ropes';
@@ -42,6 +42,16 @@ export function createMachines(heist: HeistNow, { minigames, hud }: MachinesTool
   function machinesAgain() {
     levers.reset();
     ridden.clear();
+  }
+
+  /** The lever that whoever is in the kitchen has still to throw, for the dinner to go up: their scene is not over before. */
+  const leverLeft = () => (heist.castle && heist.plan && !heist.leaving && cooksNow(heist.plan, heist.clock) ? leverToThrow(machinesInPlay(heist.castle.dressed)) : undefined);
+
+  /** For the browser checks: where they come up to it, with what they came for taken, at the height `y`. */
+  function placeToThrow(y: number): { x: number; y: number; z: number } | undefined {
+    const { item } = heist.plan?.beats[heist.clock.beat] ?? {};
+    const lever = item && !heist.things.some(({ at, isTaken }) => at === item.at && isTaken) ? undefined : leverLeft();
+    return lever && { x: lever.at.x + Math.sin(lever.yaw) * metres(0.8), y, z: lever.at.z + Math.cos(lever.yaw) * metres(0.8) };
   }
 
   /** Whether Mouse is in the kitchen with all that she came for, and the dinner going: up with it she goes, before the beat is over. */
@@ -145,7 +155,7 @@ export function createMachines(heist: HeistNow, { minigames, hud }: MachinesTool
     heist.isOnStairs = own !== undefined;
   }
 
-  return { levers, ridden, machinesAgain, isToGoUp, placeToGoUp, goUp, tendBridge, throwLever, standOnStairs };
+  return { levers, ridden, machinesAgain, leverLeft, placeToThrow, isToGoUp, placeToGoUp, goUp, tendBridge, throwLever, standOnStairs };
 }
 
 export type Machines = ReturnType<typeof createMachines>;
