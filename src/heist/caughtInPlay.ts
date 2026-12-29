@@ -15,7 +15,7 @@ import type { HeistHud } from './hud';
 import { barredNow, LINK_KINDS, type LinksNow } from './linksInPlay';
 import { leastFor, seekLockedUp, springSeconds, withBackup, type LockedUp } from './lockedUp';
 import type { Beat, PlanRoute } from './plan';
-import type { HeistNow, Spot } from './play';
+import type { HeistNow, Spot } from './play/now';
 import { gatePlace, routeTo } from './route';
 import type { Slips } from './slips';
 

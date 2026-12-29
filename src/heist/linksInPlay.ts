@@ -19,7 +19,7 @@ import { DOOR_LINES, doorLine, KEY_LINES, LINK_KEY, LINK_WINDOW, WINDOW_LINES } 
 import { HEIST } from './measures';
 import { liftingBar, throughMouseDoor } from './mouseDoor';
 import type { Beat, LinkDoor, Plan } from './plan';
-import type { HeistNow, Spot } from './play';
+import type { HeistNow, Spot } from './play/now';
 import { VAULT } from './vault';
 import { givingKey, standsBefore } from './keyScene';
 

@@ -11,7 +11,7 @@ import { takenOn } from './countdown';
 import { HEIST } from './measures';
 import { called } from './places';
 import { LINK_KINDS } from './linksInPlay';
-import type { HeistNow } from './play';
+import type { HeistNow } from './play/now';
 import { laden, RIDE_NAME, RIDER, rideFrom, seekRide } from './ride';
 import { routeTo } from './route';
 import { endingWords, furtherIn, inHandWords, leavingBeats, DEEPER, nextRoundThings, offerHeld, offerNext, offerWords, outByWords, roundOf, springerOf, TO_THE_VAULT, vaultNext } from './rounds';

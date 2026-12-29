@@ -4,7 +4,7 @@ import { keptClear, roundTable, type Kept } from './keptClear';
 import type { OpenCastle } from '../castle/createCastle';
 import type { Doing } from '../crew/acts';
 import { HEIST } from '../heist/measures';
-import type { HeistPlay } from '../heist/play';
+import type { HeistPlay } from '../heist/play/heistPlay';
 import type { Player } from '../player/movement';
 import type { Walk } from '../player/walk';
 import type { Table } from '../minigames/paw/place';

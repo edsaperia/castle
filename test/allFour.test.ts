@@ -14,7 +14,7 @@ import type { NavGraph } from '../src/guards/navigation';
 import { kindOf } from '../src/heist/beats';
 import { checkPlan } from '../src/heist/checkPlan';
 import type { Plan } from '../src/heist/plan';
-import type { HeistNow } from '../src/heist/play';
+import type { HeistNow } from '../src/heist/play/now';
 import { nameRooms } from '../src/heist/places';
 import { goalOf } from '../src/heist/scenes/goals';
 import { VAULT, vaultOf } from '../src/heist/vault';

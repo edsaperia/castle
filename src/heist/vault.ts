@@ -13,7 +13,7 @@ import { pathLength } from '../guards/navigation';
 import { isVaultInHeists } from '../recipe/recipe';
 import { HAND_WHEEL, millIn } from '../minigames/sluice/place';
 import type { LinkKind } from './linksInPlay';
-import type { HeistNow } from './play';
+import type { HeistNow } from './play/now';
 import { metres } from '../scale';
 import { HEIST } from './measures';
 import type { Beat, LinkDoor, Plan } from './plan';

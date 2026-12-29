@@ -13,7 +13,7 @@ import type { Doing } from '../crew/acts';
 import type { FloorPlan } from '../floorplan/floorPlan';
 import { HARDNESS, HARDNESSES, type HardnessChoice } from '../heist/hardness';
 import type { CrewName } from '../heist/ask';
-import type { HeistPlay } from '../heist/play';
+import type { HeistPlay } from '../heist/play/heistPlay';
 import { atTheBars } from '../heist/friend';
 import { FACE } from '../heist/scenes/shots';
 import { metres } from '../scale';

@@ -16,7 +16,7 @@ import { createLeverLooks, leverBefore, LEVER_SAID, leverSays } from './leverWor
 import { lineAtClock, lineAtLift } from './liftLink';
 import { KEYS, LINK_KINDS, type LinksNow } from './linksInPlay';
 import type { Beat, Plan } from './plan';
-import type { HeistNow } from './play';
+import type { HeistNow } from './play/now';
 import { RUN } from './scenes/wentWrong';
 import { forTheEye, guided, READS } from './spoken';
 import { WAITER_WORDS } from './waiterScene';

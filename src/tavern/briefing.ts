@@ -5,7 +5,7 @@ import { CREW_NAMES, type CrewName } from '../heist/ask';
 import { beforehand, everyForm, marked, our, spokenOf } from '../heist/crewNames';
 import { thingName } from '../heist/beats/pickUp';
 import { clockFace } from '../heist/countdown';
-import type { HeistPlay } from '../heist/play';
+import type { HeistPlay } from '../heist/play/heistPlay';
 import { won } from '../heist/rounds';
 import { behind, lateness, type Clock } from '../heist/clock';
 import { time } from '../heist/hud';
