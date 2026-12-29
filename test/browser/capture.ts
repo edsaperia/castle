@@ -16,6 +16,7 @@ import { backupWords, everyLineWrong } from '../../src/heist/scenes/wentWrong.ts
 import { openCell } from '../helpers/openCell.ts';
 import { endBeat } from '../helpers/endBeat.ts';
 import { beginWatch, toWatch } from '../helpers/toWatch.ts';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -35,6 +36,7 @@ const server = await preview({ logLevel: 'silent', build: { outDir }, preview: {
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const errors: string[] = [];
 const page = await (await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage();
+await pressDeeds(page);
 page.on('pageerror', (error: Error) => errors.push(error.message));
 let shots = 0;
 const picture = async (name: string) => { if (pictures) await page.screenshot({ path: join(pictures, `capture-${++shots}-${name}.jpg`), type: 'jpeg', quality: 85 }); };

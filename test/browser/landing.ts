@@ -15,6 +15,7 @@ import { build, preview } from 'vite';
 import { untilBegunHere } from '../helpers/sentOn.ts';
 import { openCell } from '../helpers/openCell.ts';
 import { playEvadeOut } from '../helpers/playEvade.ts';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -31,6 +32,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 try {
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
   const page = await context.newPage();
+  await pressDeeds(page);
   const errors: string[] = [];
   page.on('pageerror', (error: Error) => errors.push(error.message));
   const picture = async (name: string) => { if (pictures) await page.screenshot({ path: join(pictures, `landing-${name}.jpg`), type: 'jpeg', quality: 82 }); };

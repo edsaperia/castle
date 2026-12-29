@@ -1,6 +1,6 @@
 // Bat's way down on his wings (docs/WAYS.md, *Over the edge*), on `vite preview` of the build, at the size of a phone:
 //   node test/browser/edge.ts [folder for pictures, or -] [castle:seed]
-// He is walked to the edge along the plan's way. On the way there the button says *Jump*, and at the edge *Glide*; Fox tells
+// He is walked to the edge along the plan's way. On the way there is no *Glide*, and at the edge it comes up (docs/DEEDS.md); Fox tells
 // of it there; pressed, it takes him over, and steered he comes down in the room that the plan says, and is told the way on.
 // Then the same again and steered nowhere near it: wherever he comes down, there is a way on, or he is back at the edge.
 import assert from 'node:assert/strict';
@@ -30,7 +30,10 @@ await page.waitForFunction(() => { const { heist } = (window as any).castleCheck
 const glide = await checks<{ over: string; room: string; at: { x: number; y: number; z: number }; out: [number, number]; lands: { x: number; y: number; z: number; room: string } }>('checks.heist.plan.beats[checks.heist.clock.beat].glide');
 assert.ok(glide);
 step(`the bat is on his way to ${glide.over} of ${glide.room}, and down to ${glide.lands.room}`);
-assert.equal(await page.textContent('#jump'), 'Jump');
+/** What there is to press now, by the words on it. */
+const buttons = () => page.evaluate(() => [...document.querySelectorAll('.deed.is-there')].map((one) => one.getAttribute('aria-label'))) as Promise<string[]>;
+assert.ok(!(await buttons()).includes('Glide'), 'no wings before the edge');
+assert.equal(await page.isVisible('#jump'), false, 'nothing in the corner');
 await picture('before');
 
 /** Steers him to a place, pushing on, until the page says so. */
@@ -58,7 +61,7 @@ await page.keyboard.down('KeyW');
 await page.waitForFunction(({ x, z }: any) => { const at = (window as any).castleChecks.player(); return Math.hypot(at.x - x, at.z - z) < 0.3; }, glide.at, limit);
 await page.keyboard.up('KeyW');
 await lookOut(glide);
-await page.waitForFunction(() => document.querySelector('#jump')!.textContent === 'Glide', null, limit);
+await page.waitForFunction(() => document.querySelector('.deed.is-there[aria-label="Glide"]'), null, limit);
 await page.waitForFunction(() => /our bat glides down/.test((window as any).castleChecks.heist.guiding?.words), null, { timeout: 20_000 }).catch(() => undefined);
 const told = await checks<string>('checks.heist.guiding.words');
 assert.match(told, /our bat glides down/, await checks('JSON.stringify([checks.heist.room, checks.heist.guiding, checks.player()])'));
@@ -73,7 +76,8 @@ await steer(glide.lands);
 await page.keyboard.down('KeyW');
 await page.waitForFunction(({ at, lands }: any) => (window as any).castleChecks.player().y < at.y - (at.y - lands.y) * 0.3, glide, limit);
 await picture('air');
-assert.equal(await page.textContent('#jump'), 'Glide');
+// In the air his wings are open by themselves, and there is nothing to press.
+assert.deepEqual(await buttons(), []);
 await page.waitForFunction(({ x, z }: any) => { const at = (window as any).castleChecks.player(); return Math.hypot(at.x - x, at.z - z) < 0.3; }, glide.lands, limit);
 await page.keyboard.up('KeyW');
 await page.waitForFunction(() => !(window as any).castleChecks.heist.isGliding, null, limit);
@@ -88,7 +92,7 @@ step(`steered, he comes down in ${glide.lands.room}, and is told the way on: “
 // And badly: back at the edge, and straight on, on and on.
 const beat = await checks<number>('checks.heist.clock.beat');
 await page.evaluate(({ at, out: [ox, oz] }: any) => { clearInterval((window as any).steering); (window as any).castleChecks.placePlayer(at.x, at.y + 0.02, at.z, Math.atan2(-ox, -oz)); }, glide);
-await page.waitForFunction(() => document.querySelector('#jump')!.textContent === 'Glide', null, limit);
+await page.waitForFunction(() => document.querySelector('.deed.is-there[aria-label="Glide"]'), null, limit);
 await press();
 await page.keyboard.down('KeyW');
 await page.waitForFunction(() => !(window as any).castleChecks.heist.isGliding, null, limit);

@@ -18,6 +18,7 @@ import { playCellsOut } from '../helpers/playPush.ts';
 import { playBeat, skipChange } from '../helpers/skipChange.ts';
 import { playClimbOut } from '../helpers/playClimb.ts';
 import { skipTalk } from '../helpers/skipTalk.ts';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -31,6 +32,7 @@ const server = await preview({ logLevel: 'silent', build: { outDir }, preview: {
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
 const page = await context.newPage();
+await pressDeeds(page);
 const limit = { timeout: 120_000 };
 const errors: string[] = [];
 page.on('pageerror', (error: Error) => errors.push(error.message));

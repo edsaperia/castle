@@ -1,5 +1,6 @@
 // What whoever is played can do anywhere on a heist's walk, each by a button only while it is of use (docs/DEEDS.md): a jump,
-// where there is something to get over or on to; Bat's wings in the air; and a crouch, while a guard is about.
+// where there is something to get over or on to; Bat's wings in the air; and a crouch, while a guard is about,
+// or with something in their paws that jingles.
 import type { OpenCastle } from '../castle/createCastle';
 import type { Deed, Done } from '../deeds/deed';
 import type { DeedsOnPage } from '../deeds/onPage';
@@ -52,14 +53,14 @@ export function createWalkDeeds({ deeds, isCrouching, toggleCrouch }: WalkDeedsP
   }
 
   return {
-    /** In a picture of a walk, before anybody moves. `yaw` is the way that they go, or face; and `isHigh` that they are in the air, well over the floor, with wings. */
-    offer(castle: OpenCastle, player: Player, yaw: number, isHigh: boolean, seconds: number): JumpAsked {
+    /** In a picture of a walk, before anybody moves. `yaw` is the way that they go, or face; `isHigh`, that they are in the air, well over the floor, with wings; and `isLoaded`, that they carry what jingles unless they creep. */
+    offer(castle: OpenCastle, player: Player, yaw: number, isHigh: boolean, isLoaded: boolean, seconds: number): JumpAsked {
       if ((looked -= seconds) <= 0) {
         looked = LOOKS;
         look(castle, player, yaw);
       }
       if (about && (about.left -= seconds) <= 0) about = undefined;
-      if (about || isCrouching()) {
+      if (about || isLoaded || isCrouching()) {
         const { isPressed } = deeds.offer({ id: 'crouch', at: 'right thumb', word: isCrouching() ? 'Stand' : 'Crouch', gesture: { kind: 'press' }, isOn: isCrouching(), key: 'KeyC' });
         if (isPressed) toggleCrouch();
       }

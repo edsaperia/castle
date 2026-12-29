@@ -13,6 +13,8 @@ const NEAR = { alone: 96, several: 62 } as const;
 const BESIDE = { swipes: 10, taps: 0.5, holds: 0.15 } as const;
 /** A thing that was in the picture is out of it only so far past its edge; and one that stone comes before, after so long. */
 const EDGE = 24;
+/** But what is just before one's paws is below the picture for whoever looks straight on over it, through their own eyes: down to so many heights of the picture it counts, and its button is at the foot of the page. */
+const AT_FEET = 2;
 const HIDDEN = 0.25;
 /** The line of one that is dragged is so long on the page, at the least and at the most; where it runs straight away from the eye, it goes down. */
 const LINE = { least: 70, most: 150, none: 14 } as const;
@@ -166,7 +168,7 @@ export function createBoard(): Board {
     if (!isPlace(at)) return undefined;
     const on = inPicture(now, at);
     const past = isShown ? EDGE : 0;
-    if (!on || on.x < -past || on.y < -past || on.x > now.wide + past || on.y > now.high + past) return undefined;
+    if (!on || on.x < -past || on.y < -past || on.x > now.wide + past || on.y > now.high * AT_FEET) return undefined;
     own.hiddenFor = now.isClear(at) ? 0 : own.hiddenFor + seconds;
     if (own.hiddenFor > (isShown ? HIDDEN : 0)) return undefined;
     return isBeside ? { x: on.x + RADIUS + 14, y: on.y - RADIUS / 2 } : on;

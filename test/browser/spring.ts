@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { letBatIn } from '../helpers/playGlide.ts';
 import { playOut } from '../helpers/playOut.ts';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = !process.argv[2] || process.argv[2] === '-' ? undefined : process.argv[2];
@@ -29,6 +30,7 @@ for (const [castle, seed, who, name] of CASTLES) {
   if (process.argv[4] && process.argv[4] !== castle) continue;
   const context = await browser.newContext({ viewport: isPhone ? { width: 844, height: 390 } : { width: 1280, height: 720 }, deviceScaleFactor: 1, isMobile: isPhone, hasTouch: isPhone });
   const page = await context.newPage();
+  await pressDeeds(page);
   const errors: string[] = [];
   page.on('pageerror', (error: Error) => errors.push(error.message));
   /** With whatever scene is on held still, for a picture takes longer than a moment of it. */

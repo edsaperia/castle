@@ -771,7 +771,7 @@ function walkAndDraw(now: number) {
     // In a heist nothing stands in the corner: a jump and a crouch come up where they are of use.
     document.body.classList.toggle('walks-by-deeds', heistPlay.isOn);
     const isOnWalk = heistPlay.isOn && !minigames.isPlaying && !scenes.isPlaying && !opening.hasPlayer && !isCutting && !isPause;
-    const jumps = isOnWalk && castle ? walkDeeds.offer(castle, walk.player, walk.player.yaw - (Math.hypot(pushed.right, pushed.forward) > 0.2 ? Math.atan2(pushed.right, pushed.forward) : 0), hasWings && isHigh && !heistPlay.isGliding, seconds) : undefined;
+    const jumps = isOnWalk && castle ? walkDeeds.offer(castle, walk.player, walk.player.yaw - (Math.hypot(pushed.right, pushed.forward) > 0.2 ? Math.atan2(pushed.right, pushed.forward) : 0), hasWings && isHigh && !heistPlay.isGliding, heistPlay.isCarryingOut !== undefined, seconds) : undefined;
     const asked = { ...pushed, jump: controls.takeJump() || jumps?.jump === true, ...(hasWings && (controls.isJumpHeld || jumps?.isHeld) && { wings: true }) };
     const [{ x: fromX, z: fromZ }, wish] = [walk.player, isCutting || isPause ? { ...asked, right: 0, forward: 0, jump: false } : asked];
     // The opening's climb, a minigame or the walk: one of them has the player.

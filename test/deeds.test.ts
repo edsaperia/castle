@@ -87,6 +87,15 @@ describe('which are there', () => {
     expect(own.buttons).toHaveLength(0);
   });
 
+  it('is at the foot of the page for what is just before one’s paws, under the picture', () => {
+    const own = played();
+    own.next({ ...take, id: 'low', at: { x: 0, y: 0.7, z: -0.36 } });
+    expect(own.buttons).toMatchObject([{ x: MIDDLE.x, y: HIGH - 8 - RADIUS }]);
+    // And not for what is over it, or behind.
+    own.next([{ ...take, id: 'high', at: { x: 0, y: 1.3, z: -0.36 } }, { ...take, id: 'back', at: { x: 0, y: 0.7, z: 0.36 } }]);
+    expect(own.buttons).toHaveLength(0);
+  });
+
   it('never comes up behind stone, and goes when stone has been before it for a moment', () => {
     const own = played();
     own.frame = frame({ isClear: () => false });

@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { playOut } from '../helpers/playOut.ts';
 import { skipChange } from '../helpers/skipChange.ts';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = !process.argv[2] || process.argv[2] === '-' ? undefined : process.argv[2];
@@ -23,6 +24,7 @@ const step = (text: string) => console.log(`ok  ${text}`);
 const errors: string[] = [];
 const phone = async (width: number, height: number) => {
   const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage();
+  await pressDeeds(page);
   page.on('pageerror', (error: Error) => errors.push(error.message));
   return page;
 };
