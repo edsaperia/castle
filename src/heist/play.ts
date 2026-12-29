@@ -628,6 +628,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if ((heist.game && !heist.game.isOver) || heist.flown === 'flying') minigames.stop();
     heist.flown = 'not yet';
     [heist.game, heist.owed, heist.isOver] = [undefined, 0, false];
+    // Nobody has been anywhere in this go of it.
+    heist.beenIn = { beat: -1, rooms: new Set() };
     missed.clear();
     heist.hasBrewed = false;
     slips.clear();
@@ -1221,6 +1223,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const [scene] = heist.countdown.scenes.slice(-1);
     const given = scene === undefined ? 0 : sceneSeconds(heist.plan!, scene);
     heist.plan = { ...heist.plan!, beats: heist.plan!.beats.map((beat, i) => (toGive.includes(i) ? beats[i] : beat)) };
+    // And to the plan that the heist is paced from again, by another hardness or as it starts again: else those are lost.
+    if (heist.made) heist.made = { ...heist.made, beats: heist.made.beats.map((beat, i) => (toGive.includes(i) ? made.beats[i] : beat)) };
     standThings();
     if (scene !== undefined) heist.countdown = { ...heist.countdown, left: heist.countdown.left + sceneSeconds(heist.plan, scene) - given };
   }
