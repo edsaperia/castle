@@ -24,9 +24,9 @@ One of [the minigames](../MINIGAMES.md).
 
 **The stick of one who walks in.** A heist's minigame begins while the player walks, with the stick pushed. Where the stick points something (`isPointed`: the shot, the bank shot, the keys), that push is not heard until it is let go or goes clearly another way (`walkedIn.ts`), or the crossbow points at the ceiling before anybody has seen lantern or bell.
 
-**Buttons at the things themselves.** A minigame can offer deeds in place of the one button: a hold on a wall, an arrow on a crate, one under each thumb ([DEEDS.md](../DEEDS.md)). So far only the bar of a door does.
+**Buttons at the things themselves.** A minigame can offer deeds in place of the one button: a hold on a wall, an arrow on a crate, one under each thumb ([DEEDS.md](../DEEDS.md)). The bar of a door does, and the climb, which has nothing else: no stick, and buttons that are open in the middle (`seesThrough`), for the hold in each says what it is.
 
 ## Trying one
-`test/helpers/climbers.ts` has players that are scripts, each as quick, steady and careful as its kind: *master*, *practised*, *careful*, *poor*, *masher* (presses as fast as it can) and *random*. `test/helpers/shooters.ts` has the same for the shot, `test/helpers/droppers.ts` for the drop, and `test/helpers/gliders.ts` for the glide: *master*, *practised*, *middling*, *poor*, *wild*, and *idle*, which does nothing.
+`test/helpers/climbers.ts` has players that are scripts and press holds, each as quick, steady and careful as its kind: *master*, *practised*, *careful*, *poor*, *masher* and *hammerer* (as fast as two thumbs can, on all of them or on the best) and *random* (any of them, now and then). `test/helpers/shooters.ts` has the same for the shot, `test/helpers/droppers.ts` for the drop, and `test/helpers/gliders.ts` for the glide: *master*, *practised*, *middling*, *poor*, *wild*, and *idle*, which does nothing.
 
 `node test/browser/heistPlaytest.ts` keeps a heist open so, from one scene into the next, walks and all. `node test/browser/playtest.ts serve` keeps a minigame open with time held still between moves, so that somebody given only its pictures and words can play it. `/new?heist&watch&castle=belfry-crag&seed=2` begins at the first scene past the guards of a castle's heist. `&dark` puts out the lamps of the room past the guards first, in a minigame by itself.

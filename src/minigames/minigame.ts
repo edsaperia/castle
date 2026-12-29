@@ -86,6 +86,8 @@ export interface Playing {
    * there is anything to do at all, and what a press of Space would.
    */
   readonly deeds?: readonly Deed[];
+  /** The buttons of its deeds are open in the middle: what they are on says what it is, better than a word. */
+  readonly seesThrough?: true;
   /** Small buttons of its own besides, under the task, each with a key on a computer: "Begin again". */
   readonly actions?: readonly { readonly name: string; readonly label: string; readonly key: string; readonly isOff?: boolean }[];
   /** One of those pressed. */

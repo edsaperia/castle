@@ -6,7 +6,7 @@
 //     at 0 s and 0.6 s, for 1.2 s in all, and gives six pictures of it in one, and the words that were on the screen
 //   curl -sG localhost:4390/do -d out=/tmp/a --data-urlencode "touch=tap 120,200; drag 120,200 400,180"    for a minigame that is
 //     played on the picture: a finger's taps, holds (`hold 120,200`) and drags, one after another, in pixels of the picture, 844 by 390 from its top left
-//     `draw x,y x,y x,y x,y` goes through as many places as there are without lifting
+//     `draw x,y x,y x,y x,y` goes through as many places as there are without lifting. Where things have buttons (docs/DEEDS.md) it is on those
 //   curl -s "localhost:4390/do?out=/tmp/a&act=again&for=0.5"    presses one of the minigame's own small buttons first
 //   curl -s "localhost:4390/new?heist&castle=goosemere&seed=12&dogs&out=/tmp/a"    a heist, played by script up to Dog's push on
 //     the castle's own cells, which is then the tester's (a few minutes before the first picture)
@@ -104,7 +104,7 @@ async function begin(own: URLSearchParams): Promise<string> {
       if (!playing || playing.isWrapped) return;
       playing.isWrapped = true;
       const tick = playing.tick;
-      playing.tick = (seconds: number) => {
+      playing.tick = (seconds: number, { deeds }: { deeds?: unknown }) => {
         const press = asked.presses.length > 0 && clock() >= asked.presses[0] - 1e-6;
         if (press) asked.presses.shift();
         const isHeld = press || asked.holds.some(([from, to]) => clock() >= from && clock() < to);
@@ -114,9 +114,12 @@ async function begin(own: URLSearchParams): Promise<string> {
         const touches = [];
         while (asked.touches.length > 0 && clock() >= asked.touches[0].at - 1e-6) {
           const { kind, x, y } = asked.touches.shift()!;
-          touches.push({ kind, id: 1, x: (x - innerWidth / 2) / (innerHeight / 2), y: (innerHeight / 2 - y) / (innerHeight / 2), isFinger: true });
+          const type = kind === 'down' ? 'pointerdown' : kind === 'move' ? 'pointermove' : 'pointerup';
+          // On a button, or beside one, as a finger's own events are: what it comes to is told in the next picture.
+          if (playing.deeds?.length) (document.elementFromPoint(x, y) ?? document.body).dispatchEvent(new PointerEvent(type, { pointerId: 78, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, clientX: x, clientY: y }));
+          else touches.push({ kind, id: 1, x: (x - innerWidth / 2) / (innerHeight / 2), y: (innerHeight / 2 - y) / (innerHeight / 2), isFinger: true });
         }
-        tick.call(playing, seconds, { right: asked.right, up: asked.up, press, isHeld, turnLeft, fast: asked.fast, crouch: asked.crouch, touches, wide: innerWidth / innerHeight });
+        tick.call(playing, seconds, { right: asked.right, up: asked.up, press, isHeld, turnLeft, fast: asked.fast, crouch: asked.crouch, touches, deeds, wide: innerWidth / innerHeight });
       };
     };
     // A guard out of the picture is only heard: in words, for whoever has no ears here.

@@ -1,8 +1,8 @@
 // The minigames in the real castle, on `vite preview` of the build, at the size of a phone held sideways:
 //   node test/browser/minigames.ts [folder for pictures, or -]
-// `minigames.html` opens the climb it is asked for; the right thumb's tap anywhere on its half of the picture leaps and
-// the left thumb's stick points; the words keep clear of the cog and the thumbs; a climb played by a script through the
-// same controls goes over the top on to the wall-walk, with its card, and is heard on the way, each thing once; *Again*
+// `minigames.html` opens the climb it is asked for; the holds in reach have a button each, a thumb wide, clear of the words
+// and of each other, with no stick and nothing in the corner, and one thumb after the other takes the climber up by them, and
+// so does a key; a climb played by a script through what those tell goes over the top on to the wall-walk, with its card, and is heard on the way, each thing once; *Again*
 // begins it afresh; and with no minigame asked for there is nothing of it on the page. The shot steadies while the right
 // thumb is held, and looses when it lets go. The drop is played out,
 // with what comes down on the floor told to the guards. The lock's pieces go in by touch, on an upright page too. Dog's push: the
@@ -49,26 +49,47 @@ assert.equal(await run('minigames.playing.round'), 3);
 assert.match(page.url(), /minigame=climb&round=3&seed=6&time=night/);
 step('minigames.html opens the climb at the round, in the castle and at the hour asked for');
 
-// The words keep clear of the cog, the stick and the button, and of each other.
+// The words keep clear of the cog and of each other.
 await page.evaluate(() => { document.querySelector('#minigame-now')!.textContent = 'The paws are tired. Find a ledge. The paws are.'; document.querySelector('#minigame-now')!.classList.add('shown'); });
-const boxes = await Promise.all(['#minigame', '#minigame-now', '#minigame-meter', '#cog', '#jump', '#move-stick'].map(async (selector) => ({ selector, ...(await page.locator(selector).boundingBox())! })));
+const boxes = await Promise.all(['#minigame', '#minigame-now', '#minigame-meter', '#cog'].map(async (selector) => ({ selector, ...(await page.locator(selector).boundingBox())! })));
 boxes.forEach((a, i) => boxes.slice(0, i).forEach((b) => {
   assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.selector} lies over ${b.selector}`);
 }));
-step('the words, the grip, the cog, the stick and the button keep clear of each other');
+step('the words, the grip and the cog keep clear of each other');
 
-// By thumb: the left one points, and the right one taps the picture, not the button.
+// By thumbs, one after the other, each on the button of a hold.
+for (const corner of ['#jump', '#crouch', '#move-stick']) assert.equal(await page.isVisible(corner), false, `${corner} on the wall`);
 const touch = await page.context().newCDPSession(page);
 const point = (type: string, touchPoints: { x: number; y: number; id: number }[]) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
-const aim = await run<{ x: number; y: number }>(`(() => { const [a, b] = run.climb.holds; const far = Math.hypot(b.u - a.u, b.v - a.v); return { x: (b.u - a.u) / far, y: (b.v - a.v) / far }; })()`);
-await point('touchStart', [{ x: 120, y: 280, id: 1 }]);
-await point('touchMove', [{ x: 120 + aim.x * 52, y: 280 - aim.y * 52, id: 1 }]);
-await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.aim?.hold === 1, null, { timeout: 10_000 });
-await picture('minigames-2-pointing');
-await point('touchStart', [{ x: 120 + aim.x * 52, y: 280 - aim.y * 52, id: 1 }, { x: 600, y: 200, id: 2 }]);
-await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.happenings.some(({ kind }: { kind: string }) => kind === 'leap' || kind === 'hook'), null, { timeout: 10_000 });
-await point('touchEnd', []);
-step('the left thumb points and a tap anywhere on the right leaps');
+interface Hold { id: string; key: string; x: number; y: number }
+const holds = (of = page): Promise<Hold[]> => of.evaluate(() => (window as any).castleChecks.deeds().filter(({ isShown }: any) => isShown).map(({ deed, at }: any) => ({ id: deed.id, key: deed.key, ...at })));
+/** Until those that can be pressed now are up: for a picture after a leap the last ones still are. */
+const aHold = (of = page) => of.waitForFunction(() => { const { playing } = (window as any).castleChecks.minigames; return ['holds', 'swings'].includes(playing.run.doing.kind) && playing.run.offers.length > 0 && playing.run.offers.every(({ hold }: any) => (window as any).castleChecks.deeds().some(({ deed, isShown }: any) => isShown && deed.id === `hold ${hold}`)); }, null, { timeout: 20_000 });
+const leaps = (of = page): Promise<number> => of.evaluate(() => (window as any).castleChecks.minigames.playing.run.leaps);
+await aHold();
+// They have come up whole.
+await page.waitForTimeout(400);
+interface Edges { left: number; right: number; top: number; bottom: number }
+const drawn: Edges[] = await page.evaluate(() => [...document.querySelectorAll('.deed.is-there')].map((one) => { const { left, right, top, bottom } = one.getBoundingClientRect(); return { left, right, top, bottom }; }));
+const kept = await page.evaluate(() => ['#minigame', '#minigame-now.shown', '#minigame-meter.shown', '#cog'].flatMap((one) => { const own = document.querySelector(one)?.getBoundingClientRect(); return own ? [{ left: own.left, right: own.right, top: own.top, bottom: own.bottom }] : []; }));
+assert.ok(drawn.length >= 1 && drawn.length <= 3, `${drawn.length} buttons`);
+drawn.forEach((one: Edges, i: number) => {
+  assert.ok(one.right - one.left >= 56 && one.left >= 0 && one.top >= 0 && one.right <= 844 && one.bottom <= 390, JSON.stringify(one));
+  for (const other of kept) assert.ok(one.right <= other.left || other.right <= one.left || one.bottom <= other.top || other.bottom <= one.top, `${JSON.stringify(one)} over ${JSON.stringify(other)}`);
+  // Round ones, whose middles are further apart than either is wide.
+  for (const other of drawn.slice(0, i)) assert.ok(Math.hypot(one.left - other.left, one.top - other.top) >= one.right - one.left, 'two buttons touch');
+});
+await picture('minigames-2-holds');
+for (let i = 0; i < 2; i++) {
+  await aHold();
+  const [before, [{ x, y }]] = [await leaps(), await holds()];
+  await point('touchStart', [{ x, y, id: i + 1 }]);
+  await point('touchEnd', []);
+  // On the rope a press at the wrong time is a fumble, and no leap.
+  await page.waitForFunction((before: number) => { const { run } = (window as any).castleChecks.minigames.playing; return run.leaps > before || run.happenings.some(({ kind }: { kind: string }) => ['fumble', 'lets go'].includes(kind)); }, before, { timeout: 10_000 });
+}
+assert.ok(await leaps() > 0);
+step(`the holds in reach have a button each (${drawn.length} at first), clear of all else, and one thumb after the other presses them`);
 
 /** Writes down what the minigame tells of and what is played, from now on. */
 const listen = () => page.evaluate(() => {
@@ -124,12 +145,34 @@ upright.on('pageerror', (error: Error) => errors.push(`upright: ${error.message}
 await upright.goto('http://localhost:4396/castle/?minigame=climb&round=1&seed=6&time=noon');
 await upright.waitForFunction(() => (window as any).castleChecks?.minigames.isPlaying && !document.body.classList.contains('making'), null, limit);
 await picture('minigames-5-upright', upright);
-const seen = (await upright.locator('#jump').boundingBox())!;
-assert.ok(seen.x < 200 && seen.y > 600, `the button is at ${JSON.stringify(seen)}`);
-await upright.touchscreen.tap(200, 600);
+await aHold(upright);
+await upright.waitForTimeout(400);
+// Where it is drawn on the glass, whichever way the page is turned.
+const glass = (await upright.locator('.deed.is-there').first().boundingBox())!;
+await upright.touchscreen.tap(glass.x + glass.width / 2, glass.y + glass.height / 2);
 await upright.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.happenings.length > 0, null, { timeout: 10_000 });
 await upright.close();
-step('on an upright phone it is drawn sideways, and a tap on its right half presses the button');
+step('on an upright phone it is drawn sideways, and a tap on a hold leaps to it');
+
+// On a computer: by the key that is written on it, and by a click, for the mouse is free.
+const desk = await (await browser.newContext({ viewport: { width: 1100, height: 620 }, serviceWorkers: 'block' })).newPage();
+desk.on('pageerror', (error: Error) => errors.push(`computer: ${error.message}`));
+await desk.goto('http://localhost:4396/castle/?minigame=climb&round=1&seed=6&time=noon');
+await desk.waitForFunction(() => (window as any).castleChecks?.minigames.isPlaying && !document.body.classList.contains('making'), null, limit);
+await aHold(desk);
+await desk.waitForTimeout(400);
+await picture('minigames-6-computer', desk);
+const [{ key }] = await holds(desk);
+assert.equal(await desk.locator('.deed.is-there .deed-key').first().textContent(), key.replace('Key', ''));
+await desk.keyboard.press(key);
+await desk.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.leaps === 1, null, { timeout: 10_000 });
+await aHold(desk);
+const [clicked] = await holds(desk);
+await desk.mouse.click(clicked.x, clicked.y);
+await desk.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.leaps === 2, null, { timeout: 10_000 });
+assert.equal(await desk.evaluate(() => document.pointerLockElement), null);
+await desk.close();
+step(`on a computer a hold is pressed by its own key (${key.replace('Key', '')} at first), or clicked`);
 
 // The glide: the bat flies it, whoever is played, and the left thumb steers.
 await page.goto('http://localhost:4396/castle/?minigame=glide&round=1&seed=6&time=night');
