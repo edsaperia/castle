@@ -25,6 +25,8 @@ export interface Step {
   readonly line: readonly OnSheet[];
   readonly isWhole: boolean;
   readonly isAir?: boolean;
+  /** Rooms that they go through, as they are named: where, and what each is called. */
+  readonly rooms?: readonly (OnBoard & { readonly room: string; readonly name: string })[];
   readonly tokens: readonly Lying[];
   readonly ring?: OnBoard;
 }
@@ -52,7 +54,7 @@ const isGreat = (id: string, plan: Pick<Plan, 'beats'>) => `thing ${plan.beats.a
 const [ASIDE, OVER] = [9, 3];
 
 export function stepsOf({ phrases }: Pick<Telling, 'phrases'>, plan: ToldPlan & Partial<Pick<Plan, 'signs'>>, names: ReadonlyMap<string, NamedRoom>, graph: Ways, pages: Pages): Step[] {
-  return phrases.map(({ words, beat, shown }): Step => {
+  const steps = phrases.map(({ words, beat, shown }): Step => {
     const { who } = plan.beats[beat];
     const page = shown.find((one): one is Extract<Shown, { is: 'page' }> => one.is === 'page');
     const air = shown.find((one): one is Extract<Shown, { is: 'air' }> => one.is === 'air');
@@ -70,6 +72,7 @@ export function stepsOf({ phrases }: Pick<Telling, 'phrases'>, plan: ToldPlan & 
       side = [{ from: [from, heightOfFloor(pages.side.highest) + OVER], to: [u, heightOfFloor(floor) + 0.7], isDotted: true }, ...side];
       flight = [[from, v + ASIDE], [u, v]];
     }
+    const rooms = shown.flatMap((one) => { const at = one.is === 'room' ? pages.rooms.get(one.room) : undefined; return one.is === 'room' && at ? [{ room: one.room, name: names.get(one.room)!.short, at: at.middle as OnSheet, floor: at.floor }] : []; });
     // The last shield by a way out into the room, on their way: they walk in by it.
     const room = page?.room;
     const sign = room === undefined ? undefined : plan.signs?.filter((one) => one.to === room && path.some((node) => Math.hypot(graph.x[node] - one.door.x, graph.y[node] - one.door.y) < 0.6)).at(-1);
@@ -79,8 +82,11 @@ export function stepsOf({ phrases }: Pick<Telling, 'phrases'>, plan: ToldPlan & 
       ...(page && { page: { floor: page.floor, ...(room !== undefined && { room }), ...(name && { name }), ...(sign && { shield: { at: onSheet(sign.door.x, sign.door.y), colour: sign.colour } }) } }),
       tokens: shown.flatMap((one): Lying[] => (one.is === 'token' ? [{ token: one.token, id: one.id, state: one.state, ...placed(one.at), ...(one.token === 'treasure' && { isPrize: isGreat(one.id, plan) }) }] : [])),
       ...(ring && { ring: placed(ring.at) }),
+      ...(rooms.length && { rooms }),
     };
   });
+  // The line on the page goes through the rooms as they are named.
+  return steps.map((step, i) => (steps[i + 1]?.rooms && step.line.length && !step.isAir ? { ...step, line: [] } : step.rooms && !step.isAir ? { ...step, line: steps[i - 1]?.line ?? [], isWhole: steps[i - 1]?.isWhole ?? false } : step));
 }
 
 /** What is set up for later, and so lies there until it is used; what is only met is gone with its scene. */
@@ -91,13 +97,14 @@ export function liesOf(plan: Plan, done: number, names: ReadonlyMap<string, Name
   const left = new Map<string, Lying>();
   for (const { kind, item } of plan.beats) if (kind !== 'out' && item && !soFar.isTaken?.(item.at)) left.set(`thing ${item.kind}`, { token: 'treasure', id: `thing ${item.kind}`, state: 'there', ...placed(item.at), isPrize: isGreat(`thing ${item.kind}`, plan) });
   // In the order that they were done: set up, and gone again once it is used.
-  for (let i = 0; i < done; i++) {
-    if (soFar.undone?.has(i)) continue;
-    for (const { beat, shown } of tellingOf(plan, i, names, graph, soFar).phrases) if (beat === i) for (const one of shown) {
+  for (let i = 0; i < done;) {
+    const { beats, phrases, later } = tellingOf(plan, i, names, graph, soFar);
+    for (const { beat, shown } of [...phrases, ...later]) if (beat < done && !soFar.undone?.has(beat)) for (const one of shown) {
       if (one.is !== 'token') continue;
       if (one.state === 'set up' && KEPT.has(one.token)) left.set(one.id, { token: one.token, id: one.id, state: one.state, ...placed(one.at) });
       if (one.state === 'used') left.delete(one.id);
     }
+    i = beats.at(-1)! + 1;
   }
   return [...left.values()];
 }
@@ -119,3 +126,6 @@ export function boardOf(plan: Plan, done: number, telling: Telling | undefined, 
     ...(locked && { friend: { who: locked.who, at: onSheet(graph.x[locked.node], graph.y[locked.node]), floor: graph.floor[locked.node] } }),
   };
 }
+
+/** With something said before the rest, for which nothing is drawn. */
+export const withWords = (board: Board, words: string): Board => ({ ...board, steps: board.steps.length ? [{ words, who: board.steps[0].who, side: [], line: [], isWhole: false, tokens: [] }, ...board.steps] : [] });

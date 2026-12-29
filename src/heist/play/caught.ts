@@ -131,7 +131,7 @@ export function createCaught(heist: HeistNow, { hardness, minigames, hud, slips,
     }
     setPhase(heist.taken, 'locked up');
     const [first, second = first] = beat.route.path;
-    heist.changing = { beat: i - 1, player: { ...heist.seen, standing: true }, isOn: false, isSeen: true, locks: { own, from: { x: heist.graph.x[from], z: -heist.graph.y[from] }, begins: spotAt(first, second, true), nth: slips.now() } };
+    heist.changing = { beat: i - 1, player: { ...heist.seen, standing: true }, isOn: false, isSeen: true, locks: { own, from: { x: heist.graph.x[from], y: heist.graph.height[from], z: -heist.graph.y[from] }, begins: spotAt(first, second, true), nth: slips.now() } };
   }
 
   /** One of the crew is caught, and led off: the plan has another line for that, whose it is that comes for them, some way behind. */

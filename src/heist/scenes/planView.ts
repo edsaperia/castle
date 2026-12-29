@@ -69,7 +69,7 @@ export interface PlanView {
 /** Of the castle, from the picture's foot to its top, at the end of the way down: 44 m. */
 const NEAR = 22;
 /** Of the table, from the picture's foot to its top, in metres: the sheet and little more; and never narrower than the sheet is. */
-const FRAMED = { tall: 0.52, wide: 1 } as const;
+const FRAMED = { tall: 0.49, wide: 0.93 } as const;
 /** How far below the sheet's middle the picture looks: the words are over its foot. */
 const LOW = 0.035;
 /** How wide the pictures of the table are laid out before they are turned, in the page's pixels. */
@@ -80,14 +80,15 @@ const [GOLD, UNDER] = ['#ffd98a', '#10233f'] as const;
 /** A press so near to a way or its words is on it, unless it is as near to the other by no more than this, in pixels. */
 const [THUMB, PLAIN] = [24, 14];
 /** How large the pawns are beside the pictures of them, on the side view and on a page, and how far apart they stand, in metres of the table. */
-const [ON_SIDE, ON_PAGE, APART] = [0.52, 0.66, 0.036] as const;
+const [ON_SIDE, ON_PAGE, APART] = [0.4, 0.52, 0.027] as const;
 /** And a token to each side, on the side view and on a page. */
 const [SMALL, LARGE] = [0.0135, 0.018] as const;
 /** From where down the picture the narrator's words are, and the offer's buttons. */
 const [SAID, ASKED] = [0.8, 0.735];
 /** Shares of a phrase: by when the strokes on the side view are drawn, and by when those on the page are; what it tells of besides is put down, and ringed. */
 const DRAWS = { side: [0.02, 0.44], page: [0.46, 0.86], puts: [0.04, 0.2], rings: [0.22, 0.6], turns: [0, 0.16] } as const;
-/** The end of the page's line is drawn before the voice is done. */
+/** So much of a page's top is its title's, in metres of the table. */
+const TITLE = 0.05;
 const FLOOR_FONT = "Georgia, 'Times New Roman', serif";
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -141,7 +142,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
   let board: Board | undefined;
   let pages: Pages | undefined;
   /** The castle's lines in pencil: from the side, its edge from above, and each floor's as it is turned to. */
-  let front: { readonly lines: readonly Piece[]; readonly ground: readonly Piece[]; readonly scale: SideScale } | undefined;
+  let front: { readonly lines: readonly Piece[]; readonly floors: readonly Piece[]; readonly ground: readonly Piece[]; readonly scale: SideScale } | undefined;
   let outline: Piece[] = [];
   const floors = new Map<number | 'roofs', Piece[]>();
   let asks: Asks | undefined;
@@ -219,20 +220,13 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     const grown = pops(k);
     if (grown <= 0 || alpha <= 0) return;
     const drop = (1 - Math.min(1, k)) * size * metre * 2;
-    if (token === 'guard' || token === 'asleep') {
-      lay(cells.thing.guard, [x + (token === 'asleep' ? size * metre * 0.6 : 0), y - drop], metre * (size / LARGE) * 0.52 * grown, alpha, false, token === 'asleep' ? 1.25 : 0);
-      if (token !== 'asleep') return;
-      [pen.fillStyle, pen.globalAlpha, pen.textAlign] = [LINE, alpha, 'left'];
-      for (const i of [0, 1]) { pen.font = `italic 600 ${size * metre * (0.95 - i * 0.25)}px ${FLOOR_FONT}`; pen.fillText('z', x + size * metre * (1.1 + i * 0.7), y - size * metre * (1 + i * 0.75)); }
-      return;
-    }
     if (token === 'friend') return;
     drawToken(pen, token, [x, y - drop], size * metre * grown * (isPrize ? 1.35 : 1), { alpha, isPrize, lit });
   }
 
   /** The castle from the front, on the sheet's left, or over all of it where there is no page. */
   function drawFront(put: Put, thick: number, strength: number) {
-    const { lines, ground, scale } = front!;
+    const { lines, floors: between, ground, scale } = front!;
     // What is stone, a little lighter than the paper.
     pen.beginPath();
     for (const { floor, left, right } of pages!.side.blocks) {
@@ -242,6 +236,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     }
     [pen.fillStyle, pen.globalAlpha] = ['#cfe4f5', 0.07 * strength];
     pen.fill();
+    pencil(put, between, thick * 0.7, 0.42 * strength);
     pencil(put, lines, thick, strength);
     pencil(put, ground, thick * 1.25, strength);
   }
@@ -265,19 +260,23 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     shade.addColorStop(0, '#4d7893'); shade.addColorStop(1, '#2f526b');
     pen.fillStyle = shade;
     pen.fill();
+    pen.save();
+    // Its title has the top of it, clear of the walls.
+    const [left, right] = [[-1, 1], [1, 1]].map(([side]): OnPicture => { const [u, v] = besideThePage([(side * PAGE.wide * grown) / 2, (PAGE.high / 2 - TITLE) * grown + PAGE.high * opened * 2], 1 - opened); return at([u + slide, v]).at; });
+    pen.beginPath(); [corners[0], corners[1], right, left].forEach(([x, y], i) => pen[i ? 'lineTo' : 'moveTo'](x, y)); pen.closePath();
     pen.clip();
 
     const room = page.room !== undefined ? pages!.rooms.get(page.room) : undefined;
     if (room) {
       pen.beginPath();
       for (const cell of room.cells) { trace(put, cell, true); pen.closePath(); }
-      [pen.fillStyle, pen.globalAlpha] = [GOLD, 0.3 * strength];
+      [pen.fillStyle, pen.globalAlpha] = ['#f0c05a', 0.55 * strength];
       pen.fill();
       // What stands in it, by which it is known again.
       for (const thing of room.things) {
         trace(put, thing); pen.closePath();
-        [pen.fillStyle, pen.globalAlpha] = ['#f6e2b4', 0.3 * strength]; pen.fill();
-        [pen.strokeStyle, pen.lineWidth, pen.globalAlpha] = [LINE, Math.max(0.8, thick * 0.6), 0.8 * strength]; pen.stroke();
+        [pen.fillStyle, pen.globalAlpha] = ['#7a5a22', 0.55 * strength]; pen.fill();
+        [pen.strokeStyle, pen.lineWidth, pen.globalAlpha] = ['#fff4d2', Math.max(0.8, thick * 0.6), 0.9 * strength]; pen.stroke();
       }
     }
     const { floor } = page;
@@ -287,7 +286,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       if (!floors.has(k)) floors.set(k, sketched(pages!.floors.get(k) ?? []));
       if (k === pages!.side.highest || k % 2 === 0) pencil(put, floors.get(k)!, thick * 0.55, 0.28 * strength);
     }
-    pencil(put, floors.get(floor)!, thick * 0.85, strength);
+    pencil(put, floors.get(floor)!, thick * 0.8, 0.72 * strength);
     pencil(put, outline, thick * (floor === 'roofs' ? 1.5 : 0.7), (floor === 'roofs' ? 1 : 0.4) * strength);
     if (page.shield) {
       const [x, y] = put(page.shield.at);
@@ -303,9 +302,9 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     return put;
   }
   function drawTitle({ page }: Step, slide: number, strength: number) {
-    const [x, y] = besideThePage([-PAGE.wide / 2 + 0.016, PAGE.high / 2 - 0.03], 1);
+    const [x, y] = besideThePage([-PAGE.wide / 2 + 0.016, PAGE.high / 2 - 0.028], 1);
     const { at: [left, top], metre } = at([x + slide, y]);
-    const size = Math.max(12, metre * 0.021);
+    const size = Math.max(14, metre * 0.0245);
     pen.save();
     [pen.textAlign, pen.textBaseline, pen.globalAlpha] = ['left', 'middle', strength];
     pen.font = `italic ${size}px ${FLOOR_FONT}`;
@@ -324,7 +323,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
   const isOnPage = (step: Step | undefined, seen: PageSeen | undefined, { at: place, floor }: OnBoard) => {
     if (!step || !seen || (step.page!.floor !== floor && step.page!.floor !== 'roofs')) return false;
     const [x, y] = onPage(seen, place, 0);
-    return Math.abs(x - PAGE.at[0]) < PAGE.wide / 2 - 0.02 && Math.abs(y - PAGE.at[1]) < PAGE.high / 2 - 0.03;
+    return Math.abs(x - PAGE.at[0]) < PAGE.wide / 2 - 0.02 && y - PAGE.at[1] < PAGE.high / 2 - TITLE && PAGE.at[1] - y < PAGE.high / 2 - 0.02;
   };
 
   /** The offer: the way out from where they are, and the way further in, both from the side. */
@@ -409,26 +408,51 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     const told = steps.slice(0, nth + 1);
     const done = (i: number) => (i < nth ? 1 : ink.share);
     const usedNow = new Set(told.flatMap(({ tokens }) => tokens.map(({ id }) => id)));
+    /* Where the pawns stand on the side view, beside each other where they are in one place. */
+    // Whoever begins elsewhere than they stood goes over to there first.
+    const gone = nth < 0 ? 0 : nth === 0 ? ease(share(0, 0.25, ink.share)) : 1;
+    const placed = [...pawns.map(({ who, goes, from, ...own }) => ({ who, goes, own: from && gone < 1 ? { floor: gone < 0.5 ? from.floor : own.floor, at: [mix(from.at[0], own.at[0], gone), mix(from.at[1], own.at[1], gone)] as OnSheet } : own })), ...(friend && !pawns.some(({ who }) => who === friend.who) ? [{ who: friend.who, goes: undefined, own: friend as OnBoard }] : [])];
+    const xs = placed.map(({ own }) => onSide(side, [own.at[0], heightOfFloor(own.floor) * scale.steep]));
+    for (let turn = 0; turn < 10; turn++) xs.forEach((a, i) => xs.slice(i + 1).forEach((b, j) => {
+      const by = APART - Math.abs(b[0] - a[0]);
+      if (by <= 0 || Math.abs(a[1] - b[1]) > 0.02) return;
+      const to = b[0] >= a[0] ? 1 : -1;
+      [xs[i], xs[i + 1 + j]] = [[a[0] - (by / 2) * to, a[1]], [b[0] + (by / 2) * to, b[1]]];
+    }));
+    /** Where a token lies there: beside whoever stands in its place, and beside those that lie there already. */
+    let taken: { readonly x: number; readonly y: number; readonly by: number }[] = [];
+    const beside = (one: OnBoard, size: number): OnPicture => {
+      const [x, y] = onSide(side, [one.at[0], heightOfFloor(one.floor) * scale.steep]);
+      const own = size * 1.05;
+      const hits = (to: number) => taken.some((other) => Math.abs(other.y - y) < 0.012 && Math.abs(other.x - to) < other.by + own);
+      let to = x;
+      for (let k = 1; k < 24 && hits(to); k++) to = x + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * own * 0.5;
+      taken.push({ x: to, y, by: own });
+      return at([to, y + own]).at;
+    };
     const drawTokens = () => {
+      taken = xs.map(([x, y]) => ({ x, y, by: 0.0135 }));
       // What lay there before, but for what is told of now; new since the last scene, it is put down and ringed.
       for (const one of before) {
         if (usedNow.has(one.id)) continue;
         const isNew = one.state === 'set up' && progress!.isGiving && ink.gives < 1;
-        const [x, y] = sideOf(one);
-        putDown(one, [x, y - SMALL * metre], metre, SMALL, { alpha: strength * (one.state === 'set up' ? 1 : 0.92), k: isNew ? share(0, 0.35, ink.gives) : 1, lit: isNew ? Math.sin(Math.PI * ink.gives) : 0 });
+        putDown(one, beside(one, SMALL), metre, SMALL, { alpha: strength * (one.state === 'set up' ? 1 : 0.92), k: isNew ? share(0, 0.35, ink.gives) : 1, lit: isNew ? Math.sin(Math.PI * ink.gives) : 0 });
       }
       told.forEach((step, i) => step.tokens.forEach((one, n) => {
+        // As it was told of last: a lock that is picked, and then the door hauled open.
+        if (told.slice(i + 1).some(({ tokens }, j) => done(i + 1 + j) > DRAWS.puts[1] && tokens.some(({ id }) => id === one.id))) return;
         const k = within([DRAWS.puts[0] + n * 0.05, DRAWS.puts[1] + n * 0.05], step.side.length ? share(0.3, 1, done(i)) : done(i));
         const lit = one.state === 'used' ? (i === nth ? 0.6 + 0.4 * Math.sin(time * 5) : 0.6) : 0;
-        const [x, y] = sideOf(one);
-        putDown(one, [x, y - SMALL * metre], metre, SMALL * 1.12, { alpha: strength, k, lit });
+        putDown(one, beside(one, SMALL * 1.12), metre, SMALL * 1.12, { alpha: strength, k, lit });
       }));
     };
 
+    /** The phrases that are told while a page lies there. */
+    const onIt = (from: number) => { const next = steps.findIndex((step, i) => i > from && step.page); return steps.slice(from, next < 0 ? undefined : next); };
     let page: Put | undefined;
     if (now) {
-      const seen = framed(pages!, now.step, steps);
-      if (under && comes < 1) drawPage(under.step, framed(pages!, under.step, steps), 1, 0, thick, 1);
+      const seen = framed(pages!, now.step, onIt(now.i));
+      if (under && comes < 1) drawPage(under.step, framed(pages!, under.step, onIt(under.i)), 1, 0, thick, 1);
       lies = { step: now.step, seen };
       page = drawPage(now.step, seen, comes, ease(share(0.1, 0.9, down)), thick, ink.table < 1 ? Math.max(ink.table, 0) : 1);
     }
@@ -495,15 +519,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     // The pawns, beside each other where they are in one place, and whoever is locked up behind their bars.
     const boxes: Box[] = [];
     if (stands > 0) {
-      const placed = [...pawns.map(({ who, goes, ...own }) => ({ who, goes, own })), ...(friend && !pawns.some(({ who }) => who === friend.who) ? [{ who: friend.who, goes: undefined, own: friend as OnBoard }] : [])];
-      const xs = placed.map(({ own }) => onSide(side, [own.at[0], heightOfFloor(own.floor) * scale.steep]));
-      for (let turn = 0; turn < 10; turn++) xs.forEach((a, i) => xs.slice(i + 1).forEach((b, j) => {
-        const by = APART - Math.abs(b[0] - a[0]);
-        if (by <= 0 || Math.abs(a[1] - b[1]) > 0.02) return;
-        const to = b[0] >= a[0] ? 1 : -1;
-        [xs[i], xs[i + 1 + j]] = [[a[0] - (by / 2) * to, a[1]], [b[0] + (by / 2) * to, b[1]]];
-      }));
-      placed.forEach(({ who, goes, own }, i) => {
+      placed.forEach(({ who, goes }, i) => {
         let [x, y] = xs[i];
         let lift = 0;
         if (goes) x += (goes === 'left' ? -1 : 1) * 1.1 * ease(share(0.08 + i * 0.1, 0.6 + i * 0.1, ink.on));
@@ -521,14 +537,15 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
         const to = at([x, y], lift);
         const isBehindBars = friend?.who === who && !pawns.some((one) => one.who === who);
         const isTold = steps[nth]?.who === who || nth < 0 || offer?.who === who;
+        // Whoever it is told of stands on a ring of their own colour.
+        if (nth >= 0 && steps[nth].who === who) { pen.beginPath(); pen.ellipse(to.at[0], at([x, y]).at[1], to.metre * 0.019, to.metre * 0.0085, 0, 0, 7); [pen.strokeStyle, pen.lineWidth, pen.globalAlpha] = [INKS[who], thick * 1.2, strength]; pen.stroke(); }
         lay(cells.pawn[who], to.at, to.metre * ON_SIDE, stands * strength * (sprung === who ? share(0.05, 0.2, ink.gives) : 1) * (isTold || isBehindBars ? 1 : 0.8));
         boxes.push({ left: to.at[0] - 0.024 * metre, right: to.at[0] + 0.024 * metre, top: to.at[1] - 0.055 * metre, foot: to.at[1] + 0.012 * metre });
         if (isBehindBars || caught?.who === who) { pen.save(); pen.globalAlpha = strength; drawBars(pen, to.at, 0.062 * metre, caught?.isNew ? share(0.76, 1, ink.gives) : strength); pen.restore(); }
-        void own;
       });
       // And on the page, whoever it is told of, where they come on to its floor.
       if (page && now && comes >= 1) {
-        const step = steps.slice(now.i, nth + 1).find(({ line }) => line.length);
+        const step = onIt(now.i).find(({ line }) => line.length);
         const [first] = step?.line ?? [];
         if (step && first && !step.isAir) {
           const k = share(step.side.length ? DRAWS.page[0] - 0.06 : 0, step.side.length ? DRAWS.page[0] + 0.04 : 0.1, now.i === nth ? ink.share : 1);
@@ -538,10 +555,35 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
         }
       }
     }
+    if (strength > 0) {
+      // The rooms on the way, each as it is named: on the page, or from the side where they are on another floor.
+      const lines = new Map<number, number>();
+      told.forEach((step, i) => step.rooms?.forEach((room, n) => {
+        const k = share((n / step.rooms!.length) * 0.8, (n / step.rooms!.length) * 0.8 + 0.15, done(i));
+        if (k <= 0) return;
+        const isHere = page && now && comes >= 1 && i >= now.i && isOnPage(now.step, lies!.seen, room);
+        if (isHere) return written(room.name, page!(room.at), k * strength);
+        // From the side only as they are named, two on a floor one over the other.
+        if (i !== nth) return;
+        const over = lines.get(room.floor) ?? 0;
+        lines.set(room.floor, over + 1);
+        const [x, y] = sideOf(room);
+        written(room.name, [x, y - 9 - over * 15], k * strength);
+      }));
+    }
     if (offer) drawOffer(steep, thick, ink.on, ink.chosen, boxes);
     if (down > 0 || ink.chosen) buttons.hide();
     if (tip && strength > 0) paw(tip.at, metre, Math.min(share(0, 0.1, nth === 0 ? ink.share : 1), 1 - down * 6, nth === steps.length - 1 && !bend ? 1 - share(0.93, 1, ink.share) : 1), tip.isDrawing ? 0.003 * Math.abs(Math.sin(time * 17)) : 0.007 * Math.abs(Math.sin(time * 6)));
     return page;
+  }
+
+  /** What a room is called, by hand, over what is drawn there. */
+  function written(words: string, [x, y]: OnPicture, alpha: number) {
+    pen.save();
+    [pen.font, pen.textAlign, pen.textBaseline, pen.globalAlpha, pen.lineWidth, pen.strokeStyle, pen.fillStyle] = [`italic 13px ${FLOOR_FONT}`, 'center', 'middle', alpha, 4, UNDER, '#fff0c9'];
+    pen.strokeText(words, x, y);
+    pen.fillText(words, x, y);
+    pen.restore();
   }
 
   /** The steps of a stair that they come off, on a page: a small wheel. */
@@ -575,8 +617,8 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       buttons.hide();
       if (pages !== next.pages) {
         pages = next.pages;
-        const { lines, ground, scale } = sideLines(pages);
-        front = { lines: sketched(lines), ground: sketched(ground), scale };
+        const { lines, floors: between, ground, scale } = sideLines(pages);
+        front = { lines: sketched(lines), floors: sketched(between), ground: sketched(ground), scale };
         outline = sketched(pages.outline);
         floors.clear();
       }

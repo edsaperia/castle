@@ -24,8 +24,14 @@ export const soThat = (who: CrewName, forWho: CrewName, can: string): string => 
 export const hasDone = (who: CrewName, done: string): string => (who === 'fox' ? `I’ve ${done}` : `${marked(who)} has ${done}`);
 
 /** Every joining word there is. */
-export const JOINS = ['First,', 'Next,', 'Then', 'Meanwhile,', 'Last of all,'] as const;
+export const JOINS = ['First,', 'Next,', 'Then', 'Meanwhile,', 'Last of all,', 'And to finish,', 'And then, at last,'] as const;
 export type Joining = (typeof JOINS)[number];
+/** Before the great prize: another in another heist. */
+export const LAST_OF_ALL: readonly Joining[] = JOINS.slice(4);
+export const isLastOfAll = (joins: Joining): boolean => LAST_OF_ALL.includes(joins);
+/** Off a sleeper's hook. */
+export const QUIETLY = ['without a clink', 'and he never stirs', 'ever so softly'] as const;
+export const quietly = (nth: number): string => QUIETLY[nth % QUIETLY.length];
 /** "Then {mouse} will go up", "Next, I’ll go up". */
 export const setsOff = (joins: Joining, who: CrewName, does: string): string => `${joins} ${willDo(who, does)}`;
 
@@ -44,10 +50,14 @@ export const onAgain = (up: number): string => (up > 0 ? 'on up' : up < 0 ? 'on 
  * A room by its name, or by its floor if it has none. Of two alike on two floors no floor is said: that it is up or down is,
  * and the plan shows which.
  */
-const theName = ({ short, isOnly, isOnlyShort }: NamedRoom) => `${isOnly || isOnlyShort ? 'the' : oneOf(short)} ${short}`;
+const theName = ({ short, isOnly, isOnlyShort }: Pick<NamedRoom, 'short' | 'isOnly' | 'isOnlyShort'>) => `${isOnly || isOnlyShort ? 'the' : oneOf(short)} ${short}`;
 export const toPlace = (place: NamedRoom | undefined, floor: number): string => (place?.isNotable ? `to ${theName(place)}` : `to the ${floorName(floor)}`);
 /** In a room on the way, or in the one just told of. */
 export const inPlace = (place: NamedRoom | undefined, isThere: boolean): string => (isThere ? 'in there' : place?.isNotable ? `${/^(bridge|wall-walk)/.test(place.short) ? 'on' : 'in'} ${theName(place)}` : 'on the way');
+
+/** "through the kitchen, and across a court": rooms on the way that one knows again. */
+export const through = (place: Pick<NamedRoom, 'short' | 'isOnly' | 'isOnlyShort'>): string => (/^walk along/.test(place.short) ? 'along the wall' : `${/^court$/.test(place.short) ? 'across' : /^bridge/.test(place.short) ? 'over' : 'through'} ${theName(place)}`);
+export const throughRooms = (rooms: readonly NamedRoom[]): string => rooms.map(through).join(', and ');
 
 /** A thing to be taken, and what it lies on, where there is time for that. */
 export const theThing = (who: CrewName, kind: ThingKind): readonly string[] => [`There’s the ${thingName(kind)}`, `${She(who, 'takes')} the ${thingName(kind)}`];
@@ -56,9 +66,9 @@ export const thePrize = (kind: ThingKind): string => `And there’s the ${thingN
 export const thePieces = (kind: ThingKind, many: number): string => (many === 1 ? `There’s ${oneOf(thingName(kind))} ${thingName(kind)} on the way, too.` : `There are ${thingName(kind)}s on the way, too.`);
 
 /** Somebody let out, by how: "The gaoler’s asleep. She picks the lock, and out comes our bat." */
-export function springs(who: CrewName, friend: CrewName, by: 'keys' | 'lock' | 'snatch' | 'paw'): readonly string[] {
+export function springs(who: CrewName, friend: CrewName, by: 'keys' | 'lock' | 'snatch' | 'paw', softly: string): readonly string[] {
   const out = friend === 'fox' ? 'and out I come' : `and out comes ${marked(friend)}`;
-  if (by === 'paw') return ['There’s a gaoler, fast asleep, with the keys on his hook.', `Off they come, without a clink, ${out}.`];
+  if (by === 'paw') return ['There’s a gaoler, fast asleep, with the keys on his hook.', `Off they come, ${softly}, ${out}.`];
   return ['The gaoler’s asleep.', `${She(who, by === 'lock' ? 'picks the lock' : by === 'snatch' ? 'takes the keys on the wing' : 'takes the keys off the wall')}, ${out}.`];
 }
 export { doneTo };
@@ -86,7 +96,7 @@ export const WHOLE: readonly string[] = [
   'in by the window,', ...[3, 1, 0, -1, -3].map((up) => `${andOn(up)},`), 'and in I go.', 'and out I come.', 'high up.', 'for later.', 'for a locked door.', 'with the key,', 'the key from there,', 'me the key from there.', 'me the key.', 'the key from the wall,', 'the key.', 'too.', 'picks the lock.', 'hauls the door open.',
   ...['go up', 'nip up', 'go down', 'slip down', 'go along', 'go over', 'go all the way up', 'climb right up', 'go all the way down', 'go right down'].map((move) => `and ${move},`),
   ...['come through', 'come in', 'cross in the dark', 'slip by behind him', 'slip past the guard', 'slip past a guard', 'ride up in the lift'].map((can) => `can ${can}.`),
-  'the gaoler’s asleep.', 'there’s a gaoler,', 'fast asleep,', 'with the keys on his hook.', 'off they come,', 'without a clink,', 'without a clink.', 'and goes up with the guard’s dinner,', 'and up goes the guard’s dinner,',
+  'the gaoler’s asleep.', 'there’s a gaoler,', 'fast asleep,', 'with the keys on his hook.', 'off they come,', ...QUIETLY.flatMap((how) => [`${how},`, `${how}.`]), 'and goes up with the guard’s dinner,', 'and up goes the guard’s dinner,',
   'there’s a guard,', 'there’s a guard asleep,', 'there are two guards,', 'the guard,', 'one of the guards,', 'waiting for his dinner.', 'is at his dinner,', 'is looking at his dry fountain,', 'drinks our draught,', 'and down he goes.', 'softly,', 'past him.',
   'there’s a guard on the stairs,', 'past the guard on the stairs.', 'on the stairs.', 'and she goes up behind his back.', 'and he goes up behind his back.', 'and I go up behind his back.', 'and she slips by behind him.', 'and he slips by behind him.', 'and I slip by behind him.',
   'the lamps are out,', 'it’s pitch dark,', 'by ear.', 'and rings the bell,', 'and rings the bell.', 'and ring the bell.', 'and shoots down a sack,', 'and shoot down a sack,',

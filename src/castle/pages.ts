@@ -5,6 +5,7 @@ import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { blueprintOf, upright, wallsOf, type Blueprint, type Line } from './blueprint';
 import type { DressedCastle } from './dressCastle';
+import { metres } from '../scale';
 import { propsOf } from './features';
 import { isBuilt, isRoom, Storeys } from './storeys';
 
@@ -58,13 +59,15 @@ export function sideOf(storeys: Storeys): SideView {
 function thingsIn(dressed: DressedCastle): Map<string, Thing[]> {
   const found = new Map<string, { area: number; corners: Thing }[]>();
   for (const { props: { models, pieces } } of propsOf(dressed)) for (const { model, room, at: [x, y], facing, isLoose } of pieces) {
-    const { width, furniture } = models[model];
-    if (!furniture || isLoose || width * furniture.depth < GREAT) continue;
+    const { kind, width, length = 0, furniture } = models[model];
+    // The long tables of a great hall lie along their rows, by their middles.
+    const isLong = kind === 'Trestle table';
+    if (isLoose || (!isLong && (!furniture || width * furniture.depth < GREAT))) continue;
     // From its back, along the way it faces, and to both sides.
     const [fx, fy] = [Math.cos(facing), Math.sin(facing)];
     const corner = (out: number, side: number) => upright([x + fx * out - fy * side, y + fy * out + fx * side]);
-    const [d, w] = [furniture.depth, width / 2];
-    found.set(room, [...found.get(room) ?? [], { area: width * d, corners: [corner(0, -w), corner(d, -w), corner(d, w), corner(0, w)] }]);
+    const [b, d, w] = isLong ? [-length / 2, length / 2, metres(0.7)] : [0, furniture!.depth, width / 2];
+    found.set(room, [...found.get(room) ?? [], { area: (d - b) * w, corners: [corner(b, -w), corner(d, -w), corner(d, w), corner(b, w)] }]);
   }
   return new Map([...found].map(([room, all]) => [room, all.sort((a, b) => b.area - a.area).slice(0, MOST).map(({ corners }) => corners)]));
 }

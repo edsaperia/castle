@@ -23,7 +23,6 @@ import type { Answer } from '../offering';
 import type { ToSay } from '../../narrator/turns';
 import type { ThingKind } from '../../play/carry';
 import type { Change } from '../scenes/scenes';
-import type { Blueprint } from '../../castle/blueprint';
 import type { Cut, Spot } from './now';
 
 export interface HeistPlay {
@@ -103,8 +102,8 @@ export interface HeistPlay {
   endOf(beat: number): { x: number; y: number; z: number } | undefined;
   /** A cut to another of the crew, waiting for the page to copy its picture, or playing: what kind, and to whom. */
   readonly cut: Cut | undefined;
-  /** A scene is done and the next is somebody else's: the change to it, for the page to play (scenes/scenes.ts), and until then the clock waits. `extent` is the blueprint's. */
-  changeWith(extent: Blueprint['extent']): Change | undefined;
+  /** A scene is done and the next is somebody else's: the change to it, for the page to play (scenes/scenes.ts), and until then the clock waits.  */
+  changeWith(): Change | undefined;
   /** A change waits to be played, or is. */
   readonly isChanging: boolean;
   /** The player becomes the next of the crew, facing the way they are to go; and the change is over. */

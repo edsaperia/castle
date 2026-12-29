@@ -11,7 +11,7 @@ import type { NavGraph } from '../../guards/navigation';
 import { isPrizes, type Table } from '../../minigames/paw/place';
 import { isGreatPrize } from '../../play/carry';
 import { atGame } from './games';
-import { andOn, capital, hasDone, HER, inPlace, moves, onAgain, setsOff, SHE, She, she, soThat, springs, thePieces, thePrize, theThing, toPlace, verb, type Joining } from './words';
+import { andOn, capital, isLastOfAll, quietly, throughRooms, hasDone, HER, inPlace, moves, onAgain, LAST_OF_ALL, setsOff, SHE, She, she, soThat, springs, thePieces, thePrize, theThing, toPlace, verb, type Joining } from './words';
 
 /** What is put on the plan for a thing: what there is to take, a guard and how he is, what stands in the way, and what one makes so for another. */
 export type Token = 'treasure' | 'friend' | 'guard' | 'asleep' | 'window' | 'rope' | 'key' | 'door' | 'dark' | 'lift' | 'dinner' | 'water' | 'draught' | 'wall' | 'grille' | 'lever' | 'vault' | 'box' | 'lamp' | 'mill' | 'bridge';
@@ -29,6 +29,8 @@ export type Shown =
   | { readonly is: 'air'; readonly who: CrewName; readonly to: Spot }
   | { readonly is: 'page'; readonly floor: number | 'roofs'; /** The room that they are on their way to. */ readonly room?: string }
   | { readonly is: 'token'; readonly token: Token; readonly id: string; readonly at: Spot; readonly room?: string; readonly state: 'there' | 'set up' | 'used' }
+  /** A room that they go through on the way, which they will know again. */
+  | { readonly is: 'room'; readonly room: string; readonly floor: number }
   | { readonly is: 'ring'; readonly at: Spot };
 
 /** `beat` is the one it is told of: the telling's own, or one that it covers. */
@@ -85,17 +87,22 @@ const WORDS = 28;
 const AT_ONCE = 36;
 const LITTLE = 16;
 
-interface Draft extends TellingPhrase { /** It is met on the way. */ readonly isMet?: true; /** It is shortened with the one before it. */ readonly isPaired?: true; /** In fewer words; empty, if it may be left out. */ readonly short?: string }
+/** So many rooms of a way are told at the most: each is another thing to remember. */
+const ROOMS = 2;
+/** How surely one knows it for that one: the castle's only library, before one of four guard rooms. */
+const rare = ({ isOnly, isOnlyShort }: NamedRoom) => (isOnly ? 2 : isOnlyShort ? 1 : 0);
+
+interface Draft extends TellingPhrase { /** It is met on the way. */ readonly isMet?: true; /** It is shortened with the one before it. */ readonly isPaired?: true; /** By which rooms: where there is too much even so, it goes. */ readonly isWay?: true; /** In fewer words; empty, if it may be left out. */ readonly short?: string }
 const wordsIn = (all: readonly { readonly words: string }[]) => all.reduce((sum, { words }) => sum + words.split(' ').filter(Boolean).length, 0);
 /** As much as there is time for: the last of what may be shorter is shortened first. */
 function fitted(all: readonly Draft[]): Draft[] {
   const left = [...all];
-  const shorten = (i: number) => { if (left[i].short !== undefined) left[i] = { ...left[i], words: left[i].short! }; };
+  const shorten = (i: number) => { if (left[i].short !== undefined) left[i] = { ...left[i], words: left[i].short!, shown: left[i].isWay ? left[i].shown.slice(0, 1) : left[i].shown }; };
   for (let i = left.length - 1; i >= 0 && wordsIn(left) > WORDS; i--) {
     shorten(i);
     if (left[i].isPaired) shorten(--i);
   }
-  return left.filter(({ words }) => words);
+  return left.filter(({ words, isWay }) => words && !(isWay && wordsIn(left) > AT_ONCE + 4));
 }
 
 export function tellingOf(plan: ToldPlan, i: number, names: ReadonlyMap<string, NamedRoom>, graph: Ways, { undone, isTaken }: SoFar = {}): Telling {
@@ -130,6 +137,8 @@ export function tellingOf(plan: ToldPlan, i: number, names: ReadonlyMap<string, 
     const at = spot(last.route.path.at(-1)!);
     const lineTo = (k: number, to: number): Shown[] => [{ is: 'line', who, beat: k, from: 0, to }];
     const joins = joiningOf(plan, i);
+    /** Off a sleeper's hook, each time in the heist in other words. */
+    const softly = quietly(seed + beats.filter(({ game, friend }, k) => k < end && (game?.name === 'paw' || friend?.by === 'paw')).length);
 
     if (last.kind === 'out') return [{ beat: end, words: `${setsOff(joins, who, 'gets out')}.`, shown: lineTo(end, last.route.path.length - 1) }];
     // At the family's vault, one after another at the one door.
@@ -164,7 +173,7 @@ export function tellingOf(plan: ToldPlan, i: number, names: ReadonlyMap<string, 
       : hasIt ? `${setsOff(joins, who, 'takes a key')}, and ${plain(either(moves(up)))} ${to}`
       : parts[0] === 0 && who === 'fox' && plan.starts?.some((one) => one.who === who && one.by === 'by a window') ? `In by the window, ${andOn(up)} ${to}`
       : graph.room[from] === room && up === 0 ? setsOff(joins, who, `stays ${inPlace(place, !place?.isNotable)}`)
-      : before?.who === who && before.round === first.round ? `${joins === 'Last of all,' ? joins : 'Then'} ${onAgain(up)} ${to}`
+      : before?.who === who && before.round === first.round ? `${isLastOfAll(joins) ? joins : 'Then'} ${onAgain(up)} ${to}`
       : setsOff(joins, who, isAlong ? `goes along ${to.slice(3)}` : `${either(moves(up))} ${to}`);
     const lineEnd = room === last.where.room ? last.route.path.length - 1 : nodeIn(last, room);
     const byIt = opened && `by the ${opened.lock === 'ram' ? 'way' : 'door'} that ${hasDone(beats[opened.by].who, 'opened')}`;
@@ -181,6 +190,14 @@ export function tellingOf(plan: ToldPlan, i: number, names: ReadonlyMap<string, 
 
     if (isFlown) said.push({ beat: end, words: `${capital(andOn(up))} ${to}.`, shown: [...lines, page] });
     if (opened && byIt && first.comesIn) said.push({ beat: end, words: `${capital(byIt)}.`, shown: [doorToken(opened, 'used')] });
+
+    /* By which rooms, of those that they will know as they come through them (Ed, 2026-12-29: "It's nice to hear what rooms you're going through before you get to them"). */
+    const isToldOf = new Set([room, graph.room[from], window?.room, ...parts.flatMap((k) => [beats[k].game?.room, beats[k].onStairs?.room])]);
+    const way = [...new Set(parts.flatMap((k) => beats[k].route.path.slice(0, k === end ? lineEnd + 1 : undefined)).map((node) => graph.room[node]))]
+      .flatMap((id) => { const one = isToldOf.has(id) ? undefined : names.get(id); return one?.isNotable && !/stair/.test(one.short) ? [one] : []; }).filter((one, k, all) => all.findIndex(({ short }) => short === one.short) === k && one.short !== place?.short);
+    // The two that there are fewest of, in their order.
+    const known = way.filter((one) => way.filter((other) => rare(other) > rare(one) || (rare(other) === rare(one) && way.indexOf(other) > way.indexOf(one))).length < ROOMS);
+    if (known.length) said.push({ beat: end, isWay: true, words: `${capital(throughRooms(known))}.`, short: `${capital(throughRooms(known.slice(0, 1)))}.`, shown: known.map(({ room: id, floor: own }) => ({ is: 'room', room: id, floor: own })) });
 
     /* What is in the way, and what they do about it, in the order that they come to it. */
     const met: (Draft & { readonly node: number })[] = [];
@@ -201,12 +218,19 @@ export function tellingOf(plan: ToldPlan, i: number, names: ReadonlyMap<string, 
         const node = nodeIn(beat, game.room);
         const has = (kind: PlanLink['kind']) => beat.links?.find((one) => one.kind === kind)?.for;
         const isUsed = (kind: 'dinner' | 'water' | 'draught') => game.fed !== undefined && (isMade(kind, k) || isSeenTo(kind, k));
-        for (const [nth, { words, short, isPaired, token: one, state = 'there' }] of atGame({ game, beat, who, place: names.get(game.room), isThere: game.room === room, either: (some) => either(some, k), isUsed, forWhom: (kind) => (kind === 'water' || kind === 'draught' ? beat[kind]?.for : has(kind)) }).entries()) {
-          meets(k, node + nth / 10, words, one ? [token(one, one === 'dinner' || one === 'water' || one === 'draught' ? one : one === 'rope' ? `rope ${k}` : `${one} ${game.room}`, game.watch?.guards[0].posts[0] ?? spot(beat.route.path[node]), state, game.room)] : [], short, isPaired);
+        // What is broken or shifted for another is a way through by then, and lies there as that.
+        const through = game.name === 'ram' || game.name === 'push' ? doors.find((door) => door.by === k && door.for !== k) : undefined;
+        const all = atGame({ game, beat, who, softly, place: names.get(game.room), isThere: game.room === room, either: (some) => either(some, k), isUsed, forWhom: (kind) => (kind === 'water' || kind === 'draught' ? beat[kind]?.for : has(kind)) });
+        for (const [nth, { words, short, isPaired, token: one, state = 'there' }] of all.entries()) {
+          meets(k, node + nth / 10, words, through ? [token('wall', `door ${doors.indexOf(through)}`, doorAt(through), 'set up', through.room)] : one ? [token(one, one === 'dinner' || one === 'water' || one === 'draught' ? one : one === 'rope' ? `rope ${k}` : `${one} ${game.room}`, game.watch?.guards[0].posts[0] ?? spot(beat.route.path[node]), state, game.room)] : [], short, isPaired);
         }
       }
     }
-    said.push(...met.sort((a, b) => a.node - b.node).map(({ node: _, ...one }) => one));
+    const inOrder = met.sort((a, b) => a.node - b.node).map(({ node: _, ...one }) => one);
+    // What hangs over a sleeper is what they are there for: ringed as it comes off its hook.
+    const hung = last.item && isPrizes(last.game?.laid as Table | undefined) ? inOrder.map(({ words }) => /hook/.test(words) || /Off it comes/.test(words)).lastIndexOf(true) : -1;
+    if (hung >= 0) inOrder[hung] = { ...inOrder[hung], shown: [...inOrder[hung].shown, token('treasure', `thing ${last.item!.kind}`, last.item!.at, 'there', last.where.room), { is: 'ring', at: last.item!.at }] };
+    said.push(...inOrder);
 
     /* What it is for. */
     const add = (words: string, shown: readonly Shown[], short?: string) => { said.push({ beat: end, words, shown, ...(short !== undefined && { short }) }); };
@@ -222,6 +246,11 @@ export function tellingOf(plan: ToldPlan, i: number, names: ReadonlyMap<string, 
     }
     const vault = doors.find((one) => one.for === end && one.lock === 'strongroom' && one.opener !== 'family' && isSo(one.by, end));
     if (vault) add(vault.opener === 'clock' ? 'The clock strikes, and the vault opens.' : 'The river has run off by then, and the vault’s open.', [doorToken(vault, 'used')]);
+    const isForSomething = last.item || last.friend || last.dinner || links.length > 0 || takes || brings || ['unlatch', 'mend'].includes(last.kind);
+    const pieces = set && set.round === last.round ? set.pieces.filter((one) => !isTaken?.(one.at) && parts.some((k) => isThrough(beats[k], one.room))) : [];
+    /** Pieces by the way: after all else, but before the great prize. */
+    const byTheWay = () => { if (pieces.length) add(thePieces(set!.kind, pieces.length), pieces.map((one) => token('treasure', `piece ${set!.pieces.indexOf(one)}`, one.at, 'there', one.room)), isForSomething ? '' : undefined); };
+    if (isPrize(last)) byTheWay();
     if (last.item && !isTaken?.(last.item.at) && !isPrizes(last.game?.laid as Table | undefined)) {
       const { kind, on, at: lies } = last.item;
       const words = either(theThing(who, kind), end);
@@ -232,13 +261,11 @@ export function tellingOf(plan: ToldPlan, i: number, names: ReadonlyMap<string, 
     if (last.dinner) add(`${She(who, 'pulls the lever by the spit')}${last.dinner.rides ? ', and goes up with the guard’s dinner' : ', and up goes the guard’s dinner'}, ${soThat(who, last.dinner.for, 'slip by behind him')}.`, [token('dinner', 'dinner', link('dinner')?.at ?? at, 'set up', room)]);
     if (last.friend) {
       const { who: friend, by, node } = last.friend;
-      const [asleep, out] = springs(who, friend, by);
+      const [asleep, out] = springs(who, friend, by, softly);
       add(asleep, [token('asleep', 'gaoler', spot(node), 'there', room)]);
       add(out, [token('friend', `friend ${friend}`, spot(node), 'there', room), { is: 'ring', at: spot(node) }]);
     }
-    const isForSomething = last.item || last.friend || last.dinner || links.length > 0 || takes || brings || ['unlatch', 'mend'].includes(last.kind);
-    const pieces = set && set.round === last.round ? set.pieces.filter((one) => !isTaken?.(one.at) && parts.some((k) => isThrough(beats[k], one.room))) : [];
-    if (pieces.length) add(thePieces(set!.kind, pieces.length), pieces.map((one) => token('treasure', `piece ${set!.pieces.indexOf(one)}`, one.at, 'there', one.room)), isForSomething ? '' : undefined);
+    if (!isPrize(last)) byTheWay();
     // One who only goes there is where the plan wants them next.
     const next = beats.findIndex((beat, k) => k > end && beat.who === who);
     if (!isForSomething && !pieces.length && next >= 0 && graph.room[beats[next].route.path[0]] === last.where.room) add(`And there ${she(who, 'waits')}, till ${who === 'fox' ? 'I’m' : `${SHE[who]}’s`} needed.`, []);
@@ -258,8 +285,8 @@ export function tellingOf(plan: ToldPlan, i: number, names: ReadonlyMap<string, 
 }
 
 /** The joining word: true to the plan's own hours, and to what is last of all. */
-export function joiningOf(plan: Pick<Plan, 'beats'> & Partial<Pick<Plan, 'windows'>>, i: number): Joining {
-  if (isPrize(plan.beats[scenesFrom(plan, i).at(-1)!.at(-1)!])) return 'Last of all,';
+export function joiningOf(plan: Pick<Plan, 'beats'> & Partial<Pick<Plan, 'windows'>> & Pick<Plan, 'seed'>, i: number): Joining {
+  if (isPrize(plan.beats[scenesFrom(plan, i).at(-1)!.at(-1)!])) return LAST_OF_ALL[plan.seed % LAST_OF_ALL.length];
   if (i === 0) return 'First,';
   if (isMeanwhile(plan, i)) return 'Meanwhile,';
   return i % 2 ? 'Then' : 'Next,';

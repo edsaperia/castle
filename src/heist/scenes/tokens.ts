@@ -2,7 +2,8 @@
 // piece of slate with a few strokes on it. Each in a box from -1 to 1, its foot at the middle below.
 import type { Token } from '../telling/telling';
 
-const [GOLD, DARK, SLATE, CHALK] = ['#ffd257', '#7a4a10', '#16283b', '#eaf3fa'] as const;
+/** Whoever is in the way is on red. */
+const [GOLD, DARK, SLATE, CHALK, ALARM] = ['#ffd257', '#7a4a10', '#16283b', '#eaf3fa', '#a3271c'] as const;
 type Pen = CanvasRenderingContext2D;
 type Stroke = readonly (readonly [number, number])[];
 
@@ -13,8 +14,20 @@ const lines = (pen: Pen, ...all: readonly Stroke[]) => {
 };
 const round = (pen: Pen, x: number, y: number, r: number, from = 0, to = 2 * Math.PI) => { pen.beginPath(); pen.arc(x, y, r, from, to); pen.stroke(); };
 
-/** What each has on it. A guard, a key and a coil of rope have pictures of their own. */
-const DRAWN: Readonly<Record<Exclude<Token, 'guard' | 'asleep' | 'treasure' | 'friend'>, (pen: Pen) => void>> = {
+/** A guard, by his helmet and his nose. */
+function helmet(pen: Pen, y: number, k = 1) {
+  pen.save();
+  pen.translate(-0.12 * (1 - k) * 7, y);
+  pen.scale(k, k);
+  pen.beginPath(); pen.arc(0, 0, 0.5, Math.PI, 0); pen.lineTo(0.5, 0.16); pen.lineTo(-0.5, 0.16); pen.closePath();
+  pen.fillStyle = CHALK; pen.fill(); pen.stroke();
+  lines(pen, [[-0.62, 0.18], [0.62, 0.18]], [[0, 0.18], [0, 0.48]], [[0, -0.5], [0, -0.66]]);
+  pen.restore();
+}
+/** What each has on it. */
+const DRAWN: Readonly<Record<Exclude<Token, 'treasure' | 'friend'>, (pen: Pen) => void>> = {
+  guard(pen) { helmet(pen, 0.08); },
+  asleep(pen) { helmet(pen, 0.2, 0.86); lines(pen, [[0.2, -0.62], [0.56, -0.62], [0.2, -0.2], [0.56, -0.2]]); },
   key(pen) { round(pen, -0.3, 0, 0.24); lines(pen, [[-0.06, 0], [0.58, 0], [0.58, 0.26]], [[0.34, 0], [0.34, 0.2]]); },
   rope(pen) { round(pen, 0, 0.05, 0.46); round(pen, 0.04, 0.02, 0.24); lines(pen, [[0.4, 0.3], [0.62, 0.52]]); },
   window(pen) { pen.beginPath(); pen.moveTo(-0.34, 0.5); pen.lineTo(-0.34, -0.12); pen.arc(0, -0.12, 0.34, Math.PI, 0); pen.lineTo(0.34, 0.5); pen.closePath(); pen.fillStyle = '#ffe9a6'; pen.fill(); pen.stroke(); lines(pen, [[-0.34, -0.12], [-0.62, -0.26], [-0.62, 0.36], [-0.34, 0.5]], [[0.34, -0.12], [0.62, -0.26], [0.62, 0.36], [0.34, 0.5]]); },
@@ -47,7 +60,7 @@ function coin(pen: Pen, isPrize: boolean) {
 }
 
 /** One of them, its middle at a place, so large to each side: `lit` where it is used now, `alpha` how strong. */
-export function drawToken(pen: Pen, token: Exclude<Token, 'guard' | 'asleep' | 'friend'>, [x, y]: readonly [number, number], size: number, { alpha = 1, isPrize = false, lit = 0 }: { readonly alpha?: number; readonly isPrize?: boolean; readonly lit?: number } = {}) {
+export function drawToken(pen: Pen, token: Exclude<Token, 'friend'>, [x, y]: readonly [number, number], size: number, { alpha = 1, isPrize = false, lit = 0 }: { readonly alpha?: number; readonly isPrize?: boolean; readonly lit?: number } = {}) {
   if (size <= 0 || alpha <= 0) return;
   pen.save();
   pen.translate(x, y);
@@ -65,7 +78,7 @@ export function drawToken(pen: Pen, token: Exclude<Token, 'guard' | 'asleep' | '
   if (token === 'treasure') coin(pen, isPrize);
   else {
     pen.beginPath(); pen.arc(0, 0, 0.95, 0, 7);
-    [pen.fillStyle, pen.strokeStyle, pen.lineWidth] = [SLATE, lit > 0.4 ? GOLD : CHALK, 0.1];
+    [pen.fillStyle, pen.strokeStyle, pen.lineWidth] = [token === 'guard' || token === 'asleep' ? ALARM : SLATE, lit > 0.4 ? GOLD : CHALK, 0.1];
     pen.fill(); pen.stroke();
     [pen.strokeStyle, pen.lineWidth] = [lit > 0.4 ? GOLD : CHALK, 0.12];
     DRAWN[token](pen);

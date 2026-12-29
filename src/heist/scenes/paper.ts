@@ -26,15 +26,18 @@ export interface SideScale { readonly steep: number; readonly left: number; read
 const [SKY, AIR, STEEPEST] = [3.4, 3.2, 3];
 
 /** The lines of the castle's front, in grid units to the side and as steep as they are drawn, and the ground. */
-export function sideLines({ side: { blocks, lowest, highest } }: Pick<Pages, 'side'>): { readonly lines: OnSheet[][]; readonly ground: OnSheet[][]; readonly scale: SideScale } {
+export function sideLines({ side: { blocks, lowest, highest } }: Pick<Pages, 'side'>): { readonly lines: OnSheet[][]; /** Between two floors. */ readonly floors: OnSheet[][]; readonly ground: OnSheet[][]; readonly scale: SideScale } {
   const [left, right] = [Math.min(...blocks.map((one) => one.left)) - AIR, Math.max(...blocks.map((one) => one.right)) + AIR];
-  const floors = heightOfFloor(highest + 1) - heightOfFloor(lowest) + SKY;
-  const steep = Math.min(STEEPEST, Math.max(1, ((BESIDE.top - BESIDE.low) / floors) / ((BESIDE.right - BESIDE.left) / (right - left))));
-  const lines: OnSheet[][] = [];
+  const tall = heightOfFloor(highest + 1) - heightOfFloor(lowest) + SKY;
+  const steep = Math.min(STEEPEST, Math.max(1, ((BESIDE.top - BESIDE.low) / tall) / ((BESIDE.right - BESIDE.left) / (right - left))));
+  const [lines, floors]: [OnSheet[][], OnSheet[][]] = [[], []];
+  /** Where one part of a floor goes on into the next, there is no wall. */
+  const isWithin = (floor: number, at: number) => blocks.filter((one) => one.floor === floor && (Math.abs(one.left - at) < 1e-6 || Math.abs(one.right - at) < 1e-6)).length > 1;
   for (const { floor, left: from, right: to, isTop } of blocks) {
     const [low, top] = [heightOfFloor(floor) * steep, heightOfFloor(floor + 1) * steep];
-    lines.push([[from, low], [from, top]], [[to, low], [to, top]], [[from, low], [to, low]]);
-    if (!isTop) { lines.push([[from, top], [to, top]]); continue; }
+    for (const at of [from, to]) if (!isWithin(floor, at)) lines.push([[at, low], [at, top]]);
+    (floor === lowest ? lines : floors).push([[from, low], [to, low]]);
+    if (!isTop) continue;
     // Battlements: up and down along the top.
     const [count, tooth] = [Math.max(1, Math.round((to - from) / 1.7)), 0.45 * steep];
     const step = (to - from) / (count * 2 + 1);
@@ -46,7 +49,7 @@ export function sideLines({ side: { blocks, lowest, highest } }: Pick<Pages, 'si
   }
   const ground: OnSheet[][] = [[[left, 0], [right, 0]]];
   for (let u = left + 1; u < right; u += (right - left) / 16) ground.push([[u, 0], [u - 0.9, -0.75]]);
-  return { lines, ground, scale: { steep, left, right, low: heightOfFloor(lowest) * steep, top: (heightOfFloor(highest + 1) + SKY) * steep } };
+  return { lines, floors, ground, scale: { steep, left, right, low: heightOfFloor(lowest) * steep, top: (heightOfFloor(highest + 1) + SKY) * steep } };
 }
 
 /** The side view as it lies: `beside` from 0, over all of the sheet, to 1, with a page beside it. */
@@ -68,7 +71,7 @@ export function framed({ extent, rooms }: Pages, { page, line }: Step, steps: re
   const all: PageSeen = { middle: [(extent.left + extent.right) / 2, (extent.low + extent.top) / 2], scale: Math.min(w / wide, h / high) };
   if (page?.floor === 'roofs' || page === undefined) return { ...all, scale: all.scale * 0.86 };
   // The way there, the room, and whatever is told of on that floor while the page lies there.
-  const places: Point[] = [...line.map(([u, v]): Point => [u, v]), ...(page.room !== undefined ? rooms.get(page.room)?.cells.flat() ?? [] : []),
+  const places: Point[] = [...[line, ...steps.map((one) => one.line)].flat().map(([u, v]): Point => [u, v]), ...(page.room !== undefined ? rooms.get(page.room)?.cells.flat() ?? [] : []),
     ...steps.flatMap(({ tokens, ring }) => [...tokens, ...(ring ? [ring] : [])]).filter(({ floor }) => floor === page.floor).map(({ at: [u, v] }): Point => [u, v])];
   if (!places.length) return all;
   const [us, vs] = [places.map(([u]) => u), places.map(([, v]) => v)];

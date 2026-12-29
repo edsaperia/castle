@@ -21,7 +21,7 @@ export const TOLD = { gives: 1.7, leadsOff: 2.6 } as const;
 /** Where a scene did not go by the plan: its line is rubbed out first, in so many seconds, and then the way that it went is drawn. */
 export const RUBS_FOR = 1.4;
 /** And in the middle of a scene, with somebody caught: only that, on the plan, and then on with whoever comes for them. The line is rubbed out, and the other drawn, over these shares of it. */
-const BENDS = { seconds: 4, rubs: [0.06, 0.36], draws: [0.42, 0.9] } as const;
+const BENDS = { told: 2.4, seconds: 4, rubs: [0.06, 0.36], draws: [0.42, 0.9] } as const;
 /** What is said of the scene just done has the plan to itself for so long, in seconds; it is ticked by then. */
 const DONE = 1.9;
 const TICKS = [0.25, 0.75] as const;
@@ -44,22 +44,22 @@ export interface PlanClock {
   hears(seconds: number): void;
   /** It is hurried on to what is to come. */
   hurries(time: number): void;
-  /** What is to come has been told by then. */
+  /** What is to come has been told by then, and not before. */
   staysTill(time: number): void;
   drawn(time: number): Settled;
 }
 
 export function createPlanClock({ told, rubs, isOffer, isAnswered, isBend, isEnd, pace }: PlanAsk): PlanClock {
-  let begins = isAnswered ? 0 : isBend ? BENDS.seconds : (DONE + rubs + told) * pace;
-  let after = isBend ? 0 : isOffer ? (told ? OFFERED_THEN : OFFERED) : isEnd ? ENDS : 0;
+  let begins = isAnswered ? 0 : isBend ? BENDS.told : (DONE + rubs + told) * pace;
+  let after = isBend ? BENDS.seconds - BENDS.told : isOffer ? (told ? OFFERED_THEN : OFFERED) : isEnd ? ENDS : 0;
   return {
     get begins() { return begins; },
     get seconds() { return begins + after; },
     hears(seconds) { begins = Math.max(begins, seconds); },
     hurries(time) { begins = Math.min(begins, time); },
-    staysTill(time) { after = Math.max(after, time - begins); },
+    staysTill(time) { after = Math.max(0, time - begins); },
     drawn(time) {
-      if (isBend) { const share = time / begins; return { tick: 1, gives: 1, rubs: within(BENDS.rubs, share), draws: within(BENDS.draws, share), on: 0 }; }
+      if (isBend) { const share = time / (begins + after); return { tick: 1, gives: 1, rubs: within(BENDS.rubs, share), draws: within(BENDS.draws, share), on: 0 }; }
       if (time >= begins) return { tick: 1, gives: 1, rubs: 1, draws: 1, on: after ? Math.min(1, (time - begins) / (isEnd ? 1.3 : after * 0.92)) : 1 };
       // The line that was is rubbed out and the other drawn first, then the tick, and then what was made so for another.
       const [first, own] = [rubs * pace, time - rubs * pace];

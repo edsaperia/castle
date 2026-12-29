@@ -268,7 +268,7 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
 
   it('puts their pawn on the plan as they join, and not before', () => {
     const at = plan.beats.indexOf(beat);
-    const pawns = (done: number) => progressOf(plan, done, graph, () => ({ x: 0, y: 0, z: 0 }), { left: -9, right: 9, low: -9, top: 9 });
+    const pawns = (done: number) => progressOf(plan, done, () => ({ x: 0, y: 0, z: 0 }), 0);
     expect(pawns(at).pawns.map(({ who }) => who)).not.toContain(frees);
     expect(pawns(at).sprung).toBeUndefined();
     expect(pawns(at + 1).pawns.map(({ who }) => who)).toContain(frees);

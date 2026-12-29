@@ -6,7 +6,7 @@ import { guideOn, wayFrom } from '../src/heist/guide';
 import { HEIST } from '../src/heist/measures';
 import { answeringOf } from '../src/heist/offering';
 import type { Beat, Plan } from '../src/heist/plan';
-import { goingOnAt, createTelling, timelineOf } from '../src/heist/scenes/timeline';
+import { createPlanClock, timelineOf } from '../src/heist/scenes/timeline';
 import { ANOTHER_WAY, doneWords } from '../src/heist/scenes/words';
 import { clearJoins, pathLength, type NavGraph } from '../src/guards/navigation';
 import { metres } from '../src/scale';
@@ -123,9 +123,9 @@ describe('the offer', () => {
   it('goes straight on from an answer: no way is inked again, and only the next scene is told', () => {
     const { pieces } = timelineOf({ hasThing: false, isLate: false, isSeen: true, isAnswered: true });
     expect(pieces.map(({ part }) => part)).toEqual(['plan', 'down', 'above', 'opening']);
-    expect(pieces[0].seconds).toBeLessThan(timelineOf({ hasThing: false, isLate: false, isSeen: true }).pieces[0].seconds);
-    expect(goingOnAt(0)).toMatchObject({ way: 1, tick: 1, on: 0 });
-    expect(createTelling(false, 0, true).line).toBe(1);
+    const clock = createPlanClock({ told: 0, rubs: 0, isOffer: false, isAnswered: true, isBend: false, isEnd: false, pace: 1 });
+    expect(clock.begins).toBe(0);
+    expect(clock.drawn(0)).toMatchObject({ tick: 1, gives: 1, rubs: 1 });
   });
 });
 

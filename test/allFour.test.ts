@@ -100,7 +100,7 @@ describe.each([4, 7, 18])('Foxhall %i', (seed) => {
     // One opens the next before our eyes: all four are told of at once.
     const { beats, words } = toldOf(plan, last - 3, names, graph);
     expect(beats).toEqual([3, 2, 1, 0].map((k) => last - k));
-    expect(words).toMatch(/^Last of all, .* the door of the vault[,.] .*(?:The|Our) mouse(?: friend)? picks the lock\. (?:The|Our) dog(?: friend)? hauls the door open\. And in I go\. My cousin’s asleep in there, with the crown on his hook\. /);
+    expect(words).toMatch(/^(?:Last of all|And to finish|And then, at last), .* the door of the vault[,.] .*(?:The|Our) mouse(?: friend)? picks the lock\. (?:The|Our) dog(?: friend)? hauls the door open\. And in I go\. My cousin’s asleep in there, with the crown on his hook\. /);
   });
 
   it('is shut until Dog has hauled at it, ajar as she does, and open for good after', () => {

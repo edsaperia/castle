@@ -21,7 +21,7 @@ export interface Progress {
   /** Who is next, and where they are. */
   readonly next?: OnBoard & { readonly who: CrewName };
   /** A carved pawn for each of the crew who is still in the castle, where they are; at the end of a heist, `goes` is to which side it leaves the sheet. */
-  readonly pawns: readonly (OnBoard & { readonly who: CrewName; readonly goes?: 'left' | 'right' })[];
+  readonly pawns: readonly (OnBoard & { readonly who: CrewName; readonly goes?: 'left' | 'right'; /** Where they were, and go from, if they begin elsewhere. */ readonly from?: OnBoard })[];
   /** What the last scene has made so for another is told now, and what of it: by the tokens' names. */
   readonly isGiving: boolean;
   /** Whose pawn is put on the plan now, for the first time: a friend just sprung. */
@@ -74,9 +74,9 @@ export const offerWay = (path: readonly number[], graph: Pick<NavGraph, 'x' | 'y
 
 /** How far from the plan's line a way has to go, in grid units, for another line to be drawn: 6 m. */
 const APART = 3;
-/** Whether a way that was walked is another than the plan's. */
-export function isAnother(walked: readonly { x: number; z: number }[], planned: readonly OnSheet[]): boolean {
-  return walked.some(({ x, z }) => {
+/** Where a way that was walked first goes another way than the plan's, if it does. */
+export function leavesFrom(walked: readonly Spot[], planned: readonly OnSheet[]): Spot | undefined {
+  return walked.find(({ x, z }) => {
     const [u, v] = onSheet(x, -z);
     return planned.every(([a, b]) => Math.hypot(a - u, b - v) > APART);
   });

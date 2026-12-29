@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { playOut } from '../helpers/playOut.ts';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [folder = '-', castle = 'mousehold', seed = '5', most = '4'] = process.argv.slice(2);
@@ -22,7 +23,8 @@ const server = await preview({ logLevel: 'silent', build: { outDir }, preview: {
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const page = await (await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true })).newPage();
 const errors: string[] = [];
-page.on('pageerror', (error: Error) => errors.push(error.message));
+page.on('pageerror', (error: Error) => { errors.push(error.message); console.log(error.stack); });
+await pressDeeds(page);
 await page.goto(`http://localhost:${port}/castle/?heist&castle=${castle}&seed=${seed}&tavern=no&slack=900`);
 await page.waitForFunction(() => (window as any).castleChecks?.heist.plan?.beats.length, null, { timeout: 180_000 });
 await page.waitForFunction(() => !(window as any).castleChecks.heist.isPlacing, null, { timeout: 60_000 });
@@ -54,13 +56,15 @@ for (const until = Date.now() + 240_000; scenes <= Number(most) && Date.now() < 
   else if (state.isGame) await playOut(page);
   else if (!state.isPlaying) {
     if (state.beat !== last) { scenes++; last = state.beat; console.log(`-- beat ${last}`); if (scenes > Number(most)) break; await page.waitForTimeout(400); }
-    await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks;
+    await page.evaluate((i: number) => { const { heist, placePlayer, player } = (window as any).castleChecks;
       const beat = heist.plan.beats[i];
       // Told of already: what is played on the way is left out, and a cell is opened with the keys.
       [beat.game, beat.onStairs, beat.dinner] = [undefined, undefined, undefined];
       if (beat.friend) beat.friend.by = 'keys';
       const to = heist.clock.beat === i && heist.endOf(i);
-      if (to) placePlayer(to.x, to.y + 0.02, to.z);
+      // Once there, they are left to turn to what is to be pressed (pressDeeds.ts).
+      const at = player();
+      if (to && Math.hypot(at.x - to.x, at.y - to.y, at.z - to.z) > 0.6) placePlayer(to.x, to.y + 0.02, to.z);
     }, state.beat);
   }
   await page.waitForTimeout(150);

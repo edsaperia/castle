@@ -53,13 +53,17 @@ export function offLine([x, y]: OnSheet, [ax, ay]: OnSheet, [bx, by]: OnSheet): 
   const k = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
   return Math.hypot(x - ax - dx * k, y - ay - dy * k);
 }
-/** Only the places that a hand would go by: whatever is further than this from the straight line between them, in grid units. */
-const STRAYS = 1.1;
-function simplified(line: readonly OnSheet[]): OnSheet[] {
+/** Only the places that a hand would go by: whatever is further than this from the straight line between them, in grid units; and no more than so many, over a long way the wide turns alone. */
+const [STRAYS, FEW] = [1.1, 10];
+export function simplified(line: readonly OnSheet[]): OnSheet[] {
+  let strays = STRAYS;
+  for (;; strays *= 1.25) { const few = within(line, strays); if (few.length <= FEW) return few; }
+}
+function within(line: readonly OnSheet[], strays: number): OnSheet[] {
   if (line.length < 3) return [...line];
   let [most, at] = [0, 0];
   for (let i = 1; i < line.length - 1; i++) { const off = offLine(line[i], line[0], line.at(-1)!); if (off > most) [most, at] = [off, i]; }
-  return most <= STRAYS ? [line[0], line.at(-1)!] : [...simplified(line.slice(0, at + 1)).slice(0, -1), ...simplified(line.slice(at))];
+  return most <= strays ? [line[0], line.at(-1)!] : [...within(line.slice(0, at + 1), strays).slice(0, -1), ...within(line.slice(at), strays)];
 }
 
 /** Where two strokes cross, if they do, but for an end that they share. */

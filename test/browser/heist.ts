@@ -521,7 +521,7 @@ for (let i = 0; i < count; i++) {
       const [isDone, ...goal] = seen.said;
       const links = await heist<string[]>('heist.plan.beats.flatMap(({ links = [] }) => links.map(({ words }) => words))');
       assert.ok(/ (is ours|as planned)\.$/.test(isDone) || links.includes(isDone), `“${isDone}” is none of the plan’s own: ${links.join(' ')}`);
-      assert.match(goal.join(' | '), /^(First,|Next,|Then|Meanwhile,|Last of all,) (I’ll|(?:the|our) (?:mouse|bat|dog)(?: friend)? will) .+\.$/);
+      assert.match(goal.join(' | '), /^(First,|Next,|Then|Meanwhile,|Last of all,|And to finish,|And then, at last,) (I’ll|(?:the|our) (?:mouse|bat|dog)(?: friend)? will) .+\.$/);
       step(`the change to the next of the crew is watched whole, ${seen.parts.join(', ')}, with no clock running: "${seen.said.join(' ')}"`);
     }
   }

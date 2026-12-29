@@ -31,7 +31,8 @@ const SAYINGS: readonly { readonly says: RegExp; readonly isSo: (at: At) => bool
   { says: /with his keys on a hook|Off come his keys|guard asleep .*\. Off they come/, isSo: ({ beat }) => beat.game?.name === 'paw' && takes(beat) === undefined, isMust: true },
   { says: /crown on his hook/, isSo: ({ beat }) => takes(beat) === 'crown', isMust: true },
   { says: /asleep over the jewelled bell/, isSo: ({ beat }) => takes(beat) === 'bell', isMust: true },
-  { says: /shoots? (?!a rope)|a shot to make/, isSo: ({ beat }) => beat.game?.name === 'shot', isMust: true },
+  // It may go unsaid, where there is much to tell and nobody else is helped by it: then which rooms they go through is told before it.
+  { says: /shoots? (?!a rope)|a shot to make/, isSo: ({ beat }) => beat.game?.name === 'shot' },
   { says: /shoots? out the lantern/, isSo: ({ beat }) => /lantern/.test(beat.game?.task ?? '') },
   { says: /rings? the bell/, isSo: ({ beat }) => /bell/.test(beat.game?.task ?? '') },
   { says: /can cross in the dark/, isSo: ({ plan, k }) => plan.darks?.some(({ by }) => by === k) === true, isMust: true },
@@ -82,7 +83,7 @@ export function wrongIn(telling: Telling, plan: Plan, names: ReadonlyMap<string,
   const say = (what: string) => wrong.push(`${telling.beats.join()}: ${what}: “${telling.words}”`);
   const beatsOf = (k: number): At => ({ plan, beat: plan.beats[k], k, soFar });
   // Who.
-  if (!telling.words.startsWith('In by the window') && whoIn(telling.phrases[0].words.split(' will ')[0]) !== plan.beats[telling.beats[0]].who && !/^(?:Then|Last of all,) on /.test(telling.words)) say('it is somebody else’s');
+  if (!telling.words.startsWith('In by the window') && whoIn(telling.phrases[0].words.split(' will ')[0]) !== plan.beats[telling.beats[0]].who && !/^(?:Then|Last of all,|And to finish,|And then, at last,) on /.test(telling.words)) say('it is somebody else’s');
   // To where: up or down, and a room that they come to, by its name; or a floor.
   const firstOf = telling.beats.filter((k) => telling.phrases[0].beat === k || k < telling.phrases[0].beat);
   // Of one who comes in by the air that is told first, and then on to where.
@@ -99,6 +100,16 @@ export function wrongIn(telling: Telling, plan: Plan, names: ReadonlyMap<string,
     const reached = [...new Set(end.route.path.map((node) => graph.room[node])), end.where.room].flatMap((room) => names.get(room) ?? []);
     if (to && !/star clock|door of the vault/.test(to) && !reached.some(({ short }) => short === to) && !/floor/.test(to)) say(`they do not come to ${to}`);
     if (to && /^\w+ floor$/.test(to) && to !== floorName(page.floor as number)) say('it is another floor');
+  }
+  // By which rooms: each on the way, between its ends, and in the order that they come to them.
+  for (const parts of scenesFrom(plan, telling.beats[0])) {
+    const by = phrases.filter(({ beat, shown }) => parts.includes(beat) && shown.some(({ is }) => is === 'room')).flatMap((one) => one.words.replace(/\.$/, '').split(', and '));
+    const way = parts.flatMap((k) => plan.beats[k].route.path).map((node) => names.get(graph.room[node])?.short);
+    let since = 0;
+    for (const one of by) {
+      const at = way.indexOf(one === 'Along the wall' || one === 'along the wall' ? 'walk along the wall' : one.replace(/^\w+ (?:the|an?) /, ''), since);
+      if (at < 0) say(`they do not come ${one}`); else since = at;
+    }
   }
   // Of a walk in two parts, either.
   for (const parts of scenesFrom(plan, telling.beats[0])) {
