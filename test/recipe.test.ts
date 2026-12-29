@@ -13,6 +13,7 @@ const NOTHING_GRAND = {
   shortWalks: 0,
   ownWays: 0,
   highBridges: 0,
+  freesFirst: 0,
   wetCellar: 0,
   loot: 'chance',
   hoard: 'mixed',

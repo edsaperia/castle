@@ -146,11 +146,23 @@ export function planFromAnswer(dressed: DressedCastle, whole: NavGraph, level: L
   /** Never instead of the wall that Dog has broken since, for that is something new there. */
   const fresher = (from: number, ends: readonly number[], avoid: ReadonlySet<number> | undefined, round: number | undefined, shortest: PlanRoute | undefined) => (shortest?.path.includes(walled ?? -1) ? shortest : freshWay(graph, from, ends, avoid, old(round), shortest));
   let hour = HEIST.firstHour;
-  const played = critical.stops.filter((one) => !askedOf(one).wayIn);
-  const rounds = [...new Set(played.map((one) => one.asked.round!))];
+  /**
+   * Where the friend is freed first (the recipe's `freesFirst`), that is all of the first round, and what the castle was asked
+   * for before the jail is played first in the next: the castle is the one that the heist would have had, and only the order
+   * of play is another. The friend, just out, plays those (#161, X241).
+   */
+  const isMoved = ({ round, purpose }: HeistStop) => dressed.storeys.plan.recipe.freesFirst > 0 && frees !== null && round === 1 && purpose !== 'dungeon';
+  const roundOf = (stop: HeistStop): number => (isMoved(stop) ? 2 : stop.round!);
+  const unmoved = critical.stops.filter((one) => !askedOf(one).wayIn);
+  const moved = unmoved.filter((one) => isMoved(askedOf(one)));
+  const staying = unmoved.filter((one) => !moved.includes(one));
+  const firstOfNext = staying.findIndex((one) => roundOf(askedOf(one)) === 2);
+  const played = moved.length && firstOfNext >= 0 ? [...staying.slice(0, firstOfNext), ...moved, ...staying.slice(firstOfNext)] : unmoved;
+  const rounds = [...new Set(played.map((one) => roundOf(askedOf(one))))].sort((a, b) => a - b);
   for (const round of rounds) {
     for (const one of played) {
-      const stop = askedOf(one);
+      // What was before the jail is the friend's, who has just been let out: the castle's own stops, their mouseholes among them, are as they were asked for (lookOuts.ts).
+      const stop = { ...askedOf(one), round: roundOf(askedOf(one)), ...(isMoved(askedOf(one)) && frees && { playedBy: frees }) };
       if (!one.given || stop.round !== round) continue;
       // Whoever has only just been sprung goes on from the jail; if they have not been, it is the other's after all.
       // And if the castle had no place for the stop that was to be theirs, or no way to it, the first that it did have is: nobody is let out for nothing (#161).
