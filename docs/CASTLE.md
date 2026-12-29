@@ -56,7 +56,7 @@ A quarter turn could keep its stairwells, four of them, but then half the seeds 
 | `ruins.ts`, `plantPictures.ts` | Its age: broken wall-tops and towers, fallen stones, and the plants on its ledges |
 | `furnish.ts` | Which furnishings stand and hang in which room, as plain data |
 | `workRooms.ts` | Which rooms are the kitchen, the stable and the store rooms ([FURNITURE.md](FURNITURE.md)) |
-| `floorOf.ts`, `slabs.ts` | What each room's floor is of. Half the destination rooms, and many chambers, mostly the larger, have **slab floors**: square flagstones 67 cm across with dark joints, all in one lattice through the castle, turned an eighth as its long walls are, and never under a carpet. A trap floor is played on them ([MINIGAMES.md](MINIGAMES.md)) |
+| `floorOf.ts`, `slabs.ts` | What each room's floor is of. Half the destination rooms, and many chambers, mostly the larger, have **slab floors**: square flagstones 67 cm across with dark joints, all in one lattice through the castle, turned an eighth as its long walls are, and never under a carpet. A trap floor is played on them ([minigames/trap.md](minigames/trap.md)) |
 | `chambers.ts`, `footprint.ts` | What each chamber is for, and where its furniture stands, measured on its floor ([FURNITURE.md](FURNITURE.md)) |
 | `lanes.ts` | The floor of each room that is kept clear to walk on: before its doorways, between them, and through its necks ([FURNITURE.md](FURNITURE.md)) |
 | `doors.ts` | Its doors, gates and portcullises, open and closed, as plain data ([DOORS.md](DOORS.md)) |
@@ -243,6 +243,7 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 ## Speed
 
 - **Other threads** do the slow work, four of them (`workshop.ts`). Everything waits for the stone, so its thread makes the plan and the stone and nothing else. The second paints textures; the third the glass, then textures; the fourth grows the land, paints what the features `paint` (the flags), lays the land and works out how the player meets the stone. The land is grown before there is a plan, and the plan is made once and handed on.
+- **Memory**, which is what an iPhone closes a page for (#267). A thread is let go, with all it holds, as soon as nothing more is asked of it: the stone's when the stone is handed over, the others once the castle is furnished; another castle starts them again. How the player meets the castle keeps each place once however many faces meet there (`mergeSolids`), the crew's faces are worked out from their files' short lists and shared by all who are drawn from one file, and the shadow map has no picture in colour beside it. What the page still holds twice, once for itself and once for the graphics chip, it needs: Three.js draws from it again when the graphics have been taken away.
 - **The furnishings** are asked for once the castle is shown: started sooner, they take the few cores a phone has from the castle itself. Three threads make them, sorted so that no picture is painted twice.
 - **The painting is quick but plain at heart:** `brushwork`, `noiseField` and `normalMap` must give the very numbers of their plain versions, kept in `test/helpers/plainPainting.ts`, or every texture would change.
 - **`?debug`** says how long each stage and each thread's task took.
@@ -255,7 +256,7 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 - Of the furniture, doors, railings, garden pieces, planted plots, plants on the walls and lamps, only those are drawn that can be seen through the ways into their room, or past the castle outside, and that are in front of the player or a little to either side. A picture in which all of this is worked out again takes about 3 ms of the page's time on the build machine, against 1 ms for any other. The nearest lamps and tables are still the ones drawn in full, whichever way the player looks.
 - All the stone, glass and iron of one material is one draw, indoors and out (`stoneView.ts`). Its corners lie in one array, put together on the stone's thread (`shareCorners`), and each room's part and each patch of 3.6 units outside is a stretch of one list of corners. `batch.ts` draws just the stretches in sight, the nearest first, without sending anything new to the graphics chip. The ground, the water, the hills and the dark doors are drawn in the same way.
 - The sky's light in the rooms is worked out once, for each corner of each face, so that it costs nothing to draw.
-- Shadows are drawn once for each castle.
+- Shadows are drawn once for each castle, and once more if a phone has taken the graphics away and given them back (`drawSunlight`; `node test/browser/graphicsLost.ts`). A feature that chooses its own corners to draw says how all of it is drawn, by `showAll`.
 - Lamps of one kind are drawn all at once: the nearest 3 in full, and the rest in a far simpler shape.
 - While the player stands still, only 24 pictures a second are drawn, for the flames, the cloths, the grass, the water and the dust.
 - If pictures come slowly, they are drawn with fewer pixels, as on `walk.html`.

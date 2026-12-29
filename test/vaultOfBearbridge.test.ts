@@ -10,7 +10,7 @@ import { settle } from '../src/castle/wish';
 import type { NavGraph } from '../src/guards/navigation';
 import { goesBehindWater } from '../src/heist/behindWater';
 import type { Beat, Plan } from '../src/heist/plan';
-import type { HeistNow } from '../src/heist/play';
+import type { HeistNow } from '../src/heist/play/now';
 import { goalOf, STOPS_THE_MILL } from '../src/heist/scenes/goals';
 import { VAULT, vaultOf } from '../src/heist/vault';
 import { VAULT_LINES } from '../src/heist/vaultWords';

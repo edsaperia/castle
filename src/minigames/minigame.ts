@@ -1,4 +1,4 @@
-// What a minigame is to the page that plays it (docs/MINIGAMES.md): it finds a place in a castle, begins there at once,
+// What a minigame is to the page that plays it (docs/minigames/shared.md): it finds a place in a castle, begins there at once,
 // and then says, picture by picture, where the body is, what its paws do, where it is seen from and what is said.
 import type { OpenCastle } from '../castle/createCastle';
 import type { ShutWay } from '../castle/shutWays';
@@ -59,6 +59,8 @@ export interface Playing {
   readonly intro?: string;
   /** What Fox says aloud as it begins, in a heist, if not that: where the page tells the hands what to do, or has it already as the task. */
   readonly told?: string;
+  /** In a heist, a rough one can be left after so many seconds, if that is sooner than others (`LEAVE_AFTER` in play.ts). */
+  readonly leaveAfter?: number;
   /** What the button does now. Empty while there is nothing for it to do: then the scene only plays, unless it `isSteered`, and the page puts its controls away (onlyPlays.ts). */
   readonly button: string;
   /** All is done, and it is only shown: all its controls are put away, for they would do nothing (#466). */

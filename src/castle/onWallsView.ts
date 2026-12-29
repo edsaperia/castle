@@ -11,6 +11,8 @@ export interface OnWallsView {
   hide(sees: (ball: THREE.Sphere) => boolean): void;
   /** Chooses what to draw for a camera, whose matrices are up to date. */
   showFor(camera: THREE.PerspectiveCamera): void;
+  /** Draws all of it, for its shadows, until `showFor` chooses again. */
+  showAll(): void;
   dispose(): void;
 }
 
@@ -54,11 +56,15 @@ export function createOnWallsView({ meshes, parts }: OnWalls, materials: CastleM
       index.needsUpdate = true;
     });
   }
-  // All of it at first, for its shadows, which are drawn once.
-  draw(shown.map(() => 1));
   const frustum = new THREE.Frustum();
   const matrix = new THREE.Matrix4();
   let last = '';
+  function showAll() {
+    draw(shown.map(() => 1));
+    last = '';
+  }
+  // At first, for its shadows, which are drawn once.
+  showAll();
   return {
     object,
     hide(sees) { for (const part of shown) part.isHidden = !sees(part.ball); },
@@ -70,6 +76,7 @@ export function createOnWallsView({ meshes, parts }: OnWalls, materials: CastleM
       last = now;
       draw(every);
     },
+    showAll,
     dispose() { for (const { mesh } of drawn) mesh.geometry.dispose(); },
   };
 }

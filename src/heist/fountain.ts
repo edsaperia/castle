@@ -1,4 +1,4 @@
-// The guard who looks after the fountain of a cloister (docs/HEIST.md, *The plan's parts, linked*): he goes to and fro about
+// The guard who looks after the fountain of a cloister (docs/heist/links.md): he goes to and fro about
 // it, and whoever comes for what is on the cloister's desk is to get past him. Once Mouse has turned the water away from it
 // (`src/minigames/pipes/`) he stands at its basin and wonders, with his back to them. The dinner's story, over again. Plain data.
 import type { DressedCastle } from '../castle/dressCastle';

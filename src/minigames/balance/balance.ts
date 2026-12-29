@@ -1,4 +1,4 @@
-// Balancing (docs/MINIGAMES.md), tick by tick, as plain numbers, so that a script can play it: along a beam or a ledge, high
+// Balancing (docs/minigames/balance.md), tick by tick, as plain numbers, so that a script can play it: along a beam or a ledge, high
 // up. Holding the button is to go, upright, and every step rocks Fox: the stick, to the left and right, is what keeps the
 // lean from growing. Let go, and Fox is down on all fours, and nothing moves it: that is for the gusts, which are seen coming.
 import { createRng } from '../../rng';

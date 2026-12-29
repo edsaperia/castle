@@ -1,4 +1,4 @@
-// The geese of a house that is out on the lake until breakfast (docs/HEIST.md, *Who is at home*): where on the water near a
+// The geese of a house that is out on the lake until breakfast (docs/heist/at-home.md): where on the water near a
 // castle they swim, one behind another, and how they come home when the time is up: all of them turn at once, run up off the
 // water, fly round outside the walls and go in at the gate. Plain data; the `geese` feature draws them, and the page hears them.
 // Places are the drawing's: x, y up, z, in grid units.

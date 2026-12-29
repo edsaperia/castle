@@ -1,4 +1,4 @@
-// The flight that the bat's first scene begins with (docs/HEIST.md, *Minigames*): down out of the sky and in at a window. The
+// The flight that the bat's first scene begins with (docs/heist/games.md): down out of the sky and in at a window. The
 // window beside the room that the plan starts the bat in often looks on to a court too narrow to fly in, so the bat comes in at
 // one that a way down leads to, about as far to walk from its first beat, and goes on from there.
 import type { OpenCastle } from '../castle/createCastle';

@@ -32,6 +32,9 @@ const EYE = metres(1.65);
 /** What is within this of the lever is seen with it. */
 const WITH = metres(3);
 
+/** Seconds that it takes. */
+export const LEVER_PAR = 7;
+
 export const LEVER_WORDS = { task: 'Up we go, and hang on.', stiff: 'It’s stiff.', over: 'There it goes.' } as const;
 
 export function throwingLever({ run, lever, throws }: AtLever, level: Pick<Level, 'cast'>, from: Pick<Player, 'x' | 'y' | 'z'>): Playing {
@@ -96,7 +99,7 @@ export function throwingLever({ run, lever, throws }: AtLever, level: Pick<Level
       }
       if (doing !== 'looks') return;
       saw = opened.every(({ id }) => run.stateOf(id) !== 'still') ? saw + seconds : 0;
-      if (saw >= (end ? SHOWS : SEES) || since >= THROWS.looks) result = judge({ seconds: time, par: 7, noises: 0, mistakes: 0, clean: 1 });
+      if (saw >= (end ? SHOWS : SEES) || since >= THROWS.looks) result = judge({ seconds: time, par: LEVER_PAR, noises: 0, mistakes: 0, clean: 1 });
     },
     get body(): Body {
       const isUp = doing === 'hangs' || doing === 'kicks' || doing === 'over' || doing === 'there';
@@ -151,7 +154,7 @@ export function throwingLever({ run, lever, throws }: AtLever, level: Pick<Level
     meter: undefined,
     meterName: '',
     get seconds() { return time; },
-    par: 7,
+    par: LEVER_PAR,
     another: '',
     counts: { clean: ['lever thrown', 'levers thrown'], mistakes: ['', ''] },
     get result() { return result; },

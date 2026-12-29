@@ -1,4 +1,4 @@
-// Belfry Crag's jewelled bell on its hook (docs/HEIST.md, *The bell that does not ring*): it hangs under a bat asleep on his
+// Belfry Crag's jewelled bell on its hook (docs/heist/prizes.md, *The bell that does not ring*): it hangs under a bat asleep on his
 // bar, and is lifted by the steady paw, by whoever's turn it is.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';

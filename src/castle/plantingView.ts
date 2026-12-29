@@ -10,6 +10,8 @@ export interface PlantingView {
   hide(sees: (ball: THREE.Sphere) => boolean): void;
   /** Chooses what to draw for a camera, whose matrices are up to date. */
   showFor(camera: THREE.PerspectiveCamera): void;
+  /** Draws all of it, for its shadows, until `showFor` chooses again. */
+  showAll(): void;
   dispose(): void;
 }
 
@@ -78,6 +80,16 @@ export function createPlantingView({ meshes, plots }: Planting, materials: Castl
         index.addUpdateRange(0, count);
         index.needsUpdate = true;
       }
+    },
+    showAll() {
+      for (const { mesh, all, index } of drawn) {
+        (index.array as Uint32Array).set(all);
+        mesh.visible = true;
+        mesh.geometry.setDrawRange(0, all.length);
+        index.clearUpdateRanges();
+        index.needsUpdate = true;
+      }
+      last = '';
     },
     dispose() {
       for (const { mesh } of drawn) mesh.geometry.dispose();

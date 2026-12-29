@@ -43,7 +43,9 @@ export const playEvadeOut = (page: Page, straight = false): Promise<void> => pag
   const { run } = playing;
   const tick = playing.tick;
   const { exit, out } = run.watch;
-  const way = straight ? [...run.watch.straight, { ...exit, x: exit.x + out.x, z: exit.z + out.z }] : run.watch.way;
+  // One who has his dinner, or whose fountain has stopped, stays where he is for half an hour: there is no second round to wait for, and they walk by behind him.
+  const isStaying = !straight && run.watch.period > 600;
+  const way = straight || isStaying ? [...run.watch.straight, { ...exit, x: exit.x + out.x, z: exit.z + out.z }] : run.watch.way;
   const pace = 0.63;
   let [gone, caught] = [0, 0];
   playing.tick = (seconds: number) => {
@@ -51,13 +53,13 @@ export const playEvadeOut = (page: Page, straight = false): Promise<void> => pag
     // With the guards' second round: the first opens with a look at the way out.
     const time = run.time - run.watch.period + 0.15;
     let to = way.at(-1);
-    if (straight) {
+    if (straight || isStaying) {
       // Put back, they begin again from there.
       if (run.timesCaught !== caught) [gone, caught] = [way.findIndex((one: { x: number; z: number }) => Math.hypot(one.x - x, one.z - z) < 1), run.timesCaught];
       while (gone < way.length - 1 && Math.hypot(way[gone].x - x, way[gone].z - z) < 0.2) gone++;
       to = way[gone];
       // And right up to a guard who is near: past his back they can come through unseen, by when they set out and which way the doors hang.
-      const near = run.guards.find((one: { x: number; y: number; z: number }) => Math.hypot(one.x - x, one.z - z) < 2 && Math.abs(one.y - run.player.y) < 0.6);
+      const near = !isStaying && run.guards.find((one: { x: number; y: number; z: number }) => Math.hypot(one.x - x, one.z - z) < 2 && Math.abs(one.y - run.player.y) < 0.6);
       if (near) to = near;
     } else {
       const next = way.findIndex(({ at }: { at: number }) => at > time);
@@ -69,7 +71,8 @@ export const playEvadeOut = (page: Page, straight = false): Promise<void> => pag
       }
     }
     // With no thought of the guards, until one of them notices: then they stand stock still in his light.
-    if (straight && run.guards.some(({ state }: { state: string }) => state !== 'patrolling')) to = { x, z };
+    // And while one looks round with his mouth full, he sees only what moves.
+    if ((straight && run.guards.some(({ state }: { state: string }) => state !== 'patrolling')) || run.isLookingRound) to = { x, z };
     const [dx, dz] = [(to.x - x) * 5, (to.z - z) * 5];
     const size = Math.max(1, Math.hypot(dx, dz));
     const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];

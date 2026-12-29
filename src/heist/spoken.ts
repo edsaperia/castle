@@ -69,9 +69,6 @@ export const guided = (guiding: Guiding, words: string, height: number): ToSay =
 /** What Fox says at the countdown's warnings (countdown.ts). */
 export const WARNINGS = { 30: 'Thirty seconds.', 10: 'Ten seconds. We’re quick about it.' } as const;
 
-/** What Fox says as a minigame begins, its own first words if it has some; then he leaves the hands their quiet. The opening's climb was told of in the air: "First, I’ll scale the wall." */
-export const beginning = (intro: string | undefined): string => intro ?? 'And past them, without a sound.';
-
 /** Over a cut to another of the crew. */
 export const meanwhile = (who: CrewName): ToSay => ({ words: `Meanwhile, ${the(who)}…`, step: `cut to ${who}` });
 

@@ -1,4 +1,4 @@
-// The minigames in a heist's plan (docs/HEIST.md, *Minigames*). A finished plan goes in, and the same plan comes out with
+// The minigames in a heist's plan (docs/heist/games.md). A finished plan goes in, and the same plan comes out with
 // at most one of the settled ones in each round, in a room that one of its beats goes through or ends in and that has a
 // place for it, harder with each round; and besides them, the rough ones that are being tried. The list is in `games/`.
 import type { Level } from '../player/level';

@@ -1,4 +1,4 @@
-// What Bat drops in a heist (docs/HEIST.md, *Minigames*): Bat's own way seldom goes through a hall high enough to fly in,
+// What Bat drops in a heist (docs/heist/games.md): Bat's own way seldom goes through a hall high enough to fly in,
 // but Bat needs no way to one. So it is a scene of its own, in a hall or a court that another of the crew has to cross later:
 // Bat brings them something there, and knocks out whoever guards it. This finds the place; the plan's links put it in.
 import type { DressedCastle } from '../castle/dressCastle';

@@ -37,10 +37,19 @@ export function onwardFrom(graph: NavGraph, beat: Pick<Beat, 'game' | 'route'>, 
   return straight && whole.length > straight.length + FURTHER ? straight : whole;
 }
 
+/** The way from a place by where Bat goes down on his wings (glides.ts), if that is still before him and no minigame comes first. */
+function byGlide(graph: NavGraph, beat: Pick<Beat, 'game' | 'route' | 'glide'>, from: number): PlanRoute | undefined {
+  const { route, glide } = beat;
+  const at = glide && route.stretches?.find(({ passage }) => passage === glide.id)?.from;
+  if (at === undefined || (gameAt(graph, beat) ?? Infinity) <= at) return undefined;
+  const first = routeTo(graph, from, [route.path[at]]);
+  return first && comeTo(graph, first.path, route, at);
+}
+
 /** A beat begun from somewhere else, its target longer or shorter by the walk; `times` is how the plan's times are paced. */
 export function begunFrom(graph: NavGraph, beat: Beat, from: number, times = 1): Beat {
   if (beat.route.path[0] === from) return beat;
-  const route = onwardFrom(graph, beat, from, true);
+  const route = byGlide(graph, beat, from) ?? onwardFrom(graph, beat, from, true);
   if (!route) return beat;
   const steps = beat.route.length - pathLength(graph, beat.route.path);
   const length = route.length + steps;

@@ -38,7 +38,7 @@ export interface Walk {
 
 const TICK = 1 / TICKS_PER_SECOND;
 /** After a pause longer than this (a hidden page, say) the walk just goes on from where it was. */
-const LONGEST_CATCH_UP = 0.25;
+export const LONGEST_CATCH_UP = 0.25;
 /** The share of a step's height the eye has still to climb after one tick. It climbs smoothly while the feet jump. */
 const EYE_LAG = Math.exp(-12 * TICK);
 /** The share of a crouch, up or down, still to go after one tick. */

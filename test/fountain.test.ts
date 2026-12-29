@@ -65,7 +65,7 @@ describe.each([3, 7, 9, 12, 15, 19])('the fountain of Goosemere, seed %i', (seed
     expect(by).toBeGreaterThanOrEqual(0);
     expect(at).toBeGreaterThan(by);
     expect(plan.beats[by].who).toBe('mouse');
-    // With its walks to be short a round has as many of the rough ones as it has scenes, but none twice in a heist (docs/HEIST.md, *Short walks*).
+    // With its walks to be short a round has as many of the rough ones as it has scenes, but none twice in a heist (docs/heist/short-walks.md).
     const rough = plan.beats.flatMap(({ game }) => (game?.isRough ? [game.name] : []));
     expect(rough).toContain('pipes');
     expect(new Set(rough).size).toBe(rough.length);

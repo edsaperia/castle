@@ -750,6 +750,8 @@ step(`blown, a guard has them by the collar ${caughtIn.toFixed(1)} s after the w
 // the guards see further by day, so it is asked of both.
 const timeline = await context.newPage();
 timeline.on('pageerror', (error: Error) => errors.push(`timeline: ${error.message}`));
+// It has what the device has seen the least of (tried.ts): as the plan above was made none had been, and some have since.
+await timeline.addInitScript(() => { const { getItem } = Storage.prototype; Storage.prototype.getItem = function (key) { return key === 'castle games tried' ? null : getItem.call(this, key); }; });
 await timeline.setViewportSize({ width: 980, height: 700 });
 await timeline.goto('http://localhost:4398/castle/heist.html?seed=6&time=noon&season=summer&weather=clear');
 await timeline.waitForFunction(() => document.querySelectorAll('#beats li').length > 0, null, limit);

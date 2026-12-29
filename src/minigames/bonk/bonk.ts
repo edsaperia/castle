@@ -1,4 +1,4 @@
-// The run of the bonk (docs/MINIGAMES.md): a friend is being led off by the scruff, and another of the crew comes up
+// The run of the bonk (docs/minigames/bonk.md): a friend is being led off by the scruff, and another of the crew comes up
 // behind, keeps out of the guard's light when he looks back, and knocks him out by hand: a cartoon bonk, stars, and
 // snoring. Nobody is hurt. Seen, or too slow, and he is off with them. Plain data, with no drawing.
 import { CALM, think, type Mind } from '../../guards/brain';

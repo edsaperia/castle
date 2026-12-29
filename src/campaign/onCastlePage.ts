@@ -2,7 +2,7 @@
 // list, a try is at a new seed (but where the game is learnt, until it is won), and coming home adds the way back to the map.
 import { INSTEAD_OF_THAT } from '../heist/scenes/wentWrong';
 import { createHardness, type HardnessChoice } from '../heist/hardness';
-import type { HeistPlay } from '../heist/play';
+import type { HeistPlay } from '../heist/play/heistPlay';
 import type { Outcome } from '../tavern/narration';
 import { castleNamed, learningTimes, type CampaignCastle } from './castles';
 import { asksFirst, type UnderWay } from './leaveAsk';

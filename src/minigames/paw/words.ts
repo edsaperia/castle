@@ -15,7 +15,8 @@ export const BELL_INTRO = 'He sleeps over it. Off comes the bell, and it doesnâ€
 export const taskOf = (takes: Table['takes']): string => (takes === 'crown' ? CROWN_TASK : takes === 'bell' ? BELL_TASK : TASK);
 export const introOf = (takes: Table['takes']): string => (takes === 'crown' ? CROWN_INTRO : takes === 'bell' ? BELL_INTRO : INTRO);
 const SAID_FOR = 1.6;
-const LIFT = 'Hold to lift the ring, and steer it along.';
+/** That it takes both thumbs: nothing said so (#429). */
+const LIFT = 'One thumb holds, to lift the ring. The other steers it.';
 export function saysNow(run: PawRun, takes?: Table['takes']): string | undefined {
   const { happenings, time } = run;
   const isPrize = isPrizes({ takes });
@@ -31,12 +32,12 @@ export function saysNow(run: PawRun, takes?: Table['takes']): string | undefined
   }
   if (run.isHeld) {
     if (run.nears > 0 && run.heave === 0 && run.dip < 2) return 'He is about to breathe. Into a dip, and let go!';
-    return run.dip === 0 ? 'Steer it along the hook, without touching. Let go in a dip.' : undefined;
+    return run.dip === 0 ? 'Keep holding, and steer with the other thumb. Let go in a dip.' : undefined;
   }
   // Until it has been done twice, what the hook's colour says is said in words too.
   if (run.dip >= 2) return undefined;
   if (run.heave > 0 || run.nears > 0) return isPrize ? 'He breathes. Let it hang.' : 'He breathes, and the hook heaves. Let it.';
-  return isPrize ? 'He is still: hold, and steer the ring along the wire.' : LIFT;
+  return isPrize ? 'He is still: one thumb holds, the other steers the ring.' : LIFT;
 }
 
 export function resultWords({ grade, mistakes, clean }: MinigameResult, isFree: boolean, stirs: number, takes?: Table['takes']): string {

@@ -1,4 +1,4 @@
-// Dog stops the mill (docs/MINIGAMES.md): the tug's own rules, with the river on the other end. The sluice hangs by a chain from
+// Dog stops the mill (docs/minigames/sluice.md): the tug's own rules, with the river on the other end. The sluice hangs by a chain from
 // a hand wheel beside the millstones, on a catch. She hauls it up off that, a heave at a time, and as the river has it with all
 // its weight she lets go: it drops, and the wheel outside, the stones and the hoist stand still one after another.
 import type { OpenCastle } from '../../castle/createCastle';

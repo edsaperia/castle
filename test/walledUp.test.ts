@@ -20,7 +20,7 @@ import { castleNamed } from '../src/campaign/castles';
 import type { RecipeRequest } from '../src/recipe/recipe';
 import { settle } from '../src/castle/wish';
 import { BEEN_HERE, breakWords } from '../src/heist/dogBreaks';
-import { beenHere } from '../src/heist/linksInPlay';
+import { beenHere } from '../src/heist/play/links';
 import type { Player } from '../src/player/movement';
 import { firstCastle } from './helpers/firstCastle';
 

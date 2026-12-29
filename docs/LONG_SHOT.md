@@ -31,7 +31,7 @@ Where they are, never twice in the same place, and all five to be found on a pho
 
 ## Putting it together
 
-This is the moment in which the player sees what the skis were for. Mouse puts it together on the lock's own rules (`src/minigames/fit/fit.ts`, [MINIGAMES.md](MINIGAMES.md), *The lock*): *pick up, turn, put in*, with nothing of the lock's rules changed. Then Dog winds it (*wind up*), and Fox puts the umbrella in. `src/minigames/fit/crossbow/` has the rest:
+This is the moment in which the player sees what the skis were for. Mouse puts it together on the lock's own rules (`src/minigames/fit/fit.ts`, [minigames/lock.md](minigames/lock.md)): *pick up, turn, put in*, with nothing of the lock's rules changed. Then Dog winds it (*wind up*), and Fox puts the umbrella in. `src/minigames/fit/crossbow/` has the rest:
 
 | File | |
 |---|---|

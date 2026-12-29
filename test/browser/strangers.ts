@@ -1,4 +1,4 @@
-// A whole castle played by a stranger (docs/HEIST.md, *Playtests*): somebody who sees only pictures of a phone's screen, and
+// A whole castle played by a stranger: somebody who sees only pictures of a phone's screen, and
 // plays with two thumbs. The page's own clock stands still between turns, whatever is on it: the tavern, a cut, a minigame.
 //   node test/browser/strangers.ts <port> <folder> <castle> <seed> [upright|sideways] [more of the address, as &tavern=no&try=cogs, to begin at the scene that has Mouse's clockwork]
 //   node test/browser/strangers.ts <port> <folder> map <the castles won, as mousehold,belfry-crag> [upright|sideways], to begin at the map

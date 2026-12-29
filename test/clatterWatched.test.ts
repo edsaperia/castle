@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { OpenCastle } from '../src/castle/createCastle';
 import { keptClear } from '../src/clatter/keptClear';
 import { createClatterPlay } from '../src/clatter/play';
-import type { HeistPlay } from '../src/heist/play';
+import type { HeistPlay } from '../src/heist/play/heistPlay';
 import type { Plan } from '../src/heist/plan';
 import { withScenes } from '../src/heist/watches';
 import { OUT } from '../src/minigames/paw/measures';

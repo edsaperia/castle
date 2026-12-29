@@ -1,6 +1,7 @@
 // A heist's plan, as plain data (docs/HEIST.md): the beats in the order they are played, each with who does it, where,
 // at what hour, what to do, a target time, the facts it needs and leaves, and a slower way for each fact it needs and
 // does not have. Nothing here draws or moves anything.
+import type { GlideDown } from './glides';
 import type { Strung } from '../ropes/stringing';
 import type { OwnLeaf } from '../castle/ownLeaves';
 import type { ThingKind } from '../play/carry';
@@ -61,7 +62,7 @@ export interface PlanRoute {
 /** A stretch of a way: walked, or by one of the castle's passages. Each begins at the place where the one before it ends. */
 export interface Stretch { kind: WayKind; from: number; to: number; passage?: string }
 
-/** What a beat makes so for a later one, as the plan on the table and the narrator tell it (docs/HEIST.md, *Links*). */
+/** What a beat makes so for a later one, as the plan on the table and the narrator tell it (docs/heist/links.md). */
 export interface PlanLink {
   /** One short sentence: "Mouse has the key to the store room, for Dog." */
   words: string;
@@ -85,7 +86,7 @@ export interface Beat {
   where: PlanPlace;
   /** The hour of the night it is set at, as a decimal hour: 23.5 is half past eleven. */
   hour: number;
-  /** The first part of a long walk (docs/HEIST.md, *Short walks*): it ends in a room about in its middle where there is nothing to do, and they go on at once to where their next beat ends. It is neither told nor counted as a stop. */
+  /** The first part of a long walk (docs/heist/short-walks.md): it ends in a room about in its middle where there is nothing to do, and they go on at once to where their next beat ends. It is neither told nor counted as a stop. */
   isHalfway?: true;
   /** Its way begins further on than where that one of the crew last was: the long walk there is cut, and the picture goes to where it begins (`endOfWay` in liftLink.ts). */
   isCut?: true;
@@ -114,6 +115,8 @@ export interface Beat {
   /** A minigame that it begins with, before the way: the bat's flight in, as its first scene. Its end is where the way begins. */
   comesIn?: { name: Name; round: GameRound; seed: number };
   route: PlanRoute;
+  /** Where Bat goes down on his wings, on this way (glides.ts). */
+  glide?: GlideDown;
   /** Seconds, from the end of the beat before (or the gate, for the first). */
   target: number;
   needs: Fact[];

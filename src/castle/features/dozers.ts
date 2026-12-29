@@ -1,4 +1,4 @@
-// The guards who have nodded off on the floor in a heist (src/heist/dozing.ts, docs/HEIST.md): drawn, and
+// The guards who have nodded off on the floor in a heist (src/heist/dozing.ts, docs/heist/rounds.md): drawn, and
 // disturbed by a crash, as whoever else sleeps in the house is (sleepers.ts). It draws nothing until there are some.
 import * as THREE from 'three';
 import { castleNamed } from '../../campaign/castles';

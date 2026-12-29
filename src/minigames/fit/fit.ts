@@ -1,4 +1,4 @@
-// The rules of Mouse's fitting (docs/MINIGAMES.md, *The lock*), tick by tick: pieces are taken by a finger, the mouse or
+// The rules of Mouse's fitting (docs/minigames/lock.md), tick by tick: pieces are taken by a finger, the mouse or
 // the paws, turned by a tap, and go home where they fit. Any way of filling the hollow counts. Nothing can be lost but
 // time, and after long enough pieces find their own places. Plain data, with no drawing and no browser.
 import { createRng } from '../../rng';

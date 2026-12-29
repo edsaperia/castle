@@ -1,4 +1,4 @@
-// An instrument for playtests of a heist by fresh eyes, from one scene to the next (docs/MINIGAMES.md; `playtest.ts` keeps one
+// An instrument for playtests of a heist by fresh eyes, from one scene to the next (docs/minigames/shared.md; `playtest.ts` keeps one
 // minigame): the page's whole clock stands still between moves, and what they do goes in as touches, as a thumb's would.
 //   node test/browser/heistPlaytest.ts [port] [folder of the build]     keeps the page
 //   curl -s "localhost:4800/new?heist&try=ram&seed=1&out=/tmp/a"     begins, from the beat that has the ram, and gives a picture.

@@ -1,4 +1,4 @@
-// The great prize that jingles is walked out by whoever has it (docs/HEIST.md, *Out with it*): along the way out that the
+// The great prize that jingles is walked out by whoever has it (docs/heist/prizes.md, *Out with it*): along the way out that the
 // castle gave them, on by those of the house who sleep by it, for some ten to twenty seconds.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';

@@ -17,7 +17,7 @@ Why a castle is mostly empty (Ed, 2026-12-28, issue #429: "makes a lot of sense 
 - Without a heist, the plan, the furniture and the windows are the same as in a castle where nobody sleeps.
 
 ## Waking them
-They are the gaoler of [HEIST.md](HEIST.md) (*A gaoler who can be woken*) in another place: `createGaoler` with a way of sleeping, `HOW_ASLEEP` in `src/guards/gaoler.ts`.
+They are the gaoler of [heist/jail.md](heist/jail.md) (*A gaoler who can be woken*) in another place: `createGaoler` with a way of sleeping, `HOW_ASLEEP` in `src/guards/gaoler.ts`.
 
 | `how` | Asleep | Disturbed | Awake |
 |---|---|---|---|
@@ -66,7 +66,7 @@ Give it to what `make` returns in `src/castle/features/sleepers.ts`, in `asleep`
 
 `isGuest: true` is one of the family and no guard: without a halberd, and nothing wakes them (Foxhall's cousin, [STRONGROOM.md](STRONGROOM.md)). `at` is in plan coordinates, its `z` the height of what they lie on, and `facing` the way they face, anticlockwise from the plan's x. Drawing, snoring and waking come with it, for any house that has a guard's model. The curtains and the dark are of a room in `drawn` there, and nobody else needs them.
 
-**The guards who nod off** in any house are not of these: see [HEIST.md](HEIST.md) (*Rounds: leave or go deeper*) and `src/heist/dozing.ts`.
+**The guards who nod off** in any house are not of these: see [heist/rounds.md](heist/rounds.md) and `src/heist/dozing.ts`.
 
 ## Checks
 - `test/asleep.test.ts`: how each stirs, wakes and drops off, and that each house has the movements; three castles by day, and the same castles otherwise.

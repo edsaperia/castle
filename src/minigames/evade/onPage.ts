@@ -30,7 +30,7 @@ import { isClearIn } from './sight';
 import { withPeople } from './solid';
 import { createLanternLight, type LanternLight } from './lanternLight';
 import { EVADE } from './measures';
-import { besideOf, DINNER, DRAUGHT, habitOf, IN_THE_DARK, resultWords, SOMEBODY, saysNow, saysOfBells, taskOf, wayOutOf, type Sight } from './words';
+import { AFTER_A_CRASH, besideOf, DINNER, DRAUGHT, habitOf, IN_THE_DARK, resultWords, SOMEBODY, saysNow, saysOfBells, taskOf, wayOutOf, type Sight } from './words';
 
 /** The camera keeps a guard in view who is no further off than this. */
 const KEEPS = metres(12);
@@ -75,7 +75,7 @@ function beyond({ dressed }: Pick<OpenCastle, 'dressed'>, { room, exit }: Watch)
 }
 
 /** In a heist, who plays it, and whether somebody could come for them if they were caught now. */
-export interface Company { readonly who: CrewName; canCome(): boolean }
+export interface Company { readonly who: CrewName; canCome(): boolean; /** Something has just gone over with a crash. */ readonly isLoud?: boolean }
 
 /** The castle's clock strikes so many seconds after the scene begins: time to look about, and to see where one would run. */
 const STRIKES_IN = 14;
@@ -193,7 +193,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
     },
     joins: run.joins,
     ...(isDarkFrom ? { told: IN_THE_DARK } : watch.cup ? { told: DRAUGHT.waits } : watch.dinner && { told: DINNER[watch.dinner] }),
-    intro: run.guards.length > 1 ? SOMEBODY.more : SOMEBODY.one,
+    intro: (company?.isLoud ? AFTER_A_CRASH : SOMEBODY)[run.guards.length > 1 ? 'more' : 'one'],
     isCutTo: true,
     get body() {
       const { x, y, z, yaw, pitch, vx, vz, vy, standing, crouching = false } = run.player;

@@ -7,25 +7,54 @@ import type { Hit, Level } from './level';
 /** The triangles of a level as plain arrays, with nothing worked out yet. */
 export interface Solids { positions: Float32Array; index: Uint32Array }
 
-/** Puts the triangles of many geometries, all in the drawing's coordinates, into one. Only their positions are kept. */
+/**
+ * Puts the triangles of many geometries, all in the drawing's coordinates, into one, as they were and in their order. Only
+ * their positions are kept, and each place of a geometry once: a wall's corners are drawn several times over, for each
+ * face's own light and picture, but only where they are matters here, and the level is kept all the while the castle is
+ * walked (#267).
+ */
 export function mergeSolids(geometries: readonly THREE.BufferGeometry[]): Solids {
   const pieces = geometries.map((geometry) => ({ position: geometry.getAttribute('position'), index: geometry.getIndex() }));
   const positions = new Float32Array(pieces.reduce((sum, { position }) => sum + position.count * 3, 0));
   const index = new Uint32Array(pieces.reduce((sum, piece) => sum + (piece.index ?? piece.position).count, 0));
-  let [vertices, corners] = [0, 0];
+  const bits = new Uint32Array(positions.buffer);
+  const most = pieces.reduce((sum, { position }) => Math.max(sum, position.count), 1);
+  /** Which place each corner of a piece is. */
+  const placeOf = new Uint32Array(most);
+  // The places of a piece so far, by a number made of their coordinates' bits; one that is taken sends on to the next.
+  const table = new Uint32Array(tableFor(most));
+  let [places, corners] = [0, 0];
   for (const { position, index: own } of pieces) {
-    const count = (own ?? position).count;
-    for (let i = 0; i < count; i++) index[corners + i] = vertices + (own ? own.getX(i) : i);
+    const last = tableFor(position.count) - 1;
+    table.fill(0, 0, last + 1);
     for (let i = 0; i < position.count; i++) {
-      positions[(vertices + i) * 3] = position.getX(i);
-      positions[(vertices + i) * 3 + 1] = position.getY(i);
-      positions[(vertices + i) * 3 + 2] = position.getZ(i);
+      // Put where the next place goes, and left there if it is a new one.
+      const now = places * 3;
+      positions[now] = position.getX(i);
+      positions[now + 1] = position.getY(i);
+      positions[now + 2] = position.getZ(i);
+      let hash = Math.imul(bits[now], 0x9e3779b1) ^ Math.imul(bits[now + 1], 0x85ebca77) ^ Math.imul(bits[now + 2], 0xc2b2ae3d);
+      hash = Math.imul(hash ^ (hash >>> 15), 0x27d4eb2f);
+      let at = (hash ^ (hash >>> 13)) & last;
+      let known = table[at] - 1;
+      while (known >= 0 && (bits[known * 3] !== bits[now] || bits[known * 3 + 1] !== bits[now + 1] || bits[known * 3 + 2] !== bits[now + 2])) {
+        at = (at + 1) & last;
+        known = table[at] - 1;
+      }
+      if (known < 0) {
+        known = places++;
+        table[at] = places;
+      }
+      placeOf[i] = known;
     }
-    vertices += position.count;
+    const count = (own ?? position).count;
+    for (let i = 0; i < count; i++) index[corners + i] = placeOf[own ? own.getX(i) : i];
     corners += count;
   }
-  return { positions, index };
+  return { positions: positions.slice(0, places * 3), index };
 }
+/** Room for so many places with a third of it to spare, a power of two. */
+const tableFor = (count: number) => 2 ** Math.ceil(Math.log2(count * 1.5 + 1));
 
 /** From above, an upright face is a line: twice its area is less than this, which is only rounding. Nobody can be inside it. */
 const FLAT = 1e-5;

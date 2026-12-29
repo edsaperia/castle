@@ -1,4 +1,4 @@
-// The drawing of Mouse's lock (docs/MINIGAMES.md, *The lock*): the door that is shut, the lock's plate on it with its
+// The drawing of Mouse's lock (docs/minigames/lock.md): the door that is shut, the lock's plate on it with its
 // hollow, wheels, spring and bolt, the pieces on their leather, and Mouse's own paws at work. It reads the run, and
 // changes nothing in it. All of the lock is measured in hands, on the front of the leaf, and turns with it.
 import * as THREE from 'three';

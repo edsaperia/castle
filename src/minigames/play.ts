@@ -68,7 +68,7 @@ const INTRO = 2;
 const FURTHEST_BACK = 8;
 /** And to come from it, when the heist begins one. */
 const COMES_IN = 0.7;
-/** A rough one can be left after so long, in seconds. */
+/** A rough one can be left after so long, in seconds, unless it says sooner itself. */
 export const LEAVE_AFTER = 30;
 const LEAVE = { name: 'leave it', label: 'Leave it', key: 'KeyL' } as const;
 /** How long over the top before the card comes. */
@@ -133,9 +133,10 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     act,
   });
 
+  const isLeavable = (own: Playing) => isRough && playedFor > (own.leaveAfter ?? LEAVE_AFTER);
   function act(name: string) {
     if (!playing || playing.result || isHeld) return;
-    if (name === LEAVE.name) isLeft = isRough && playedFor > LEAVE_AFTER;
+    if (name === LEAVE.name) isLeft = isLeavable(playing);
     else playing.act?.(name);
   }
   /** What a minigame is asked to do. A rough one that fails at it is over, and the heist goes on. */
@@ -150,7 +151,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     }
   }
   /** Its own small buttons, and the way out of a rough one. */
-  const actionsOf = (own: Playing): NonNullable<Playing['actions']> => [...(own.actions ?? []), ...(isRough && !own.isDone && playedFor > LEAVE_AFTER ? [LEAVE] : [])];
+  const actionsOf = (own: Playing): NonNullable<Playing['actions']> => [...(own.actions ?? []), ...(!own.isDone && isLeavable(own) ? [LEAVE] : [])];
 
   // The button is held for as long as any of them is: a finger on the right half, the mouse, the round button or Space.
   const press = (by: string) => button.press(by, playing !== undefined && !playing.result && !isHeld);

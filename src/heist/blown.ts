@@ -1,4 +1,4 @@
-// The moment a plan is blown (docs/HEIST.md, *Rounds*): a word as large as the picture, the bell of the castle, and a
+// The moment a plan is blown (docs/heist/rounds.md): a word as large as the picture, the bell of the castle, and a
 // scramble that is a chase and not a walk: only whoever is played runs for it, and after so long the film has them out,
 // wherever they have got to. Nobody has to find the way out of a heist that is lost already.
 import './blown.css';

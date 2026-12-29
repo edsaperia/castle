@@ -10,7 +10,7 @@ import { playStage } from '../../play/stage';
 import type { GuardBody } from '../../guards/guards';
 import { houseOf } from '../../houses';
 import type { Minigame, Playing } from '../minigame';
-import { CAMERA_UP, CROWN_LINGERS, HOOK_UP, OUT, STANDS, STIRS } from './measures';
+import { CAMERA_UP, CROWN_LINGERS, HOOK_UP, LEAVE_AFTER, OUT, STANDS, STIRS } from './measures';
 import { sinceFree, startPaw, type PawRun } from './paw';
 import { crownTable, facing, feetAt, findTable, isPrizes, placeAt, type Table } from './place';
 import { createPawEars } from './sounds';
@@ -71,6 +71,7 @@ export function pawing({ dressed, level, strongroom, dungeon }: OpenCastle, tabl
     meterName: 'Asleep',
     get seconds() { return run.took; },
     par: run.par,
+    leaveAfter: LEAVE_AFTER,
     get shows() { return showing(run); },
     another: isCrown ? 'Another hook' : 'Another sleeper',
     counts: { clean: ['one by a whisker', 'by a whisker'], mistakes: ['one clink', 'clinks'], noises: ['he stirred once', 'times he stirred'] },

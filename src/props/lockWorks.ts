@@ -1,4 +1,4 @@
-// The parts of a lock seen close to, for Mouse's fitting (docs/MINIGAMES.md, *The lock*): its plate with a hollow in it,
+// The parts of a lock seen close to, for Mouse's fitting (docs/minigames/lock.md): its plate with a hollow in it,
 // the pieces that fill it, wheels, a spring, a bolt, and a pair of small paws. Only shapes, in hands (`HAND`): x to the
 // right, y up and z out to whoever looks.
 import * as THREE from 'three';

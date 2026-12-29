@@ -1,4 +1,4 @@
-// The crossbow brought into somebody else's scene (docs/MINIGAMES.md, *The shot*): Fox is seen to take it up, with whoever's
+// The crossbow brought into somebody else's scene (docs/minigames/shot.md): Fox is seen to take it up, with whoever's
 // scene it is by him, before anything counts, and the picture goes back to them where they stood.
 import { expect, it } from 'vitest';
 import type { OpenCastle } from '../src/castle/createCastle';

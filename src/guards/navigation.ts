@@ -40,7 +40,7 @@ export interface NavGraph {
   /** The doorway of the castle's strongroom, which is shut for as long as anybody looks, and is a way all the same: its door is opened (`src/castle/strongroom.ts`). */
   readonly strong?: number;
   /** The castle's passages (docs/WAYS.md): the places along each, and the cells' places at its ends. Nobody's `next` has them: `withPassages` in `src/heist/route.ts` gives them to whoever goes by one. */
-  readonly passages?: readonly { id: string; kind: PassageKind; places: readonly number[]; ends: readonly [number, number] }[];
+  readonly passages?: readonly { id: string; kind: PassageKind; places: readonly number[]; ends: readonly [number, number]; /** Bat's way over an edge (`src/heist/glides.ts`), which the floor plan does not have: what he goes over, and what that is called. */ over?: 'rail' | 'battlements' | 'edge' | 'balcony' | 'gallery'; called?: string }[];
 }
 
 /** The rooms a stair runs through: they are walked only along their stairs. */

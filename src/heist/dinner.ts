@@ -1,4 +1,4 @@
-// The guard who waits for his dinner in a hall that a dumb waiter comes up to (docs/HEIST.md, *The plan's parts, linked*): he
+// The guard who waits for his dinner in a hall that a dumb waiter comes up to (docs/heist/links.md): he
 // goes to and fro between the hatch and the room, and is to be got past. Once somebody in the kitchen has set the machine
 // going, dinner comes up, and he stands with his back to their way and eats. Plain data.
 import type { DressedCastle } from '../castle/dressCastle';
@@ -20,6 +20,7 @@ import { SPIT } from '../spitMeasures';
 import { doing, spokenOf } from './crewNames';
 import type { Clock } from './clock';
 import { dinnerDoes, ridesDoes } from './dinnerWords';
+import { LEVER_PAR } from './leverScene';
 import { WAITER_PAR } from './waiterScene';
 import { called, type NamedRoom } from './places';
 import type { Beat, Plan } from './plan';
@@ -123,14 +124,14 @@ export function keepDown(run: MachineRun, { machine, part }: Hatch): void {
 export const isDinnerUp = (runs: readonly MachineRun[]): boolean =>
   runs.some((run) => run.machine.parts.some(({ id, what }) => what === 'hall waiter' && run.stateOf(id) === 'going'));
 
-/** Seconds into the beat after the kitchen's for which its lever is still told of: what was to be had there may be taken before they have looked round. */
-const STILL_TOLD = 8;
-/** The beat in the kitchen that whoever is played is at, or has only just done. */
-export function cooksNow({ beats }: Pick<Plan, 'beats'>, { state, beat, elapsed }: Pick<Clock, 'state' | 'beat' | 'elapsed'>): Beat | undefined {
-  if (state !== 'running') return undefined;
-  const [last, now] = [beats[beat - 1], beats[beat]];
-  return now?.dinner ? now : last?.dinner && last.who === now?.who && elapsed < STILL_TOLD ? last : undefined;
+/** The beat in the kitchen that whoever is played is at. */
+export function cooksNow({ beats }: Pick<Plan, 'beats'>, { state, beat }: Pick<Clock, 'state' | 'beat'>): Beat | undefined {
+  return state === 'running' && beats[beat]?.dinner ? beats[beat] : undefined;
 }
+
+/** The lever that sends the dinner up, while it is still to be thrown: until then the kitchen's scene is not over. None where throwing it would come to nothing, for nobody is to be kept there by a machine that is broken. */
+export const leverToThrow = (runs: readonly MachineRun[]): Part | undefined =>
+  runs.filter(({ machine }) => machine.parts.some(({ what }) => what === 'hall waiter')).flatMap((run) => run.machine.parts.filter(({ id, kind, by = [] }) => kind === 'lever' && !run.faultOf(id) && by.some((what) => run.faultOf(what) === 'shut')))[0];
 
 /** The easiest of the scenes past a guard: he is the first that anybody meets. */
 const ROUND: Round = 1;
@@ -160,7 +161,7 @@ export function* placeDinner(plan: Plan, dressed: DressedCastle, level: Level, n
     const rides = cook.who === 'mouse' && beat.who !== 'mouse';
     const words = rides ? ridesDoes(beat.who) : dinnerDoes(cook.who, beat.who);
     return { ...plan, beats: plan.beats.map((one, k): Beat => {
-      if (k === by) return { ...one, dinner: { for: beat.who, ...(rides && { rides: true as const }) }, target: one.target + (rides ? WAITER_PAR : 0), ...(one.who !== beat.who && { links: [...(one.links ?? []), { words: spokenOf(`${doing(cook.who, words)}.`, plan.seed + i), for: beat.who, kind: 'dinner', beat: i, at: { x, y, z } }] }) };
+      if (k === by) return { ...one, dinner: { for: beat.who, ...(rides && { rides: true as const }) }, target: one.target + LEVER_PAR + (rides ? WAITER_PAR : 0), ...(one.who !== beat.who && { links: [...(one.links ?? []), { words: spokenOf(`${doing(cook.who, words)}.`, plan.seed + i), for: beat.who, kind: 'dinner', beat: i, at: { x, y, z } }] }) };
       if (k !== i) return one;
       return {
         ...one, game: { name: 'evade', round: ROUND, seed, room: hall, watch: { ...watch, dinner: 'hungry' }, fed: fedWatch(watch, hatch, level) }, target: one.target + Math.max(0, parOf(watch) - watch.walk),

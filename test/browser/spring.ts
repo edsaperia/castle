@@ -1,4 +1,4 @@
-// A friend is sprung from the jail in a real Chromium (docs/HEIST.md, *Springing a friend*), in the castles of the campaign:
+// A friend is sprung from the jail in a real Chromium (docs/heist/jail.md), in the castles of the campaign:
 //   node test/browser/spring.ts [folder for pictures, or -] [phone, or -] [one castle]
 // They wave and whisper as one comes; the keys, then the door, by walking up to each; both are seen as they meet; the offer
 // begins with them; leaving, each is seen to get away, them too; and Start again has them behind bars again. It places the

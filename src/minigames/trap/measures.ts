@@ -1,4 +1,4 @@
-// Every number of Mouse's trap floor (docs/MINIGAMES.md, *The trap floor*). None has been ruled on by Ed: first guesses, to be
+// Every number of Mouse's trap floor (docs/minigames/trap.md). None has been ruled on by Ed: first guesses, to be
 // tuned by playing.
 import type { Round } from '../frame';
 import { SLAB } from '../../castle/slabs';

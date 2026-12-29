@@ -1,4 +1,4 @@
-// The shapes of the climb's holds (docs/MINIGAMES.md): stones, a loose stone and the hole it leaves, a ledge on corbels,
+// The shapes of the climb's holds (docs/minigames/climb.md): stones, a loose stone and the hole it leaves, a ledge on corbels,
 // ivy, a beam for the hook, and crumbs. Each is one shape with its colours in its corners, a little different on each
 // face, as if painted. The wall is at z = 0 and out of it is +z; the paws are at the origin, or, for a ledge, the feet.
 import * as THREE from 'three';

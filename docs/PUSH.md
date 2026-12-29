@@ -154,8 +154,7 @@ and paw prints once it can no longer be done; 5 to 12 moves of things.
   on them (`clear`), with the plate on one off every way (`aside`), and the whole board searched; where the crossing gives
   none, by the plain rules round where their ways first meet, still never on a crossing's furnished square. A castle's own
   machine comes before its crossing: one that would lose it is planned without crossings (`planFor`, `createCastle.ts`). Goosemere asks for none: its
-  crossing is the cloister, where Mouse stops the fountain and another comes after her ([HEIST.md](HEIST.md), *The
-  fountain stopped*), and none of its seeds 1 to 20 has the push.
+  crossing is the cloister, where Mouse stops the fountain and another comes after her ([heist/guards.md](heist/guards.md), *The fountain stopped*), and none of its seeds 1 to 20 has the push.
   In Bearbridge the crossing is mostly its hall over the river, where two of the crew stop one after the other.
   Where they meet is near Dog's way, and anywhere in their crossing, which may be wider: Dog may end at one end of it and
   the other go through the far one. Of all such places, the one that the other comes to soonest in their scene is taken;
