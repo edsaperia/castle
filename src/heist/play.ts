@@ -2239,6 +2239,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // And Fox to behind the cousin, from where the crown is lifted off its hook.
       if ((beat.kind === 'mend' || isPrizes(beat.game?.laid as Table | undefined)) && beat.game?.from) return beat.game.from;
       const y = Number.isNaN(heist.graph.height[end]) ? (heist.graph.floor[end] - 1) * 2 : heist.graph.height[end];
+      // With what she came for in her paws, Mouse goes on to the dinner's lift, and up with it.
+      const hatch = i === heist.clock.beat && isToGoUp() ? hatchOf(heist.castle!.dressed)?.part : undefined;
+      if (hatch) return { x: hatch.at.x + Math.sin(hatch.yaw) * WAITER_REACH * 0.7, y, z: hatch.at.z + Math.cos(hatch.yaw) * WAITER_REACH * 0.7 };
       const stand = beat.item?.stand;
       // At a link: a door to unbar, a window to open, or where a link's key is to be had next (linksInPlay.ts).
       const atLink = LINK_KINDS.map((kind) => kind.endOf?.(heist, beat, i, y)).find((one) => one !== undefined);
