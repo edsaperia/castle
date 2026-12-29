@@ -78,7 +78,7 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
   if (arms) {
     const { display } = arms;
     if (display) return wallArms(library, { width: w, height: l }, display, arms);
-    return kind === 'Weapon rack' ? weaponRack(library, { width: w, height: l }, arms) : suitOfArmour(library, arms);
+    return kind === 'Weapon rack' ? weaponRack(library, { width: w, height: l }, { ...arms, ...(isEmpty && { isEmpty }) }) : suitOfArmour(library, arms);
   }
   if (railing) {
     const { kind: part, hasBase, way } = railing;

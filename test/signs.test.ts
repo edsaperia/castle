@@ -62,6 +62,12 @@ describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed
     }
   });
 
+  it('hang over no mousehole, for Mouse took one for the way that the shield named', () => {
+    for (const { room, floor, at } of signs) for (const hole of dressed.mouseholes.holes) {
+      if (hole.floor === floor) expect(Math.hypot(hole.at[0] - at.x, hole.at[1] + at.z), `${room}, by the hole of ${hole.room}`).toBeGreaterThan(0.4);
+    }
+  });
+
   it('are nearer their own way out than any other, and those the words name much nearer', () => {
     for (const sign of signs) {
       const { room, floor, at, to, door } = sign;

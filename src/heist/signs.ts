@@ -56,6 +56,8 @@ const CLEAR = 0.36;
 const FROM_ARMS = 0.9;
 /** And this far from the middle of what stands loose before a wall. */
 const BEHIND_LOOSE = 0.5;
+/** And 1 m from these heights over a mousehole, all the way up. Twice that would cost three times as many lines their shield. */
+const BY_HOLE = { up: [0.8, 1.3, 1.8, 2.2], clear: 0.5 };
 /** So wide to each side is what stands loose. */
 const LOOSE_WIDE = 0.15;
 type Loose = { readonly x: number; readonly y: number; readonly z: number };
@@ -186,6 +188,8 @@ export function signsAt(dressed: DressedCastle, guide: Guide, level: Partial<Ray
     // A suit of armour that can be knocked over is not in the stone, and would hide what hangs behind it: its breast and its helm.
     ...propsOf(dressed).flatMap(({ props: { pieces } }) => pieces.filter(({ isLoose }) => isLoose).flatMap(({ at: [x, y, z] }) => [0.45, 0.85].map((up) => ({ x, y: z + up, z: -y, clear: BEHIND_LOOSE })))),
     ...had.map(({ at }) => ({ ...at, clear: CLEAR })),
+    // A mousehole that leads nowhere for the heist: Mouse, told of the green shield that hung over one, took it for her way and stood there for 35 s (#429).
+    ...dressed.mouseholes.holes.flatMap(({ floor, at: [x, y] }) => BY_HOLE.up.map((up) => ({ x, y: (floor - 1) * 2 + up, z: -y, clear: BY_HOLE.clear }))),
     ...dressed.lamps.filter(({ kind }) => kind === 'Wall torch').map(({ at: [x, y, z] }) => ({ x, y: z, z: -y, clear: CLEAR })),
   ];
   const loose: Loose[] = propsOf(dressed).flatMap(({ props: { pieces } }) => pieces.filter(({ isLoose }) => isLoose).map(({ at: [x, y, z] }) => ({ x, y: z, z: -y })));

@@ -1,4 +1,5 @@
 // What there is to take, as the briefing opens (#408): Fox's lines of it, and the film's shots (src/heist/scenes/lootWords.ts, lootShots.ts).
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CASTLES } from '../src/campaign/castles';
 import type { Level } from '../src/player/level';
@@ -7,7 +8,7 @@ import type { NamedRoom } from '../src/heist/places';
 import type { Beat } from '../src/heist/plan';
 import { seenIn, shareSeen, shotOfThing } from '../src/heist/scenes/lootShots';
 import { atStake, everyLootLine, MOST, PRIZES, toSee, WANTED } from '../src/heist/scenes/lootWords';
-import type { ThingKind } from '../src/play/carry';
+import { GREAT_PRIZES, THING_SIZES, type ThingKind } from '../src/play/carry';
 import { metres } from '../src/scale';
 import { theJob } from '../src/tavern/briefing';
 import { DEFAULT_RECIPE } from '../src/recipe/recipe';
@@ -117,6 +118,23 @@ describe('a shot of a thing, by what is in sight of it', () => {
     expect(frog).toBeGreaterThan(metres(0.4));
     // With nothing known of it, as far as any.
     expect(farOff(shotOfThing(open, { at })(0.5))).toBeGreaterThan(ewer * 0.9);
+  });
+
+  it('has all of a great prize in the picture from the first moment, however tall it is', () => {
+    for (const kind of GREAT_PRIZES) {
+      const { height: high, radius } = THING_SIZES[kind];
+      const shot = shotOfThing(open, { at, size: { wide: radius * 2, deep: radius * 2, high, turn: 0 } }, 4, true);
+      for (const share of [0, 0.5, 1]) {
+        const eye = shot(share);
+        const camera = new THREE.PerspectiveCamera(60, 844 / 390);
+        camera.zoom = eye.zoom!;
+        camera.updateProjectionMatrix();
+        camera.position.set(eye.x, eye.y, eye.z);
+        camera.rotation.set(eye.pitch, eye.yaw, 0, 'YXZ');
+        camera.updateMatrixWorld();
+        for (const y of [at.y, at.y + high]) expect(Math.abs(new THREE.Vector3(at.x, y, at.z).project(camera).y), `${kind} at ${share}`).toBeLessThan(0.95);
+      }
+    }
   });
 
   it('has a longer lens where it cannot come near enough', () => {

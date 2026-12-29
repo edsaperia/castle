@@ -58,3 +58,6 @@ export function clearedWords(grade: MinigameResult['grade'], forWho: string): st
   const they = `${forWho[0].toUpperCase()}${forWho.slice(1)}`;
   return grade === 'well' ? `Cleared, and quick. ${they} won’t even slow down.` : grade === 'slowly' ? `Cleared. ${they} can come through.` : 'Cleared, though it took some shifting.';
 }
+
+/** Said as she begins, in a heist. */
+export const shiftsFor = (forWho: string): string => `These are in ${forWho}’s way, so our dog shifts them.`;
