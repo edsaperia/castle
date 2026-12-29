@@ -1,8 +1,7 @@
 // By the last round a guard has nodded off in a room that is walked again (src/heist/dozing.ts, #414).
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import type { DressedCastle } from '../src/castle/dressCastle';
-import { settle } from '../src/castle/wish';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import type { Dozer } from '../src/guards/live';
 import type { NavGraph } from '../src/guards/navigation';
 import { DOZING, dozersFor, LIES, type Dozed } from '../src/heist/dozing';
@@ -12,21 +11,22 @@ import type { Plan } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
 import { BODY_RADIUS } from '../src/player/measures';
 import { metres } from '../src/scale';
-import { dressedInHooks } from './helpers/castleInHooks';
-import { pagePlan, standOn, waysIn, type WaysIn } from './helpers/pagePlan';
+import { firstCastleInHooks } from './helpers/firstCastle';
+import { pagePlan, standOn, waysIn } from './helpers/pagePlan';
 
-describe.each([['belfry-crag', 9], ['goosemere', 9], ['owlscar', 21]] as const)('who has nodded off in %s %i', (id, seed) => {
+describe.each(['belfry-crag', 'goosemere', 'owlscar'])('who has nodded off as the last round begins, in %s', (id) => {
   const { house } = castleNamed(id)!.recipe;
-  let [dressed, level, graph, ways, plan, dozers] = [] as unknown as [DressedCastle, Level, NavGraph, WaysIn, Plan, Dozer[]];
-  dressedInHooks(settle(castleNamed(id)!.recipe, seed), seed, true, (own) => { dressed = own; });
-  beforeAll(() => { ({ level, graph } = standOn(dressed)); });
-  beforeAll(() => { ways = waysIn(dressed, level, graph); });
-  beforeAll(() => { plan = pagePlan(dressed, level, graph, ways); }, 60_000);
-  beforeAll(() => { last = Math.max(...plan.beats.map(({ round = 1 }) => round)); });
-  beforeAll(() => { dozers = nodOff({}); });
-
+  let [dressed, level, graph, plan, dozers] = [] as unknown as [DressedCastle, Level, NavGraph, Plan, Dozer[]];
   let last: number;
   const nodOff = (more: Partial<Dozed>) => dozersFor({ plan, graph, level, house, round: last, taken: new Set(), ...more });
+  firstCastleInHooks({ what: 'somebody who has nodded off', id, has: (planned) => {
+    dressed = planned.dressed ?? dressCastle(planned.plan);
+    ({ level, graph } = standOn(dressed));
+    plan = pagePlan(dressed, level, graph, waysIn(dressed, level, graph));
+    last = Math.max(...plan.beats.map(({ round = 1 }) => round));
+    dozers = nodOff({});
+    return dozers.length ? true : undefined;
+  } }, () => {});
   const lastRound = () => plan.beats.filter(({ round = 1 }) => round === plan.beats.at(-1)!.round);
   it('is somebody, and no more than a few', () => {
     expect(dozers.length).toBeGreaterThan(0);

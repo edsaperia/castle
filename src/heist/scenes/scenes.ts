@@ -74,6 +74,8 @@ export interface Change {
   readonly isTake?: boolean;
   /** And kept in their paws after, to be walked out with. */
   readonly isKept?: boolean;
+  /** Where the game is learnt: the thing that is taken stays in the paws, with its line, until a press (#161). */
+  readonly holds?: boolean;
   /** Said as their face is seen, where nothing is taken then. */
   readonly says?: string;
   /** In the middle of a scene: nobody has got anywhere, but the plan has another line now, and goes on with whoever it is. */
@@ -197,6 +199,8 @@ const [STEPS, LONGEST] = [0.75, 0.85];
 const GREETING = { back: [0.1, 0.9], comes: [0.6, 2], greets: 2.1 } as const;
 /** A press sooner than this is a thumb still walking, in seconds. */
 const TOO_SOON = 1;
+/** Under a change: that it can be hurried, and, where a thing taken is held in sight, that it waits for a press. */
+const [SKIP, GO_ON] = ['Press to skip', 'Press to go on'];
 /** The longest that the plan stays for a minigame still being placed for the scene after it, in seconds (#267). */
 export const PLACING_WAIT = 3;
 /** The paw inks the one of an offer's ways that is chosen in this, in seconds. */
@@ -224,7 +228,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   says.hidden = true;
   const skipWords = document.createElement('p');
   skipWords.id = 'heist-skip';
-  skipWords.textContent = 'Press to skip';
+  skipWords.textContent = SKIP;
   skipWords.hidden = true;
   body.append(says, skipWords);
 
@@ -237,6 +241,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   let escape: Escape | undefined;
   /** At the end of a heist, the finished plan is held until the tavern is there. */
   let isHeldAtEnd = false;
+  /** A thing taken is held in sight until a press, and that press has come. */
+  let isLetGo = false;
   /** The offer has still to be answered; and whether the change that begins follows on from an answer, with the plan there already. */
   let isToAnswer = false;
   let isHurried = false;
@@ -336,7 +342,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     putAway();
     if (collar) page.guard(undefined);
     [collar, before, tower, stake] = [undefined, undefined, undefined, undefined];
-    [shots, isHeldAtEnd, index, cast] = [[], false, 0, undefined];
+    [shots, isHeldAtEnd, index, cast, isLetGo] = [[], false, 0, undefined, false];
     [isToAnswer, isHurried, answered, chose, meant, heldFor, inking, shownFor, waited] = [false, false, undefined, undefined, undefined, 0, 0, 0, 0];
     planView.hide();
     if (!says.hidden) hush();
@@ -538,9 +544,18 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   /** The last of the plan, at which an offer waits. */
   const asksAt = () => { const i = timeline!.pieces.findIndex((one) => one.part === 'plan'); return timeline!.startOf(i) + timeline!.pieces[i].seconds - 1e-3; };
 
+  /** Where a thing taken is held in sight until a press: the end of the closing shot that shows it. */
+  const heldAt = () => { const i = timeline!.pieces.findIndex((one) => one.part === 'closing'); return timeline!.startOf(i) + timeline!.pieces[i].seconds - 1e-3; };
+  const isHolding = () => change?.holds === true && change.thing !== undefined && !isLetGo && timeline !== undefined && timeline.pieces.some((one) => one.part === 'closing');
+
   /** At once to the next: the end of a change between scenes, or the next of those who are getting away. */
   function skip() {
     if (!change || !timeline || isHeldAtEnd) return;
+    // Held in sight: it cannot be hurried before it is in the paws, and a press then lets it go on, from the end of the shot that holds it.
+    if (isHolding()) {
+      if (time >= heldAt() - 1e-6) [isLetGo, skipWords.textContent] = [true, SKIP];
+      return;
+    }
     // It only hurries the drawing of the two ways on, and never chooses.
     if (isToAnswer) { [time, isHurried] = [Math.max(time, asksAt()), true]; return; }
     if (change.isStopped && part === 'caught') return;
@@ -661,6 +676,11 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
         time = Math.max(time, asksAt() + 1e-3);
       }
       time += seconds;
+      if (isHolding() && time >= heldAt()) {
+        time = heldAt();
+        skipWords.textContent = GO_ON;
+        skipWords.hidden = false;
+      }
       if (isToAnswer) {
         time = Math.min(time, asksAt());
         if (part === 'plan' && time >= asksAt() - 1e-6) heldFor += seconds;

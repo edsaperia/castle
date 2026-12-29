@@ -19,6 +19,8 @@ export interface HardnessChoice {
   readonly now: Hardness;
   /** Each beat's target beside the usual one: the hardness's own `times`, and as much more as whoever made it gives. */
   readonly times: number;
+  /** Whether this is where the game is learnt: there whoever made it gives more time, and a thing taken is held in sight until a press (#161). */
+  readonly isLearning: boolean;
   set(next: Hardness): void;
   /** Hears of every change. */
   listen(hear: () => void): void;
@@ -35,6 +37,7 @@ export function createHardness(store: Store | undefined, more: () => number = ()
   return {
     get now() { return now; },
     get times() { return HARDNESS[now].times * more(); },
+    get isLearning() { return more() > 1; },
     set(next) {
       now = next;
       try { store?.setItem(KEY, next); } catch { /* It holds for this visit. */ }

@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { untilBegunHere } from '../helpers/sentOn.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [seed = '8', pictures = '-'] = process.argv.slice(2);
@@ -24,6 +25,8 @@ const until = (read: string) => page.waitForFunction((read: string) => new Funct
 const picture = async (name: string) => { if (pictures !== '-') await page.screenshot({ path: join(pictures, `mouse-door-${name}.jpg`), type: 'jpeg', quality: 85 }); };
 
 await page.goto(`http://localhost:4397/castle/?heist&try=mousedoor&seed=${seed}&time=day&weather=clear`);
+// Castle `seed` has her door, or this fails at once, naming the castle the page was sent on to (helpers/sentOn.ts).
+await untilBegunHere(page);
 await until("checks?.heist.clock.state === 'running'");
 // There may be others that are kept shut, such as one with a key.
 const hers = 'checks.heist.doors.find(({ door }) => door.isMouses)';
