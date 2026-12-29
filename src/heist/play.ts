@@ -103,7 +103,7 @@ import { withoutEmpty } from './leftOut';
 import { begunFrom, isGathered, shortOf, standsBeside } from './goingOn';
 import type { Gaoler, Noise } from '../guards/gaoler';
 import { asleepIn, gaolerOf, setDozing } from '../guards/live';
-import { minuteByMinute } from './cutShort';
+import { lastTouches } from './cutShort';
 import { DOZING } from './dozing';
 import { createLightSleeper, SLEEPER, SLEEPER_SAYS, stirCurtains, type LightSleeper, type SleeperSays } from './lightSleeper';
 import { createScramble } from './blown';
@@ -1234,11 +1234,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     // With its shots placed, a room whose lamps one shoots out for another to cross (links.ts).
     heist.made = heist.graph && heist.castle ? withDarkLink(now.value, heist.graph, heist.castle.dressed.lamps) : now.value;
     if (heist.castle && heist.graph && heist.names) {
-      // A scene that came to nothing is left out, and a walk begins where it is worth it, for as long as nobody has set out: from then on the plan has the scenes it has.
+      // A scene that came to nothing is left out, and nobody goes back the way another came, for as long as nobody has set out: from then on the plan has the scenes it has.
       const isBegun = heist.clock.state !== 'waiting' || Boolean(tried.wants || heist.game || minigames.playing);
       const guide = { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: marksOf(heist.castle.dressed, heist.made.signs) };
       const { beats } = heist.made;
-      heist.made = minuteByMinute(isBegun ? heist.made : withoutEmpty(heist.made, guide), guide, heist.castle.dressed, heist.castle.level, isBegun);
+      heist.made = lastTouches(isBegun ? heist.made : withoutEmpty(heist.made, guide), guide, heist.castle.dressed, heist.castle.level, isBegun);
       if (heist.made.beats !== beats) {
         heist.marks = marksOf(heist.castle.dressed, heist.made.signs);
         return reset(false);
