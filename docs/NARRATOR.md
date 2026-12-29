@@ -14,6 +14,8 @@ Two switches in the cog, kept on the device and both on at first: *Old fox's voi
 - **A label** is *The mouse* or *Old fox* (`labelOf`). A caption is *says the mouse*.
 - `test/crewSpokenOf.test.ts` reads every text in `src/` and finds any of those names in it.
 
+**By himself he is *I*** (Ed, 2026-12-29, [#161](https://github.com/edsaperia/castle/issues/161): "it's only fox, so he is just talking to himself. This is ok but check the dialogue makes sense"). While he is the only one in a heist, as at Mousehold till the mouse is out, all that he says and all that is shown is turned as it comes: *"I have the keys."*, *"This is my floor."*, *"…and that’s why I didn’t try that."* It goes by who is in it so far, not by the castle, and it is one place, `src/heist/alone.ts` (`byHimself`; on the page `HeistPlay.tells`). So a line is still written once, as *we*. What he says at the table by himself is written for that ([TAVERN.md](TAVERN.md)), and he does not tell anybody to take their mugs off the plan. `ALONE` in `tools/narrator/always.ts` has it all for the recordings.
+
 ## When he speaks
 
 `src/narrator/turns.ts`, fed each picture by what `src/heist/spoken.ts` says the line is about:

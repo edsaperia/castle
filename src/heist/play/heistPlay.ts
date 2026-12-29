@@ -102,6 +102,8 @@ export interface HeistPlay {
   readonly stage: string | undefined;
   /** What the narrator has to say now, if anything. */
   readonly toSay: ToSay | undefined;
+  /** A line of the heist as it is told just now: as it is written, or, while Fox is the only one in it, as he says it by himself (../alone.ts). */
+  tells(line: string): string;
   /** Where the guide has the player, for the checks. */
   readonly guiding: Guiding | undefined;
   /** For the browser checks: whether the castle's own great prize is drawn on its stand. */

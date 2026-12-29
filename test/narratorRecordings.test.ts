@@ -31,13 +31,15 @@ import { AT_HOME } from '../src/campaign/atHome';
 import { CASTLES } from '../src/campaign/castles';
 import { everyLootLine, toSee } from '../src/heist/scenes/lootWords';
 import { everyLastWord } from '../tools/narrator/endings';
+import { ALONE } from '../tools/narrator/always';
+import { tellerAt } from '../src/heist/alone';
 import { everyEnding, everyIntro } from '../tools/narrator/intros';
 import { LEVER_LINE } from '../src/heist/dinnerWords';
 import { FOR_US } from '../src/minigames/wheel/words';
 import { AFTER_A_CRASH, DINNER, IN_THE_DARK, SOMEBODY } from '../src/minigames/evade/words';
 import { aloud, forTheEar, meanwhile, WARNINGS } from '../src/heist/spoken';
 import { overTheWall } from '../src/tavern/opening';
-import { CLOCK_LINE, everyWayIn, HER_OWN_DOOR, NO_TIME_LEFT, theJob, whoDoesWhat } from '../src/tavern/briefing';
+import { begins, CLOCK_LINE, everyWayIn, HER_OWN_DOOR, NO_TIME_LEFT, theJob, whoDoesWhat } from '../src/tavern/briefing';
 import { BY_DAY, everyOwnLine, ownKey, quoted } from '../src/narrator/crew';
 import { CREW_NAMES } from '../src/heist/ask';
 import { our, the } from '../src/heist/crewNames';
@@ -76,6 +78,9 @@ describe('Fox’s recordings', () => {
   });
   it('have what the mouse says at a mousehole [to be recorded]', () => {
     expect(Object.values(HOLE_SAYS).map((line) => ownKey(quoted(line)!)).filter((key) => !pack.has(key))).toEqual([]);
+  });
+  it('have what Fox says while he is by himself [to be recorded]', () => {
+    expect(unsaid([...ALONE, ...ALONE.map(forTheEar)])).toEqual([]);
   });
   it('are three files, each small enough for a phone’s first visit, with nothing in two of them', () => {
     for (const { byteLength } of files) expect(byteLength / 1e6).toBeLessThan(6);
@@ -156,10 +161,11 @@ describe.each(CASTLES.map(({ id }) => id))('all that he is given to say in the c
   it('is recorded: its briefing, each beat’s way from its first direction on, and the plan between scenes [to be recorded]', () => {
     const { plan, names } = whole;
     const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, plan.signs) };
-    const ways = plan.beats.flatMap(({ route, kind, where, item, friend }) => linesAlong(guide, route, kindOf(kind).act(names.get(where.room)!, item, friend)).map(({ words }) => words));
+    // As each is told by then: by Fox alone, till whoever is locked up is out.
+    const ways = plan.beats.flatMap(({ route, kind, where, item, friend }, i) => linesAlong(guide, route, kindOf(kind).act(names.get(where.room)!, item, friend)).map(({ words }) => words).flatMap((words) => [words, forTheEar(words)]).map(tellerAt(plan, i)));
     expect(ways.length).toBeGreaterThan(plan.beats.length);
-    const between = plan.beats.flatMap(({ links }, i) => [goalOf(plan, i, names).words, ...(links?.map(({ words }) => words) ?? [])]);
-    expect(unsaid([...toSee(plan, names, castle.opensWithSet), ...whoDoesWhat(plan)].map(({ words }) => words))).toEqual([]);
-    expect(unsaid([...ways, ...ways.map(forTheEar), ...between])).toEqual([]);
+    const between = plan.beats.flatMap(({ links }, i) => [goalOf(plan, i, names).words, ...(links?.map(({ words }) => words) ?? [])].map(tellerAt(plan, i)));
+    expect(unsaid([...begins(FRESH, planned.plan, castle.jobs), ...[...toSee(plan, names, castle.opensWithSet), ...whoDoesWhat(plan)].map(({ words }) => words)])).toEqual([]);
+    expect(unsaid([...ways, ...between])).toEqual([]);
   });
 });

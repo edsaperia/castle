@@ -34,14 +34,14 @@ describe('the briefing', () => {
 
   it('says only what each of them goes for', () => {
     const beats = [beat('fox', 'a', 60, 'Book'), beat('fox', 'b', 60), { ...beat('fox', 'd', 60), friend: { who: 'mouse' } }] as Beat[];
-    const lines = whoDoesWhat({ ...PLAN, crew: ['fox'], beats });
+    const lines = whoDoesWhat({ ...PLAN, crew: ['fox', 'bat'], beats });
     // Not the guard room, where there is nothing to be had.
     expect(lines[0]).toEqual({ who: 'fox', words: 'Old fox will go over the wall. For the book, then our mouse.' });
   });
 
   it('gives whoever takes nothing the reason they go, and never a room without one', () => {
     const link = (who: Beat['who'], kind: string, does: object) => ({ ...beat(who, 'b', 60), kind, links: [does] }) as unknown as Beat;
-    const told = (own: Beat) => whoDoesWhat({ ...PLAN, crew: [own.who], beats: [beat(own.who, 'a', 50), own] })[0].words;
+    const told = (own: Beat) => whoDoesWhat({ ...PLAN, crew: [own.who, 'dachshund'], beats: [beat(own.who, 'a', 50), own] })[0].words;
     expect(told(link('bat', 'walk', { kind: 'key', for: 'mouse', words: keyWords('bat', 'mouse') }))).toBe('Our bat will fly in, high up. He will take a key, so that our mouse can open a door.');
     // Fox is "I" all through a line, or old fox.
     expect(told(link('fox', 'unbar', { kind: 'door', for: 'mouse', words: doorWords('fox', 'mouse') }))).toBe('I’ll go over the wall. I’ll unbar a door, so that the mouse can come through.');
@@ -50,8 +50,8 @@ describe('the briefing', () => {
 
   it('does not have whoever is locked up come in at the gate', () => {
     const beats = [{ ...beat('fox', 'b', 60), friend: { who: 'mouse' } }, beat('mouse', 'a', 60, 'Book')] as Beat[];
-    expect(whoDoesWhat({ ...PLAN, crew: ['fox'], beats }).map(({ words }) => words)).toEqual([
-      'Old fox will go over the wall. For our mouse.', 'If the time runs out, the plan is blown.',
+    expect(whoDoesWhat({ ...PLAN, crew: ['fox', 'bat'], beats }).map(({ words }) => words)).toEqual([
+      'Old fox will go over the wall. For our mouse.', 'The bat will fly in, high up, and wait. We may need him yet.', 'If the time runs out, the plan is blown.',
     ]);
   });
 
