@@ -37,7 +37,7 @@ function joined(line: string, { beat, at, mood }: Guiding): string {
 }
 
 /** Stood still for so long, in seconds, whoever plays is given the whole line; and one line stays for at least so long, unless they have gone wrong. */
-export const READS = { after: 0.9, stays: 1.1 } as const;
+export const READS = { stays: 1.1 } as const;
 /**
  * A guide's line for the eye of someone on the move: which way, and no more. Two strangers were given a thousand words in
  * their first three minutes, most of them these lines written anew at each step, and read the first two of each. The whole of
@@ -46,7 +46,9 @@ export const READS = { after: 0.9, stays: 1.1 } as const;
 export function forTheEye(line: string): string {
   // On a stair, one line for each floor of it and not for each turn: pushing forward goes round with the steps, and left is right by the next picture.
   const stair = line.match(/^(?:On )?(up|down)\b[^:]*: ([^,.]+), to the /i);
-  if (stair) return `${stair[1][0].toUpperCase()}${stair[1].slice(1)} ${stair[2]}.`;
+  // But where they begin, which one searched for (#414).
+  const [, begin] = line.match(/ (The steps begin [^,.]+)/) ?? [];
+  if (stair) return `${stair[1][0].toUpperCase()}${stair[1].slice(1)} ${stair[2]}.${begin ? ` ${begin}.` : ''}`;
   return forTheEar(line)
     .replace(/^(That’s not the plan\. Back through the same [^,.]+), [^.]*\./, '$1.')
     .replace(/^((?:One|Two|Three|Four|Five|Six) more floors?), [^.]*\./, '$1.')
@@ -78,13 +80,13 @@ export const offered = (ways: readonly string[], still: number): ToSay => ({ wor
 
 /**
  * A line of the plan or the table as Fox says it: without the sums, which are for the eye. "We leave now with nothing, or we go
- * deeper for the book and the astrolabe. 40 s in hand." is "We leave now, or we go deeper, for the book, and the
+ * deeper for the book and the astrolabe. 40 seconds, and more with each scene." is "We leave now, or we go deeper, for the book, and the
  * astrolabe."; and at home, "We have the crown. 1:05 to spare." is its first sentence.
  */
 export function aloud(line: string): string {
-  const offer = line.match(/^We leave now .*?, or we go deeper(?: for (.*?))?\. (?=\d)/);
+  const offer = line.match(/^We leave now .*?, or we (go deeper|try the vault)(?: for (.*?))?\. (?=\d)/);
   if (!offer) return line.replace(/ \d+:\d\d to spare\.$/, '');
-  const things = offer[1]?.split(/, | and /) ?? [];
-  if (!things.length) return 'We leave now, or we go deeper.';
-  return `We leave now, or we go deeper, for ${things.map((thing, i) => (i && i === things.length - 1 ? `and ${thing}` : i ? `for ${thing}` : thing)).join(', ')}.`;
+  const things = offer[2]?.split(/, | and /) ?? [];
+  if (!things.length) return `We leave now, or we ${offer[1]}.`;
+  return `We leave now, or we ${offer[1]}, for ${things.map((thing, i) => (i && i === things.length - 1 ? `and ${thing}` : i ? `for ${thing}` : thing)).join(', ')}.`;
 }

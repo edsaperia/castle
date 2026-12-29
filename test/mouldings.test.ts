@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { chanceOf } from '../src/castle/chance';
-import { createCastle, DEMO_RECIPE, type Castle } from '../src/castle/createCastle';
+import { DEMO_RECIPE, type Castle } from '../src/castle/createCastle';
+import { castleInHooks } from './helpers/castleInHooks';
 import { hasDentils, roomBehind } from '../src/castle/dentils';
 import { FLOOR, HALF_WALL } from '../src/castle/measures';
 import { STRING, type StringCourse } from '../src/castle/mouldings';
@@ -17,8 +18,9 @@ const outOf = ({ from, to }: StringCourse) => {
 };
 
 describe('the carved mouldings of a castle', () => {
-  let castles: Castle[];
-  beforeAll(() => { castles = SEEDS.map((seed) => createCastle(DEMO_RECIPE, seed)); }, 60_000);
+  // A castle a step in each hook, for five in one took over a third of a hook's time.
+  const castles: Castle[] = [];
+  SEEDS.forEach((seed, i) => castleInHooks(DEMO_RECIPE, seed, (made) => { castles[i] = made; }));
 
   it('have string courses between storeys, on walls that go on above and below, where the storey over them is grand', () => {
     let found = 0;

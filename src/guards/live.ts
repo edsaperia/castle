@@ -1,5 +1,6 @@
 // The guards at work on the page, for their drawing to find: the page sets them going (play.ts) and the castle's drawing
 // of them (the `guards` feature's view) reads them, each knowing nothing else of the other.
+import type { SleeperSays } from '../heist/lightSleeper';
 import type { Gaoler } from './gaoler';
 import type { GuardBody } from './guards';
 
@@ -40,11 +41,19 @@ export const setWheelLeft = (dressed: object, isLeft: boolean): void => {
 };
 export const isWheelLeft = (dressed: object): boolean => leftIn === dressed;
 
+/** A drawn curtain of a sleeper's room: its two ends at the wall in the drawing's x and z, the height of the floor, and for how much longer it swings, in seconds. */
+export interface DrawnCurtain { readonly from: { readonly x: number; readonly z: number }; readonly to: { readonly x: number; readonly z: number }; readonly floor: number; swings: number; /** The line of sun that falls in between the two halves, if any does, and whether the player is in it. */ readonly sun?: SunLine; isIn?: boolean }
+/** A line of sun, in the drawing's units: from the middle of the window, the way it goes over the floor, how much it falls in each unit of that, between which heights it comes in, and how far it goes before a wall. */
+export interface SunLine { readonly x: number; readonly z: number; readonly dx: number; readonly dz: number; readonly falls: number; readonly low: number; readonly high: number; readonly reach: number }
 /** Whoever else of the house is asleep somewhere in a castle, and in which room (docs/ASLEEP.md): their drawing says who. */
-export interface AsleepIn { readonly room: string; readonly own: Gaoler }
+export interface AsleepIn { readonly room: string; readonly own: Gaoler; /** What Fox says of them, where that is not what he says of a gaoler. */ readonly says?: SleeperSays; readonly curtains?: readonly DrawnCurtain[] }
 let others: { readonly dressed: object; readonly asleep: readonly AsleepIn[] } | undefined;
 export const setAsleep = (dressed: object, asleep: readonly AsleepIn[] | undefined): void => {
   if (asleep) others = { dressed, asleep };
   else if (others?.dressed === dressed) others = undefined;
 };
+/** The plan is blown, and all of them are up at once (src/campaign/atHome.ts). It goes on for as long as this is called. */
+export const wakeAll = (dressed: object): void => { for (const { own } of asleepIn(dressed)) own.hears(1); };
+/** The time is running out, and each of them that sleeps stirs, but nobody wakes of it. */
+export const stirAll = (dressed: object): void => { for (const { own } of asleepIn(dressed)) own.stirs(); };
 export const asleepIn = (dressed: object): readonly AsleepIn[] => (others?.dressed === dressed ? others.asleep : []);

@@ -2,15 +2,18 @@
 // a route, or in a cell with a way through one of its sides, so that every room can still be walked through.
 import { airyDoors, isSprungByBat } from './dungeon';
 import type { Point } from '../grid/grid';
+import { isLight, NICHE_BACK, NICHE_SIZES, NICHE_THING, nicheKind, type NicheKind, type NicheThing } from '../nicheFitting';
+import { landingOf } from './stairs';
 import { direction, leftOf } from '../architecture/plan';
 import { ARMOUR, fitDisplay, fitWeaponRack, SHIELD_BEFORE, SHIELD_FORMS, WEAPON_RACK, type Display, type Weapon } from '../armsFitting';
-import { FURNITURE_KINDS, hasCandles, hasFire, isFlat, isFreeStanding, MANGER, PARTITION, sizesOf, stallsIn, type FurnitureKind } from '../furnitureFitting';
+import { FURNITURE_KINDS, hasCandles, hasFire, isFlat, isFreeStanding, MANGER, PARTITION, sizesOf, SMALL_BED, stallsIn, type FurnitureKind } from '../furnitureFitting';
 import { fitBanquetTable, fitBookshelf, fitCarpet, fitTapestry, TAPESTRY_DESIGNS, type TapestryDesign } from '../fitting';
 import { isWayThrough, type Room, type RoomPurpose } from '../floorplan/floorPlan';
 import { hasClock } from '../recipe/recipe';
 import { isAtLiftHead } from './machines/liftPlace';
 import type { StopPurpose } from '../recipe/criticalRoute';
 import { HOUSES } from '../materials/flags';
+import { GEESE } from './geese';
 import { houseOf, type HouseName } from '../houses';
 import { ancestorsOf, choiceKey, collectionOf, COLLECTION, sizeOf, UPRIGHT, type PaintingChoice } from '../paintingFitting';
 import type { Timber } from '../props/furnitureWork';
@@ -20,30 +23,38 @@ import type { RoomLamp } from './daylight';
 import type { DoorPart } from './doors';
 import type { RailingPart } from './railings';
 import { cornerOf, type Corner } from './halfWall';
-import { overlaps, type Footprint } from './footprint';
+import { overlaps, type Footprint, standsOn } from './footprint';
+import { crownHookIn, keptFor, wayToHook } from './crownHook';
 import { standIn, STAND_ROOM } from './strongroom';
 import { lanesOf, type Lanes } from './lanes';
 import type { Lamp } from './lamps';
 import { spitWallsOf } from './machines/spitPlace';
 import { floorOf } from './floorOf';
-import { FLOOR, HALF_WALL } from './measures';
+import { FLOOR, HALF_WALL, wayThrough } from './measures';
 import type { Place } from './meshData';
-import type { Side, Storeys } from './storeys';
+import { comesInBy, isSeen, tracesOf, waysOf, waysWithout } from './winterSeen';
+import { isIndoors, isRoom, type Side, type Storeys } from './storeys';
+import { waysLooksOf, type Look } from './waysLooks';
+import type { Niche } from './dressCastle';
 import { metres } from '../scale';
+import { POT, POTS_IN_ROW, rowOfPots } from '../potsFitting';
+import { PAIRS, RACK, rackFor } from '../bootsFitting';
+import { rowOfSlippers, SLIPPERS } from '../slippersFitting';
 import type { WorkRooms } from './workRooms';
 import { isBeforeSpit } from './machines/spitPlace';
 
 export type FurnishingKind =
   | 'Large rug' | 'Runner' | 'Trestle table' | 'Tapestry' | 'Bookshelf' | 'Landscape painting' | 'Portrait painting' | 'Banner' | 'Lectern' | 'Oak chair' | 'High-backed chair'
-  | 'Altarpiece'
+  | 'Altarpiece' | 'Slippers' | 'Boot rack' | 'Night light' | 'Honey pots'
   | FurnitureKind
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
   | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay' | 'Baluster'
-  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars' | 'Drawn curtains';
+  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars' | 'Drawn curtains' | 'Cushion' | 'Stair runner' | 'Stone beast' | NicheThing;
 
 /** What stands against a wall or hangs on it, facing out from it. */
 export const AGAINST_WALLS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>([
   'Tapestry', 'Bookshelf', 'Landscape painting', 'Portrait painting', 'Altarpiece', 'Banner', 'Shield', 'Weapon', 'Crossed weapons', 'Trophy', 'Weapon rack', 'Suit of armour',
+  'Stone beast', 'Niche candle', 'Oil lamp', 'Carved head', 'Jug',
   ...FURNITURE_KINDS.filter((kind) => !isFreeStanding(kind) && !isFlat(kind)),
 ]);
 
@@ -62,6 +73,10 @@ export interface Model {
   door?: DoorPart;
   railing?: RailingPart;
   arms?: ArmsPart;
+  /** For a runner up a spiral stair (#213): its octagon round its middle, and the side its landing is on. */
+  stair?: { octagon: readonly Point[]; landing: number };
+  /** The house's arms over a doorway (#213): over every one of a grand castle's ways, so it tells no room from another. */
+  isOverDoorway?: true;
   /** For a chamber's furniture: its `length` is its height. */
   furniture?: { design: string; timber: Timber; depth: number };
   /** For a tapestry of arms: whose. */
@@ -70,14 +85,25 @@ export interface Model {
   livery?: HouseName;
   /** For a painting: which of the castle's collection. Its kind says only whether it is wider than tall. */
   painting?: PaintingChoice;
+  /** For a table: how many it is laid for who are to come in to breakfast. */
+  breakfasts?: number;
+  /** Or who have got up from it in haste, with half of it eaten. */
+  isLeft?: true;
+  /** A table under a dust sheet; or a honey pot that is empty. */
+  isPutUp?: true;
+  /** A bed made for somebody a good deal smaller. Its sizes are its own. */
+  isSmall?: true;
+  isEmpty?: true;
 }
 
+const SMALL_KINDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Four-poster bed', 'Canopy bed', 'Single bed', 'Truckle bed']);
+
 /** What is dyed in the livery of the house whose castle it is (#213). */
-const LIVERY_KINDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Large rug', 'Runner', 'Tapestry', 'Banner']);
+const LIVERY_KINDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Large rug', 'Runner', 'Tapestry', 'Banner', 'Stair runner', 'Stone beast']);
 
 /** What tells one model from another. */
-export const modelKey = ({ kind, width, length, version, design, door, railing, arms, furniture, painting, house, livery }: Model): string =>
-  `${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}${livery ? ` in ${livery}` : ''}`;
+export const modelKey = ({ kind, width, length, version, design, door, railing, arms, isOverDoorway, furniture, painting, house, livery, breakfasts, isLeft, isPutUp, isSmall, isEmpty, stair }: Model): string =>
+  `${stair ? `up ${JSON.stringify(stair)} ` : ''}${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}${livery ? ` in ${livery}` : ''}${breakfasts ? ` for ${breakfasts}` : ''}${isLeft ? ' left' : ''}${isPutUp ? ' put up' : ''}${isSmall ? ' small' : ''}${isEmpty ? ' empty' : ''}${isOverDoorway ? ' over a doorway' : ''}`;
 
 /** Something solid: across, out along `facing` from its place, and up. `aside` is how far to the left its middle is, as one faces the way it does. */
 export interface Block { width: number; from: number; to: number; height: number; aside?: number }
@@ -120,6 +146,8 @@ export interface FurnishOptions {
   atLevers?: readonly { room: string; own: Footprint }[];
   /** Rooms furnished by something else, such as the chapel: left alone here. */
   apart?: ReadonlySet<string>;
+  /** The niches in the spiral stairs' walls (#213): the house's shield hangs in each. */
+  niches?: readonly Niche[];
 }
 
 /** Clear floor left round a carpet, and between a run's walls and a table's space. */
@@ -127,6 +155,27 @@ const ROUND_CARPET = 0.18;
 /** The foot of a tapestry, over the floor. */
 const TAPESTRY_FOOT = 0.22;
 const EYE = 0.8;
+/** What is left by a door is no further from it than this. */
+const BY_DOOR = 3;
+const BEFORE_ROW = 0.7;
+/** The honey put up for the winter: so many rows besides the larder's, each seen from within so far, this near to straight ahead and on a wall this square to them, by whoever goes by. */
+const HONEY = { rows: 4, seen: 5, ahead: 0.75, square: 0.35 } as const;
+/** What can go under a sheet where it stands: nothing that there is ever something to take on, or that a room is named by. */
+const TO_COVER: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Globe', 'Dresser', 'Wardrobe', 'Washstand', 'Folding screen', 'Day bed', 'Card table', 'Cart', 'Tack rail', 'Portrait painting', 'Landscape painting']);
+/** A chair under a dust sheet, and how far from its wall it stands. */
+const SHEETED_CHAIR = { chair: { kind: 'High-backed chair', width: 0.36, length: 0.32, version: 0, isPutUp: true }, out: 0.24 } as const satisfies { chair: Model; out: number };
+interface Step { readonly x: number; readonly y: number; readonly way: number }
+/** How many of those steps have a place of a wall before them, the nearer the more. */
+const aheadOf = (steps: readonly Step[], [u, v]: readonly [number, number], facing: number): number => steps.reduce((sum, { x, y, way }) => {
+  const [dx, dy] = [u - x, v - y];
+  const far = Math.hypot(dx, dy);
+  if (far >= HONEY.seen || dx * Math.cos(way) + dy * Math.sin(way) <= HONEY.ahead * far) return sum;
+  // How squarely the wall faces them: along it a row is hardly seen.
+  const square = -(dx * Math.cos(facing) + dy * Math.sin(facing)) / far;
+  return square < HONEY.square ? sum : sum + square * (1 - far / (2 * HONEY.seen));
+}, 0);
+/** No place to put anything down. */
+const ON_THE_WAY: ReadonlySet<string> = new Set(['straightStair', 'stairwell', 'stairTower', 'bridge']);
 /** What is stored below the ground is of so many sorts. */
 const SORTS_BELOW = 4;
 /** A few candles on a table: less than a candelabrum. */
@@ -149,7 +198,7 @@ const LEVELS = { banner: { width: 0.5, height: 1.05 } };
 const GREAT_ROOMS: ReadonlySet<Use> = new Set(['feast', 'gallery', 'solar', 'crown']);
 const GREAT_ROOM = 0.2;
 
-export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms, leavesIn: leavesOnly, atLevers = [], apart = new Set() }: FurnishOptions): RoomFurnishings {
+export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms, leavesIn: leavesOnly, atLevers = [], apart = new Set(), niches = [] }: FurnishOptions): RoomFurnishings {
   const leavesIn = (room: string) => [...leavesOnly(room), ...atLevers.flatMap((one) => (one.room === room ? [one.own] : []))];
   const { plan } = storeys;
   const only = onlyPurposes(plan);
@@ -235,6 +284,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   /** Tables along rows of cells that nobody has to walk through, nor to come to a dumb waiter by, never two rows side by side with no way between. */
   function layTables(room: Room, most: number, longest: number): Set<string> {
     const taken = new Set<string>();
+    // The floor by the crown is wanted for whoever sleeps there, and for a fox behind him.
+    if (crownHookIn(storeys)?.room === room.id) return taken;
     for (const { cells, way } of rowsOf(room, (id) => !onRoute.has(`${room.floor} ${id}`) && !waysAt.has(`${room.floor} ${id}`) && !isBeforeSpit(storeys, room.id, id))) {
       if (most <= 0) break;
       if (cells.some((id) => taken.has(id) || nearFire(room, id))) continue;
@@ -263,14 +314,14 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     return Math.max(0.25, HALF_WALL / Math.tan(angle / 2) + (angle < Math.PI / 2 - 0.01 ? DEEPEST / Math.tan(angle) : 0));
   };
 
-  /** The walls of a room with nothing in them or on them yet. */
-  function plainWalls(room: Room): PlainWall[] {
+  /** The walls of a room with nothing in them or on them yet; for what is low, under a window or a torch as well. */
+  function plainWalls(room: Room, isLow = false): PlainWall[] {
     const own = lamps.filter((lamp) => lamp.room === room.id);
     return storeys.levelCells(room).flatMap((id) => {
       const { sides } = storeys.cells.get(id)!;
       return Array.from({ length: storeys.topFloorOf(room, id) - room.floor + 1 }, (_, i) => room.floor + i).flatMap((floor) => sides.flatMap((side, i): PlainWall[] => {
         const stand = storeys.standing(floor, id, side);
-        if (stand.kind !== 'wall' || stand.opening || side.length < 0.99 || hasWindow(floor, id, i) || isAtLiftHead(plan, floor, id)) return [];
+        if (stand.kind !== 'wall' || stand.opening || side.length < 0.99 || (!isLow && hasWindow(floor, id, i)) || isAtLiftHead(plan, floor, id)) return [];
         const [nx, ny] = leftOf(direction(side.from, side.to));
         const facing = Math.atan2(ny, nx);
         // Clear of the piers at its ends, and of the next wall where that leans in over a sharp corner.
@@ -280,7 +331,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
         const [length, along] = [side.length - start - end, (side.length + start - end) / 2 / side.length];
         const middle = [side.from[0] + (side.to[0] - side.from[0]) * along + nx * HALF_WALL, side.from[1] + (side.to[1] - side.from[1]) * along + ny * HALF_WALL] as const;
         const near = own.filter(({ at }) => Math.abs(at[2] + storeys.dropOf(room) - baseOf(floor)) < 1.5 && Math.hypot(at[0] - middle[0], at[1] - middle[1]) < side.length * 0.55);
-        if (near.some(({ kind }) => kind === 'Wall torch' || kind === 'Fireplace')) return [];
+        if (near.some(({ kind }) => (!isLow && kind === 'Wall torch') || (isLow && kind === 'Floor candelabrum') || kind === 'Fireplace')) return [];
         return [{ length, middle, facing, floor, hasStand: near.length > 0, name: `${room.id} ${id} ${i} ${floor}`, cell: id, side, isBroad: corners.every(({ from, to }) => to - from > Math.PI / 2 - 0.01) }];
       }));
     });
@@ -569,8 +620,10 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     return { at: middle, facing: Math.atan2(inwards[1], inwards[0]), wall: `${cell} ${side}` };
   }
 
-  /** What takes up floor in a room before its furniture: its open doors, and a strongroom's stand. */
+  /** What takes up floor in a room before its furniture: its open doors, and a strongroom's stand, or whoever sleeps by its crown. */
   function standsIn({ id, purpose }: Room): readonly Footprint[] {
+    const hook = purpose === 'strongroom' ? crownHookIn(storeys) : undefined;
+    if (hook) return [...leavesIn(id), keptFor(hook)];
     const stand = purpose === 'strongroom' ? standIn(storeys) : undefined;
     return stand ? [...leavesIn(id), { at: [stand[0], stand[1]], run: [1, 0], long: STAND_ROOM, wide: STAND_ROOM }] : leavesIn(id);
   }
@@ -604,6 +657,10 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       }
       if (placed.length) break;
     }
+    // In the family's vault, all but what would stand in the way to the crown.
+    const hook = purpose === 'strongroom' ? crownHookIn(storeys) : undefined;
+    const lanes = hook ? wayToHook(storeys, hook) : [];
+    placed = placed.filter(({ width, depth, at: [x, y], facing }) => !lanes.some((lane) => overlaps({ at: [x + (Math.cos(facing) * depth) / 2, y + (Math.sin(facing) * depth) / 2], run: [-Math.sin(facing), Math.cos(facing)], long: width / 2, wide: depth / 2 }, lane)));
     // One chain is enough for anybody.
     if (purpose === 'dungeon cell') placed = placed.filter(({ kind }, i) => placed.findIndex((one) => one.kind === kind) === i);
     for (const { kind, design, width, depth, height, at, facing, wall } of placed) {
@@ -653,11 +710,35 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     }
   }
 
+  /** A room or a corridor of a grand castle's way, as its look has it (`waysLooks`): what is on its walls, and a runner or a rug. */
+  function dressAsLooks(room: Room, look: Look) {
+    const every = () => true;
+    const runner = () => { for (const { cells, way } of rowsOf(room, every)) if (cells.length >= 2) layRug(room, cells, way, 'Runner'); };
+    const houseShield = (one: Room, wall: PlainWall) => hangDisplay(one, wall, { kind: 'Shield', shield: forms[0] });
+    if (look === 'portraits') {
+      // Fewer than make a portrait gallery of it, which is a heist's stop.
+      let hung = 0;
+      runner();
+      dressWalls(room, [[(one, wall) => hung < FEWER_THAN_GALLERY - 1 && hangChosen(one, wall, family) && ++hung > 0, 1]]);
+    } else if (look === 'arms') {
+      if (room.kind !== 'corridor') standArmour(room, 4);
+      dressWalls(room, [[hangTrophy, 0.6], [houseShield, 1]]);
+    } else if (look === 'banners') {
+      // No runner in a corridor, which would name it by that.
+      if (room.kind !== 'corridor') runner();
+      dressWalls(room, [[hangBanner, 1]]);
+    } else {
+      if (room.kind !== 'corridor') { const [row] = rowsOf(room, (id) => !nearFire(room, id)); if (row) layRug(room, row.cells, row.way, 'Large rug'); }
+      dressWalls(room, [[hangTapestry, 1]]);
+    }
+  }
+
   // Bedchambers come first, for the rooms beside them to go with them.
   const uses = new Map(plan.rooms.filter((room) => !room.openToSky).map((room) => [room.id, useOf(room)]));
+  const looks = waysLooksOf(plan, chance, new Set(workRooms.keys()));
   for (const room of plan.rooms) {
     const use = uses.get(room.id)!;
-    if (apart.has(room.id)) continue;
+    if (apart.has(room.id) || looks.has(room.id)) continue;
     if (use === 'kitchen' || use === 'stable' || use === 'store room' || use === 'library' || use === 'dungeon' || use === 'dungeon cell') furnishChamber(room, use);
   }
   const OF_PURPOSE: Partial<Record<RoomPurpose, Purpose>> = { study: 'study', 'games room': 'games room', 'bath room': 'bath room', 'bell tower': 'bell tower', mill: 'mill', strongroom: 'strongroom' };
@@ -668,12 +749,17 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   // The walk that somebody comes to has desks along its wall; others are bare.
   const walked = plan.critical?.stops.find(({ asked }) => asked.purpose === 'cloister');
   for (const room of plan.rooms) if (walked?.given && room.id === walked.room && room.kind === 'cloister') furnishChamber(room, 'cloister');
-  for (const room of plan.rooms) if (uses.get(room.id) === 'solar' && !apart.has(room.id)) furnishChamber(room, 'bedchamber');
-  for (const room of plan.rooms) if (uses.get(room.id) === 'plain' && (room.kind === 'chamber' || room.kind === 'towerRoom')) furnishChamber(room);
+  for (const room of plan.rooms) if (uses.get(room.id) === 'solar' && !apart.has(room.id) && !looks.has(room.id)) furnishChamber(room, 'bedchamber');
+  for (const room of plan.rooms) if (uses.get(room.id) === 'plain' && (room.kind === 'chamber' || room.kind === 'towerRoom') && !looks.has(room.id)) furnishChamber(room);
 
   for (const room of plan.rooms) {
     if (room.openToSky || room.id === plan.wetCellar?.room || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell' || room.kind === 'cloister' || room.kind === 'crypt' || apart.has(room.id)) continue;
     const every = () => true;
+    const look = looks.get(room.id);
+    if (look) {
+      dressAsLooks(room, look);
+      continue;
+    }
     if (room.kind === 'corridor') {
       // A runner along each long straight, in some corridors.
       if (chance(`runner ${room.id}`) < 0.45) {
@@ -745,9 +831,242 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       dressWalls(room, [[hangTapestry, 0.1], [hangPainting, 0.12], [hangShield, 0.05], [hangCrossed, 0.04]]);
     }
   }
+  if (plan.recipe.household === 'on the lake') {
+    layBreakfast(GEESE.tall.length);
+    standByDoor([{ kind: 'Slippers', width: rowOfSlippers(GEESE.tall.length), length: metres(SLIPPERS.longest), version: GEESE.tall.length }]);
+  }
+  if (plan.recipe.household === 'out hunting') {
+    layBreakfast(PAIRS[0], { isLeft: true });
+    standByDoor(PAIRS.map((pairs) => ({ kind: 'Boot rack', width: rackFor(pairs), length: metres(RACK.high), version: pairs })), { from: 0, to: metres(RACK.wall + RACK.deep), height: metres(RACK.high) });
+  }
+  if (plan.recipe.household === 'asleep until spring') putUpForWinter();
+  if (plan.recipe.household === 'asleep by night') makeBedsSmall();
+
+  /**
+   * What those have left who are out (docs/HEIST.md, *Who is at home*), where a heist's crew comes by it: breakfast, laid for them
+   * to come in to or left half eaten, in a hall that most of the crew's ways go through; and what they took off or put on
+   * in a row on a wall just inside a door to a court or out of the castle, the first of such rows that there is a wall for.
+   */
+  function layBreakfast(count: number, how: Pick<Model, 'isLeft'> = {}): void {
+    const [table] = pieces.filter(({ model }) => models[model].kind === 'Trestle table')
+      .sort((a, b) => passed(b.room) - passed(a.room) || models[b.model].length - models[a.model].length);
+    if (table) table.model = models.push({ ...models[table.model], breakfasts: count, ...how }) - 1;
+  }
+  function standByDoor(rows: readonly Model[], solid?: Omit<Block, 'width'>): void {
+    const isOut = (cell: string) => plan.rooms.some((room) => room.floor === 1 && room.openToSky && room.cells.includes(cell));
+    const doors = [...plan.gates.filter(({ floor }) => floor === 1), ...plan.openings.filter(({ floor, kind, between }) => floor === 1 && kind !== 'open' && between.some(isOut))].map(({ edge: [[ax, ay], [bx, by]] }) => [(ax + bx) / 2, (ay + by) / 2]);
+    rows.some((row) => standRow(row, (room, [x, y]) => {
+      const far = Math.min(...doors.map(([u, v]) => Math.hypot(x - u, y - v)));
+      // Where most of the crew's ways go by, and of those the nearest.
+      return room.floor === 1 && far < BY_DOOR && !(solid && ON_THE_WAY.has(room.kind)) ? far - passed(room.id) * 100 : undefined;
+    }, solid && { ...solid, width: row.width }));
+  }
+
+  /** By how many of a heist's ways a room is gone through. */
+  function passed(room: string): number {
+    return (plan.critical?.ways ?? []).filter((way) => way.given && way.rooms.includes(room)).length;
+  }
+
+  /** Every step from cell to cell that the crew's ways take in each room: from where, and which way. */
+  function stepsIn(): Map<string, Step[]> {
+    const steps = new Map<string, Step[]>();
+    const middle = (cell: string) => storeys.cells.get(cell)!.centre;
+    for (const route of walksOf(plan)) route.forEach(({ floor, cell }, i) => {
+      const next = route[i + 1];
+      const room = storeys.at(floor, cell);
+      if (!next || next.floor !== floor || !isRoom(room)) return;
+      const [[x, y], [u, v]] = [middle(cell), middle(next.cell)];
+      // On the way in it is the next room that is before one.
+      const into = storeys.at(floor, next.cell);
+      const seen = isRoom(into) ? into : room;
+      steps.set(seen.id, [...(steps.get(seen.id) ?? []), { x, y, way: Math.atan2(v - y, u - x) }]);
+    });
+    return steps;
+  }
+
+  /** Stands a row of small things on the floor along a plain wall, with nothing on them nor before them: where `costs` is least, and where that is undefined, never. `out` is how far from the wall its own middle is, for something low that goes under a window too. */
+  function standRow(row: Model, costs: (room: Room, at: readonly [number, number], facing: number) => number | undefined, block: Furnishing['block'] = null, out = 0): boolean {
+    const [best] = plan.rooms.filter((room) => !room.openToSky && !apart.has(room.id)).flatMap((room) => plainWalls(room, out > 0).flatMap((wall) => {
+      if (wall.floor !== room.floor || wall.length < row.width) return [];
+      const before = blockAt(wall.middle, wall.facing, { width: row.width, from: 0, to: out > 0 ? out * 2 : BEFORE_ROW });
+      const by = costs(room, wall.middle, wall.facing);
+      if (by === undefined || pieces.some(({ room: own, block, at: [u, v], facing }) => own === room.id && block && overlaps(before, blockAt([u, v], facing, block)))) return [];
+      return [{ room, wall, by }];
+    })).sort((a, b) => a.by - b.by);
+    if (best) add(row, best.room, [best.wall.middle[0] + Math.cos(best.wall.facing) * out, best.wall.middle[1] + Math.sin(best.wall.facing) * out, baseOf(best.room.floor)], best.wall.facing, block);
+    return best !== undefined;
+  }
+
+  /** Every bed in the castle, as it stands with its head to the wall, only very small. */
+  function makeBedsSmall(): void {
+    const small = new Map<number, number>();
+    for (const piece of pieces) {
+      const { width, length, furniture, kind, ...rest } = models[piece.model];
+      if (!SMALL_KINDS.has(kind) || !furniture) continue;
+      const by = SMALL_BED;
+      if (!small.has(piece.model)) small.set(piece.model, models.push({ ...rest, kind, width: width * by, length: length * by, furniture: { ...furniture, depth: furniture.depth * by }, isSmall: true }) - 1);
+      piece.model = small.get(piece.model)!;
+      if (piece.block) piece.block = { ...piece.block, width: piece.block.width * by, from: piece.block.from * by, to: piece.block.to * by, height: piece.block.height * by };
+    }
+  }
+
+  /**
+   * A house that is asleep until spring (docs/ASLEEP.md, *Until spring*): dust sheets over every table, and its honey in rows
+   * along the walls that the crew goes by, first of all in a larder or a store room.
+   */
+  function putUpForWinter(): void {
+    const covered = new Map<number, number>();
+    for (const piece of pieces) {
+      const model = models[piece.model];
+      if (model.kind !== 'Trestle table' && model.kind !== 'High-backed chair') continue;
+      if (!covered.has(piece.model)) covered.set(piece.model, models.push({ ...model, isPutUp: true }) - 1);
+      piece.model = covered.get(piece.model)!;
+    }
+    const isLarder = (room: Room) => ['store room', 'kitchen'].includes(purposes.get(room.id) ?? room.purpose ?? '');
+    const used = new Set<string>();
+    // By a bridge its lever wants the wall (drawnBridges.ts).
+    // Whatever stands where a door's leaf swings is taken away as the doors are hung (doors.ts), and nothing is to stand where somebody throws a lever.
+    const isKept = (model: Model, room: string, piece: { readonly at: readonly number[] } & Pick<Furnishing, 'facing' | 'block'>) => !leavesIn(room).some((leaf) => overlaps(leaf, standsOn(model, piece)));
+    const traces = () => tracesOf({ models, pieces: pieces.filter((piece) => isKept(models[piece.model], piece.room, piece)) });
+    const potsBlock = (count: number): Block => ({ width: rowOfPots(count), from: 0, to: metres(POT.wide + POT.wall), height: metres(POT.high * 1.9) });
+    const stand = (cost: (room: Room, at: readonly [number, number], facing: number) => number | undefined) => {
+      const costs = (count: number): typeof cost => (room, at, facing) => (used.has(room.id) || room.purpose === 'strongroom' || ON_THE_WAY.has(room.kind) || !isKept({ kind: 'Honey pots', width: rowOfPots(count), length: 0, version: 0 }, room.id, { at, facing, block: potsBlock(count) }) ? undefined : cost(room, at, facing));
+      if (POTS_IN_ROW.some((count) => standRow({ kind: 'Honey pots', width: rowOfPots(count), length: metres(POT.high), version: count }, costs(count), potsBlock(count)))) used.add(pieces.at(-1)!.room!);
+    };
+    // One in the larder, and the others where they are before the eyes of whoever comes by.
+    stand((room) => (isLarder(room) ? -passed(room.id) : undefined));
+    const steps = stepsIn();
+    const ways = (plan.critical?.ways ?? []).flatMap((way) => (way.given ? [way.rooms] : []));
+    for (let k = 0; k < HONEY.rows; k++) stand((room, at, facing) => {
+      const seen = aheadOf(steps.get(room.id) ?? [], at, facing);
+      // First where a way goes by that has none yet.
+      const isNew = ways.some((rooms) => rooms.includes(room.id) && !rooms.some((one) => used.has(one)));
+      return seen ? -seen - (isNew ? 1000 : 0) : undefined;
+    });
+    // And on each way that goes by nothing of all this, a sheet over what stands there already; or else a chair under one, by a wall.
+    const { chair, out } = SHEETED_CHAIR;
+    const purposeOf = new Map(plan.rooms.map(({ id, purpose }) => [id, purpose]));
+    for (const rooms of waysOf(plan)) {
+      if (!waysWithout(storeys, traces()).includes(rooms)) continue;
+      const comesIn = comesInBy(storeys, rooms);
+      const stands = pieces.find((piece) => { const { model, room, at } = piece; return TO_COVER.has(models[model].kind) && purposeOf.get(room) !== 'portrait gallery' && comesIn.some((one) => one.room === room && isSeen(one, at)) && isKept(models[model], room, piece); });
+      if (stands) {
+        stands.model = models.push({ ...models[stands.model], isPutUp: true }) - 1;
+        continue;
+      }
+      standRow(chair, (room, [x, y], facing) => {
+        const at = [x + Math.cos(facing) * out, y + Math.sin(facing) * out];
+        if (!isKept(chair, room.id, { at, facing, block: null })) return undefined;
+        // Nobody has a chair among the stalls.
+        const seen = room.purpose === 'strongroom' || purposeOf.get(room.id) === 'stables' || purposes.get(room.id) === 'stable' || ON_THE_WAY.has(room.kind) ? [] : comesIn.filter((one) => one.room === room.id && isSeen(one, at));
+        return seen.length ? Math.min(...seen.map(({ at: [u, v] }) => Math.hypot(at[0] - u, at[1] - v))) : undefined;
+      }, { width: chair.width, from: -chair.length / 2, to: chair.length / 2, height: 0.75 }, out);
+    }
+  }
+
+  armsOverDoorways();
+
+  /**
+   * In a heist's castle of grand rooms (#213), the house's arms over each doorway of its ways, on both faces, just over the
+   * arch: so that whoever goes through knows whose house it is.
+   */
+  function armsOverDoorways() {
+    if (plan.recipe.roomSizes !== 'grand' || !plan.critical) return;
+    const onWays = new Set(plan.critical.ways.flatMap((way) => (way.given ? way.rooms : [])));
+    // A heater shield, the plainest for arms, and low enough to go over any doorway.
+    const display: Display = { kind: 'Shield', shield: 'Heater shield' };
+    for (const { floor, kind, between, edge: [p, q] } of plan.openings) {
+      if (kind !== 'doorway') continue;
+      for (const [here, there] of [between, [between[1], between[0]]] as const) {
+        const [room, beyond] = [storeys.at(floor, here), storeys.at(floor, there)];
+        if (!isIndoors(room) || !isIndoors(beyond) || !onWays.has(room.id) || !onWays.has(beyond.id)) continue;
+        // Over the arch the wall goes the whole width of the side, but for its piers.
+        const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        const way = wayThrough('doorway', length);
+        const fit = fitDisplay({ width: length - OVER_DOORWAY.piers, height: OVER_DOORWAY.most }, display);
+        if (!fit) continue;
+        // Facing into this side's room: towards the middle of its cell.
+        const [mx, my] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+        const [cx, cy] = storeys.cells.get(here)!.centre;
+        let [nx, ny] = leftOf(direction(p, q));
+        if (nx * (cx - mx) + ny * (cy - my) < 0) [nx, ny] = [-nx, -ny];
+        const middle: Point = [mx + nx * HALF_WALL, my + ny * HALF_WALL];
+        // Under the beams of a room one storey high, or else not at all.
+        if (room.floorsHigh === 1 && way.top + OVER_DOORWAY.above + fit.height > OVER_DOORWAY.highest) continue;
+        add({ kind: 'Shield', width: fit.width, length: fit.height, version: 0, arms: { seed, house: 0, display }, isOverDoorway: true }, room, [...middle, baseOf(floor) + way.top + OVER_DOORWAY.above], Math.atan2(ny, nx));
+      }
+    }
+  }
+
+  // A runner up every spiral stair, in the house's livery (#213).
+  for (const { kind, room: id, bottom } of plan.stairs) {
+    const room = plan.rooms.find((one) => one.id === id);
+    if (kind !== 'spiral' || !room) continue;
+    const cell = storeys.cells.get(bottom.cell)!;
+    // Turned so that its landing's side is first and lies across +x, so that stairs of one shape have one runner.
+    const outline = cell.cell.outline.map(([x, y]): Point => [x - cell.centre[0], y - cell.centre[1]]);
+    const landing = landingOf(plan, bottom.floor, cell);
+    const [p, q] = [outline[landing], outline[(landing + 1) % outline.length]];
+    const turn = Math.atan2((p[1] + q[1]) / 2, (p[0] + q[0]) / 2);
+    const octagon = outline.map((_, k) => outline[(landing + k) % outline.length]).map(([x, y]): Point => [round(x * Math.cos(turn) + y * Math.sin(turn)), round(y * Math.cos(turn) - x * Math.sin(turn))]);
+    add({ kind: 'Stair runner', width: 1, length: 1, version: 0, stair: { octagon, landing: 0 } }, room, [...cell.centre, baseOf(bottom.floor)], turn);
+  }
+  // In each niche of a spiral stair, one thing (#213): mostly a candle or an oil lamp, which light the steps before them,
+  // else the house's beast in stone, a small carved head, a jug or the house's shield. No two in a row up a stair are alike,
+  // and the shield is in at most one of any four.
+  const inNiches = new Map<string, NicheKind[]>();
+  const inTurns = new Map<string, NicheKind[]>();
+  const ofTurn = (turn: string) => niches.filter((one) => one.turn === turn).length;
+  for (const { room: id, turn, cell: own, side: i, floor, foot, width } of niches) {
+    const room = plan.rooms.find((one) => one.id === id);
+    if (!room) continue;
+    const side = storeys.cells.get(own)!.sides[i];
+    const [nx, ny] = leftOf(direction(side.from, side.to));
+    const facing = Math.atan2(ny, nx);
+    // Against the niche's back, at the middle of the wall.
+    const back = NICHE_BACK + 0.006;
+    const middle: Point = [(side.from[0] + side.to[0]) / 2 + nx * back, (side.from[1] + side.to[1]) / 2 + ny * back];
+    const before = inNiches.get(id) ?? [];
+    const base = foot + NICHE_FOOT;
+    // The house's shield, in its own form, where it hangs no higher than arms do (docs/ARMS.md).
+    const display: Display = { kind: 'Shield', shield: forms[0] };
+    const fit = fitDisplay({ width: width - 0.08, height: 1 }, display);
+    const over = base - Math.floor(base / FLOOR + 1e-6) * FLOOR;
+    const turnBefore = inTurns.get(turn) ?? [];
+    const mustLight = turnBefore.length === ofTurn(turn) - 1 && !turnBefore.some(isLight);
+    const kind = nicheKind(chance(`niche ${id} ${floor} ${i}`), before, ownHouse !== undefined, fit !== undefined && over + fit.height <= SHIELD_TOP, mustLight);
+    inNiches.set(id, [...before, kind]);
+    inTurns.set(turn, [...turnBefore, kind]);
+    if (kind === 'Stone beast') {
+      const size = width - 0.12;
+      add({ kind, width: size, length: size, version: 0 }, room, [...middle, base], facing);
+    } else if (kind === 'Shield') {
+      add({ kind, width: fit!.width, length: fit!.height, version: 0, arms: { seed, house: 0, display } }, room, [...middle, base], facing);
+    } else {
+      add({ kind, width: NICHE_SIZES[kind].width, length: NICHE_SIZES[kind].height, version: 0 }, room, [...middle, base], facing);
+      if (kind === 'Niche candle' || kind === 'Oil lamp') {
+        const out = NICHE_THING.out + 0.05;
+        candles.push({ room: id, light: [middle[0] + nx * out, middle[1] + ny * out, base + (kind === 'Oil lamp' ? NICHE_THING.lampFlame : NICHE_THING.candleFlame) + 0.05], ...NICHE_LIGHT });
+      }
+    }
+  }
+
   // In a sunken hall all that is in its ground storey goes down with its floor.
   const drops = new Map(plan.rooms.flatMap((room) => (storeys.dropOf(room) > 0 ? [[room.id, storeys.dropOf(room)] as const] : [])));
   const down = (room: string | null, [x, y, z]: Place): Place => [x, y, z < FLOOR ? z - (drops.get(room ?? '') ?? 0) : z];
   const sunk = (lights: readonly RoomLamp[]) => lights.map((one) => ({ ...one, light: down(one.room, one.light) }));
   return { models, pieces: pieces.map((piece) => ({ ...piece, at: down(piece.room, piece.at) })), candles: sunk(candles), fires: sunk(fires) };
 }
+
+/** What is in a spiral stair's niche stands so high over its sill; and how strong and far its light, if it burns. */
+const NICHE_FOOT = 0.12;
+const round = (n: number) => Math.round(n * 1e6) / 1e6 + 0;
+/** The highest that arms hang over their floor (test/castleArms.test.ts). */
+const SHIELD_TOP = 1.52;
+const NICHE_LIGHT = { strength: 0.6, reach: 4 };
+
+/** The house's arms over a doorway: so far over its arch's top, at most so high, as far from the side's ends, and no higher, in a room one storey high, than under its beams. */
+const OVER_DOORWAY = { above: 0.1, most: 0.36, piers: 0.3, highest: 1.86 } as const;
+
+/** So many portraits make a room a portrait gallery (`src/heist/places.ts`). */
+const FEWER_THAN_GALLERY = 5;

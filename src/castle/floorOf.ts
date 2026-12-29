@@ -1,5 +1,6 @@
 // What each room of a castle has for a floor.
-import type { Room } from '../floorplan/floorPlan';
+import type { FloorPlan, Room } from '../floorplan/floorPlan';
+import { waysLooksOf, type Look } from './waysLooks';
 import type { WorkRooms } from './workRooms';
 
 export type FloorMaterial = 'Flagstone floor' | 'Chequered tile floor' | 'Plank floor' | 'Slab floor';
@@ -7,10 +8,15 @@ export type FloorMaterial = 'Flagstone floor' | 'Chequered tile floor' | 'Plank 
 /** A chamber of so many cells or more is nearly as often as not a hall of chequered tiles. */
 const HALL = 5;
 
-/** `chance` is the castle's own (chance.ts). */
-export function floorOf(room: Room, workRooms: WorkRooms, chance: (name: string) => number): FloorMaterial {
+/** A corridor of a grand castle's way has a floor by its look (#213): boards under the portraits and the tapestries, stone under the arms and the banners. */
+const LOOK_FLOORS: Record<Look, FloorMaterial> = { portraits: 'Plank floor', tapestries: 'Plank floor', arms: 'Flagstone floor', banners: 'Flagstone floor' };
+
+/** `chance` is the castle's own (chance.ts). With the plan, a corridor of a grand castle's way has the floor of its look. */
+export function floorOf(room: Room, workRooms: WorkRooms, chance: (name: string) => number, plan?: FloorPlan): FloorMaterial {
   // Work is done on stone.
   if (workRooms.has(room.id)) return 'Flagstone floor';
+  const look = room.kind === 'corridor' && plan ? waysLooksOf(plan, chance, new Set(workRooms.keys())).get(room.id) : undefined;
+  if (look) return LOOK_FLOORS[look];
   switch (room.kind) {
     case 'topRoom': case 'greatHall': case 'gateHall': return 'Chequered tile floor';
     case 'destinationRoom': return chance(`floor ${room.id}`) < 0.5 ? 'Chequered tile floor' : 'Slab floor';

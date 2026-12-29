@@ -1,4 +1,5 @@
 // A whole castle to walk in, from a recipe and a seed: its plan, its stone, its land, and where the player starts.
+import { burnsLowIn } from './shutUp';
 import { createSnuffed, type Snuffed } from './snuffed';
 import { createRopes, type Ropes } from '../ropes/ropes';
 import * as THREE from 'three';
@@ -248,11 +249,12 @@ export function* planSteps(recipe: RecipeRequest, seed: number, isHeist = false)
 function planOnly(recipe: RecipeRequest, seed: number, isHeist: boolean): Planned {
   let terrain: Terrain | undefined;
   let landOf: number | undefined;
-  const plan = (isHeist ? firstHeistPlan : firstPlan)(recipe, seed, recipe.curtainWall !== 'irregular' ? {} : (own) => {
+  const digLast = isHeist ? withWetCellar : undefined;
+  const plan = (isHeist ? firstHeistPlan : firstPlan)(recipe, seed, recipe.curtainWall !== 'irregular' ? { digLast } : (own) => {
     if (own !== landOf) [terrain, landOf] = [terrainFor(recipe, own), own];
-    return { edge: siteEdge(terrain!, turnFor(terrain!)) };
+    return { edge: siteEdge(terrain!, turnFor(terrain!)), digLast };
   });
-  return { plan: isHeist ? withWetCellar(plan) : plan, terrain };
+  return { plan, terrain };
 }
 
 /** The castle's stone and all that is in it, and how the player meets it. */
@@ -360,7 +362,7 @@ export interface OpenCastle extends CastleShape {
 export const firesOf = ({ lamps, furnishings }: Pick<DressedCastle, 'lamps' | 'furnishings'>) => [...lamps.filter(({ kind }) => kind === 'Fireplace'), ...furnishings.fires];
 
 export function openShape({ plan, dressed, storeys: { raised, towers, grilles } }: PackedShape, { land, turn, toPlan, onLand, stone, start, grounds, waters, pits }: PackedLand): CastleShape {
-  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), onLand, stoneOnLand: stone, start, grounds, waters, pits, dungeon: openDungeon(dressed.dungeon?.places), snuffed: createSnuffed(firesOf(dressed), new Set(dressed.sleepers.asleep.map(({ room }) => room))), ropes: createRopes() };
+  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), onLand, stoneOnLand: stone, start, grounds, waters, pits, dungeon: openDungeon(dressed.dungeon?.places), snuffed: createSnuffed([...firesOf(dressed), ...dressed.sleepers.asleep.flatMap(({ room, nightLight }) => (nightLight ? [{ room, light: nightLight, isNightLight: true as const }] : []))], new Set(dressed.sleepers.asleep.map(({ room }) => room)), burnsLowIn({ ...dressed, storeys: new Storeys(plan, raised, towers, grilles) })), ropes: createRopes() };
 }
 export function openToWalk(shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle {
   const shut = new Set<ShutWay>();

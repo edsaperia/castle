@@ -5,7 +5,12 @@ import { clatterInPlay } from '../../clatter/live';
 import type { Placed, Vec } from '../../clatter/clatter';
 import type { PieceShape } from '../../clatter/kinds';
 import type { Lying } from '../../clatter/pieces';
-import { CLATTER_SHAPES } from '../../props/clatter';
+import type { Model } from '../../crew/storybook/readModel';
+import { GUARD_MODELS } from '../../guards/storybook/houses';
+import type { HouseName } from '../../houses';
+import { SMALL_FIGURES } from '../../props/garden';
+import { plantOf } from '../../materials/housePlants';
+import { CLATTER_SHAPES, type ClatterLook } from '../../props/clatter';
 import { lightByCorner } from '../castleLight';
 import type { CornerLight } from '../copies';
 import type { DressedCastle } from '../dressCastle';
@@ -15,6 +20,9 @@ import { feature, type InSight } from '../feature';
 const AROUND = 0.75;
 /** What has rolled as near as this is drawn whatever room it came from. */
 const BY = 4;
+
+/** Under the sky: no room's lamps, and all of the sky's light. */
+const IN_THE_OPEN: CornerLight = [0, 0, 0, 1];
 
 /** The light where something stands, as the stone near it has it: its room's number, lamplight from other rooms, and the sky's share. */
 export function lightAt({ rooms, roomNumbers }: DressedCastle, room: string | undefined, { x, y, z }: Vec): CornerLight {
@@ -35,7 +43,20 @@ export function lightAt({ rooms, roomNumbers }: DressedCastle, room: string | un
 export const clatter = feature({
   name: 'clatter',
 
-  view: ({ materials: { light } }) => ({ castle: { dressed } }) => {
+  view: ({ materials: { light } }) => ({ castle: { dressed }, sky: { season } }) => {
+    const { seed } = dressed.plan;
+    // What grows on the castle's walls is in its pots, and all its small statues are of one figure.
+    const { house } = dressed.plan.recipe;
+    let look: ClatterLook = { plant: plantOf(house), season, figure: SMALL_FIGURES[seed % SMALL_FIGURES.length] };
+    const source = GUARD_MODELS[house as HouseName];
+    let isGone = false;
+    /** The house's own animal takes the other statue's place once he is here. */
+    const guardIsHere = (model: Model | undefined) => {
+      if (!model || isGone) return;
+      look = { ...look, guard: { house: house as HouseName, model } };
+      clear();
+      [drawn, shown] = [-1, ''];
+    };
     const object = new THREE.Group();
     object.name = 'Clatter';
     // Lit where they stand, as the castle's furnishings are, and a little of their own so that none is lost in a dark corner.
@@ -66,6 +87,8 @@ export const clatter = feature({
       }
       meshes.clear();
     };
+    if (source?.model) guardIsHere(source.model);
+    else if (source) void source.load().then(guardIsHere);
     return {
       object,
       showFor(seen) { inSight = { ...seen }; drawn = -1; },
@@ -82,7 +105,7 @@ export const clatter = feature({
         drawn = play.version;
         if (now === shown) return;
         shown = now;
-        if (litFor !== play.things) [litFor, lights] = [play.things, play.things.map((one) => lightAt(dressed, one.room, one.at))];
+        if (litFor !== play.things) [litFor, lights] = [play.things, play.things.map((one) => (one.isOutside ? IN_THE_OPEN : lightAt(dressed, one.room, one.at)))];
         const counts = new Map<PieceShape, number>();
         for (const { shape } of play.pieces.flatMap((all, i) => (seen[i] ? all : []))) counts.set(shape, (counts.get(shape) ?? 0) + 1);
         for (const [shape, count] of counts) {
@@ -90,7 +113,7 @@ export const clatter = feature({
           if (own && own.instanceMatrix.count >= count) continue;
           own?.removeFromParent();
           own?.dispose();
-          const mesh = new THREE.InstancedMesh(own?.geometry ?? CLATTER_SHAPES[shape](), shape === 'flame' ? lit : material, Math.ceil(count * 1.5) + 2);
+          const mesh = new THREE.InstancedMesh(own?.geometry ?? CLATTER_SHAPES[shape](look), shape === 'flame' ? lit : material, Math.ceil(count * 1.5) + 2);
           mesh.frustumCulled = false;
           mesh.geometry.setAttribute('cornerLight', new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 4), 4));
           object.add(mesh);
@@ -105,6 +128,7 @@ export const clatter = feature({
         for (const mesh of meshes.values()) mesh.instanceMatrix.needsUpdate = mesh.geometry.getAttribute('cornerLight').needsUpdate = true;
       },
       dispose() {
+        isGone = true;
         clear();
         material.dispose();
         lit.dispose();

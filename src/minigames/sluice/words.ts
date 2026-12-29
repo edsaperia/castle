@@ -5,9 +5,12 @@ import type { TugKind, TugRun } from '../tug/tug';
 const SAID_FOR = 1.4;
 /** Over the stair to the wet cellar. */
 export const RUNS_OFF = 'And the water runs out of the cellar.';
+/** And where the vault is behind that. */
+export const RUNS_OFF_VAULT = 'And the river runs off, from before the vault.';
 
 export const TASK = 'Stop the mill: haul the sluice off its catch, and let it drop.';
-export const taskOf = (run: TugRun): string => (run.flungAt === undefined ? 'Haul the sluice off its catch.' : 'Down it comes.');
+/** What it is for, where it is for something: with the mill stopped, the river runs off (src/castle/wetCellar.ts). */
+export const taskOf = (run: TugRun, isBeforeVault = false): string => (run.flungAt === undefined ? `${isBeforeVault ? 'The river stands before the vault. ' : ''}Haul the sluice off its catch.` : 'Down it comes.');
 
 export function saysNow(run: TugRun): string | undefined {
   const { happenings, time, phase, dug, isDown } = run;

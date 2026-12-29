@@ -12,6 +12,7 @@ export const NAMED = [
   { name: 'tug', label: 'The tug', words: 'The dog and a guard on the chain of a portcullis: dig in while he pulls, heave while he rests, and know when to let go.' },
   { name: 'ram', label: 'The ram', words: 'A doorway walled up, or a door that sticks: the dog knocks, winds up just so far, and makes a way for everybody.' },
   { name: 'sluice', label: 'The sluice', words: 'The dog and a river on the two ends of a chain: haul the mill’s sluice off its catch, and let it drop.' },
+  { name: 'haul', label: 'The vault', words: 'The dog and the great door of a vault, on the two ends of a chain: dig in as it swings to, heave as it hangs, and let go.' },
   { name: 'tray', label: 'The tray', words: 'The dog, a shield, the loot, and every stair between her and the way out.' },
   { name: 'evade', label: 'Past the guards', words: 'Through a room with guards on their rounds, from shadow to shadow, unseen.' },
   { name: 'bonk', label: 'The bonk', words: 'A guard leads a friend off. Up behind him, out of his light, and knock him out by hand.' },
@@ -31,6 +32,7 @@ export const NAMED = [
   { name: 'brew', label: 'The recipe', words: 'The mouse, a shelf of bottles and a pot: which go in, in what order? The smoke says how near.' },
   { name: 'sweep', label: 'The sweep', words: 'Old fox, a long floor and swinging lanterns: from dark to dark, and the nearer the light the better.' },
   { name: 'wheel', label: 'The great wheel', words: 'The dog walks in the wheel by the gate, and the drawbridge comes down as she goes.' },
+  { name: 'stopped', label: 'The wheel that stopped', words: 'A guard winds the bridge up, the dog has hold of his wheel, and he goes to see why.' },
   { name: 'balance', label: 'The beam and the ledge', words: 'Old fox’s own way: along a ledge between two windows, and over a hall by a beam, between the gusts.' },
   { name: 'walls', label: 'Inside the walls', words: 'The mouse, in at a mousehole and out at another, along inside the castle’s own walls: remember the turns.' },
   { name: 'longshot', label: 'The long shot', words: 'Old fox on a roof with skis, a lute, a bottle, a washing line and an umbrella: one bolt, a long way.' },
@@ -54,6 +56,10 @@ export function asksForCell(search: string): boolean {
   const name = askedFor(search)?.name;
   return name === 'snatch' || name === 'over' || name === 'fit' && new URLSearchParams(search).has('cell');
 }
+
+/** Whether the crown on its hook, or what opens the door before it, is asked for: the steady paw, the lock or the haul, in a castle whose vault is the family's (#407), which only one built round a heist has (`?castle=foxhall&minigame=paw`). */
+export const asksForCrown = (search: string, { strongroom }: { readonly strongroom?: string }): boolean => strongroom === 'family' && VAULT_GAMES.includes(askedFor(search)?.name ?? '');
+const VAULT_GAMES: readonly string[] = ['paw', 'fit', 'haul'];
 
 /** Whether the lock's rules are asked for on the long shot's pieces instead (`?minigame=fit&crossbow`, #276): Mouse puts the great crossbow together. */
 export const asksForCrossbow = (search: string): boolean => askedFor(search)?.name === 'fit' && new URLSearchParams(search).has('crossbow');

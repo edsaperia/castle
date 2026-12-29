@@ -184,6 +184,18 @@ Each room has a use, by its kind and by chance: a feast, a library, a solar, a g
 - **What is small on a table** is drawn only within 5 units, on at most two tables of a size.
 - Table candles have flames, but the room's own lamps give the light.
 
+## Spiral stairs
+
+A spiral stair is the castle's tightest room, and was the darkest (#213). Now there is something in sight from every step going up, on the wall before it or the next wall up the turn, a light in every turn, and no two turns of a castle are alike, so that one knows which stair one is on (`test/spiralStairs.test.ts`).
+
+- **Windows** climb with the steps: on an outside wall, by chance on half of the turn's floors, each with its sill a little over the step before it. They have no glass, to see out of; they let in more of the sky than glass would, which brightens the steps before them, and the sun's shafts do not come through them (`shafts.ts`).
+- **About two walls in three** have something, and no more: every window, and of the other walls as few as leave something in sight from every step (`choosePeeps` in `dressCastle.ts`). Of those an **opening** where there can be one and the last was not one, else a **niche**, and every turn has a niche.
+- **Openings** (`Peep`) are slits into the room beside, too narrow for anybody, which the sightlines see through as the game does (`sightlinesOf` in `sight.ts`). A room seen through one always has a lamp: a torch on the wall across from it, or one hung over its middle where it has no wall to spare (`lamps.ts`).
+- **What stands in a niche** differs (`src/nicheFitting.ts`, made in `src/props/nicheThings.ts`): a candle or an oil lamp, which light the steps before them, the house's beast in stone, a small carved head, a jug or the house's shield. No two in a row up a stair are alike; the shield is in at most one of four, and only where it hangs no higher than arms do; every turn has a light, and of any three niches one at least. Past three lights in a stair only a turn that has none gets one, for a room is lit by its first six lamps.
+- A niche's back is a little short of the wall's middle, so that what the room behind has in its own half of the wall, such as the foot of a vault, never shows in it.
+- Where a wall's feature would not fit under the floor above, it goes on the same wall a storey up, where the turn has climbed to it.
+- **The runner** up every turn is in the house's livery: a plain field in its first colour, a gold border down both edges, and its beast small and whole on every seventh tread, upright to whoever comes up (`src/props/stairRunner.ts`, `src/materials/stairRunner.ts`). It is laid by length and never stretched, and stairs of one shape share one.
+
 ## The kitchen's chimney
 
 A castle whose chimney smokes is a castle with somebody in it. Over the hearth of a castle's kitchen a tall stack of its white stone, with two pots, comes out of the roof (`src/castle/chimneys.ts`): its flue is taken to go up in the hearth's own wall. Where a bridge or a court is in the way it leans aside in its first storey, and goes up through the bay beside. It keeps clear of the spires and of the ropeway's windows. Each of the campaign's castles has one.
@@ -201,6 +213,14 @@ Ed asked for "grass texture for surrounds" with a "cheap 3D effect if you think 
 - **Turf** is the material *Meadow grass* (`src/materials/grass.ts`), rough grass seen from above, kept from looking repeated as the stone is ([TEXTURES.md](TEXTURES.md)). It lies wherever the land has grass: each point of the ground carries its shares of dry, plain and lush grass (`grasses` in `groundCover`), and turf fades out into rock, sand, scrub and snow with them. It is not looked up where a pixel covers a whole tuft, about 20 units off, for there it is all one colour.
 - **The season** changes those three grasses' colours (`src/render/grassColours.ts`): fresh green, the land's own green, straw, and a dull grey green. The hills beyond the map follow, and so, a little, do the plants on the ledges. Snow lies above the land's snow line, in every season, as before.
 - **Blades** stand within 5 units of the player, 4 on a phone, in tufts of four. They are plain triangles with no picture, all drawn at once, in the colour of the ground at their feet. With distance there are fewer, and they sink into the ground, so none is seen to come or go. They bend in the sky's wind, the same way as the flags. None stands on paving, indoors, in water or against a wall. They are worked out one square of ground at a time, and always the same.
+
+## Snow
+
+In winter snow lies on all that faces up under the open sky: the land, the trees, the roofs, battlements and ledges, the courts, the garden and its well (`src/castle/snow.ts`; `hasSnow` of a sky, `src/sky/sky.ts`: in winter, unless it rains).
+
+- **It is put on as a thing is drawn,** over whatever that is made of, just before the light falls on it. Every corner of the castle's stone knows already how much of the sky gets to it, and which way it faces, so nothing is painted or built for it, and a castle is the same castle in the snow. In every other season it costs one comparison.
+- **None** under a roof or an arch, on the face of a wall, on water, on cloth that hangs, or on bare earth and sand by the water. On the mountains it is on the ledges, from 3 units over the castle's own ground, for a river's bed is rock too. The blades of grass are not drawn.
+- **Not yet:** none falls, in Owlscar either, though its weather is snow; steps in it sound as on grass; nobody leaves a track.
 
 ## Light
 

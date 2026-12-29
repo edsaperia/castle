@@ -1,6 +1,6 @@
 # Dog's tug
 
-A minigame (`src/minigames/tug/`, `?minigame=tug&round=1..5`), from the tug of war ([issue #222](https://github.com/edsaperia/castle/issues/222)): Dog and a guard on the chain of a portcullis, which is down in the doorway behind him. The chain comes out over the arch to his paw and on to her teeth, so every pace she hauls him in from the doorway lifts it. **Rough:** being tried in heists; nothing about it has been ruled on by Ed.
+A minigame (`src/minigames/tug/`, `?minigame=tug&round=1..5`), from the tug of war ([issue #222](https://github.com/edsaperia/castle/issues/222)): Dog and a guard on the chain of a portcullis, which is down in the doorway behind him. The chain comes out over the arch to his paw and on to her paws, so every pace she hauls him in from the doorway lifts it. **Rough:** being tried in heists; nothing about it has been ruled on by Ed.
 
 **The thumb** is that of all Dog's barging games ([BARGE.md](BARGE.md)), with the button alone: held, she digs in and is wound up; let go, she heaves.
 
@@ -22,6 +22,10 @@ Indoors, before a doorway that a portcullis fits, with 5.4 m of clear floor in f
 **In a heist** (`src/heist/games/tug.ts`): in a room that Dog's way goes through, at the doorway it goes on by. `?heist&try=tug&seed=1` begins just before one; with `&house=scratch` it is a bear. **It stands in the castle** ([BARGE.md](BARGE.md), *It stands in the hall*): the portcullis is the castle's own iron (`props/doors.ts`), down in that doorway with its chain hanging from when the heist's plan is made, and nobody goes through it; it is never put where somebody goes that way in a beat before. **What it leaves:** the portcullis up, for whoever comes after. He is asleep beyond it for as long as the minigame lasts.
 
 He is drawn as the castle's guards are. A house's guard holds the chain in an outstretched paw; a plain one only leans back.
+
+## A stranger in a heist
+
+They won it in 55 s, and the best of it was his flight through the gateway. What was mended for them: the gate was edge on, a dark sliver, and no heave was seen to raise it, so the camera stands further round behind her, for as much of the gate's face as can be had with the two of them clear of each other; what is said is at the foot of the picture; the button says *Let go* and not *Heave* where letting go is what heaves; and a good heave is worth a sixth, a seventh and a ninth more in the first three rounds, for eight of them were too many.
 
 ## Not yet
 

@@ -6,7 +6,7 @@
 // each picture.
 import type { Storeys } from '../castle/storeys';
 import { isRoom } from '../castle/storeys';
-import type { NavGraph } from '../guards/navigation';
+import { withStoodOn, type NavGraph } from '../guards/navigation';
 import type { PlanRoute } from './plan';
 import { called, floorName, type Mark, type NamedRoom } from './places';
 import { routeTo } from './route';
@@ -14,7 +14,7 @@ import { GONE_ALONG } from './ways';
 import { clamp } from '../sums';
 
 /** One room of a way: the floor it is entered and left on, and the door it is left by, in plan. */
-export interface Segment { room: string; floor: number; out: number; door?: { x: number; y: number }; /** The passage it is left by, if by no door, and where that comes out; and one that is gone along within it, and where that begins. */ by?: { passage: string; out: { x: number; y: number } }; within?: { passage: string; at: { x: number; y: number } } }
+export interface Segment { room: string; floor: number; out: number; door?: { x: number; y: number }; /** The passage it is left by, if by no door, and where that comes out; and one that is gone along within it, and where that begins. */ by?: { passage: string; out: { x: number; y: number } }; within?: { passage: string; at: { x: number; y: number } }; /** They went into it by mistake, and the way was found again from there. */ readonly isStray?: true }
 
 /** A way out of a room on a floor: the room beyond, where its door is, and what kind of opening. */
 export interface Exit { to: string; x: number; y: number; kind: 'doorway' | 'arcade' | 'open' }
@@ -29,9 +29,9 @@ export interface Guide {
   /** The rooms with a mousehole that leads nowhere for the heist: Mouse is sent to no door of her own from there. */
   holes?: ReadonlySet<string>;
   /** The way on from a place to where the beat ends, for one that has to go by somewhere: else the shortest (goingOn.ts). */
-  onward?: (from: number) => PlanRoute | undefined;
+  onward?: (from: number, graph?: NavGraph) => PlanRoute | undefined;
   /** The door that whoever is played came into this room by, before a minigame there: the way on is told from it again. */
-  cameIn?: { readonly room: string; readonly from: From };
+  cameIn?: { readonly room: string; readonly door: { readonly x: number; readonly y: number } };
 }
 
 /** Where the player is: their room (undefined outside or in a doorway), their floor, plan x and y, and the way they look. */
@@ -48,11 +48,19 @@ export type Cue = 'right' | 'wrong' | 'arrived';
 export type Mood = 'go' | 'wrong' | 'climb' | 'arrived';
 
 /**
- * What a side is told from: a place, the way one faces there, and which that is: the door one comes in by, where one begins,
- * or the head or foot of a stair. A line that goes by it is right however one turns (three players had 4.5 to 5 lines in every room, #366).
+ * What a side is told from: where one is, and the way one faces. It stays as it is while they turn and walk, and is taken anew
+ * once they have turned and rest (`rested`): told from each picture, three players had 4.5 to 5 lines in every room (#366);
+ * told from the door they had come in by, it was no use to seven of seven once they had turned round twice (#414).
  */
-export interface From { readonly x: number; readonly y: number; readonly facing: number; readonly as: 'in' | 'start' | 'off' }
-const AS: Readonly<Record<From['as'], string>> = { in: 'as we come in', start: 'from where we start', off: 'as we step off' };
+export interface From {
+  readonly x: number;
+  readonly y: number;
+  readonly facing: number;
+  /** The door they came in by, if by one: that is not the way on. */
+  readonly door?: { readonly x: number; readonly y: number };
+  /** Off the steps of a stair, on the landing to leave by. */
+  readonly isOff?: true;
+}
 
 export interface Guiding {
   readonly beat: number;
@@ -68,9 +76,13 @@ export interface Guiding {
   /** The floor they are counted on, on a stair: past half way to the next by some way, or not yet (`levelAt`). */
   readonly level?: number;
   /** Where they were last seen, to tell whether they move. */
-  readonly last: { x: number; y: number };
+  readonly last: { x: number; y: number; yaw?: number };
+  /** Seconds since they last turned. */
+  readonly steady?: number;
   /** Seconds stood still in this room; times each room has been entered on this beat. */
   readonly still: number;
+  /** The longest they have stood in this room: what that had said more of stays said. */
+  readonly stood?: number;
   readonly visits: Readonly<Record<string, number>>;
   /** Gone wrong: the way was found again from where they went. */
   readonly isWrong: boolean;
@@ -90,6 +102,8 @@ const TICKED = 2.5;
 const HESITANT = [4, 10];
 /** The longest a line is made by adding to it, in letters: a glance on a phone held sideways. */
 const LONGEST = 110;
+/** Another way out is nearer by so much at least, in grid units, to be told of. */
+const NEARER = 0.5;
 /** Within this, in grid units, of the door into a room, its way out is just inside. */
 const JUST_INSIDE = 2.5;
 /** Within this, in grid units, of where one came in is the door one came in by. */
@@ -118,7 +132,11 @@ const MOVING = 0.15;
 const PAST_HALF = 0.7;
 /** Within so many radians of straight ahead is straight on; beyond so many, behind. */
 const STRAIGHT = 0.5;
+/** The picture reaches so far to each side of the way one faces, on a phone held sideways. */
+const IN_PICTURE = 0.9;
 const BEHIND = 2.5;
+/** And one by a shield from here on, for that has no side said: 115 degrees. */
+const SIGN_BEHIND = 2;
 
 /** The rooms of a way, each with the floors it is entered and left on, and the door it is left by. */
 export function segmentsOf(graph: NavGraph, { path }: PlanRoute): Segment[] {
@@ -216,9 +234,16 @@ const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
 const floors = (n: number) => `${NUMBERS[n] ?? n} floor${n === 1 ? '' : 's'}`;
 const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 
+/** What the passage along the rope between two windows is called (src/castle/ropeway.ts). */
+const ROPE = 'our rope';
+
+/** A doorway walled up until the dog breaks it (docs/WAYS.md, *The weak wall*), and what is left of the wall after: nobody takes it for an arch, or an arch for it. */
+const LOOSE = 'doorway of loose stones';
+
 /** What a way into a room is called: a stair, or by what is seen there: a door, an iron gate, or an arch, which is all that a doorway with nothing hung in it is. */
 function noun(exit: Exit, beyond: NamedRoom | undefined, floor: number, marks?: readonly Mark[]): string {
   if (beyond && STAIRS.has(beyond.kind)) return 'stair';
+  if (exit.kind === 'doorway' && marks?.some((mark) => mark.isWalledUp && mark.to === exit.to && mark.floor === floor && Math.hypot(mark.x - exit.x, mark.y - exit.y) < SAME)) return LOOSE;
   if (exit.kind === 'doorway') return marks ? marks.filter((mark) => mark.hangs && mark.to === exit.to && mark.floor === floor && Math.hypot(mark.x - exit.x, mark.y - exit.y) < 2.5).sort((a, b) => Math.hypot(a.x - exit.x, a.y - exit.y) - Math.hypot(b.x - exit.x, b.y - exit.y))[0]?.hangs ?? 'arch' : 'door';
   return exit.kind === 'arcade' ? 'arch' : 'way through';
 }
@@ -250,17 +275,16 @@ function intoFrom(guide: Guide, here: { room: string; floor: number }, to: strin
 /** The same after a comma, if there is anything to say. */
 const after = (words: string) => (words ? `, ${words}` : '');
 
-/** A side as it stays: "on the left as we come in", "straight ahead from where we start". */
+/** A side from there: "straight ahead", "ahead on the left" while it is in the picture, "on the left" where one has to turn, "behind us". */
 export function sideFrom(from: From, to: { x: number; y: number }): string {
-  return onSide(from, sideOf(bearing(from, from.facing, to)));
+  const off = bearing(from, from.facing, to);
+  return onSide(sideOf(off), Math.abs(off) < IN_PICTURE);
 }
 
-function onSide(from: From, side: ReturnType<typeof sideOf>): string {
-  return `${side === 'behind' ? 'behind us' : side === 'straight' ? 'straight ahead' : `on the ${side}`} ${AS[from.as]}`;
-}
+const onSide = (side: ReturnType<typeof sideOf>, isInPicture = false): string => (side === 'behind' ? 'behind us' : side === 'straight' ? 'straight ahead' : `${isInPicture ? 'ahead ' : ''}on the ${side}`);
 
 /** Each of those there is, for whoever records them. */
-export const everySide = (): string[] => (['in', 'start', 'off'] as const).flatMap((as) => [[0, 1], [-1, 0], [1, 0], [0, -1]].map(([x, y]) => sideFrom({ x: 0, y: 0, facing: 0, as }, { x, y })));
+export const everySide = (): string[] => (['straight', 'left', 'right', 'behind'] as const).flatMap((side) => [...new Set([onSide(side), onSide(side, true)])]);
 
 /** What is told from a door one comes in by, facing straight in: square to its wall. */
 export function comingIn({ graph, storeys }: Pick<Guide, 'graph' | 'storeys'>, room: string, floor: number, door: { x: number; y: number }): From {
@@ -273,7 +297,7 @@ export function comingIn({ graph, storeys }: Pick<Guide, 'graph' | 'storeys'>, r
     const [cx, cy] = storeys.cells.get(opening.between.find(isOwn)!)!.centre;
     const [nx, ny] = [y2 - y1, x1 - x2];
     const inward = nx * (cx - middle(opening).x) + ny * (cy - middle(opening).y) > 0 ? 1 : -1;
-    return { x: door.x, y: door.y, as: 'in', facing: yawAlong(nx * inward, ny * inward) };
+    return { x: door.x, y: door.y, door: { x: door.x, y: door.y }, facing: yawAlong(nx * inward, ny * inward) };
   }
   let way = -1;
   for (let id = 0; id < graph.x.length; id++) {
@@ -281,7 +305,7 @@ export function comingIn({ graph, storeys }: Pick<Guide, 'graph' | 'storeys'>, r
     if (way < 0 || Math.hypot(graph.x[id] - door.x, graph.y[id] - door.y) < Math.hypot(graph.x[way] - door.x, graph.y[way] - door.y)) way = id;
   }
   const inside = way < 0 ? undefined : graph.next[way].filter((next) => graph.room[next] === room).sort((a, b) => Math.hypot(graph.x[a] - door.x, graph.y[a] - door.y) - Math.hypot(graph.x[b] - door.x, graph.y[b] - door.y))[0];
-  return { x: door.x, y: door.y, as: 'in', facing: inside === undefined ? 0 : yawAlong(graph.x[inside] - graph.x[way], graph.y[inside] - graph.y[way]) };
+  return { x: door.x, y: door.y, door: { x: door.x, y: door.y }, facing: inside === undefined ? 0 : yawAlong(graph.x[inside] - graph.x[way], graph.y[inside] - graph.y[way]) };
 }
 
 /** Whether a straight line in plan stays inside a room on a floor, so that its far end can be seen: sampled along it. */
@@ -373,8 +397,8 @@ export function sideOfEdgeOn(storeys: Storeys, here: { room: string; floor: numb
 /**
  * Which way out of a room leads to `next`, in words that are right wherever in the room one stands and however one turns. By
  * the first of these that tells it from all the rest: the sign that hangs by it; that there is no other; what it is (*the
- * arch*); a thing beside it (*the door by the fire*); or its side, told `from` the door one comes in by, and which
- * there (*the second door on the left as we come in*), the nearest first. `isPlain` where it takes no count and no corner: the rest get signs (signs.ts).
+ * arch*); a thing beside it (*the door by the fire*); or its side, told from where one is and faces (`From`), and which
+ * there (*the second door on the left*), the nearest first. `isPlain` where it takes no side: two strangers of two could do nothing with "as we come in" once they had turned round, and named the shields as the best directions there are (#462), so the rest get signs (signs.ts).
  */
 export function wayOut(guide: Guide, here: { room: string; floor: number }, from: From, next: string, door: { x: number; y: number } | undefined, cameFrom?: string, tried?: string): { words: string; isOne: boolean; isPlain: boolean } {
   const { storeys, names } = guide;
@@ -395,14 +419,14 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, from
   const nameOf = (one: Exit) => { const own = nounOf(one); return own === 'stair' ? names.get(one.to)!.short : own; };
   const what = nameOf(exit);
   /** The one they came in by, which is not to be taken for it. */
-  const nearest = nearestTo(exits, from);
-  const entry = from.as === 'in' && Math.hypot(nearest.x - from.x, nearest.y - from.y) < BESIDE_DOOR ? nearest : undefined;
+  const nearest = from.door && nearestTo(exits, from.door);
+  const entry = nearest && nearest !== exit && Math.hypot(nearest.x - from.door!.x, nearest.y - from.door!.y) < BESIDE_DOOR ? nearest : undefined;
   // With the doors that lead nowhere, which nobody can tell from the rest until they have tried them.
   const blind = marks.filter(({ isNoWay, floor }) => isNoWay && floor === here.floor).map(({ x, y }): Exit => ({ to: '', x, y, kind: 'doorway' }));
   const others = [...exits, ...blind].filter((one) => one !== exit && one !== entry);
-  // A stair is known for one. But nobody takes "the door" for a word against "the arch" beside it: all other ways out are alike.
-  const isStairway = (one: Exit) => one.to !== '' && nounOf(one) === 'stair';
-  const alike = others.filter((one) => (kind === 'stair' ? isStairway(one) && nameOf(one) === what : !isStairway(one)));
+  // A stair is known for one, and loose stones. But nobody takes "the door" for a word against "the arch" beside it: all other ways out are alike.
+  const isKnown = (one: Exit) => one.to !== '' && (nounOf(one) === 'stair' || nounOf(one) === LOOSE);
+  const alike = others.filter((one) => (isKnown(exit) ? isKnown(one) && nameOf(one) === what : !isKnown(one)));
   /** One in a side wall, seen edge-on from there, is on that side and not straight ahead. */
   const sideAt = (one: { x: number; y: number }) => {
     const side = sideOf(bearing(from, from.facing, one));
@@ -416,35 +440,45 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, from
   const tell = (which: string, by: string, isPlain: boolean, own = what) => ({ words: `${notTried}${notTried ? 'the' : 'The'} ${which}${own}${by}${kind === 'stair' ? '' : after(own === 'way out' ? inside.replace(/^out /, '') : inside)}.`, isOne: true, isPlain });
   const corner = bend ? ', round the corner' : '';
   const sign = marks.find((mark) => mark.isSign && mark.to === next && mark.floor === here.floor && Math.hypot(mark.x - exit.x, mark.y - exit.y) < SAME);
-  if (sign) return tell('', ` by ${sign.words}${corner}`, true);
-  if (exit === entry) return tell('', ' we come in by', true);
+  // One behind them is looked for in vain: a player had 13 s of it, before two dead ends (#414).
+  const isBehind = Math.abs(bearing(from, from.facing, bend?.first ?? exit)) > SIGN_BEHIND;
+  if (sign) return tell('', ` by ${sign.words}${isBehind ? ', behind us' : ''}${corner}`, true);
   // Round a corner, the side one sets off to.
   const aims = new Map([exit, ...alike].map((one) => [one, one === exit ? bend?.first ?? exit : bendTo(guide, here, from, one)?.first ?? one] as const));
   const side = sideAt(aims.get(exit)!);
   const isRound = (one: Exit) => aims.get(one) !== one && (one !== exit || bend !== undefined);
   // In the wall that one comes in by, a way out can't be seen from there: one has to look along it.
-  const isAlong = (one: Exit) => from.as === 'in' && !isRound(one) && Math.abs((one.x - from.x) * -Math.sin(from.facing) + (one.y - from.y) * Math.cos(from.facing)) < SAME_WALL;
+  const isAtDoor = from.door !== undefined && Math.hypot(from.x - from.door.x, from.y - from.door.y) < SAME_WALL;
+  const isAlong = (one: Exit) => isAtDoor && one !== entry && !isRound(one) && Math.abs((one.x - from.x) * -Math.sin(from.facing) + (one.y - from.y) * Math.cos(from.facing)) < SAME_WALL;
   // Straight on and then round a corner: "straight ahead, round the corner" was no way to anywhere.
-  const where = ` ${bend && side === 'straight' ? `straight on ${AS[from.as]}, then round the corner` : `${onSide(from, side)}${corner || (isAlong(exit) ? ', along the same wall' : '')}`}`;
+  const where = ` ${bend && side === 'straight' ? 'straight on, then round the corner' : `${onSide(side, Math.abs(bearing(from, from.facing, aims.get(exit)!)) < IN_PICTURE)}${corner || (isAlong(exit) ? ', along this wall' : '')}`}`;
   const isInSight = !bend && !isAlong(exit);
-  // Where one began in the middle of a room is soon forgotten, turning about there: that has a sign too, if it can.
-  const isPlain = isInSight && from.as !== 'start';
   if (!alike.length) {
     // No other way to go at all: what it is called need not be told right by the player. Its side, unless it is before their eyes.
-    if (!others.length && kind !== 'stair' && from.as !== 'off') return tell(entry ? 'only other ' : 'only ', side === 'straight' && isInSight ? '' : `,${where}`, !bend, 'way out');
-    return tell(entry && nameOf(entry) === what ? 'other ' : '', where, isPlain);
+    // Nor is one off a stair's landing, where all others are the steps.
+    const isSeen = side === 'straight' && isInSight || from.isOff === true;
+    if (!others.length && kind === 'stair') return tell(entry && nameOf(entry) === what ? 'other ' : '', isSeen ? corner : where, true);
+    if (!others.length) { return tell(entry ? 'only other ' : 'only ', isSeen ? corner : `,${where}`, isSeen, 'way out'); }
+    // Seen at a glance for what it is, whichever way one has turned.
+    if (what === LOOSE) return tell('', corner, true);
+    return tell(entry && nameOf(entry) === what ? 'other ' : '', where, false);
   }
   // A thing beside it: seen on the way in as the way out is, right by it, and nothing like it near any other.
   const things = marks.filter((mark) => mark.words && !mark.isSign && !mark.isSmall && (mark.floor === undefined || mark.floor === here.floor));
   const far = (one: { x: number; y: number }, mark: Mark) => Math.hypot(mark.x - one.x, mark.y - one.y);
   const thing = !isInSight ? undefined : things.filter((mark) => far(exit, mark) < BESIDE && canSee(storeys, here.room, here.floor, from, mark)
     && [...others, ...(entry ? [entry] : [])].every((one) => far(one, mark) > far(exit, mark) + 0.5 && !things.some((other) => other.words === mark.words && far(one, other) < NEAR_ANOTHER))).sort((a, b) => far(exit, a) - far(exit, b))[0];
-  if (thing) return tell('', ` by ${thing.words}`, true);
+  // With its side: "the door by a tapestry" was a player's last four seconds (#414).
+  if (thing) return tell('', ` by ${thing.words}${where}`, false);
   // Only with those that are in sight as it is, or round the corner as it is: nobody counts what they cannot see.
   const beside = alike.filter((one) => sideAt(aims.get(one)!) === side && isRound(one) === (bend !== undefined) && isAlong(one) === isAlong(exit));
-  if (!beside.length) return tell('', where, isPlain);
-  // Two or three straight ahead, or as far off as each other, by hand; and else the nearest first, as one comes to them.
   const awayTo = (one: Exit) => Math.hypot(one.x - from.x, one.y - from.y);
+  if (!beside.length) {
+    // But one nearer that is in the same picture is what is taken for it: "the arch straight ahead", 7 m off, sent a player through the one a step away beside it (#414).
+    const nearer = isInSight && Math.abs(bearing(from, from.facing, exit)) < IN_PICTURE ? alike.filter((one) => !isRound(one) && Math.abs(bearing(from, from.facing, one)) < IN_PICTURE && awayTo(one) < awayTo(exit) - NEARER) : [];
+    return tell(nearer.length > 1 ? 'farthest ' : nearer.length ? 'farther ' : '', where, false, nearer.every((one) => (one.to ? nameOf(one) : 'door') === what) ? what : 'way out');
+  }
+  // Two or three straight ahead, or as far off as each other, by hand; and else the nearest first, as one comes to them.
   const isByHand = beside.length < 3 && (side === 'straight' || beside.some((one) => Math.abs(awayTo(one) - awayTo(exit)) < AS_FAR));
   const place = (one: Exit) => (isByHand ? -bearing(from, from.facing, aims.get(one)!) : awayTo(one));
   const inOrder = [exit, ...beside].sort((a, b) => place(a) - place(b) || bearing(from, from.facing, b) - bearing(from, from.facing, a));
@@ -472,8 +506,17 @@ function spiralFrom(guide: Guide, segment: Segment, from: From): { begin: string
   return { begin, winds: isUp ? 'left' : 'right', door: isUp ? 'right' : 'left' };
 }
 
+/**
+ * To which floor a stair is taken, and, where that is not the goal's, which one it is on the way to: *to the fourth floor, on the way
+ * to the third*. "Down one floor, to the fourth floor", with the goal on the third, read as a mistake (#534).
+ */
+function toFloor(out: number, goal: number): string {
+  const name = floorName(goal);
+  return `to the ${floorName(out)}${goal === out ? '' : `, on the way to the ${goal > 1 ? name.replace(/ floor$/, '') : name}`}`;
+}
+
 /** The words of a stair: up or down, how many floors more, and to which. */
-function stairWords(guide: Guide, segment: Segment, floor: number, entered: number, spot: Spot, from: From): { words: string; mood: Mood } {
+function stairWords(guide: Guide, segment: Segment, goal: number, floor: number, entered: number, spot: Spot, from: From): { words: string; mood: Mood } {
   const stair = guide.names.get(segment.room);
   const spiral = spiralFrom(guide, segment, from);
   const togo = segment.out - floor;
@@ -486,8 +529,8 @@ function stairWords(guide: Guide, segment: Segment, floor: number, entered: numb
   if (togo === 0) return { words: `The next landing is ours, on the ${floorName(segment.out)}${spiral ? `, by the door on the ${spiral.door} as we come to it` : ''}.`, mood: 'climb' };
   if (floor !== entered) return { words: `${Math.abs(togo) === 1 ? 'One more floor' : `${capital(NUMBERS[Math.abs(togo)] ?? `${Math.abs(togo)}`)} more floors`}, to the ${floorName(segment.out)}.`, mood: 'climb' };
   // On its steps, and no longer where they begin.
-  if (spiral && spot.height !== undefined && Math.abs(spot.height - (floor - 1) * 2) > ON_STEPS) return { words: `On ${up ? 'up' : 'down'}, round to the ${spiral.winds}: ${floors(Math.abs(togo))}, to the ${floorName(segment.out)}.`, mood: 'climb' };
-  return { words: `${up ? 'Up' : 'Down'} ${stair ? called(stair, true) : 'the stair'}: ${floors(Math.abs(togo))}, to the ${floorName(segment.out)}.${spiral ? ` The steps begin ${spiral.begin}, and wind ${up ? 'up' : 'down'} to the ${spiral.winds}.` : ''}`, mood: 'climb' };
+  if (spiral && spot.height !== undefined && Math.abs(spot.height - (floor - 1) * 2) > ON_STEPS) return { words: `On ${up ? 'up' : 'down'}, round to the ${spiral.winds}: ${floors(Math.abs(togo))}, ${toFloor(segment.out, goal)}.`, mood: 'climb' };
+  return { words: `${up ? 'Up' : 'Down'} ${stair ? called(stair, true) : 'the stair'}: ${floors(Math.abs(togo))}, ${toFloor(segment.out, goal)}.${spiral ? ` The steps begin ${spiral.begin}, and wind ${up ? 'up' : 'down'} to the ${spiral.winds}.` : ''}`, mood: 'climb' };
 }
 
 /** More, for a player who hesitates: what to look for beyond the way out, and where it leads after. */
@@ -497,7 +540,10 @@ function more(guide: Guide, segments: readonly Segment[], at: number, help: numb
   const after = guide.names.get(segments[at + 2]?.room ?? '');
   const parts: string[] = [];
   // What to look for, unless the name says it already, or it is a stair, which the line names.
-  if (next?.landmark && next.isNotable && !next.name.includes(next.landmark.replace(/^the /, '')) && !STAIRS.has(next.kind) && next.kind !== 'courtyard') parts.push(`The one with ${next.landmark}.`);
+  // Nor where another way out leads to one like it: two arches of one room both had "the battlements".
+  const { room, floor, out } = segments[at];
+  const isOnlyOne = !exitsOf(guide.storeys, room, out ?? floor, guide.graph).some(({ to }) => to !== segments[at + 1]?.room && guide.names.get(to)?.landmark === next?.landmark);
+  if (next?.landmark && isOnlyOne && next.isNotable && !next.name.includes(next.landmark.replace(/^the /, '')) && !STAIRS.has(next.kind) && next.kind !== 'courtyard') parts.push(`The one with ${next.landmark}.`);
   // Only what is worth naming: "a room" tells nobody anything.
   if (help > 1 && after?.isNotable) parts.push(`After it, ${called(after, true)}.`);
   return parts.length ? ` ${parts.join(' ')}` : '';
@@ -516,31 +562,34 @@ function levelAt({ floor, height }: Spot, last?: number): number {
 const isLandedOn = (segment: Segment, spot: Spot): boolean => (spot.height === undefined ? spot.floor === segment.out : Math.abs(spot.height - (segment.out - 1) * 2) < 0.4);
 
 /** The line for where the player is now on a way. */
-export function lineFor(guide: Guide, state: Pick<Guiding, 'segments' | 'at' | 'from' | 'cameFrom' | 'isWrong' | 'still' | 'visits' | 'level'> & { tried?: string }, spot: Spot, act: string): { words: string; mood: Mood } {
+export function lineFor(guide: Guide, state: Pick<Guiding, 'segments' | 'at' | 'from' | 'cameFrom' | 'isWrong' | 'still' | 'stood' | 'visits' | 'level'> & { tried?: string }, spot: Spot, act: string): { words: string; mood: Mood } {
   const { segments, at } = state;
   const segment = segments[at];
   if (at === segments.length - 1) return { words: `${capital(called(guide.names.get(segment.room)!))}: ${act}.`, mood: 'arrived' };
-  const help = Math.max(state.still >= HESITANT[1] ? 2 : state.still >= HESITANT[0] ? 1 : 0, (state.visits[segment.room] ?? 0) > 1 ? 1 : 0);
+  const stood = Math.max(state.stood ?? 0, state.still);
+  const help = Math.max(stood >= HESITANT[1] ? 2 : stood >= HESITANT[0] ? 1 : 0, (state.visits[segment.room] ?? 0) > 1 ? 1 : 0);
   const next = segments[at + 1];
   // On a stair that climbs: up or down until the floor to leave by.
   const climbing = isStair(guide.names, segment.room) && segment.out !== segment.floor;
   // On a stair: which floor the player is nearest, and whether they stand at the landing of the floor to leave by.
   const level = state.level ?? levelAt(spot);
   const isLanded = isLandedOn(segment, spot);
-  if (climbing && !isLanded) return stairWords(guide, segment, level, segment.floor, spot, state.from);
+  if (climbing && !isLanded) return stairWords(guide, segment, segments.at(-1)!.out, level, segment.floor, spot, state.from);
   // Off a stair's steps, never by the door one got on to it at, which is on another floor.
-  const from: From = climbing && state.from.as === 'in' ? { ...state.from, as: 'off' } : state.from;
+  const from: From = climbing && state.from.door ? { ...state.from, door: undefined, isOff: true } : state.from;
   const out = wayOut(guide, { room: segment.room, floor: climbing ? segment.out : spot.floor }, from, next.room, next.room === state.cameFrom ? undefined : segment.door, state.cameFrom, state.tried);
   // By a passage: what to do, and which side it is on, whatever doors there are.
-  if (segment.by) return { words: `${climbing ? `This is our floor, the ${floorName(segment.out)}. ` : ''}${along(guide, segment.by.passage, segment.door!, state.from)}${after(into(guide, next.room))}.`, mood: 'go' };
+  if (segment.by) return { words: `${climbing ? `This is our floor, the ${floorName(segment.out)}. ` : ''}${along(guide, { room: segment.room, floor: segment.out }, segment.by.passage, segment.door!, state.from)}${after(into(guide, next.room))}.`, mood: 'go' };
   const offHere = climbing ? `This is our floor, the ${floorName(segment.out)}. ` : '';
-  const wrong = state.isWrong && next.room === state.cameFrom ? 'That’s not the plan. ' : '';
-  if (segment.within) return { words: `${wrong}${along(guide, segment.within.passage, segment.within.at, state.from)}. Then: ${out.words[0].toLowerCase()}${out.words.slice(1)}`, mood: wrong ? 'wrong' : 'go' };
+  // Off the stair on another floor than it is for, they are told which one they are on: "up one floor, to the ground floor" made no sense to one who had just been told that they were there (#414).
+  const isOtherFloor = isStair(guide.names, next.room) && next.out !== next.floor;
+  const wrong = state.isWrong && next.room === state.cameFrom ? `That’s not the plan. ${isOtherFloor ? `This is the ${floorName(next.floor)}. ` : ''}` : '';
+  if (segment.within) return { words: `${wrong}${along(guide, { room: segment.room, floor: segment.out }, segment.within.passage, segment.within.at, state.from)}. Then: ${out.words[0].toLowerCase()}${out.words.slice(1)}`, mood: wrong ? 'wrong' : 'go' };
   // To a stair that climbs: how far, said before it is taken.
   // Down the climbing tower there is one door out, on to the wall-walk.
   const tower = guide.storeys.plan.climbingTower;
   const isTowersWay = tower !== undefined && next.room === tower.stair && next.out === tower.entry && next.out < next.floor;
-  const climb = isStair(guide.names, next.room) && next.out !== next.floor ? `: ${next.out > next.floor ? 'up' : 'down'} ${floors(Math.abs(next.out - next.floor))}, to the ${floorName(next.out)}${isTowersWay ? ', then along the wall' : ''}.` : '';
+  const climb = isStair(guide.names, next.room) && next.out !== next.floor ? `: ${next.out > next.floor ? 'up' : 'down'} ${floors(Math.abs(next.out - next.floor))}, ${isTowersWay ? `to the ${floorName(next.out)}, then along the wall` : toFloor(next.out, segments.at(-1)!.out)}.` : '';
   const told = climb ? out.words.replace(/\.$/, out.words.includes(':') ? climb.replace(/^:/, ',') : climb) : out.words;
   // The turn just inside, if the line stays short enough to take in at a glance.
   const inside = justInside(guide, segments, at);
@@ -550,13 +599,16 @@ export function lineFor(guide: Guide, state: Pick<Guiding, 'segments' | 'at' | '
   return { words: `${wrong}${off}${said}${more(guide, segments, at, help)}`, mood: wrong ? 'wrong' : 'go' };
 }
 
-/** What is done at a passage, and which side its near end is on: "We balance along the beam on the left as we come in". */
-function along({ storeys }: Guide, passage: string, at: { x: number; y: number }, from: From): string {
+/**
+ * What is done at a passage, and where its near end is: by the shield that hangs there, or on which side it is. Of one outside,
+ * what one goes to first is its window, and that is told first: two players of two looked for a rope that hangs outside (#477).
+ */
+function along({ storeys, marks }: Guide, { room, floor }: { room: string; floor: number }, passage: string, at: { x: number; y: number }, from: From): string {
   const { kind, called: own, past } = storeys.plan.passages!.find(({ id }) => id === passage)!;
-  const side = sideFrom(from, at);
-  // Round a barred door: what is to be seen there is the window.
-  if (past) return `The far door is barred. Out by the open window ${side}, and along the ledge`;
-  return `We ${GONE_ALONG[kind]} ${own} ${side}`;
+  const sign = marks?.get(room)?.find((mark) => mark.isSign && mark.to === passage && mark.floor === floor);
+  const where = sign ? `by ${sign.words}` : sideFrom(from, at);
+  if (kind === 'balanced' && (past || own === ROPE)) return `${past ? 'The far door is barred. ' : ''}Out by the open window ${where}, and along ${past ? 'the ledge' : own}`;
+  return `We ${GONE_ALONG[kind]} ${own} ${where}`;
 }
 
 /**
@@ -577,17 +629,23 @@ function justInside(guide: Guide, segments: readonly Segment[], at: number): str
   return ` Then just inside, ${where}${after(intoFrom(guide, { room: next.room, floor: next.out }, beyond.room, next.door))}.`;
 }
 
-/** The way from where the player stands to where the beat's way ends, room by room. */
-function wayFrom(guide: Guide, spot: Spot, end: number): Segment[] | undefined {
-  const { graph } = guide;
-  const own = graph.room.flatMap((id, k) => (id === spot.room && graph.floor[k] === spot.floor && graph.next[k].length ? [k] : []));
-  const anyFloor = own.length ? own : graph.room.flatMap((id, k) => (id === spot.room && graph.next[k].length ? [k] : []));
-  // The nearest that there is a way from: a table or a bed can cut one off, that a player is right beside.
-  for (const from of anyFloor.sort((a, b) => Math.hypot(graph.x[a] - spot.x, graph.y[a] - spot.y) - Math.hypot(graph.x[b] - spot.x, graph.y[b] - spot.y))) {
-    const route = (guide.onward ?? ((at) => routeTo(graph, at, [end])))(from);
-    if (route) return segmentsOf(graph, route);
-  }
-  return undefined;
+/**
+ * The way from where the player stands to where the beat's way ends, room by room. Where nothing leads on from there, as from
+ * a court that somebody fell into, with a table on the line through its one way out: by the joins that things stand on, for
+ * they walk round those.
+ */
+export function wayFrom(guide: Guide, spot: Spot, end: number): Segment[] | undefined {
+  const over = (graph: NavGraph): Segment[] | undefined => {
+    const own = graph.room.flatMap((id, k) => (id === spot.room && graph.floor[k] === spot.floor && graph.next[k].length ? [k] : []));
+    const anyFloor = own.length ? own : graph.room.flatMap((id, k) => (id === spot.room && graph.next[k].length ? [k] : []));
+    // The nearest that there is a way from: a table or a bed can cut one off, that a player is right beside.
+    for (const from of anyFloor.sort((a, b) => Math.hypot(graph.x[a] - spot.x, graph.y[a] - spot.y) - Math.hypot(graph.x[b] - spot.x, graph.y[b] - spot.y))) {
+      const route = (guide.onward ?? ((at, by = graph) => routeTo(by, at, [end])))(from, graph);
+      if (route) return segmentsOf(graph, route);
+    }
+    return undefined;
+  };
+  return over(guide.graph) ?? (guide.graph.stoodOn?.length ? over(withStoodOn(guide.graph)) : undefined);
 }
 
 /**
@@ -600,22 +658,23 @@ export function guideOn(guide: Guide, state: Guiding | undefined, beat: number, 
   // Begun, or begun again after a minigame, from where they stand, which need not be where the way begins.
   const begun = own && spot.room !== undefined && own[0] && own[0].room !== spot.room ? wayFrom(guide, spot, route.path.at(-1)!) ?? own.slice(Math.max(0, own.findIndex(({ room }) => room === spot.room))) : own;
   let now: Guiding = !begun ? state! : {
-    beat, segments: begun, at: 0, room: spot.room, from: guide.cameIn && guide.cameIn.room === spot.room ? guide.cameIn.from : { x: spot.x, y: spot.y, facing: spot.yaw, as: 'start' }, last: { x: spot.x, y: spot.y },
+    beat, segments: begun, at: 0, room: spot.room, from: { x: spot.x, y: spot.y, facing: spot.yaw, ...(guide.cameIn && guide.cameIn.room === spot.room && { door: guide.cameIn.door }) }, last: { x: spot.x, y: spot.y, yaw: spot.yaw },
     still: 0, visits: spot.room ? { [spot.room]: 1 } : {}, isWrong: false, words: '', mood: 'go',
   };
   const moved = Math.hypot(spot.x - now.last.x, spot.y - now.last.y);
   // Moving: by speed, for a slow phone's pictures are far apart. Held still (no time passing), by any step at all.
   const isMoving = seconds > 0 ? moved / seconds > MOVING : moved > 0.01;
   const still = isMoving ? 0 : now.still + seconds;
-  now = { ...now, still, level: levelAt(spot, now.level), last: { x: spot.x, y: spot.y }, ticked: now.ticked && now.ticked.left > seconds ? { ...now.ticked, left: now.ticked.left - seconds } : undefined };
+  const isTurning = Math.abs(turnBy(spot.yaw, now.last.yaw ?? spot.yaw)) > (seconds > 0 ? TURNING * seconds : 0.01);
+  now = { ...now, still, steady: isTurning ? 0 : (now.steady ?? 0) + seconds, stood: Math.max(now.stood ?? 0, still), level: levelAt(spot, now.level), last: { x: spot.x, y: spot.y, yaw: spot.yaw }, ticked: now.ticked && now.ticked.left > seconds ? { ...now.ticked, left: now.ticked.left - seconds } : undefined };
 
   if (spot.room !== undefined && spot.room !== now.room && !isOnThreshold(guide, now, spot)) {
     const before = now.room;
     const visits = { ...now.visits, [spot.room]: (now.visits[spot.room] ?? 0) + 1 };
     // Left and right are from the door they have come in by, which is the nearest of those from the room before.
     const doors = before ? exitsOf(guide.storeys, spot.room, spot.floor, guide.graph).filter(({ to }) => to === before) : [];
-    const from: From = doors.length ? comingIn(guide, spot.room, spot.floor, nearestTo(doors, spot)) : { x: spot.x, y: spot.y, facing: spot.yaw, as: 'in' };
-    const entering = { ...now, room: spot.room, cameFrom: before, visits, still: 0, from };
+    const from: From = doors.length ? comingIn(guide, spot.room, spot.floor, nearestTo(doors, spot)) : { x: spot.x, y: spot.y, facing: spot.yaw };
+    const entering = { ...now, room: spot.room, cameFrom: before, visits, still: 0, stood: 0, from };
     const ahead = now.segments.findIndex((segment, i) => i > now.at && segment.room === spot.room);
     if (ahead >= 0) {
       // Ticked: where they went, which they saw, whatever the line last said as they turned.
@@ -628,17 +687,38 @@ export function guideOn(guide: Guide, state: Guiding | undefined, beat: number, 
       const onward = before ? now.segments.slice(Math.max(0, now.segments.findIndex(({ room }) => room === before))) : now.segments;
       const back: Segment[] = [{ room: spot.room, floor: spot.floor, out: spot.floor }, ...(onward[0]?.room === before ? onward : [{ room: before!, floor: spot.floor, out: spot.floor }, ...onward])];
       const segments = wayFrom(guide, spot, route.path.at(-1)!) ?? (before ? back : now.segments);
-      const isBack = segments[1]?.room === before;
-      now = { ...entering, segments, at: 0, isWrong: isBack, tried: isBack ? spot.room : now.tried };
-      if (isBack) cues.push('wrong');
+      // Back in a room that the way has come through is no mistake, only a step back to look: told "That's not the plan" there,
+      // of the room they had just been sent through, a player took the right one for the wrong one, four times (#536).
+      const wasOnWay = now.segments.slice(0, now.at).some(({ room, isStray }) => room === spot.room && !isStray);
+      const isWrong = segments[1]?.room === before && !wasOnWay;
+      now = { ...entering, segments: isWrong ? [{ ...segments[0], isStray: true }, ...segments.slice(1)] : segments, at: 0, isWrong, tried: isWrong ? spot.room : now.tried };
+      if (isWrong) cues.push('wrong');
     } else now = entering;
   }
   // Off a stair's steps at the landing to leave by: from there on, by where they step off.
   const stair = now.segments[now.at];
-  if (stair && now.from.as !== 'off' && isStair(guide.names, stair.room) && stair.out !== stair.floor && stair.room === spot.room && isLandedOn(stair, spot)) now = { ...now, from: { x: spot.x, y: spot.y, facing: isMoving ? yawAlong(spot.x - (state?.last.x ?? spot.x), spot.y - (state?.last.y ?? spot.y)) : spot.yaw, as: 'off' } };
+  if (stair && !now.from.isOff && isStair(guide.names, stair.room) && stair.out !== stair.floor && stair.room === spot.room && isLandedOn(stair, spot)) now = { ...now, from: { x: spot.x, y: spot.y, facing: isMoving ? yawAlong(spot.x - (state?.last.x ?? spot.x), spot.y - (state?.last.y ?? spot.y)) : spot.yaw, isOff: true } };
+  now = { ...now, from: rested(now, spot) };
   const line = lineFor(guide, now, spot, act);
   if (line.mood === 'wrong' && now.mood !== 'wrong' && !cues.includes('wrong')) cues.push('wrong');
   return { state: { ...now, words: line.words, mood: line.mood }, cues };
+}
+
+/** So far round from the way they faced as the line was told, or so far from there, a side may be another: in radians, and grid units. */
+const TURNED = 0.6;
+const WALKED = 1.5;
+/** Turning, faster than this in radians a second; and at rest, once they have not for so many seconds. */
+const TURNING = 0.35;
+const RESTS = 0.5;
+const turnBy = (to: number, from: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+/** What sides are told from now: from where they are and the way they face, once they have turned and rest from it, or have walked on and stopped. */
+function rested({ from, steady = 0, still }: Guiding, { x, y, yaw }: Spot): From {
+  const hasTurned = Math.abs(turnBy(yaw, from.facing)) >= TURNED;
+  // Walking straight on is what they were told to do: the line that changed every few steps was read as five (#414).
+  const hasStopped = still >= RESTS && Math.hypot(x - from.x, y - from.y) >= WALKED;
+  if (steady < RESTS || !(hasTurned || hasStopped)) return from;
+  return { ...from, x, y, facing: yaw };
 }
 
 /**
@@ -671,6 +751,27 @@ function nearestTo(exits: readonly Exit[], door: { x: number; y: number } | unde
   return door ? [...exits].sort((a, b) => Math.hypot(a.x - door.x, a.y - door.y) - Math.hypot(b.x - door.x, b.y - door.y))[0] : exits[0];
 }
 
+/** Seen in one picture, on a phone held sideways, if no further apart than this in radians. */
+const ONE_PICTURE = 1.1;
+
+/**
+ * Where one looks as a scene begins: at their first way out, or as far on the way to it as can be seen; and so that its shield is
+ * in the picture with it, or that alone if they are too far apart. A thing already in the picture as a scene begins was "the best
+ * instruction of all" to one player, and a stair beside the window that two came in by took them 23 and 16 seconds (#414).
+ */
+export function firstLook(guide: Guide, route: PlanRoute, at: { x: number; y: number }): { x: number; y: number } | undefined {
+  const [segment, next] = segmentsOf(guide.graph, route);
+  if (!segment?.door || !next || Math.hypot(segment.door.x - at.x, segment.door.y - at.y) < SAME) return undefined;
+  const to = segment.by?.passage ?? next.room;
+  const door = bendTo(guide, { room: segment.room, floor: segment.out }, at, segment.door)?.first ?? segment.door;
+  const sign = guide.marks?.get(segment.room)?.find((mark) => mark.isSign && mark.to === to && mark.floor === segment.out && canSee(guide.storeys, segment.room, segment.out, at, mark));
+  if (!sign?.at) return door;
+  const yaw = yawAlong(door.x - at.x, door.y - at.y);
+  const off = bearing(at, yaw, sign.at);
+  if (Math.abs(off) > ONE_PICTURE) return sign.at;
+  return { x: at.x - Math.sin(yaw + off / 2), y: at.y + Math.cos(yaw + off / 2) };
+}
+
 /** A room of a way with other ways out, as the player comes into it: the way out to take, and whether the words can tell it plainly. */
 export interface Turning { room: string; floor: number; next: string; /** That way out. */ way: Exit; cameFrom?: string; spot: Spot; from: From; isPlain: boolean }
 
@@ -684,9 +785,14 @@ export function turningsOf(guide: Guide, route: PlanRoute): Turning[] {
     const [segment, next, before] = [segments[i], segments[i + 1], segments[i - 1]];
     const others = exitsOf(guide.storeys, segment.room, segment.out, guide.graph).filter(({ to }) => to !== next.room && to !== before?.room);
     const toNext = exitsOf(guide.storeys, segment.room, segment.out, guide.graph).filter(({ to }) => to === next.room);
-    if (!others.length || !toNext.length) return [];
+    // The near end of a passage is a way out like any other, to be found by its shield.
+    const stand = { room: segment.room, floor: segment.out, next: next.room, ...(before ? { cameFrom: before.room } : {}), spot, from, isPlain: false };
+    const passage = segment.by ? { id: segment.by.passage, at: segment.door! } : segment.within && { id: segment.within.passage, at: segment.within.at };
+    const byPassage: Turning[] = passage ? [{ ...stand, way: { to: passage.id, ...passage.at, kind: 'open' } }] : [];
+    if (segment.by || !toNext.length) return byPassage;
     const { isPlain } = wayOut(guide, { room: segment.room, floor: segment.out }, from, next.room, segment.door, before?.room);
-    return [{ room: segment.room, floor: segment.out, next: next.room, way: nearestTo(toNext, segment.door), ...(before ? { cameFrom: before.room } : {}), spot, from, isPlain }];
+    if (!others.length && isPlain) return byPassage;
+    return [...byPassage, { room: segment.room, floor: segment.out, next: next.room, way: nearestTo(toNext, segment.door), ...(before ? { cameFrom: before.room } : {}), spot, from, isPlain }];
   });
 }
 
@@ -698,7 +804,7 @@ function standsAlong(guide: Guide, route: PlanRoute): { spot: Spot; from: From }
   const firstStep = route.path[1] ?? route.path[0];
   let facing = yawAlong(graph.x[firstStep] - at.x, graph.y[firstStep] - at.y);
   return segments.map((segment, i) => {
-    const from: From = i === 0 || segments[i - 1].by || !segments[i - 1].door ? { ...at, facing, as: i === 0 ? 'start' : 'in' } : comingIn(guide, segment.room, segment.floor, segments[i - 1].door!);
+    const from: From = i === 0 || segments[i - 1].by || !segments[i - 1].door ? { ...at, facing } : comingIn(guide, segment.room, segment.floor, segments[i - 1].door!);
     const stand = { spot: { room: segment.room, floor: segment.out, ...at, yaw: from.facing }, from };
     // Through the door into the next room, facing into it: towards its middle.
     if (segment.door && segments[i + 1]) {

@@ -7,6 +7,8 @@ import type { Round } from '../frame';
 export const OUT = { guard: metres(1.32), hook: metres(1.26), camera: metres(1.98), feet: metres(2.6) } as const;
 /** One who stands asleep, where no house's guard can sit: he has no table. */
 export const STANDS = metres(0.62);
+/** So wide is his table. */
+export const TABLE = metres(1.3);
 export const HOOK_UP = metres(0.86);
 export const CAMERA_UP = metres(1.02);
 /** The hook's wire is so thick, and goes from here to there across the picture. */
@@ -34,6 +36,8 @@ export const WHISKER = { within: 0.5, gives: 1, slow: 0.35, lasts: 0.5 } as cons
 /** After each stirring the ring is so much wider. */
 export const HELPS = { by: 1.14, most: 1.5 } as const;
 export const LINGERS = 1.5;
+/** The crown stays longer in the picture: just as it is free the cousin stirs, for `STIRS`, and Fox keeps still; then it is held up in the light. */
+export const CROWN_LINGERS = 4.4;
 
 export interface PawRound {
   /** The dips on the way where the ring can be left, besides the one it begins on. */

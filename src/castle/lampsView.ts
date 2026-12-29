@@ -9,7 +9,7 @@ import { createCopies, createFlames, flameMaterial, GLOW, type CornerLight, type
 import { metres } from '../scale';
 import { lightByCorner, lightInRoom, type CastleLight } from './castleLight';
 import type { InSight } from './feature';
-import type { Snuffed } from './snuffed';
+import { EMBERS, type Snuffed } from './snuffed';
 import { LANTERN, type Lamp, type LampKind } from './lamps';
 
 type SharedKind = Exclude<LampKind, 'Fireplace'>;
@@ -160,7 +160,7 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
   const fires: { room: string; burn: (seconds: number) => void }[] = [];
   lamps.forEach((lamp, i) => {
     if (lamp.kind !== 'Fireplace' || !lamp.room) return;
-    const prop = fireplace(library, FIREPLACE_WALL, { seed: i, isDentilled: mantels.includes(lamp.room) });
+    const prop = fireplace(library, FIREPLACE_WALL, { seed: i, isDentilled: mantels.includes(lamp.room), isEmbers: (snuffed?.shareOf(lamp.room, lamp.light[0], lamp.light[1]) ?? 1) <= EMBERS });
     if (!prop) return;
     const lights: THREE.Object3D[] = [];
     prop.traverse((part) => {
@@ -184,7 +184,11 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
   /** The flames in sight, each with its lamp. They are handed over again when one is put out. */
   let burning: { lamp: Lamp; flame: Flame }[] = [];
   let version = snuffed?.version;
-  const showFlames = () => flames.show(burning.filter(({ lamp: { room, light: [x, y] } }) => !snuffed?.has(room, x, y)).map(({ flame }) => flame));
+  const showFlames = () => flames.show(burning.flatMap(({ lamp: { room, light: [x, y] }, flame: [fx, fy, fz, height] }): Flame[] => {
+    const share = snuffed?.shareOf(room, x, y) ?? 1;
+    // A night light's flame is a little lower; its light on the stone is less by all of it.
+    return share === 0 ? [] : [[fx, fy, fz, height * (0.5 + share / 2)]];
+  }));
   return {
     object,
     showFor({ rooms, outside, eye, sees }) {

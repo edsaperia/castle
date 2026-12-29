@@ -23,9 +23,23 @@ export interface FitPiece {
   readonly home: Place;
   /** How it lies at first. */
   readonly turn: number;
+  /**
+   * How large it is drawn, in squares, lying as it fits, where that is larger than its shape, as a ski is longer than the
+   * strap it goes in: it is taken anywhere over that, and lies with room for all of it.
+   */
+  readonly drawn?: { readonly wide: number; readonly high: number };
 }
 
-export interface Puzzle { readonly round: Round; readonly seed: number; readonly hollow: Shape; readonly pieces: readonly FitPiece[] }
+export interface Puzzle {
+  readonly round: Round;
+  readonly seed: number;
+  readonly hollow: Shape;
+  readonly pieces: readonly FitPiece[];
+  /** Whether a finger holds a piece where it took it, as the mouse does, for pieces drawn too large for a finger to hide. */
+  readonly isHeldWhereTaken?: boolean;
+  /** How far out from the hollow's middle the loose pieces may lie on each side, in squares, where less than the tray: a roof's floor that is clear only so far. */
+  readonly tray?: { readonly left: number; readonly right: number };
+}
 
 const keyOf = ({ x, y, side }: Quarter) => `${x} ${y} ${side}`;
 const BESIDE: readonly At[] = [[0, -1], [1, 0], [0, 1], [-1, 0]];

@@ -20,6 +20,13 @@ const PEWTER = plain('Pewter', 0x9a9c9c, 0.45, 0.4);
 const CRUST = plain('Bread', 0xb07a3c, 0.95);
 const FRUIT = plain('Fruit', 0x9c2a22, 0.5);
 const LINEN = plain('Linen', 0xd8d0bc, 1);
+const EGG = plain('Egg', 0xf3ead8, 0.6);
+const YOLK = plain('Yolk', 0xf0a51e, 0.5);
+const SHEET = Object.assign(plain('Dust sheet', 0xcfc8b8, 1), { side: THREE.DoubleSide });
+const MEAT = plain('Chop', 0x7a3b22, 0.7);
+const BONE = plain('Bone', 0xe9e0c8, 0.7);
+const SPILT = plain('Spilt milk', 0xf4efe2, 0.3);
+const COSY = plain('Egg cosy', 0xb3262e, 1);
 
 /** A beam of timber lying along z, its grain along it, by its middle. */
 function lengthwise(parts: Parts, width: number, height: number, length: number, x: number, y: number, z: number, grain = 0): void {
@@ -126,10 +133,163 @@ function addPlace(parts: Parts, rng: Rng, x: number, z: number, inward: number):
   }
 }
 
+/** How large the largest egg of a breakfast is, and the smallest: a goose's; and from one place to the next. In metres. */
+const EGGS = { largest: 0.068, smallest: 0.042, cup: 1.1, apart: 0.34 } as const;
+
+/**
+ * Breakfast for `count`, one place for each, from the largest to the smallest up one side of the table and down the other:
+ * an egg in its cup, under a cosy against the cold. And one egg cup too many: the last is eaten, and its shell is all there is.
+ */
+function addBreakfast(parts: Parts, rng: Rng, count: number, width: number, half: number): void {
+  const y = TABLE_HEIGHT;
+  const eats = count + 1;
+  const first = Math.ceil(eats / 2);
+  // On a short table they sit close, and all of it is smaller.
+  const each = Math.min(1, (2 * (half - metres(0.12))) / first / metres(EGGS.apart));
+  // And on a long one they sit together, for eight and one to be seen at a glance.
+  const along = Math.min(half - metres(0.12), (first * metres(EGGS.apart) * 1.25) / 2);
+  for (let k = 0; k < eats; k++) {
+    const side = k < first ? 1 : -1;
+    const share = k < first ? (k + 0.5) / first : 1 - (k - first + 0.5) / (eats - first);
+    const [x, z] = [side * (width / 2 - metres(0.17)), (share * 2 - 1) * along + (rng() - 0.5) * metres(0.03)];
+    const isEaten = k === count;
+    const r = each * metres(EGGS.largest + ((EGGS.smallest - EGGS.largest) * Math.min(k, count - 1)) / Math.max(1, count - 1));
+    const plate = r * 2.1;
+    parts.addWith(PEWTER, turned([[0, 0.01], [0.62, 0.01], [0.7, 0], [1, 0.09], [1, 0.12], [0.7, 0.05], [0, 0.04]].map(([a, h]) => [a * plate, h * plate] as const), x, y, z, 14));
+    const [foot, cup] = [y + plate * 0.05, r * EGGS.cup];
+    parts.addWith(CLAY, turned([[0, 0], [0.75, 0], [0.7, 0.12], [0.3, 0.3], [0.3, 0.55], [0.8, 0.85], [1, 1.45], [0.92, 1.45], [0.6, 0.95], [0, 0.8]].map(([a, h]) => [a * cup, h * cup] as const), x, foot, z, 12));
+    const up = foot + cup * 1.55;
+    if (isEaten) {
+      // The top is off, there is a little left at the bottom, and it lies beside the plate where it was dropped.
+      parts.addWith(EGG, new THREE.SphereGeometry(r, 12, 6, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55).translate(x, up, z));
+      parts.addWith(YOLK, new THREE.CircleGeometry(r * 0.86, 12).rotateX(-Math.PI / 2).translate(x, up - r * 0.05, z));
+      parts.addWith(EGG, new THREE.SphereGeometry(r * 0.9, 12, 5, 0, Math.PI * 2, 0, Math.PI * 0.45).rotateX(2.6).translate(x - side * plate * 0.9, y + r * 0.55, z + plate * 0.9));
+      for (let c = 0; c < 6; c++) parts.addWith(CRUST, ball(metres(0.006 + rng() * 0.005), x + (rng() - 0.5) * plate * 2.6, y + metres(0.006), z + (rng() - 0.5) * plate * 2.6));
+    } else {
+      parts.addWith(EGG, new THREE.SphereGeometry(r, 12, 9).scale(1, 1.3, 1).translate(x, up, z));
+      // A knitted cosy, a tall striped hat with a bobble, so that nobody takes it for an apple.
+      const hat = [[1.2, 0], [1.2, 0.55], [1.02, 1.1], [0.8, 1.65], [0.54, 2.2], [0.24, 2.75]] as const;
+      for (let ring = 0; ring + 1 < hat.length; ring++) parts.addWith(ring % 2 ? LINEN : COSY, turned([hat[ring], hat[ring + 1]].map(([a, h]) => [a * r, h * r] as const), x, up - r * 0.1, z, 12));
+      parts.addWith(LINEN, ball(r * 0.42, x, up + r * 2.85, z));
+    }
+    // Bread to dip in it, and a spoon.
+    parts.addWith(CRUST, box(r * 0.42, r * 0.42, r * 2.2, x + side * plate * 0.55, y + plate * 0.12 + r * 0.21, z - plate * 0.35));
+    parts.addWith(PEWTER, box(metres(0.012), metres(0.006), r * 2.6, x, y + metres(0.004), z + plate * 1.3));
+  }
+}
+
+/** How far across a cloth one of its points is, from -1 to 1 of all of them: with one just on the table's edge, or the wood would come through. */
+function overEdge(share: number, points: number, half: number, drop: number): number {
+  const edge = 1 - (HANGS * 2) / points;
+  const far = Math.abs(share);
+  return Math.sign(share) * (far <= edge + 1e-6 ? (far / edge) * half : half + ((far - edge) / (1 - edge)) * drop);
+}
+/** So many of its rows of points hang down at each side. */
+const HANGS = 4;
+
+/** What a dust sheet lies over: half as wide and as long, how high at each place, and how far it hangs down at the sides. */
+interface Sheeted { readonly half: readonly [number, number]; readonly high: (x: number, z: number) => number; readonly drop: number; readonly along: number }
+
+/** A dust sheet over what nobody will sit at until spring: it hangs down all round in folds. */
+function addSheet(parts: Parts, { half: [w, l], high, drop, along }: Sheeted): void {
+  const across = 20;
+  const cloth = new THREE.PlaneGeometry(1, 1, across, along);
+  const place = cloth.getAttribute('position');
+  for (let i = 0; i < place.count; i++) {
+    const [s, t] = [overEdge(place.getX(i) * 2, across, w, drop), overEdge(place.getY(i) * 2, along, l, drop)];
+    const [overX, overZ] = [Math.max(0, Math.abs(s) - w), Math.max(0, Math.abs(t) - l)];
+    const down = Math.max(overX, overZ);
+    // Further out the lower it hangs, in folds.
+    // Round a corner it goes in one curve, with no fold in its middle: two there would lie on each other.
+    const corner = down > 0 ? Math.min(overX, overZ) / down : 0;
+    const out = down * (0.1 + 0.12 * (1 - corner) * Math.sin((overX > overZ ? t : s) * 21 + 1.3));
+    const [x, z] = [Math.sign(s) * Math.min(Math.abs(s), w), Math.sign(t) * Math.min(Math.abs(t), l)];
+    // From wherever it goes over the edge it comes down to the same height.
+    const [top, foot] = [high(x, z), high(w, l) - drop];
+    place.setXYZ(i, x + (overX > 0 ? (Math.sign(s) * out * overX) / down : 0), top - (down / drop) * (top - foot), z + (overZ > 0 ? (Math.sign(t) * out * overZ) / down : 0));
+  }
+  cloth.computeVertexNormals();
+  // It is laid with its face up.
+  if (cloth.getAttribute('normal').getY(Math.floor(place.count / 2)) < 0) { cloth.index!.array.reverse(); cloth.computeVertexNormals(); }
+  parts.addWith(SHEET, cloth);
+}
+
+/** Over a table, and over whatever was left standing on it. */
+function addTableSheet(parts: Parts, rng: Rng, width: number, half: number): void {
+  const lumps = Math.max(2, Math.round(half / 0.45));
+  const under = Array.from({ length: lumps }, (_, k) => ({ x: (rng() - 0.5) * width * 0.35, z: (((k + 0.5) / lumps) * 2 - 1) * half * 0.86, high: metres(0.09 + rng() * 0.14), wide: metres(0.1 + rng() * 0.07) }));
+  const [w, l, drop] = [width / 2 + metres(0.02), half + metres(0.02), metres(0.46)];
+  const isOver = (x: number, z: number) => Math.abs(x) >= w - 1e-6 || Math.abs(z) >= l - 1e-6;
+  addSheet(parts, {
+    half: [w, l], drop, along: 2 * Math.max(12, Math.ceil((l + drop) * 13)),
+    high: (x, z) => TABLE_HEIGHT + metres(0.012) + (isOver(x, z) ? 0 : under.reduce((most, one) => Math.max(most, one.high * Math.exp(-((x - one.x) ** 2 + (z - one.z) ** 2) / (2 * one.wide * one.wide))), 0)),
+  });
+}
+
+/** Over a chair: from its back down over the seat, and to the floor all round. */
+function addChairSheet(parts: Parts, isHigh: boolean): void {
+  const [seat, back] = [metres(isHigh ? 0.72 : 0.5), metres(isHigh ? 1.53 : 1.04)];
+  addSheet(parts, {
+    half: [metres(isHigh ? 0.33 : 0.27), metres(0.27)], drop: seat - metres(0.03), along: 24,
+    // The back is behind, at -z, and a tall one comes to a point.
+    high: (x, z) => {
+      const top = back + (isHigh ? metres(0.25) * Math.max(0, 1 - Math.abs(x) / metres(0.26)) : 0);
+      return seat + (top - seat) * (1 - THREE.MathUtils.smoothstep(z, metres(-0.17), metres(0.02)));
+    },
+  });
+}
+
+/**
+ * Breakfast for `count` as they got up from it, all at once: a chop at each place with a bite out of it or only its bone, and
+ * a cup, that some of them knocked over. And one plate, at the end, that is licked quite clean.
+ */
+function addLeftBreakfast(parts: Parts, rng: Rng, count: number, width: number, half: number): void {
+  const y = TABLE_HEIGHT;
+  const first = Math.ceil(count / 2);
+  const apart = Math.min(metres(0.5), (2 * (half - metres(0.2))) / first);
+  for (let k = 0; k < count; k++) {
+    const side = k < first ? 1 : -1;
+    const inRow = k < first ? k : k - first;
+    const [x, z] = [side * (width / 2 - metres(0.19)), (inRow - ((k < first ? first : count - first) - 1) / 2) * apart + (rng() - 0.5) * metres(0.05)];
+    const r = metres(0.135);
+    const isLicked = k === count - 1;
+    const turn = rng() * 6;
+    const lay = (material: THREE.Material, shape: THREE.BufferGeometry) => parts.addWith(material, shape.rotateY(turn).translate(x, y + metres(0.022), z));
+    parts.addWith(PEWTER, turned([[0, 0.01], [0.62, 0.01], [0.7, 0], [1, 0.12], [1, 0.15], [0.7, 0.05], [0, 0.04]].map(([a, h]) => [a * r, h * r] as const), x, y, z, 16));
+    if (!isLicked) {
+      const isBare = k % 3 === 1;
+      // The bone, a knob at each end, and round it what is left.
+      lay(BONE, new THREE.CylinderGeometry(metres(0.011), metres(0.011), metres(0.17), 7).rotateX(Math.PI / 2));
+      for (const end of [-1, 1]) for (const knob of [-1, 1]) lay(BONE, ball(metres(0.016), knob * metres(0.012), 0, end * metres(0.085)));
+      if (!isBare) {
+        // Bitten into: a round of it is gone at one side.
+        const chop = new THREE.Shape();
+        chop.absarc(0, 0, r * 0.52, 0.5, Math.PI * 2 - 0.5, false);
+        chop.absarc(r * 0.5, 0, r * 0.25, -1.7, 1.7, true);
+        lay(MEAT, new THREE.ExtrudeGeometry(chop, { depth: metres(0.022), bevelEnabled: false, curveSegments: 10 }).rotateX(-Math.PI / 2).translate(0, -metres(0.008), -metres(0.03)));
+      }
+      for (let c = 0; c < 5; c++) parts.addWith(CRUST, ball(metres(0.005 + rng() * 0.006), x + (rng() - 0.5) * r * 2.8, y + metres(0.005), z + (rng() - 0.5) * r * 2.8));
+    }
+    // A mug beside it: every third is over, and what was in it has run to the table's edge.
+    const mug = () => turned([[0, 0], [1, 0], [1.05, 0.1], [0.95, 2.1], [0.85, 2.1], [0.85, 0.2], [0, 0.2]].map(([a, h]) => [a * metres(0.042), h * metres(0.042)] as const), 0, 0, 0, 12);
+    const [mx, mz] = [x - side * metres(0.13), z + metres(0.17)];
+    if (k % 3 !== 0) parts.addWith(CLAY, mug().translate(mx, y, mz));
+    else {
+      parts.addWith(CLAY, mug().rotateZ(-side * (Math.PI / 2)).translate(mx, y + metres(0.043), mz));
+      const end = side * (width / 2) - side * metres(0.01);
+      const from = mx + side * metres(0.09);
+      parts.addWith(SPILT, new THREE.CylinderGeometry(0.5, 0.5, metres(0.004), 18).scale(Math.abs(end - from), 1, metres(0.12)).translate((from + end) / 2, y + metres(0.003), mz));
+    }
+    // A crust with a bite out of it, here and there on the table rather than the plate.
+    if (k % 2) parts.addWith(CRUST, new THREE.SphereGeometry(metres(0.045), 10, 6, 0.6, Math.PI * 1.5).scale(1, 0.6, 1.3).rotateY(turn).translate(x + (rng() - 0.5) * metres(0.1), y + metres(0.027), z - metres(0.19)));
+  }
+}
+
 /** What stands in the middle of the table between two candles. */
-function addDish(parts: Parts, rng: Rng, x: number, z: number): void {
+function addDish(parts: Parts, rng: Rng, x: number, z: number, isBreakfast = false): void {
   const y = TABLE_HEIGHT + metres(0.004);
-  const chance = rng();
+  // No fruit at breakfast.
+  const chance = isBreakfast ? 0.4 + rng() * 0.6 : rng();
   if (chance < 0.4) {
     // A bowl of fruit.
     const r = metres(0.13);
@@ -152,7 +312,7 @@ function addDish(parts: Parts, rng: Rng, x: number, z: number): void {
 }
 
 /** Dresses a table: a cloth down its middle that hangs over both ends, places, dishes and candles. Returns where the flames stand. */
-function addDressing(parts: Parts, kind: TableKind, middles: number, rng: Rng, sides: readonly number[]): THREE.Vector3[] {
+function addDressing(parts: Parts, kind: TableKind, middles: number, rng: Rng, sides: readonly number[], breakfasts?: number, isLeft = false): THREE.Vector3[] {
   const width = TABLE_WIDTH[kind];
   const half = TABLE.end + (middles * TABLE.middle) / 2;
   const cloth = width * 0.3;
@@ -162,10 +322,12 @@ function addDressing(parts: Parts, kind: TableKind, middles: number, rng: Rng, s
     parts.add('Tapestry', box(cloth, metres(0.3), LIP * 0.6, 0, TABLE_HEIGHT - metres(0.15) + thin, end * (half - LIP * 0.4)));
     parts.add('Gilding', box(cloth, metres(0.02), LIP * 0.8, 0, TABLE_HEIGHT - metres(0.3) + thin, end * (half - LIP * 0.4)));
   }
-  for (const side of sides) for (const z of seatsOf(middles)) addPlace(parts, rng, side * (width / 2 - metres(0.15)), z, -side);
+  if (breakfasts && isLeft) addLeftBreakfast(parts, rng, breakfasts, width, half);
+  else if (breakfasts) addBreakfast(parts, rng, breakfasts, width, half);
+  else for (const side of sides) for (const z of seatsOf(middles)) addPlace(parts, rng, side * (width / 2 - metres(0.15)), z, -side);
   const inMiddles = units(middles, TABLE.end).filter(({ isEnd }) => !isEnd);
   // Dishes go on the joints between units, candles on the middle of each.
-  for (const { from } of inMiddles.slice(1)) addDish(parts, rng, 0, from);
+  for (const { from } of inMiddles.slice(1)) addDish(parts, rng, 0, from, breakfasts !== undefined);
   const spots = middles ? inMiddles.map(({ middle }) => middle) : [TABLE.end * 0.55];
   return spots.map((z) => {
     const tall = metres(0.1) + rng() * metres(0.05);
@@ -190,6 +352,12 @@ export interface TableOptions {
   /** Without benches it takes chairs, or none. */
   hasBenches?: boolean;
   seed?: number;
+  /** Laid for so many to come in to breakfast, in place of a dinner. */
+  breakfasts?: number;
+  /** And got up from again in haste. */
+  isLeft?: boolean;
+  /** Under a dust sheet, with nothing laid. */
+  isPutUp?: boolean;
 }
 
 /**
@@ -197,13 +365,14 @@ export interface TableOptions {
  * length along z, with a bench along each side.
  */
 export function banquetTable(library: MaterialLibrary, floor: Floor, options: TableOptions = {}): THREE.Group | undefined {
-  const { kind = 'Trestle table', isDressed = true, isLamp = true, hasBenches = true, seed = library.seed } = options;
+  const { kind = 'Trestle table', isDressed = true, isLamp = true, hasBenches = true, seed = library.seed, breakfasts, isLeft, isPutUp = false } = options;
   const fit = fitBanquetTable(floor, kind);
   if (!fit) return undefined;
   const parts = new Parts(library);
   addTable(parts, kind, fit.middles);
   if (hasBenches) for (const side of [-1, 1]) addBench(parts, fit.middles, side * (fit.width / 2 + BENCH.gap + BENCH.width / 2));
-  const flames = isDressed ? addDressing(parts, kind, fit.middles, createRng(deriveSeed(seed, 'table')), [-1, 1]) : [];
+  if (isPutUp) addTableSheet(parts, createRng(deriveSeed(seed, 'sheet')), TABLE_WIDTH[kind], TABLE.end + (fit.middles * TABLE.middle) / 2);
+  const flames = isDressed && !isPutUp ? addDressing(parts, kind, fit.middles, createRng(deriveSeed(seed, 'table')), [-1, 1], breakfasts, isLeft) : [];
   const group = parts.build(kind);
   addFlames(group, flames, isLamp);
   return group;
@@ -235,10 +404,22 @@ function addChair(parts: Parts, isHigh: boolean, x: number, y: number, z: number
   }
 }
 
-export function chair(library: MaterialLibrary, { isHigh = false }: { isHigh?: boolean } = {}): THREE.Group {
+export function chair(library: MaterialLibrary, { isHigh = false, isPutUp = false }: { isHigh?: boolean; isPutUp?: boolean } = {}): THREE.Group {
   const parts = new Parts(library);
   addChair(parts, isHigh, 0, 0, 0);
+  if (isPutUp) addChairSheet(parts, isHigh);
   return parts.build(isHigh ? 'High-backed chair' : 'Oak chair');
+}
+
+/** Any piece of furniture under its dust sheet, of which no more is seen than how large it is. Its back is at z = 0. */
+export function sheetedPiece(library: MaterialLibrary, width: number, depth: number, height: number): THREE.Group {
+  const parts = new Parts(library);
+  const [w, l] = [width / 2 - metres(0.07), Math.max(metres(0.015), depth / 2 - metres(0.07))];
+  // Lower to the front, and hollow between its corners.
+  addSheet(parts, { half: [w, l], drop: height - metres(0.03), along: 24, high: (x, z) => height - metres(0.05) - height * 0.05 * (z / l + 1) * 0.5 - metres(0.03) * (1 - (x / w) ** 2) });
+  const group = parts.build('Under a dust sheet');
+  for (const { geometry } of group.children as THREE.Mesh[]) geometry.translate(0, 0, depth / 2);
+  return group;
 }
 
 /** The high table's place on its dais, out from the wall. */

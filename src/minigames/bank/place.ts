@@ -10,6 +10,7 @@ import type { Level } from '../../player/level';
 import { createRng, type Rng } from '../../rng';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
+import type { IsTaken } from './hung';
 import { BANK, BELL, BELL_OFF, CAMERA, FURTHEST, SHIELD_OUT, SHOULDER, WIDEST, type BankRound } from './measures';
 import { faceFor, pathOf, wayTo, type Rope, type Shield, type Table } from './path';
 import { turnTo } from '../../sums';
@@ -102,7 +103,7 @@ function canTurn(from: Vec, { shield, out }: Spot, to: Vec, [near, far]: readonl
 
 type Found = Omit<Bank, 'round' | 'seed' | 'room'>;
 /** What can be played from one place: every rope of the round, or, as `fewer`, all but the easiest. */
-function* tryPlace(level: Level, cast: Cast, spots: readonly Rope[], feet: Vec, own: BankRound, rng: Rng): Generator<void, { all?: Found; fewer?: Found } | undefined> {
+function* tryPlace(level: Level, cast: Cast, spots: readonly Rope[], feet: Vec, own: BankRound, rng: Rng, isTaken: IsTaken): Generator<void, { all?: Found; fewer?: Found } | undefined> {
   const eye: Vec = { x: feet.x, y: feet.y + SHOULDER, z: feet.z };
   const middle = (rope: Rope): Vec => ({ x: rope.x, y: (rope.top + rope.foot) / 2, z: rope.z });
   // Ropes that are near enough, and hidden from here all the way down.
@@ -127,7 +128,7 @@ function* tryPlace(level: Level, cast: Cast, spots: readonly Rope[], feet: Vec, 
     const side = near.side + (((i * 0.618 + first) % 1) * 2 - 1) * TOGETHER;
     if (walls.some((wall) => Math.abs(turnTo(wall.side, side)) < 0.06)) continue;
     const spot = wallAlong(cast, { ...eye, y: feet.y + metres(HEIGHTS[i % HEIGHTS.length]) }, lookWay(side, 0), own.first);
-    if (spot) walls.push({ ...spot, side: sideOf(eye, spot.shield) });
+    if (spot && !isTaken(spot.shield, own.shield)) walls.push({ ...spot, side: sideOf(eye, spot.shield) });
   }
   if (walls.length < fewest) return undefined;
   yield;
@@ -170,7 +171,7 @@ function* tryPlace(level: Level, cast: Cast, spots: readonly Rope[], feet: Vec, 
         // Nothing goes on into the wall it hangs on.
         if (dot(line, wall.out) < 0.1) continue;
         const on = wallAlong(cast, wall.shield, line, own.then);
-        if (!on || !canTurn(eye, wall, on.shield, own.then) || shields.some((other) => length(sub(other.at, on.shield)) < own.shield * 3)) continue;
+        if (!on || isTaken(on.shield, own.shield) || !canTurn(eye, wall, on.shield, own.then) || shields.some((other) => length(sub(other.at, on.shield)) < own.shield * 3)) continue;
         const can = seen.filter(({ rope }) => canTurn(wall.shield, on, middle(rope), own.then));
         if (!can.length || !suitsShield(cast, wall.shield, on, own.shield)) continue;
         const found = can.find(({ rope }) => isClear(cast, on.shield, middle(rope)));
@@ -263,7 +264,7 @@ function* ropesOn(storeys: Storeys, level: Level, floor: number): Generator<void
 }
 
 /** The bank shot that a castle has for a round and a seed, if it has a place for one, stopping every few milliseconds for a page that has pictures to draw meanwhile. */
-export function* findBank(storeys: Storeys, level: Level, round: Round, seed: number, inRoom?: string): Generator<void, Bank | undefined> {
+export function* findBank(storeys: Storeys, level: Level, round: Round, seed: number, inRoom?: string, isTaken: IsTaken = () => false): Generator<void, Bank | undefined> {
   if (!level.cast) return undefined;
   const rng = createRng((seed * 6661 + round * 4733) ^ 0x51ab);
   const own = BANK[round];
@@ -287,7 +288,7 @@ export function* findBank(storeys: Storeys, level: Level, round: Round, seed: nu
       const base = (room.floor - 1) * 2;
       const y = level.surfaceBelow(x, z, base + metres(0.6), base - metres(1.2));
       if (y === undefined || !fits(level, { x, y, z })) continue;
-      const found = yield* tryPlace(level, cast, spots, { x, y, z }, own, rng);
+      const found = yield* tryPlace(level, cast, spots, { x, y, z }, own, rng, isTaken);
       if (found?.all) return { ...found.all, round, seed, room: room.id };
       if (found?.fewer) fewer ??= { ...found.fewer, round, seed, room: room.id };
     }

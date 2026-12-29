@@ -34,13 +34,13 @@ const UNFORMED_CHOICES = [
   ['loot', 'loot'],
   ['hoard', 'hoard'],
   ['frees', 'frees'],
-  ['asleep', 'asleep'],
   ['ground', 'ground'],
   ['house', 'house'],
   ['climb', 'climbingTower'],
   ['feature', 'grandFeature'],
   ['machine', 'machine'],
   ['strongroom', 'strongroom'],
+  ['household', 'household'],
 ] as const;
 export const CHOICE_NAMES = [
   ['symmetry', 'symmetry'],

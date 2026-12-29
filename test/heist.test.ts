@@ -21,6 +21,7 @@ import { placePlayer, tick as step, type Player } from '../src/player/movement';
 import type { RecipeRequest } from '../src/recipe/recipe';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 import { flatGround } from './helpers/castleChecks';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
 
 /** A plan drawn by hand: three beats of 10, 20 and 30 s. */
 const HAND: Plan = {
@@ -89,16 +90,16 @@ const CASTLES: [RecipeRequest, number][] = [
   [{ floors: 7, pathsToTopRoom: 5, otherDestinationRooms: 12 }, 8],
 ];
 interface Heist { dressed: DressedCastle; level: Level; graph: NavGraph; plan: Plan }
-let heists: Heist[] = [];
-beforeAll(() => {
-  heists = CASTLES.map(([recipe, seed]) => {
-    const dressed = dressCastle(firstPlan(recipe, seed));
-    const level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]);
-    const graph = buildNavGraph(dressed.storeys);
-    while (!clearJoins(graph, level)(1000));
-    return { dressed, level, graph, plan: makePlan(dressed, graph, level) };
-  });
-}, 120_000);
+const heists: Heist[] = [];
+// Each castle a step in each hook, for all six in one took over twenty seconds.
+CASTLES.forEach(([recipe, seed], i) => {
+  let [plan, dressed, level, graph] = [] as unknown as [FloorPlan, DressedCastle, Level, NavGraph];
+  beforeAll(() => { plan = firstPlan(recipe, seed); });
+  beforeAll(() => { dressed = dressCastle(plan); });
+  beforeAll(() => { level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]); });
+  beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); });
+  beforeAll(() => { heists[i] = { dressed, level, graph, plan: makePlan(dressed, graph, level) }; });
+});
 
 /** Checks one castle's heist, and says which it was if it fails. */
 const of = (heist: Heist, check: (heist: Heist) => void) => {
@@ -190,6 +191,11 @@ describe('a plan for a castle', () => {
     expect(problems).toMatch(/beat 3 .*does not start where fox’s beat before ended/);
     expect(problems).toMatch(/beat 3 .*its way is broken/);
     expect(problems).toMatch(/beat 3 .*its words name courtyard-99, which is not on the way/);
+    // A floor that its room does not rise to is wrong; any that it does is right.
+    const room = dressed.storeys.plan.rooms.find(({ id }) => id === first.where.room)!;
+    expect(checkPlan({ ...plan, beats: [{ ...first, where: { ...first.where, floor: room.floor + room.floorsHigh } }] }, dressed, graph, level).join('\n')).toMatch(new RegExp(`beat 1 .*the room is on floors ${room.floor} to ${room.floor + room.floorsHigh - 1}, not ${room.floor + room.floorsHigh}`));
+    // Begun further on where the plan says its long walk is cut, it is no fault that it starts there.
+    expect(checkPlan({ ...broken, beats: broken.beats.map((beat, i) => (i === 2 ? { ...beat, isCut: true as const } : beat)) }, dressed, graph, level).join('\n')).not.toMatch(/beat 3 .*does not start/);
     // With a slower way, a fact no one leaves is no fault.
     expect(checkPlan({ ...plan, beats: [{ ...first, needs: ['a door unlocked'], slower: { 'a door unlocked': 40 } }] }, dressed, graph, level)).toEqual([]);
   });
@@ -454,7 +460,7 @@ describe('the words of a plan', () => {
           if (!spot) return;
           if (canSee(dressed.storeys, room.id, segment.out, spot, door)) return;
           unseen++;
-          const from = { ...spot, facing: 0, as: 'start' as const };
+          const from = { ...spot, facing: 0 };
           const { words } = wayOut(guide, { room: room.id, floor: segment.out }, from, segments[i + 1].room, door);
           // With no sign here, only what says that there is a corner can be right.
           expect(words, `${room.id}: "${words}"`).toMatch(/, (then )?round the corner[,.:]/);

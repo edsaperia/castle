@@ -13,8 +13,8 @@ import type { Answer } from '../offering';
 import { createOfferButtons, type Asks } from './offerButtons';
 import { drawBars, drawDark, drawDoor, drawRing, drawRope, isHidden, ropeFrom, ropeTight } from './links';
 import { placeLabels, type Box, type Placed, type ToPlace } from './offerLabels';
-import { partOf, type OnSheet, type Progress } from './progress';
-import { sketched, wandering, type Piece } from './sketch';
+import { marksShown, partOf, type OnSheet, type Progress } from './progress';
+import { goneOver, PRESSED, sketched, thickAt, wandering, type Piece } from './sketch';
 import { laid, PICTURES, PITCH, project, type OnPicture, type TableCamera } from './table';
 import { INKS } from './words';
 import above from './pictures/above.webp';
@@ -52,7 +52,6 @@ const LAID = 1000;
 const DEEPER = 0.4;
 /** Pencil on blue: white for the castle, by how hard it is pressed. */
 const LINE = '#dbe9f5';
-const PRESSED = [0.58, 0.76, 0.95] as const;
 const GOLD = '#ffd98a';
 /** A press so near to a way or its words is on it, unless it is as near to the other by no more than this, in pixels. */
 const [THUMB, PLAIN] = [24, 14];
@@ -60,10 +59,14 @@ const [THUMB, PLAIN] = [24, 14];
 const APART = 0.082;
 /** How far they stand back from where an offer's ways begin, in metres of the table: a pawn is 0.1 m high, and is seen aslant. */
 const MAKES_WAY = 0.06;
+/** With the two answers under it the sheet lies so much higher in the picture, or *Go deeper* is over a pawn that stands at the castle's foot. */
+const RAISED = 0.03;
 /** Where a key lies by a pawn, in metres of the table: before its foot, a little to the side. */
 const LIES: OnSheet = [0.012, -0.05];
 /** How far in from the sheet's left side the column of scenes is, in metres of the table. */
 const COLUMN = 0.075;
+/** The sheet where a line has been rubbed out. */
+const RUBBED = '#374c50';
 /** What its ticks take up beside it, how far words keep from the sheet's edge, and from where down the picture the narrator's words are. */
 const [TICKS, EDGE, SAID] = [0.045, 0.02, 0.78];
 /** How far apart its scenes are at the most. */
@@ -220,7 +223,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
   }
   /** Walls, by how hard the pencil is pressed. */
   function pencil(at: At, all: readonly Piece[], width: number) {
-    PRESSED.forEach((alpha, press) => stroke(at, all.filter((one) => one.press === press).map(({ points }) => points), LINE, width * (0.85 + 0.12 * press), alpha));
+    PRESSED.forEach((alpha, press) => stroke(at, all.filter((one) => one.press === press).map(({ points }) => points), LINE, width * thickAt(press), alpha));
   }
 
   /** Everything on the sheet, but for what stands on it. */
@@ -239,7 +242,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       // Coloured pencil: dark under it, so that ways that cross are told apart, and gone over twice.
       stroke(at, part, '#142a4a', thick * 2.8, isLast ? 0.5 : 0.3);
       stroke(at, part, INKS[who], thick * (isLast ? 1.7 : 1.2), isLast ? 0.95 : 0.6);
-      stroke(at, [part[0].map(([u, v], k): OnSheet => [u + 0.07 * Math.sin(k * 2.3), v + 0.07 * Math.cos(k * 1.7)])], INKS[who], thick * 0.7, isLast ? 0.6 : 0.35);
+      stroke(at, [goneOver(part[0])], INKS[who], thick * 0.7, isLast ? 0.6 : 0.35);
       const end = at(ways[i].at(-1)!);
       const done = isLast ? tick : 1;
       if (!end || done <= 0) return;
@@ -335,7 +338,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     const { offer } = progress!;
     if (!offer) return;
     const ink = INKS[offer.who];
-    const both = [['Leave', offer.out, ease(on * 2) * leftOf('out', chosen)], ['Go deeper', partOf(offer.deeper, DEEPER), ease(on * 2 - 1) * leftOf('deeper', chosen)]] as const;
+    const both = [['Leave', offer.out, ease(on * 2) * leftOf('out', chosen)], [offer.title, partOf(offer.deeper, DEEPER), ease(on * 2 - 1) * leftOf('deeper', chosen)]] as const;
     const size = Math.max(19, at(middle)!.unit * 2);
     pen.font = `italic 600 ${size}px Georgia, serif`;
     if (!labels || labels.wide !== wide || labels.high !== high) labels = { wide, high, all: whereLabels(at, both.map(([words, line]) => ({ wide: pen.measureText(words).width, high: size, end: at(line.at(-1)!)!.at })), pawns) };
@@ -362,7 +365,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     const beside = middle[0] - (sheet.wide / 2 - COLUMN - TICKS) / scale;
     const [farLeft, farRight, nearLeft, nearRight] = [[beside, middle[1] + dv], [middle[0] + du, middle[1] + dv], [beside, middle[1] - dv], [middle[0] + du, middle[1] - dv]].map(([u, v]) => at([u, v])!.at);
     // The sheet is narrower at its far side, and the narrator's words are over its foot.
-    return placeLabels(all, { left: Math.max(farLeft[0], nearLeft[0]), right: Math.min(farRight[0], nearRight[0]), top: farLeft[1], foot: Math.min(nearLeft[1], high * SAID) }, boxOf([[left, low], [left, top], [right, low], [right, top]]), pawns.map((place) => {
+    return placeLabels(all, { left: Math.max(farLeft[0], nearLeft[0]), right: Math.min(farRight[0], nearRight[0]), top: farLeft[1], foot: Math.min(nearLeft[1], high * (asks ? SAID - 0.045 : SAID)) }, boxOf([[left, low], [left, top], [right, low], [right, top]]), pawns.map((place) => {
       const { at: [x, y], unit } = at(place)!;
       const metre = unit / scale;
       return { left: x - 0.045 * metre, right: x + 0.045 * metre, top: y - 0.1 * metre, foot: y + 0.025 * metre };
@@ -559,21 +562,29 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     pen.restore();
   }
 
-  /** Every scene there is, up the sheet's left side to the great prize: done, or to come, with a line between the rounds. */
-  function column(at: At, marks: Progress['marks'], tick: number, on: number, time: number) {
+  /** The scenes of the round that is played, up the sheet's left side, and over a line the great prize: done, or to come. */
+  function column(at: At, all: Progress['marks'], tick: number, on: number, time: number) {
+    const marks = marksShown(all);
     const [foot, top] = [-sheet.high / 2 + 0.075, sheet.high / 2 - 0.085];
     // A heist of two scenes is a short column, and not one that is stretched up the whole sheet.
     const step = Math.min(FURTHEST, (top - foot) / Math.max(1, marks.length - 1));
     /** A place in the column, `i` marks up it. */
     const place = (i: number) => {
       const { at: own, unit } = at([middle[0] - (sheet.wide / 2 - COLUMN) / scale, middle[1] + (foot + step * i) / scale])!;
-      return { own, size: (Math.min(step * 0.36, 0.03) * unit) / scale };
+      return { own, size: (Math.min(step * 0.44, 0.04) * unit) / scale };
     };
+    // The castle's own lines are rubbed out behind it: a large castle fills the sheet.
+    pen.beginPath();
+    pen.moveTo(...place(0).own); pen.lineTo(...place(marks.length - 1).own);
+    for (const wide of [3.2, 2.8, 2.4, 2]) {
+      [pen.strokeStyle, pen.globalAlpha, pen.lineWidth, pen.lineCap] = [RUBBED, 0.36, place(0).size * wide, 'round'];
+      pen.stroke();
+    }
     marks.forEach(({ who, round, state, isPrize, isCrown }, i) => {
       const { own: [x, y], size } = place(i);
       if (i > 0) {
         const isWalked = state === 'done' || state === 'now' || (state === 'next' && on > 0.9);
-        const [{ own: from }, { own: to }, { own: [u, v] }] = [place(i - 0.68), place(i - 0.32), place(i - 0.5)];
+        const [{ own: from }, { own: to }, { own: [u, v] }] = [place(i - 0.62), place(i - 0.38), place(i - 0.5)];
         pen.beginPath();
         pen.moveTo(...from); pen.lineTo(...to);
         [pen.strokeStyle, pen.globalAlpha, pen.lineWidth] = [isWalked ? GOLD : LINE, isWalked ? 0.95 : 0.4, Math.max(1, size * 0.14)];
@@ -635,7 +646,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       /** In the middle of a scene: how near, and over what. */
       const near = seenNear();
       const camera: TableCamera = {
-        at: [near.at[0] + (to[0] - middle[0]) * scale * goes + Math.sin(time * 0.5) * 0.003 * (1 - k), near.at[1] + (to[1] - middle[1]) * scale * goes + Math.sin(time * 0.37) * 0.002 * (1 - k) - 0.036 * (1 - goes)],
+        at: [near.at[0] + (to[0] - middle[0]) * scale * goes + Math.sin(time * 0.5) * 0.003 * (1 - k), near.at[1] + (to[1] - middle[1]) * scale * goes + Math.sin(time * 0.37) * 0.002 * (1 - k) - (0.036 + (asks ? RAISED : 0)) * (1 - goes)],
         pitch: mix(PITCH.slant, PITCH.above, tips),
         tall: Math.exp(mix(Math.log(whole * near.share), Math.log(NEAR * scale), k)),
       };

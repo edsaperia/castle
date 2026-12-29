@@ -1,4 +1,5 @@
-// What is kept of the campaign between visits: the best stars of each castle, on this device and nowhere else. What is open,
+// What is kept of the campaign between visits: the best stars of each castle, how many tries at each were blown, and how the
+// last one went and at which seed, on this device and nowhere else. What is open,
 // who is in the crew and where they stand all follow from those, so that they cannot disagree.
 //
 // A later version of the game may add, take out or reorder castles. A castle that this one does not know is left as it is,
@@ -22,6 +23,12 @@ export interface CampaignRecord {
   readonly furthest: CampaignCastle;
   /** Takes a heist's stars, if they are more than there were. Whether a castle was opened by it: the next, if it was shut. */
   won(id: string, stars: Stars): CampaignCastle | undefined;
+  /** How many tries at a castle were blown, ever: a win takes none of them away. */
+  blownIn(id: string): number;
+  /** The last try at a castle that came home: at which seed, and whether it was blown. */
+  lastAt(id: string): { readonly seed: number; readonly isBlown: boolean } | undefined;
+  /** A try at it came home, at that seed: blown, or not. */
+  tried(id: string, seed: number, isBlown: boolean): void;
 }
 
 const isObject = (one: unknown): one is Record<string, unknown> => typeof one === 'object' && one !== null && !Array.isArray(one);
@@ -60,8 +67,22 @@ export function createRecord(store: Store | undefined, castles: readonly Campaig
   };
   const furthest = () => [...castles].reverse().find(isOpen) ?? castles[0];
 
+  const blownOf = (entry: Entry): Record<string, unknown> => (isObject(entry.blown) ? entry.blown : {});
+  const lastOf = (entry: Entry): Record<string, unknown> => (isObject(entry.last) ? entry.last : {});
+  const blownIn = (id: string) => { const kept = blownOf(read())[id]; return typeof kept === 'number' && Number.isInteger(kept) && kept > 0 ? kept : 0; };
+
   return {
     starsOf,
+    blownIn,
+    lastAt(id) {
+      const kept = lastOf(read())[id];
+      return isObject(kept) && typeof kept.seed === 'number' && Number.isInteger(kept.seed) && typeof kept.isBlown === 'boolean' ? { seed: kept.seed, isBlown: kept.isBlown } : undefined;
+    },
+    tried(id, seed, isBlown) {
+      const entry = read();
+      own = { ...entry, last: { ...lastOf(entry), [id]: { seed, isBlown } }, ...(isBlown && { blown: { ...blownOf(entry), [id]: blownIn(id) + 1 } }) };
+      try { store?.setItem(KEY, JSON.stringify(own)); } catch { /* It holds for this visit. */ }
+    },
     isOpen,
     get furthest() { return furthest(); },
     won(id, stars) {

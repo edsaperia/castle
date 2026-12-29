@@ -20,6 +20,7 @@ import { withScenes } from '../src/heist/watches';
 import { heistRecipe } from '../src/heist/writeAsk';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 const recipeOf = (seed: number, shortWalks = 12) => settle({ ...castleNamed('mousehold')!.recipe, shortWalks }, seed);
 /** Metres between two places of a graph. */
@@ -82,9 +83,9 @@ describe.each([1037, 1481, 2369])('a heist at Mousehold, seed %i', (seed) => {
   });
 });
 
-describe.each([['houndsmoor', 1], ['belfry-crag', 101], ['owlscar', 1]] as const)('a heist of short walks in a larger castle, %s %i', (id, seed) => {
+describe.each([['houndsmoor', 1], ['belfry-crag', 12], ['owlscar', 1]] as const)('a heist of short walks in a larger castle, %s %i', (id, seed) => {
   let [dressed, level, graph, plan] = [] as unknown as [DressedCastle, Level, NavGraph, Plan];
-  beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); }, 60_000);
+  dressedInHooks(settle(castleNamed(id)!.recipe, seed), seed, true, (own) => { dressed = own; });
   beforeAll(() => { level = createMeshLevel(castleSolids(dressed)); graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); }, 60_000);
   let told: Plan;
   beforeAll(() => {

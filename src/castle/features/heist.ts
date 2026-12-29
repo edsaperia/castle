@@ -14,10 +14,13 @@ import { lightInRoom } from '../castleLight';
 import { AFTER_GLOW, createLootGlow, lootMaterial } from '../lootGlow';
 import { isRoom } from '../storeys';
 import { CROWN } from '../crown';
+import { isCrownPlayed } from '../crownHook';
 import { feature } from '../feature';
 
 const MOST = 8;
-const MOST_SIGNS = 64;
+const MOST_SIGNS = 256;
+/** How much of its own colour a sign gives, where no light falls on it. */
+const SHINES = 0.55;
 const NONE: readonly Sign[] = [];
 
 export const heist = feature({
@@ -26,7 +29,7 @@ export const heist = feature({
   view: ({ materials: { library, light } }) => ({ castle: { plan, dressed } }) => {
     const object = new THREE.Group();
     object.name = 'Heist things';
-    // Drawn after their glow, so that each stands out before it, in its own colours.
+    // Drawn after their glow, so that nothing of it is over them.
     const material = lootMaterial();
     // Each kind is made as it is first to be seen: a castle has only its own.
     const meshes = new Map<ThingKind, THREE.InstancedMesh>();
@@ -46,12 +49,15 @@ export const heist = feature({
     // Lit as it is on its stand, wherever it goes: gold with nothing to reflect is all but black.
     lightInRoom(crown, light, dressed.roomNumbers.get(plan.rooms.find(({ kind }) => kind === 'topRoom')!.id)!, 0.2);
     crown.visible = false;
-    crown.traverse((one) => { one.frustumCulled = false; });
+    crown.traverse((one) => { one.frustumCulled = false; one.renderOrder = AFTER_GLOW; });
     object.add(crown);
     // The signs hang still, so they are placed once for each plan.
     const { face, steel } = signShield();
     const painted = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
-    const rim = new THREE.MeshLambertMaterial({ color: 0x8a8d92 });
+    // Its paint shines a little of itself, so that its colour is read from across a dark room.
+    painted.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * ${SHINES.toFixed(2)};`); };
+    // And so does its steel, by which a black one is seen at all.
+    const rim = new THREE.MeshLambertMaterial({ color: 0xa4a8ae, emissive: 0xa4a8ae, emissiveIntensity: 0.35 });
     const shields = [new THREE.InstancedMesh(face, painted, MOST_SIGNS), new THREE.InstancedMesh(steel, rim, MOST_SIGNS)];
     for (const mesh of shields) {
       mesh.frustumCulled = false;
@@ -63,8 +69,9 @@ export const heist = feature({
       hung = signs;
       const turned = new THREE.Matrix4();
       const colour = new THREE.Color();
+      const size = new THREE.Vector3();
       signs.slice(0, MOST_SIGNS).forEach((sign, i) => {
-        turned.makeRotationY(sign.turn).setPosition(sign.at.x, sign.at.y, sign.at.z);
+        turned.makeRotationY(sign.turn).scale(size.setScalar(sign.share ?? 1)).setPosition(sign.at.x, sign.at.y, sign.at.z);
         for (const mesh of shields) mesh.setMatrixAt(i, turned);
         shields[0].setColorAt(i, colour.set(SIGN_PAINTS[sign.colour]));
       });
@@ -92,8 +99,9 @@ export const heist = feature({
       move(seconds) {
         for (const mesh of meshes.values()) mesh.count = 0;
         const play = heistInPlay(dressed);
-        // It goes as paws lift the thing, and not before.
-        glow.show((play?.things ?? []).map(({ kind, at, isTaken, carried }) => ({ kind, at, isTaken: isTaken && !(carried && Math.hypot(carried.x - at.x, carried.y - at.y, carried.z - at.z) < 0.02) })), isSeen, seconds);
+        // The crown's would be all there is to see while it is lifted off its hook.
+        // It goes with the thing into the paws that lift it, and out as they put it away.
+        glow.show((play?.things ?? []).filter(({ kind }) => kind !== 'Crown' || !isCrownPlayed(dressed)).map(({ kind, at, isTaken, carried }) => ({ kind, at, isTaken: isTaken && !(carried && carried.size > 0.95), held: carried && Math.hypot(carried.x - at.x, carried.y - at.y, carried.z - at.z) > 0.02 ? carried : undefined })), isSeen, seconds);
         const signs = play?.signs ?? NONE;
         if (signs !== hung) hang(signs);
         crown.visible = false;

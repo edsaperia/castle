@@ -63,14 +63,14 @@ describe('the heist in rounds', () => {
   });
 
   it('says the time in minutes, to the half under five, and never more than there is', () => {
-    expect([1085, 300, 299, 150, 119, 90, 89, 60, 59.9, 40.4, 0, -13].map(inHandWords)).toEqual([
-      '18 minutes in hand', '5 minutes in hand', '4½ minutes in hand', '2½ minutes in hand', '1½ minutes in hand', '1½ minutes in hand', '1 minute in hand', '1 minute in hand',
-      '59 s in hand', '40 s in hand', '0 s in hand', '13 s behind',
+    expect([1085, 300, 299, 150, 119, 90, 89, 60, 59.9, 40.4, 1, 0, -13].map(inHandWords)).toEqual([
+      '18 minutes', '5 minutes', '4½ minutes', '2½ minutes', '1½ minutes', '1½ minutes', '1 minute', '1 minute',
+      '59 seconds', '40 seconds', '1 second', '0 seconds', '0 seconds',
     ]);
   });
-  it('says what is held, what is next and how much time is in hand', () => {
-    expect(offerWords(['Silver ewer'], ['Reliquary', 'Jewelled book'], 40.4)).toBe('We leave now with the swan-necked jug, or we go deeper for the reliquary and the jewelled book. 40 s in hand.');
-    expect(offerWords([], ['Crown'], -12.6)).toBe('We leave now with nothing, or we go deeper for the crown. 13 s behind.');
+  it('says what is held, what is next and how much time goes on with them', () => {
+    expect(offerWords(['Silver ewer'], ['Reliquary', 'Jewelled book'], 40.4)).toBe('We leave now with the swan-necked jug, or we go deeper for the reliquary and the jewelled book. 40 seconds, and more with each scene.');
+    expect(offerWords([], ['Crown'], 0.4)).toBe('We leave now with nothing, or we go deeper for the crown. 0 seconds, and more with each scene.');
   });
 
   it('ends by saying what was got away with, and what was left', () => {
@@ -99,9 +99,20 @@ describe('the heist in rounds', () => {
   });
 
   it('shows the offer plain at a glance: what leaving keeps, and what going deeper is for', () => {
-    expect(offerHeld(['Silver ewer', 'Salt cellar'])).toBe('The swan-necked jug and the golden salt cellar');
-    expect(offerHeld([])).toBe('Nothing yet');
-    expect(offerNext(['Reliquary'])).toBe('The reliquary');
+    expect(offerHeld(['Silver ewer', 'Salt cellar'])).toBe('We keep the swan-necked jug and the golden salt cellar');
+    expect(offerHeld([])).toBe('We have nothing yet');
+    expect(offerNext(['Reliquary'])).toBe('There’s still the reliquary');
+    expect(offerNext(['Reliquary', 'Amber necklace', 'Amber necklace'])).toBe('There’s still the reliquary and two amber necklaces');
+    expect(offerNext([])).toBe('There’s more further in');
+  });
+
+  it('counts the pieces of a set by how many there are, wherever they come among the rest', () => {
+    const set = { kind: 'Amber necklace', all: 6 } as const;
+    expect(offerHeld(['Amber necklace', 'Golden king'], undefined, set)).toBe('We keep one of six amber necklaces and the carved chess king');
+    expect(offerHeld(['Golden king', 'Amber necklace', 'Silver trout', 'Amber necklace'], 'mouse', set)).toBe('We keep our mouse, the carved chess king, two of six amber necklaces and the silver trout');
+    expect(offerHeld(Array.from({ length: 6 }, () => 'Amber necklace' as const), undefined, set)).toBe('We keep all six amber necklaces');
+    // None of it had yet, it is not spoken of here.
+    expect(offerHeld(['Golden king'], undefined, set)).toBe('We keep the carved chess king');
   });
 
   it('says a door both ways begin through once, and each way by itself where they part', () => {
@@ -146,6 +157,11 @@ describe('the heist in rounds', () => {
 describe('making the plan', () => {
   // At 60, 30, 15, 5 and 2 pictures a second.
   it('is given more of each picture where pictures come slowly, and never more than 60 ms', () => {
-    expect([16, 32, 64, 200, 480, 5000].map(planningShare)).toEqual([4, 4, 8, 25, 60, 60]);
+    expect([16, 32, 64, 200, 480, 5000].map((since) => planningShare(since))).toEqual([4, 4, 8, 25, 60, 60]);
+  });
+
+  it('is given half of each picture, at least 16 ms, while nothing can be played', () => {
+    // Half of 16 and 32 is less than 16; half of 64 is 32; half of 200 and 480 is more than 60.
+    expect([16, 32, 64, 200, 480].map((since) => planningShare(since, true))).toEqual([16, 16, 32, 60, 60]);
   });
 });

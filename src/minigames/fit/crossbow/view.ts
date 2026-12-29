@@ -202,8 +202,8 @@ export function createCrossbowView(stage: MinigameStage, place: CrossbowPlace, r
         home.visible = piece.k > 0 && !(piece.name === 'line' && isStrung);
         const off = piece.from.clone().sub(homeMiddle(piece.name)).multiplyScalar(1 - ease(piece.k));
         home.matrix.copy(new THREE.Matrix4().makeTranslation(off.x, off.y, off.z).multiply(homeMatrix(piece.name, bend)));
-        // And for a moment after it was let go where it does not go.
-        const slipped = now.happenings.some(({ kind, piece: which, at: when }) => kind === 'slips' && which === i && now.time - when < GHOST_AFTER);
+        // And for a moment after it was let go where it does not go, or turned wrong, which shows the way round it goes.
+        const slipped = now.happenings.some(({ kind, piece: which, at: when }) => (kind === 'slips' || kind === 'turned wrong') && which === i && now.time - when < GHOST_AFTER);
         piece.ghost.visible = (isHeld || slipped) && piece.k === 0;
         if (piece.ghost.visible) piece.ghost.matrix.copy(homeMatrix(piece.name, bend));
       });

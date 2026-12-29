@@ -22,6 +22,7 @@ An iPhone lets no sound out before the first tap. From then on it is heard in si
 | Thunder | in a storm, 14 to 48 s apart | how near it is: the nearer, the sharper. There is no lightning to go with it |
 | Water | a river 52 m off or nearer, the sea 220 m, a moat or a lake 16 m, a fountain 22 m | how far the nearest place on it is, and which side. A river rushes, still water laps now and then, waves break, a fountain splashes |
 | Guards | with the prototypes on, or wherever guards are | their boots, on whatever they walk on, louder as they run. On their rounds they mutter; *Who's there?*, a shout as they give chase and every few seconds of it, a grumble when they have lost the player, a groan when a bolt hits; a hollow bonk and then a snore with each breath when another of the crew has come up behind him. Each has a voice of his own, never a word, and a wall takes most of it |
+| Geese on the lake | in Goosemere: a word along their line now and then, out of doors; and all the way home once the countdown has run out ([HEIST.md](HEIST.md), *Who is at home*) | coming home they are heard through every wall, 260 m off, the small ones higher |
 | A house's guards | they are asleep, or at their habit | **a snore of their own**, one for each breath that is seen: Crumb's whistles, Dangle's squeaks on the way out, Drool's shakes his lips, Honk's ends in a small honk, Scratch's comes from the back of a cave, Hoot's is *hoo*, Swank's is in tune. **Their habits**: Crumb's biscuit, Dangle's claws on the bar, Drool's sniffing, Scratch's back on the stone, and his humming, the clicking of Hoot's neck, Swank's humming; and **Honk's honk**, three at a time with a rest after, heard further off than anything else a guard does, and which no wall keeps in. The dungeon's gaoler is heard snoring too |
 | Machines | the castle has one ([MACHINES.md](MACHINES.md)) | a clock ticks in its room and strikes over all the castle; a treadwheel creaks three times in its turn, with the steps of whoever walks in it; its chain clinks while it goes; a drawbridge groans, and lands; a portcullis falls. No sounds are made for them: they are others, played lower |
 | Birds | blackbird, sparrows and rooks by day, and a tawny owl by night | the season and the weather: none in a storm, the blackbird most at dawn and dusk and not in autumn or winter |
@@ -110,6 +111,8 @@ By a mill (`docs/MACHINES.md`), with the crew's and the clock's sounds and one o
 | A rope creaks, put down | the hoist with its sack at the top, and on the floor |
 
 Each is as loud as its part goes: a mill that is stopped is silent.
+
+As a campaign castle's time runs out ([CAMPAIGN.md](CAMPAIGN.md), *Why each is empty*), what ends it is heard: far off at half a minute left, nearer at ten seconds, and all through the scramble. Most are sounds that there are already (the bell, geese, an owl, a lid, a guard's shout played low). *Horn calls* is made for it, and only in Houndsmoor.
 
 Each is heard from where it is. Dead centre is a little louder.
 

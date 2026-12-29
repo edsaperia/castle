@@ -18,12 +18,14 @@ import { ram } from './ram';
 import { tug } from './tug';
 import { sluice } from './sluice';
 import { sweep } from './sweep';
+import { stopped } from './stopped';
 import { wheel } from './wheel';
 import { longShot } from './longShot';
 import { walls } from './walls';
 
 export const HEIST_GAMES: readonly HeistGame[] = [
   // First: where the castle has it on Dog's way, it is what that beat is for.
+  stopped,
   wheel,
   // At Bearbridge, Mouse's and then Fox's: their last beats are what they are for.
   longShot,

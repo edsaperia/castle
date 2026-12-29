@@ -58,7 +58,8 @@ const now = () => page.evaluate(() => { const { heist, minigames } = (window as 
 /** Plays the minigame under way to its end. The guards' rounds take their time, and longer on a slow machine. */
 async function playGame() {
   if (await letBatIn(page)) return 'glide';
-  const name = await page.evaluate(() => ((window as any).castleChecks.minigames.playing.run.watch !== undefined ? 'evade' : 'shot')) as string;
+  // A barred door that is lifted by hand, or one on trial, has no `run`.
+  const name = await page.evaluate(() => { const { meterName, run } = (window as any).castleChecks.minigames.playing; return !run ? meterName || 'another' : run.watch !== undefined ? 'evade' : 'shot'; }) as string;
   await playOut(page);
   await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 2; });
   await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, { timeout: 300_000 });
@@ -138,8 +139,8 @@ try {
   await page.waitForTimeout(1200);
   assert.ok((await now()).isOffered, 'pressed beside the two, the offer still stands');
   const answers = await page.locator('.offer-answer').evaluateAll((all: HTMLElement[]) => all.map((one) => { const { width, height, right, bottom } = one.getBoundingClientRect(); return { words: one.innerText, isLarge: width >= 44 && height >= 44, isIn: right <= innerWidth && bottom <= innerHeight }; }));
-  assert.match(answers[0].words, /^Leave\nOur mouse/);
-  assert.match(answers[1].words, /^Go deeper\n.+\nOut of time, and the castle is not won$/);
+  assert.match(answers[0].words, /^Leave\nWe keep our mouse/);
+  assert.match(answers[1].words, /^Go deeper\nThere’s still .+\nIf time runs out, we lose everything$/);
   assert.ok(answers.every(({ isLarge, isIn }: { isLarge: boolean; isIn: boolean }) => isLarge && isIn), JSON.stringify(answers));
   await page.tap('.offer-answer[data-answer=out]');
   // The first of the way is told as the picture opens, before anybody can walk.
@@ -149,7 +150,7 @@ try {
   await getOut();
   assert.match((await page.textContent('.tavern-outcome h2'))!, /^Mousehold is won\. /);
   assert.equal(await page.evaluate(() => (window as any).castleChecks.heist.story?.freed), true, 'Mouse is out of the jail');
-  assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 } });
+  assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 }, last: { mousehold: { seed: firstSeed, isBlown: false } } });
   await page.waitForTimeout(pictures ? 3000 : 200);
   await picture('mousehold-won');
   assert.equal(await seated(), 'A fox and a mouse', 'the friend who was freed sits down at home');
@@ -178,14 +179,16 @@ try {
   assert.notEqual(secondSeed, firstSeed);
   await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(1000, heist.player); });
   // The word, and the scramble: whoever only stands there is out all the same, after so long.
-  await page.waitForFunction(() => document.querySelector('#heist-blown')!.textContent === 'Blown!', null, { timeout: 10_000 });
+  // By day it is the castle's own (src/campaign/atHome.ts).
+  await page.waitForFunction(() => ['The bell!', 'Blown!'].includes(document.querySelector('#heist-blown')!.textContent!), null, { timeout: 10_000 });
   await picture('belfry-blown');
   assert.equal(await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.filter(({ kind }: { kind: string }) => kind === 'out').length), 1, 'only one has to run for it');
   await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'done', null, limit);
   assert.equal(await page.isVisible('#heist-blown'), false);
   await getOut();
   assert.match((await page.textContent('.tavern-outcome h2'))!, /^(So\. Instead…|Right\. A clean sheet\.|So here’s what we do instead\.)$/);
-  assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 } });
+  // The blown try is kept, for the castle where the game is learnt gives more time after each (src/campaign/castles.ts).
+  assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 }, blown: { 'belfry-crag': 1 }, last: { mousehold: { seed: firstSeed, isBlown: false }, 'belfry-crag': { seed: secondSeed, isBlown: true } } });
   await page.waitForTimeout(pictures ? 3000 : 200);
   await picture('belfry-not-won');
   assert.equal(await seated(), 'A fox and a mouse', 'and does not when the castle was not won');
@@ -195,6 +198,34 @@ try {
   assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().plan.footprint.radius), 16);
   step('blown, that was only a plan nobody tried, no star is kept for it, and what they did instead is another castle of the same kind');
 
+  // Trying again begins inside, at the top of the climb, and Fox says one line in place of the briefing (#161).
+  assert.equal(await page.isVisible('.tavern-whole'), true, 'the whole plan is offered, for whoever asks');
+  await page.waitForFunction(() => { const { heist } = (window as any).castleChecks; return heist.plan && heist.openingClimb !== 'looking'; }, null, limit);
+  const hasClimb = await page.evaluate(() => typeof (window as any).castleChecks.heist.openingClimb === 'object');
+  // Where the fox is as it comes in: where the first scene is somebody else's, the picture cuts to them a moment later (#547).
+  await page.evaluate(() => { const stages: string[] = (window as any).stages = []; addEventListener('castle opening', (event) => { const stage = (event as CustomEvent<string>).detail; stages.push(stage); if (stage === 'over') { const { player, fox } = (window as any).castleChecks; (window as any).cameIn = { at: player(), who: fox()?.animal }; } }); });
+  await page.tap('.tavern-go');
+  await page.waitForFunction(() => document.querySelector('.tavern-said')?.textContent?.startsWith('Again, then.'), null, limit);
+  await until('over');
+  const stages = await page.evaluate(() => (window as any).stages) as string[];
+  if (hasClimb) {
+    assert.ok(!stages.includes('air') && !stages.includes('wall'), `straight in, with no flight and no climb: ${stages.join(', ')}`);
+    const [{ at, who }, top] = await page.evaluate(() => [(window as any).cameIn, (window as any).castleChecks.heist.openingClimb.climb.top.arrival]);
+    assert.equal(who, 'fox', 'the fox comes in');
+    assert.ok(Math.hypot(at.x - top.x, at.z - top.z) < 0.5, `the fox is at the top of the climb: ${JSON.stringify(at)}, and it is ${JSON.stringify(top)}`);
+  }
+  step(`trying again, one line from Fox, and ${hasClimb ? 'in at the top of the climb, with no flight and no climb' : 'on, for this castle has no climb'}`);
+
+  // Back to the map, through the cog, leaving the heist.
+  await page.tap('#cog');
+  await page.tap('#to-map');
+  if (await page.isVisible('.leave-ask button:has-text("Leave the heist")')) await page.tap('.leave-ask button:has-text("Leave the heist")');
+  await page.waitForSelector('#map svg', limit);
+  // From the map too, a castle whose last try came home blown is tried again from inside (#161).
+  await page.tap('a[data-castle=belfry-crag]');
+  await page.waitForSelector('.tavern-go', limit);
+  await page.waitForSelector('.tavern-whole', limit);
+  step('and from the map, Belfry Crag, blown last time, is tried again from inside, with the whole plan for whoever asks');
   await page.tap('.tavern-words.by-plan');
   await page.waitForSelector('#map svg', limit);
   await page.tap('#free');

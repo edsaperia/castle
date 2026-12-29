@@ -4,13 +4,17 @@
 // castle, and is a line in `OPENS`. Plain data and its state; `features/strongroom.ts` draws it.
 import { CLOCK_BELLS } from '../machines/clock';
 import { machinesInPlay } from '../machines/live';
+import type { MachineRun } from '../machines/run';
 import type { StrongroomOpener } from '../recipe/recipe';
 import { distance } from '../architecture/plan';
 import type { Point } from '../grid/grid';
 import type { DressedCastle } from './dressCastle';
 import { FLOOR, HALF_WALL, wayThrough } from './measures';
+import { isDry, STANDING_WATER } from './wetCellar';
 import { ownLeavesAt, type ShutDoorway } from './ownLeaves';
 import type { ShutWay } from './shutWays';
+import { metres } from '../scale';
+import type { HeardAt } from '../sounds/ears';
 import type { Storeys } from './storeys';
 
 /** Where the thing worth most stands: in the cell that is furthest from the door. In plan, and the height of the floor. */
@@ -63,6 +67,10 @@ const middleOf = ([[ax, ay], [bx, by]]: readonly [Point, Point]): Point => [(ax 
 export const OPENS: Readonly<Record<StrongroomOpener, (castle: { readonly dressed: DressedCastle }) => boolean>> = {
   // For as long as the star clock strikes: until a little after its last stroke, for they are 1.9 s apart.
   clock: ({ dressed }) => machinesInPlay(dressed).some((run) => run.machine.name === 'star clock' && [CLOCK_BELLS.hour, ...CLOCK_BELLS.quarters].some((bell) => run.rungAgo(bell) < STRIKES)),
+  // Once the mill is stopped and the last of its water has run off from before the door.
+  mill: ({ dressed }) => machinesInPlay(dressed).some((run) => run.machine.parts.some(({ id }) => id === STANDING_WATER) && isDry(run.movedOf(STANDING_WATER))),
+  // Only the crew, by hand: Bat's key, Mouse at the lock, and Dog hauling at its wheel, who has it swing open (src/minigames/haul/).
+  family: () => false,
 };
 const STRIKES = 2.6;
 
@@ -75,6 +83,10 @@ export interface Strongroom {
   readonly isEntered: boolean;
   /** Opens it for good, or shuts it again as it was at first. */
   put(isOpen: boolean): void;
+  /** Has it stand so far ajar, and nobody get through, for as long as somebody hauls at it; and with nothing, no more. */
+  haul(share: number | undefined): void;
+  /** Opens it for good, as it swings by itself. */
+  swing(): void;
   /** `player` is whoever is walked, in the drawing's coordinates. */
   tick(seconds: number, player: { readonly x: number; readonly y: number; readonly z: number }): void;
 }
@@ -89,6 +101,12 @@ export function openStrongroom(castle: { readonly dressed: DressedCastle }, shut
   if (!place || opener === 'none') return undefined;
   const { door } = place;
   let [share, isEntered] = [0, false];
+  let hauled: number | undefined;
+  const { storeys } = castle.dressed;
+  const cells = new Set(storeys.plan.rooms.find(({ id }) => id === place.room)!.cells);
+  /** Well inside, and not on its threshold. */
+  const isIn = ({ x, y, z }: { readonly x: number; readonly y: number; readonly z: number }) =>
+    Math.abs(y - door.at[2]) < 1 && cells.has(storeys.cellAt(x, -z) ?? '') && -((x - door.at[0]) * door.out[0] + (-z - door.at[1]) * door.out[1]) > 0.2;
   shut.add(door);
   const set = (to: number) => {
     share = to;
@@ -99,13 +117,15 @@ export function openStrongroom(castle: { readonly dressed: DressedCastle }, shut
     place,
     get share() { return share; },
     get isEntered() { return isEntered; },
-    put(isOpen) { isEntered = isOpen; set(isOpen ? 1 : 0); },
+    put(isOpen) { [isEntered, hauled] = [isOpen, undefined]; set(isOpen ? 1 : 0); },
+    haul(to) { hauled = to === undefined ? undefined : Math.min(0.9, Math.max(0, to)); },
+    swing() { [isEntered, hauled] = [true, undefined]; },
     tick(seconds, { x, y, z }) {
       const [dx, dy] = [x - door.at[0], -z - door.at[1]];
       const isHere = Math.abs(y - door.at[2]) < 1;
       const isNear = isHere && Math.hypot(dx, dy) < IN_THE_WAY;
-      const inside = -(dx * door.out[0] + dy * door.out[1]);
-      if (share === 1 && isNear && inside > 0.2) isEntered = true;
+      if (hauled !== undefined) return set(hauled);
+      if (isIn({ x, y, z })) isEntered = true;
       const isWanted = isEntered || OPENS[opener](castle);
       if (isWanted && share < 1) set(Math.min(1, share + seconds / SWINGS.opens));
       // Once it has begun to shut it is shut to everybody, but it does not begin on somebody in it.
@@ -113,6 +133,33 @@ export function openStrongroom(castle: { readonly dressed: DressedCastle }, shut
     },
   };
 }
+/**
+ * What is heard of its door as it goes (docs/MACHINES.md has a gate's): the bolts drawn, and its hinges on the way; and as
+ * it shuts, iron on stone. They are sounds that a gate's chain, bridge and grille have already, played low. And where a clock
+ * opens it, each stroke of the hour all over the castle, for whoever is on the way there. Called each picture.
+ */
+export function strongroomEars(own: Strongroom, clock?: Pick<MachineRun, 'rungAgo'>): () => HeardAt[] {
+  const { at: [x, y, z] } = own.place.door;
+  const from = { at: { x, y: z + 0.6, z: -y }, room: own.place.before, near: metres(4), far: metres(45) };
+  let [was, rung] = [own.share, clock?.rungAgo(CLOCK_BELLS.hour) ?? Infinity];
+  const goes = (): HeardAt[] => {
+    const [before, now] = [was, own.share];
+    was = now;
+    // Put open or shut in one go, for a heist begun again, it is not heard.
+    if (now === before || Math.abs(now - before) > 0.5) return [];
+    if (before === 0) return [{ name: 'armour lands', loud: 0.7, pitch: 0.45, ...from }, { name: 'rope creaks', loud: 1.2, pitch: 0.4, after: 0.2, ...from }];
+    if (now === 0) return [{ name: 'sack lands', loud: 1.5, pitch: 0.5, ...from }, { name: 'armour lands', loud: 0.8, pitch: 0.4, after: 0.02, ...from }];
+    if (before === 1) return [{ name: 'rope creaks', loud: 1.2, pitch: 0.45, ...from }];
+    return [];
+  };
+  return () => {
+    const ago = clock?.rungAgo(CLOCK_BELLS.hour) ?? Infinity;
+    const isStroke = ago < rung;
+    rung = ago;
+    return isStroke ? [{ name: 'bell rings', loud: 0.35, pitch: 1.2 }, ...goes()] : goes();
+  };
+}
+
 let current: { readonly dressed: object; readonly own: Strongroom | undefined } | undefined;
 /** That of the castle that the page has, for its drawing to find. */
 export const setStrongroomInPlay = (dressed: object, own: Strongroom | undefined): void => { current = { dressed, own }; };

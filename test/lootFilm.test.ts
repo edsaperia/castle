@@ -1,10 +1,11 @@
 // What there is to take, as the briefing opens (#408): Fox's lines of it, and the film's shots (src/heist/scenes/lootWords.ts, lootShots.ts).
 import { describe, expect, it } from 'vitest';
 import { CASTLES } from '../src/campaign/castles';
+import type { Level } from '../src/player/level';
 import { LOOT } from '../src/heist/loot';
 import type { NamedRoom } from '../src/heist/places';
 import type { Beat } from '../src/heist/plan';
-import { seenIn, shotOfThing } from '../src/heist/scenes/lootShots';
+import { seenIn, shareSeen, shotOfThing } from '../src/heist/scenes/lootShots';
 import { atStake, everyLootLine, MOST, PRIZES, toSee, WANTED } from '../src/heist/scenes/lootWords';
 import type { ThingKind } from '../src/play/carry';
 import { metres } from '../src/scale';
@@ -46,6 +47,15 @@ describe('what there is to take, counted off', () => {
     expect(all.at(-1)!.words).toBe(THE_CROWN);
   });
 
+  it('is told of before anything else where the castle opens with it', () => {
+    const set = { kind: 'Gold candlestick' as const, round: 3, pieces: Array.from({ length: 6 }, (_, i) => ({ at: { x: i, y: 0, z: 0 }, turn: 0, room: `room ${i}`, floor: 7 })) };
+    const [last, first] = [toSee({ beats: MANY, seed: 0, set }, names), toSee({ beats: MANY, seed: 0, set }, names, CASTLES.find(({ id }) => id === 'foxhall')!.opensWithSet)];
+    expect(first[0].words).toBe('First up, six candlesticks made from solid gold, spread throughout the sixth floor.');
+    expect(first[1].words).toMatch(/^Second, /);
+    expect(first.map(({ kind }) => kind)).toEqual([last.at(-2)!.kind, ...last.slice(0, -2).map(({ kind }) => kind), last.at(-1)!.kind]);
+    expect(CASTLES.filter(({ opensWithSet }) => opensWithSet).map(({ id }) => id)).toEqual(['foxhall']);
+  });
+
   it('is at the offer what is deepest in of the round that would be next', () => {
     expect(atStake({ beats: MANY, seed: 0 }, 2, names)?.words).toBe('The bishop’s own reliquary, covered in gold, in the chapel.');
     expect(atStake({ beats: FEW, seed: 0 }, 2, names)?.words).toBe('The crown, at the very top.');
@@ -54,10 +64,10 @@ describe('what there is to take, counted off', () => {
 
   it('has whoever is locked up in their place among it, as an old friend', () => {
     const cell = (round: number, who: string) => ({ ...beat(round, 'hall'), friend: { who } }) as Beat;
-    expect(words([cell(1, 'mouse'), ...FEW])[0]).toBe('First, we check in on an old friend. They have our mouse in the dungeon.');
-    expect(words([FEW[0], cell(1, 'bat'), FEW[2]])[1]).toBe('Second, an old friend. They have our bat in the dungeon.');
+    expect(words([cell(1, 'mouse'), ...FEW])[0]).toBe('First, we check in on an old friend. They have our mouse in the dungeon, and we need her: she does the locks.');
+    expect(words([FEW[0], cell(1, 'bat'), FEW[2]])[1]).toBe('Second, an old friend. They have our bat in the dungeon, and we need him: he flies where nobody walks.');
     // And never left out for want of time.
-    expect(words([...MANY.slice(0, 2), cell(1, 'dachshund'), ...MANY.slice(2)])).toContain('Second, an old friend. They have our dog in the dungeon.');
+    expect(words([...MANY.slice(0, 2), cell(1, 'dachshund'), ...MANY.slice(2)])).toContain('Second, an old friend. They have our dog in the dungeon, and we need her: she breaks through walls.');
   });
 
   it('has words for all the loot there is, none longer than a breath, and orders nobody', () => {
@@ -85,6 +95,61 @@ describe('what sort of job it is', () => {
 
   it('is where it stands, of a castle with no name', () => {
     expect(theJob(5, { recipe: { ...DEFAULT_RECIPE, siteKind: 'crag' } })).toBe('Tonight, this castle, up on its crag.');
+  });
+});
+
+describe('a shot of a thing, by what is in sight of it', () => {
+  /** Bare ground with nothing on it. */
+  const open: Level = { surfaceBelow: () => 0, nearest: () => undefined, cast: () => undefined };
+  const at = { x: 0, y: 0.4, z: 0 };
+  /** A board that stands on edge, `off` from the thing by a way round it, as high as a goblet or more. */
+  const board = (round: number, off: number, wide: number, high: number) => {
+    const [x, z, u, v] = [-Math.sin(round) * off, -Math.cos(round) * off, (Math.cos(round) * wide) / 2, (-Math.sin(round) * wide) / 2];
+    const [a, b, c, d] = [[x - u, 0.4, z - v], [x + u, 0.4, z + v], [x + u, 0.4 + high, z + v], [x - u, 0.4 + high, z - v]];
+    return [...a, ...b, ...c, ...a, ...c, ...d];
+  };
+  const farOff = ({ x, y, z }: { x: number; y: number; z: number }) => Math.hypot(x - at.x, y - at.y, z - at.z);
+  const roundOf = ({ x, z }: { x: number; z: number }) => Math.atan2(at.x - x, at.z - z);
+
+  it('is nearer the smaller it is, and never nearer than half a metre or so', () => {
+    const [frog, ewer] = [{ wide: 0.05, deep: 0.05, high: 0.047, turn: 0 }, { wide: 0.12, deep: 0.08, high: 0.15, turn: 0 }].map((size) => farOff(shotOfThing(open, { at, size })(0.5)));
+    expect(frog).toBeLessThan(ewer * 0.6);
+    expect(frog).toBeGreaterThan(metres(0.4));
+    // With nothing known of it, as far as any.
+    expect(farOff(shotOfThing(open, { at })(0.5))).toBeGreaterThan(ewer * 0.9);
+  });
+
+  it('has a longer lens where it cannot come near enough', () => {
+    // Nothing nearer than a metre is free, as over a desk with books on it.
+    const kept: Level = { ...open, nearest: (x, z) => (Math.hypot(x, z) < metres(0.75) ? { distance: 0 } as ReturnType<Level['nearest']> : undefined) };
+    const size = { wide: 0.05, deep: 0.05, high: 0.047, turn: 0 };
+    const [free, desk] = [open, kept].map((level) => shotOfThing(level, { at, size })(0.5));
+    const large = (view: typeof free) => view.zoom! / farOff(view);
+    expect(farOff(desk)).toBeGreaterThan(farOff(free) * 1.3);
+    expect(large(desk) / large(free)).toBeGreaterThan(0.85);
+  });
+
+  it('is of its broad side, however it is turned: a fan from its edge is a stick', () => {
+    for (const turn of [0, 0.7, 2, -1.3]) for (const nth of [0, 1, 2, 3]) {
+      const shot = shotOfThing(open, { at, size: { wide: 0.14, deep: 0.02, high: 0.095, turn } }, nth);
+      for (const share of [0, 0.5, 1]) expect(Math.abs(Math.cos(roundOf(shot(share)) - turn)), `turned ${turn}`).toBeGreaterThan(0.85);
+    }
+  });
+
+  it('is from where nothing on the table hides it, or from over that', () => {
+    const size = { wide: 0.06, deep: 0.06, high: 0.07, turn: 0 };
+    // Tall things on all sides but one.
+    const sides = Array.from({ length: 12 }, (_, i) => (i / 12) * 2 * Math.PI);
+    const around = new Float32Array(sides.filter((round) => Math.abs(round - 2) > 0.9).flatMap((round) => board(round, 0.12, 0.09, 0.3)));
+    const seen = { at, size, around };
+    const shot = shotOfThing(open, seen);
+    expect(Math.min(...[0, 0.5, 1].map((share) => shareSeen(seen, shot(share))))).toBeGreaterThan(0.85);
+    expect(Math.cos(roundOf(shot(0.5)) - 2)).toBeGreaterThan(0.6);
+    // Low ones all the way round: it goes up, and sees in over them.
+    const low = { at, size, around: new Float32Array(sides.flatMap((round) => board(round, 0.1, 0.09, 0.09))) };
+    const [over, level] = [shotOfThing(open, low), shotOfThing(open, { at, size })];
+    expect(over(0.5).y).toBeGreaterThan(level(0.5).y + 0.03);
+    expect(shareSeen(low, over(0.5))).toBeGreaterThan(shareSeen(low, level(0.5)));
   });
 });
 

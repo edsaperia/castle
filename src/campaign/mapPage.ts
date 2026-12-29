@@ -3,7 +3,7 @@ import { ourFirst } from '../heist/crewNames';
 import { deviceStore } from '../player/settings';
 import { SITE } from '../site/site';
 import { CASTLES, castleNamed, crewOf } from './castles';
-import { drawMap, pawnSpots, spotOf } from './drawMap';
+import { drawMap, farWords, pawnSpots, spotOf } from './drawMap';
 import { freePlay, onlyWalk, tavernOf } from './links';
 import { createRecord } from './record';
 import { NEXT_STAR } from './verdict';
@@ -29,6 +29,9 @@ const card = element<HTMLElement>('#card');
 element('#map').addEventListener('click', (event) => {
   const pressed = event.target instanceof Element ? event.target.closest<SVGAElement>('.castle[data-castle]') : null;
   const castle = castleNamed(pressed?.dataset.castle ?? null);
+  // One that is under its cloud goes nowhere, and says so: two strangers had pressed it, and nothing came of it (#462).
+  const far = castleNamed((event.target instanceof Element ? event.target.closest<SVGGElement>('[data-far]') : null)?.dataset.far ?? null);
+  element('#told').textContent = far ? farWords(far, record.furthest) : '';
   const stars = castle ? record.starsOf(castle.id) : 0;
   if (!castle || !stars) return card.setAttribute('hidden', '');
   // To a tab of its own it goes as any link does.

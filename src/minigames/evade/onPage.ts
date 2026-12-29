@@ -20,10 +20,13 @@ import { metres } from '../../scale';
 import { createEars, type HeardAt } from '../../sounds/ears';
 import type { Minigame, Playing } from '../minigame';
 import type { CrewName } from '../../heist/ask';
-import { byTheScarf, ledOff } from './caught';
+import { clatterInPlay } from '../../clatter/live';
+import { shotOf } from '../bonk/shot';
+import { byTheScarf, HOLDS, ledOff } from './caught';
 import { startEvade, type EvadeRun } from './evade';
 import { watchIn, type Watch } from './place';
 import { roomiest } from './sideView';
+import { isClearIn } from './sight';
 import { withPeople } from './solid';
 import { createLanternLight, type LanternLight } from './lanternLight';
 import { EVADE } from './measures';
@@ -142,6 +145,18 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   let view: LanternLight | undefined;
   let [walked, listened, aside] = [0, 0, 0];
   let from: number | undefined;
+  /** Where they are seen from as he has them, or nothing where no place sees both; looked for once each time. */
+  let held: { readonly view: View | undefined } | undefined;
+  /** The two of them as he will have them: he runs at whoever he has seen, and is there in no time. */
+  function shotOfBoth(): View | undefined {
+    const { player } = run;
+    const he = run.guards[run.heldBy!];
+    const share = Math.min(1, HOLDS / Math.max(1e-6, Math.hypot(he.x - player.x, he.z - player.z)));
+    const people = [player, { x: player.x + (he.x - player.x) * share, y: player.y, z: player.z + (he.z - player.z) * share }];
+    const view = shotOf(level, people, yawTowards(he, player), false, (clatterInPlay(castle.dressed)?.things ?? []).map(({ at }) => at));
+    const isClear = isClearIn(level);
+    return view && people.every(({ x, y, z }) => isClear(view, { x, y: y + metres(1.2), z })) ? view : undefined;
+  }
   /** Since when it has been said that it is dark. */
   let darkAt: number | undefined;
   let lookedAt = -Infinity;
@@ -178,13 +193,16 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       const { x, y, z, yaw, pitch, crouching } = run.player;
       // While they hang there, from the side, where both of them can be seen.
       if (run.heldFor === undefined) {
-        from = undefined;
+        from = held = undefined;
         // While he looks round and they are furniture, the picture turns to his face; and as they go on, back to their way.
         const [he] = run.guards;
         const isStill = run.isLookingRound && Math.hypot(run.player.vx, run.player.vz) < metres(0.15);
         const goal = isStill ? Math.max(-TURNS_TO_HIM, Math.min(TURNS_TO_HIM, turnBetween(yaw, yawTowards(run.player, he)))) : 0;
         aside = Math.abs(goal - aside) < 1e-3 ? goal : aside + (goal - aside) * (1 - Math.exp(-(isStill ? 4 : 9) * seconds));
       } else {
+        // From behind them there can be nothing but a wall, as on a threshold, and then nobody was seen to have them.
+        held ??= { view: shotOfBoth() };
+        if (held.view) return held.view;
         from ??= roomiest(level, run.player);
         aside += (from - aside) * (1 - Math.exp(-5 * seconds));
       }
@@ -208,6 +226,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       return { task: taskOf(watch, to, where.words, by), ...(now && { now }) };
     },
     button: '',
+    isSteered: true,
     meter: undefined,
     meterName: '',
     get seconds() { return run.took; },

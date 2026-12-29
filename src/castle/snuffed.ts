@@ -1,5 +1,7 @@
 // Which of the castle's candles have been put out, and stay out until the castle begins anew, and which fires burn low. Whoever puts one out says
 // where it burns; the drawing of the flames and the light on the stone ask of each whether it still does. Plain data.
+import type { BurnsLow } from './shutUp';
+
 export interface Snuffed {
   /** Counts up with each change, for those who need only know that there was one. */
   readonly version: number;
@@ -22,20 +24,24 @@ export interface Snuffed {
 /** A fire takes up so much of its hearth, from the middle of its light, in grid units. */
 const HEARTH = 0.5;
 
+/** What is left of a fire's light when it has burnt down to embers: then it has no flame. */
+export const EMBERS = 0.12;
+
 /** What is left of a fire in a room where somebody sleeps. */
 const BANKED = 0.3;
 
 /**
  * `fires` are the castle's fires on hearths: they burn on when their room is put out. In the rooms `asleep` nothing burns
- * from the start, nor once all is lit again, and a fire is banked: somebody sleeps there (sleepers.ts).
+ * from the start, nor once all is lit again, and a fire is banked: somebody sleeps there (sleepers.ts). `low` is how much
+ * of each burns from the start in a house that is shut up (shutUp.ts).
  */
-export function createSnuffed(fires: readonly { readonly room: string | null; readonly light: readonly [number, number, number] }[] = [], asleep: ReadonlySet<string> = new Set()): Snuffed {
+export function createSnuffed(fires: readonly { readonly room: string | null; readonly light: readonly [number, number, number]; /** Not banked: somebody sleeps by it. */ readonly isNightLight?: true }[] = [], asleep: ReadonlySet<string> = new Set(), low: BurnsLow = () => 1): Snuffed {
   const dark = new Set<string>();
   const isFire = (room: string, x: number, y: number) => fires.some((one) => one.room === room && Math.hypot(one.light[0] - x, one.light[1] - y) < HEARTH);
   const spots = new Map<string, { x: number; y: number; reach: number }[]>();
   const lows = new Map<string, { x: number; y: number; reach: number; share: number }>();
   let version = 0;
-  const has = (room: string | null, x: number, y: number) => room !== null && ((dark.has(room) || asleep.has(room)) && !isFire(room, x, y) || (spots.get(room) ?? []).some((one) => Math.hypot(one.x - x, one.y - y) < one.reach));
+  const has = (room: string | null, x: number, y: number) => room !== null && (low(room, x, y) === 0 || (dark.has(room) || asleep.has(room)) && !isFire(room, x, y) || (spots.get(room) ?? []).some((one) => Math.hypot(one.x - x, one.y - y) < one.reach));
   return {
     get version() { return version; },
     put(room, x, y, reach) {
@@ -57,7 +63,8 @@ export function createSnuffed(fires: readonly { readonly room: string | null; re
     shareOf(room, x, y) {
       if (has(room, x, y)) return 0;
       for (const [key, one] of lows) if (key.startsWith(`${room} `) && Math.hypot(one.x - x, one.y - y) < one.reach) return one.share;
-      return room !== null && asleep.has(room) ? BANKED : 1;
+      if (fires.some((one) => one.isNightLight && one.room === room && Math.hypot(one.light[0] - x, one.light[1] - y) < HEARTH)) return 1;
+      return room !== null && asleep.has(room) ? BANKED : low(room, x, y);
     },
     countIn: (room) => spots.get(room)?.length ?? 0,
     clear(room) {

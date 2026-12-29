@@ -127,6 +127,11 @@ body.heist-ended #heist-plan {
   display: block;
 }
 
+/* Two lines share their words, for the second is not to be one word. */
+#heist-plan .offer-answer .offer-what {
+  text-wrap: balance;
+}
+
 #heist-plan .offer-answer .offer-title {
   color: #ffd98a;
   font-size: 21px;
@@ -157,6 +162,14 @@ body.heist-ended #heist-plan {
 
 #heist-plan .offer-time span {
   display: block;
+}
+
+#heist-plan .offer-time .offer-left {
+  font-size: 17px;
+}
+
+#heist-plan .offer-time .offer-more {
+  font-size: 13px;
 }
 
 #heist-plan .offer-time .offer-stands {

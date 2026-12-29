@@ -27,11 +27,11 @@ const STANDS = { before: metres(0.6), bar: metres(0.66), clear: metres(2), waits
 export const MOUSE_DOOR_TRY = 'mousedoor';
 
 /** Whom it is for is in every line: fresh players lifted the bar and did not know who came in by it. */
-export const mouseDoorWords = (friend: string) => ({ task: `In by the mouse door, to let ${friend} in.`, heave: `Hold to lift the bar for ${friend}.`, off: `That’s the bar. In you come, ${friend}.` });
+export const mouseDoorWords = (friend: string) => ({ task: `In by the mouse door, to let ${friend} in.`, heave: `Hold to lift the bar for ${friend}.`, off: `That’s the bar. In comes ${friend}.` });
 type Kind = 'pushes' | 'through' | 'heaves' | 'off';
 
 /** And for whoever comes up to a barred door from its barred side, and has only the bar to lift (#366: it unbarred itself). */
-export const barWords = (friend: string | undefined) => (friend ? { ...mouseDoorWords(friend), task: `Lift the bar off the door, to let ${friend} in.` } : BAR_ALONE);
+export const barWords = (friend: string | undefined) => (friend ? { ...mouseDoorWords(friend), task: `Lift the bar off the door, to let ${friend} through.`, off: `That’s the bar. A way through for ${friend}.` } : BAR_ALONE);
 /** For one who opens it for nobody but themselves, such as Fox past a door his ledge went round. */
 const BAR_ALONE = { task: 'Lift the bar off the door.', heave: 'Hold to lift the bar.', off: 'That’s the bar.' } as const;
 

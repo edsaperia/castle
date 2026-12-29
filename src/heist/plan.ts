@@ -10,6 +10,7 @@ import type { Round as GameRound } from '../minigames/frame';
 import type { Watch } from '../minigames/evade/place';
 import type { DogsWork } from './dogsWork';
 import type { Name } from '../minigames/minigame';
+import type { VaultInHeists } from '../recipe/recipe';
 import type { CrewName } from './ask';
 import type { Friend } from './friend';
 import type { Sign } from './signs';
@@ -86,6 +87,8 @@ export interface Beat {
   hour: number;
   /** The first part of a long walk (docs/HEIST.md, *Short walks*): it ends in a room about in its middle where there is nothing to do, and they go on at once to where their next beat ends. It is neither told nor counted as a stop. */
   isHalfway?: true;
+  /** Its way begins further on than where that one of the crew last was: the long walk there is cut, and the picture goes to where it begins (`endOfWay` in liftLink.ts). */
+  isCut?: true;
   /** For a beat that picks something up. */
   item?: PlanItem;
   /** For a beat that springs somebody: who, and from where. From then on they are one of the crew. */
@@ -160,6 +163,8 @@ export interface LinkDoor {
    * great door, which the castle draws and has solid by itself, and which opens when what `by` sets going opens it (`src/castle/strongroom.ts`).
    */
   lock?: 'bar' | 'key' | 'ram' | 'strongroom';
+  /** What opens the strongroom's, by which it is told (`vaultWords.ts`). */
+  opener?: VaultInHeists;
 }
 
 /**

@@ -9,12 +9,13 @@ import { metres } from '../../scale';
 import type { Round } from '../frame';
 import type { Playing, Spot } from '../minigame';
 import { startCellRun, type CellRun, type StickWays } from './cellRun';
-import { roomInPicture, type PushGrille } from './place';
-import { PROUD } from './run';
+import { FRAME, roomInPicture, type PushGrille } from './place';
+import { GRILLE_WAITS, PROUD } from './run';
 import { createCellStandingView, createCellView } from './view';
+import { clearedWords, shiftsFor } from './words';
 import { standFor, standingFor, type Standing } from '../standing';
 import { dogsShutWays, dogsThingsAt } from '../../heist/dogsThings';
-import type { CellState } from './cells';
+import { canWalk, type CellBoard, type CellState } from './cells';
 import { ease } from '../../sums';
 
 /**
@@ -54,26 +55,53 @@ export interface CellFloor extends StickWays {
 const DOWN = (58 * Math.PI) / 180;
 const NARROW = 4;
 const FURTHEST = 300;
-/** Round each cell's middle, what must be in the picture: so far, and so high, in grid units. */
-const CELL_REACH = 1.1;
-const TOPS = 1.2;
+/** Round each cell's middle, what must be in the picture: so far, and so high, in grid units. Close, for the board filled a third of the screen with Dog a speck on it (#466). */
+const CELL_REACH = 0.8;
+const TOPS = 0.8;
+/** The picture's room for the board: under the words, which lay over its top row (#466). */
+const BOARD_FRAME = { ...FRAME, top: 0.42 };
+/** How far forward the camera may be moved, as shares of how far off it is. */
+const FORWARD_SHARES = [0, 0.05, 0.1, 0.15, 0.2, 0.25];
 /** The lid's board reaches so far past the cells' middles, and its room further. */
 const BOARD_REACH = 1.3;
 const WALLS = 0.6;
 /** Low behind the dog as it comes in: so high and so far back. */
 const CLOSE = { high: metres(1.6), back: metres(2.4), pitch: -0.35 };
-/** Looking down at the grille at the end: so far back from it on the board's side and so high, in grid units. */
-const SEES_GRILLE = { back: 4.5, high: 3.6 };
-/** With a grille, the board is looked at so long after the crate lands, and then the picture cuts to it as it goes up, in seconds. */
-const TO_GRILLE = 0.5;
+/** Looking at the grille at the end, from in the room with the lid on again: so far back from it on the board's side and so high, in grid units. */
+const SEES_GRILLE = { back: 3.2, high: 1.1 };
+/** With a grille, the board is looked at so long after all is done, and then the picture cuts to it as it goes up, in seconds. */
+const TO_GRILLE = GRILLE_WAITS;
 /** How long the camera takes to rise as the lid comes off, and to come down at the end, in seconds; and the lid's share of the rise. */
 const RISE = 1.2;
 const DOWN_AGAIN = 0.9;
 /** What is in sight is worked out from so high over a floor, as from an eye; and the cells round the board so far past it are darkened, in grid units. */
 const SIGHT_HIGH = metres(1.5);
-const BESIDE = 8;
+export const BESIDE = 8;
 const LID_SHARE = 0.6;
 
+
+/** Within so many degrees of square to the picture, a link between cells goes straight on it. */
+const SQUARE_WITHIN = 20;
+
+/**
+ * Of the eight ways the camera can face (as eighths of a turn), those that have the board's links straight on the picture
+ * most: the four square to the grid where more of them lie along it, the four between where more lie on its diagonals,
+ * and all eight where as many lie each way. A link is counted once, whichever way it is gone.
+ */
+export function squareYaws({ cells, walks }: Pick<CellBoard, 'cells' | 'walks'>): number[] {
+  let [along, across] = [0, 0];
+  walks.forEach((to, a) => {
+    for (const b of to) {
+      if (b <= a) continue;
+      const turn = (Math.atan2(cells[b].x - cells[a].x, cells[b].z - cells[a].z) * 180) / Math.PI;
+      const off = Math.abs((((turn % 90) + 90) % 90) - 45);
+      if (off > 45 - SQUARE_WITHIN) along++;
+      else if (off < SQUARE_WITHIN) across++;
+    }
+  });
+  const all = [0, 1, 2, 3, 4, 5, 6, 7];
+  return along === across ? all : all.filter((k) => k % 2 === (along > across ? 0 : 1));
+}
 
 /** Where the board is drawn, and the cameras over it. */
 export function cellFloorOf(castle: Pick<OpenCastle, 'level' | 'dressed'>, work: DogsWork): CellFloor {
@@ -81,17 +109,23 @@ export function cellFloorOf(castle: Pick<OpenCastle, 'level' | 'dressed'>, work:
   const floors = cells.map(({ x, y, z }) => castle.level.surfaceBelow(x, z, y + 0.5, y - 0.5) ?? y);
   const middle = { x: cells.reduce((sum, { x }) => sum + x, 0) / cells.length, y: Math.min(...floors), z: cells.reduce((sum, { z }) => sum + z, 0) / cells.length };
   const points = cells.flatMap(({ x, z }, i) => [[1, 0], [-1, 0], [0, 1], [0, -1]].flatMap(([dx, dz]) => [0, TOPS].map((up) => ({ x: x + dx * CELL_REACH, y: floors[i] + up, z: z + dz * CELL_REACH }))));
-  // Of the eight ways the grid's cells face, the one from which the board is seen largest.
+  // Of the eight ways the grid's cells face, the one from which the board is seen largest; but of those four that have most
+  // of its links straight up, down, left or right on the picture, and the stick with them, where it has more one way than
+  // the other: on the diagonal, a stranger's stick went down-left for left, and up-right for up (#466).
+  const ks = squareYaws(work.board);
+  // Moved forward by a share of how far off it is, too, so that the board can sit low in the picture, where there is room
+  // for it under the words, and so be larger.
   let best: { view: View; far: number } | undefined;
-  for (let k = 0; k < 8; k++) {
+  for (const k of ks) for (const ahead of FORWARD_SHARES) {
     const yaw = (k * Math.PI) / 4;
     const back = { x: -Math.sin(yaw) * Math.cos(DOWN), y: Math.sin(DOWN), z: -Math.cos(yaw) * Math.cos(DOWN) };
-    const from = (far: number) => ({ x: middle.x - back.x * far, y: middle.y + back.y * far, z: middle.z - back.z * far, zoom: NARROW });
-    if (roomInPicture(from(FURTHEST), yaw, -DOWN, points) < 0) continue;
+    const forth = { x: -Math.sin(yaw), z: -Math.cos(yaw) };
+    const from = (far: number) => ({ x: middle.x - back.x * far + forth.x * ahead * far, y: middle.y + back.y * far, z: middle.z - back.z * far + forth.z * ahead * far, zoom: NARROW });
+    if (roomInPicture(from(FURTHEST), yaw, -DOWN, points, BOARD_FRAME) < 0) continue;
     let [near, far] = [0.5, FURTHEST];
     while (far - near > 0.01) {
       const half = (near + far) / 2;
-      if (roomInPicture(from(half), yaw, -DOWN, points) < 0) near = half;
+      if (roomInPicture(from(half), yaw, -DOWN, points, BOARD_FRAME) < 0) near = half;
       else far = half;
     }
     if (!best || far < best.far - 1e-6) best = { view: { ...from(far), yaw, pitch: -DOWN }, far };
@@ -124,8 +158,8 @@ export function cellFloorOf(castle: Pick<OpenCastle, 'level' | 'dressed'>, work:
     x: entry.x - (dx / length) * CLOSE.back, y: floors[work.entry] + CLOSE.high, z: entry.z - (dz / length) * CLOSE.back,
     yaw: Math.atan2(-dx, -dz), pitch: CLOSE.pitch,
   };
-  // Over the board's side of the grille, looking down at it, with the lid still off: nothing stands between, and the grille,
-  // which the lid leaves whole, is seen go up.
+  // On the board's side of the grille, at a head's height, with the lid on again: from over it, with the lid off, it went up
+  // into walls that the lid had cut away, and nobody saw it go (#466).
   const seen = work.grille && (() => {
     const { at, yaw, way } = work.grille!;
     const out = { x: Math.sin(yaw), z: Math.cos(yaw) };
@@ -158,12 +192,22 @@ const between = (from: View, to: View, k: number, floorY: number): View => {
 
 const first = (words: string) => words[0].toUpperCase() + words.slice(1);
 /** What is said: the task, and what matters now. */
-function wordsOf(run: CellRun, floor: CellFloor, forWho: string) {
+/** What the push says, of a run on cells: its task, and what is happening now. */
+export function wordsOf(run: CellRun, floor: Pick<CellFloor, 'grille'>, forWho: string) {
   const sacks = run.board.clear.length > 0;
   const plate = run.board.plates.length > 0;
-  const task = [sacks && `Drag the sacks off ${forWho}’s way, edged in blue`, plate && `push the crate on to the plate, ringed in gold${floor.grille ? ', to lift the grille' : ''}`].filter(Boolean).join(', and ');
+  const way = run.board.exit !== undefined;
+  const task = [sacks && `Drag the sacks off ${forWho}’s way, in blue`, plate && `push the crate on to the plate, in gold${floor.grille ? ', to lift the grille' : ''}`, way && 'leave the dog’s way on, dashed white, open'].filter(Boolean)
+    .map((part, n, all) => (n === all.length - 1 && n > 0 ? `and ${part}` : part)).join(', ');
   const last = run.happenings.at(-1);
   const recent = last && run.time - last.at < 2.5 ? last.kind : undefined;
+  // Every plate held and still not done: what is left, for a stranger waited with the crate on the plate and nothing said,
+  // the sack on the dog's own way on, which nothing marks (#466).
+  const { board, state } = run;
+  const left = run.took < run.time || !board.plates.every((one) => state.crates.includes(one)) ? undefined
+    : board.clear.some((cell) => state.crates.includes(cell) || state.sacks.includes(cell)) ? `Something is still on ${forWho}’s way.`
+    : board.exit !== undefined && !canWalk(board, state, board.exit) ? 'Something still stands in the dog’s way on, dashed white.'
+    : undefined;
   const now = run.took < run.time ? `Done. ${first(forWho)} can come through.`
     : run.isStuck ? 'Stuck now: Undo.'
     : recent === 'crate' ? 'Crates only go by pushing.'
@@ -172,8 +216,8 @@ function wordsOf(run: CellRun, floor: CellFloor, forWho: string) {
     : recent === 'narrow' ? 'Too narrow for that: only the dog goes through there.'
     : recent === 'sack' ? 'Sacks don’t push: take hold, and drag it.'
     : recent === 'blocked' ? (run.holding !== undefined ? 'No room to drag it that way.' : 'Something in the way beyond it.')
-    : recent === 'plate' && floor.grille ? 'On the plate: the grille is up.'
-    : run.holding !== undefined ? 'It follows wherever you walk. Let go to leave it.' : undefined;
+    : recent === 'plate' && floor.grille ? `On the plate: the grille stirs.${left ? ` ${left}` : ''}`
+    : left ?? (run.holding !== undefined ? 'It follows wherever you walk. Let go to leave it.' : undefined);
   return { task: `${first(task)}.`, ...(now && { now }) };
 }
 
@@ -257,7 +301,7 @@ export function cellPushing(castle: Pick<OpenCastle, 'level' | 'dressed'>, laid:
       const { seen } = floor;
       // With a grille, a cut to it as it begins to go up; without, the board is looked at a while first, and then down.
       if (done > 0 && seen) {
-        off = 1;
+        off = done < TO_GRILLE ? 1 : 0;
         return done < TO_GRILLE ? floor.camera : seen;
       }
       const lift = done > 0 ? 1 - ease((done - (PROUD - DOWN_AGAIN)) / DOWN_AGAIN) : ease(run.time / RISE);
@@ -269,9 +313,11 @@ export function cellPushing(castle: Pick<OpenCastle, 'level' | 'dressed'>, laid:
       return between(low, floor.camera, lift, floor.middle.y);
     },
     get says() { return wordsOf(run, floor, forWho); },
-    intro: `These are in ${forWho}’s way. And then the dog is in theirs.`,
+    intro: shiftsFor(forWho),
     get button() { return run.holding !== undefined ? 'Let go' : 'Take hold'; },
     get actions() { return againAndUndo(run); },
+    // Once it is done there is nothing to take hold of, and nothing to undo.
+    get isDone() { return run.took < run.time; },
     act: (name) => againOrUndo(name, run),
     meter: undefined,
     meterName: '',
@@ -281,8 +327,7 @@ export function cellPushing(castle: Pick<OpenCastle, 'level' | 'dressed'>, laid:
     counts: { clean: ['in the fewest moves', 'in the fewest moves'], mistakes: ['begun again once', 'times begun again'] },
     get result() { return run.result; },
     get verdict() {
-      const { result } = run;
-      return result && (result.grade === 'well' ? `Cleared, and quick. ${first(forWho)} won’t even slow down.` : result.grade === 'slowly' ? `Cleared, in the end.` : `Cleared, but it took a while.`);
+      return run.result && clearedWords(run.result.grade, forWho);
     },
     get ends() { return spot(); },
     get leaves() {

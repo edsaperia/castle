@@ -1,8 +1,8 @@
 // The wall that Dog breaks in Goosemere (docs/WAYS.md, *The weak wall*), on `vite preview` of the build, at the size of a phone:
-//   node test/browser/dogsWall.ts [seed, or 3] [folder for pictures, or -]
+//   node test/browser/dogsWall.ts [seed, or -] [folder for pictures, or -]
 // The heist begins at her scene with it. The wall stands and nobody walks through it; it is broken by the button; then she
-// walks on through it, as the plan has her, and is told the way beyond; and whoever she broke it for, if anybody comes
-// through after her in that castle, is told whose work it is, near it on their side. GitHub runs it (docs/CHECKS.md).
+// walks on through it, as the plan has her, and is told the way beyond; and whoever she broke it for is told whose work it is,
+// near it on their side. GitHub runs it (docs/CHECKS.md).
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -13,7 +13,7 @@ import { playOut } from '../helpers/playOut.ts';
 import { playBeat, skipChange } from '../helpers/skipChange.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const [seed = '3', pictures = '-'] = process.argv.slice(2);
+const [asked = '-', pictures = '-'] = process.argv.slice(2);
 const outDir = mkdtempSync(join(tmpdir(), 'castle-dogs-wall-'));
 const limit = { timeout: 180_000 };
 const step = (text: string) => console.log(`ok  ${text}`);
@@ -26,8 +26,14 @@ page.on('pageerror', (error: Error) => errors.push(error.message));
 const checks = <T>(read: string) => page.evaluate((read: string) => new Function('checks', `return ${read}`)((window as any).castleChecks), read) as Promise<T>;
 const shoot = async (name: string) => { if (pictures !== '-') await page.screenshot({ path: join(pictures, `${name}.jpg`), type: 'jpeg', quality: 84 }); };
 
-await page.goto(`http://localhost:4399/castle/?heist&castle=goosemere&try=ram&seed=${seed}&time=day&weather=clear`);
-await page.waitForFunction(() => (window as any).castleChecks?.heist.clock.state === 'running', null, limit);
+// The first Goosemere whose dog breaks through stones for somebody who comes after: in most she does, by a wall or by a jammed door. It begins with 7, which had it, for each takes a while to make.
+let seed = '';
+for (const one of asked === '-' ? Array.from({ length: 12 }, (_, i) => String(((i + 6) % 12) + 1)) : [asked]) {
+  await page.goto(`http://localhost:4399/castle/?heist&castle=goosemere&try=ram&seed=${one}&time=day&weather=clear`);
+  await page.waitForFunction(() => (window as any).castleChecks?.heist.clock.state === 'running' || (window as any).castleChecks?.heist.plan?.beats.every(({ game }: { game?: { name: string } }) => game?.name !== 'ram'), null, limit);
+  if (await checks<boolean>("((heist) => heist.clock.state === 'running' && heist.plan.beats[heist.clock.beat].game?.laid?.shut === 'stones' && (heist.plan.doors ?? []).some(({ lock, by }) => lock === 'ram' && by === heist.clock.beat))(checks.heist)")) { seed = one; break; }
+}
+assert.ok(seed, 'there is a Goosemere whose dog breaks a wall for somebody who comes after her');
 const hers = await checks<number>('checks.heist.clock.beat');
 const { game, path } = await checks<{ game: { name: string; room: string; laid: { shut: string; place: { at: { x: number; y: number; z: number }; out: { x: number; z: number }; beyond: string } } }; path: number[] }>('(({ game, route }) => ({ game, path: route.path }))(checks.heist.plan.beats[checks.heist.clock.beat])');
 assert.equal(game.name, 'ram');
@@ -68,8 +74,10 @@ await page.evaluate(() => {
   (window as any).ramming = setInterval(() => {
     const run = (window as any).castleChecks.minigames.playing?.run;
     if (!run) return;
+    // The button is let go while she is dizzy from a blow that was too loud, and not pressed before the last blow is over: held through that, it would not wind her up again.
+    const isReady = run.wound === undefined && run.runs === undefined && run.back === undefined && !run.isDown && run.throughAt === undefined;
     const isEnough = run.wound !== undefined && run.force >= (run.need ?? 1);
-    if (isDown && isEnough) { press('keyup'); isDown = false; } else if (!isDown && run.wound === undefined && run.throughAt === undefined) { press('keydown'); isDown = true; }
+    if (isDown && (isEnough || run.isDown)) { press('keyup'); isDown = false; } else if (!isDown && isReady) { press('keydown'); isDown = true; }
   }, 30);
 });
 await page.waitForFunction(() => ((window as any).castleChecks.minigames.playing?.run.given ?? 9) >= 1, null, limit);
@@ -79,6 +87,7 @@ await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlayi
 await page.evaluate(() => clearInterval((window as any).ramming));
 await page.waitForTimeout(600);
 await shoot('through');
+assert.equal(await checks('checks.heist.leaving'), undefined, 'it is broken before the time is out');
 step('it is broken by the button alone');
 // Once it is broken she comes through it, and with nothing more to do there her scene may be over, and somebody else's begun.
 const line = await checks<string>('checks.heist.stage');
@@ -94,9 +103,8 @@ step(`she walks on through it, into ${await checks<string>('checks.heist.room')}
 const BEEN_HERE = 'The dog has been here.';
 // Whoever she broke it for, in their own scene, is told whose work the way is, on their side of it and near it (the rammed way's link).
 const own = await checks<{ for: number; other: string; at: [number, number, number] } | undefined>(`checks.heist.plan.doors.find(({ lock, by }) => lock === 'ram' && by === ${hers})`);
-// In some castles the wall is on her own way alone, and nobody comes through it after her: then there is nobody to tell.
-if (!own) console.log(`--  nobody comes through it after her in Goosemere ${seed}`);
-else {
+assert.ok(own, 'somebody comes through it after her');
+{
   assert.ok(own.for > hers, 'the wall is broken for somebody whose scene comes later');
   while (await checks<number>('checks.heist.clock.beat') < own.for) {
     if (await playBeat(page, await checks<number>('checks.heist.clock.beat')) === 'minigame') {

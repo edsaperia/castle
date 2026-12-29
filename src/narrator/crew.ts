@@ -56,12 +56,19 @@ const OWN: Readonly<Record<CrewName, Readonly<Record<Moment, readonly string[]>>
   },
 };
 
+/** What they say instead where it is day outside (docs/ASLEEP.md). Until it is recorded they say nothing then. */
+export const BY_DAY: Readonly<Record<string, string>> = {
+  'The night has arrived.': 'Daylight. How very vulgar.',
+  'Ah. Evening. Lovely night for it.': 'Ah. Good day. Lovely day for it.',
+};
+
 export interface Own { readonly who: CrewName; readonly line: string }
 
 /** What one of them says at a moment, the `turn`th time, as the heist writes it down: a quotation. */
-export function ownLine(who: CrewName, moment: Moment, turn = 0): string {
+export function ownLine(who: CrewName, moment: Moment, turn = 0, isDay = false): string {
   const lines = OWN[who][moment];
-  return `“${lines[turn % lines.length]}” says ${the(who)}.`;
+  const line = lines[turn % lines.length];
+  return `“${(isDay && BY_DAY[line]) || line}” says ${the(who)}.`;
 }
 
 /** Whose words a line is made of, if it quotes somebody: Fox says "I" of himself. */
@@ -76,7 +83,7 @@ export const ownKey = ({ who, line }: Own): string => `${who}: ${line}`;
 
 /** Every one of them, for whoever records them. */
 export const everyOwnLine = (): Own[] => CREW_NAMES.flatMap((who) => [
-  ...Object.values(OWN[who]).flat().map((line) => ({ who, line })),
+  ...Object.values(OWN[who]).flat().flatMap((line) => [line, BY_DAY[line] ?? []].flat()).map((line) => ({ who, line })),
   ...[WHISPERS[who], THANKS[who]].flatMap((line) => quoted(line) ?? []),
 ]);
 

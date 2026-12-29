@@ -26,7 +26,7 @@ describe('the briefing', () => {
       { who: 'mouse', words: 'Our mouse will ride in at the gate, shut up in a chest.' },
       { who: 'fox', words: 'I’ll go over the wall. For the book, then the crown.' },
       { who: 'bat', words: 'Our bat will fly in, high up, and wait. We may need him yet.' },
-      { words: 'About three minutes for all of it. If the time runs out, the plan is blown.' },
+      { words: 'If the time runs out, the plan is blown.' },
     ]);
   });
 
@@ -49,7 +49,7 @@ describe('the briefing', () => {
   it('does not have whoever is locked up come in at the gate', () => {
     const beats = [{ ...beat('fox', 'b', 60), friend: { who: 'mouse' } }, beat('mouse', 'a', 60, 'Book')] as Beat[];
     expect(whoDoesWhat({ ...PLAN, crew: ['fox'], beats }).map(({ words }) => words)).toEqual([
-      'Old fox will go over the wall. For our mouse.', 'About two minutes for all of it. If the time runs out, the plan is blown.',
+      'Old fox will go over the wall. For our mouse.', 'If the time runs out, the plan is blown.',
     ]);
   });
 

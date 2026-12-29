@@ -16,9 +16,9 @@ export interface TugRound {
   readonly par: number;
 }
 export const TUG: Readonly<Record<Round, TugRound>> = {
-  1: { rests: 1.3, tells: 0.95, pulls: 0.6, heave: 0.31, feints: 0, doubles: 0, par: 24 },
-  2: { rests: 1.15, tells: 0.8, pulls: 0.7, heave: 0.29, feints: 0, doubles: 0.25, par: 30 },
-  3: { rests: 1, tells: 0.7, pulls: 0.75, heave: 0.27, feints: 0.25, doubles: 0.25, par: 36 },
+  1: { rests: 1.3, tells: 0.95, pulls: 0.6, heave: 0.36, feints: 0, doubles: 0, par: 24 },
+  2: { rests: 1.15, tells: 0.8, pulls: 0.7, heave: 0.33, feints: 0, doubles: 0.25, par: 30 },
+  3: { rests: 1, tells: 0.7, pulls: 0.75, heave: 0.3, feints: 0.25, doubles: 0.25, par: 36 },
   4: { rests: 0.9, tells: 0.58, pulls: 0.8, heave: 0.25, feints: 0.3, doubles: 0.35, par: 42 },
   5: { rests: 0.78, tells: 0.48, pulls: 0.85, heave: 0.23, feints: 0.35, doubles: 0.45, par: 50 },
 };

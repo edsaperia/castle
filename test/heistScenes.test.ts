@@ -15,7 +15,7 @@ import cells from '../src/heist/scenes/pieces.json';
 import { findEscapes, lookAt, type Escapes, type Outside } from '../src/heist/scenes/escapes';
 import { everyGoal, goalOf } from '../src/heist/scenes/goals';
 import { outsideOf } from '../src/heist/scenes/outside';
-import { onSheet, partOf, progressOf } from '../src/heist/scenes/progress';
+import { marksShown, onSheet, partOf, progressOf, type Mark } from '../src/heist/scenes/progress';
 import { clearTo, closingShot, openingShot, roundOf, viewOf } from '../src/heist/scenes/shots';
 import { joined, pencilled, sketched, wandering } from '../src/heist/scenes/sketch';
 import { laid, PICTURES, PITCH, project } from '../src/heist/scenes/table';
@@ -60,6 +60,7 @@ describe('when each part of a change is', () => {
   });
   it('stops over the castle for one who comes in by the air, whose own flight is next', () => {
     expect(timelineOf({ hasThing: false, isLate: false, isFlown: true }).pieces.at(-1)!.part).toBe('above');
+    expect(timelineOf({ hasThing: false, isLate: false, isStraightOn: true }).pieces).toEqual([{ part: 'opening', seconds: 3, which: 0 }]);
   });
   it('is only the taking, for one who goes straight on: all of it, and nothing of the plan', () => {
     const { pieces, total } = timelineOf({ hasThing: true, isLate: false, isTake: true, before: 5 });
@@ -188,10 +189,12 @@ describe('in a real castle', () => {
     expect(found.dachshund).toBeUndefined();
   });
 
-  it('no shot of a scene’s end or beginning goes through stone, in any room, whoever it is of', () => {
+  // A test for each of the crew, of the same rooms and turns as one test had, for all four together passed its 5 s on
+  // GitHub; and what they find told together after.
+  const told = { count: 0, cameIn: 0, near: [] as number[] };
+  it.each(CREW_NAMES)('no shot of a scene’s end or beginning goes through stone, in any room, of the %s', (whose) => {
     const { level } = castle;
     let count = 0;
-    const near: number[] = [];
     // One room in three, for there are hundreds.
     for (const room of castle.plan.rooms.filter((one, i) => i % 3 === 0 && one.kind !== 'stairTower')) {
       const [x, y] = castle.dressed.storeys.cells.get(room.cells[0])!.centre;
@@ -199,6 +202,8 @@ describe('in a real castle', () => {
       if (floor === undefined || level.nearest(x, -y, floor + 0.2, floor + 0.9, 0.2)) continue;
       for (const yaw of count % 8 < 4 ? [0.3, 3.5] : [1.9, 5.1]) {
       const who = CREW_NAMES[count++ % 4];
+      if (who !== whose) continue;
+      told.count++;
       const player = { ...placePlayer(x, floor, -y, yaw), standing: true };
       const own = createFollowCamera(level).follow(createWalk(level, player).view(), 0);
       const subject = { who, at: player, facing: player.yaw };
@@ -206,16 +211,47 @@ describe('in a real castle', () => {
       for (let share = 0; share <= 1.0001; share += 0.1) {
         for (const [name, shot] of [['closing', closing], ['opening', opening]] as const) expect(isInAir(level, shot(share)), `${name} on the ${who} in ${room.id} at ${share.toFixed(2)}`).toBe(true);
       }
+      // With something in the paws it comes in close on that, and through no stone either.
+      const taking = closingShot(level, own, subject, { x: x - Math.sin(yaw) * 0.3, y: floor + 0.38, z: -y - Math.cos(yaw) * 0.3 });
+      for (let share = 0; share <= 1.0001; share += 0.1) expect(isInAir(level, taking(share)), `taking, the ${who} in ${room.id} at ${share.toFixed(2)}`).toBe(true);
+      const offAt = (share: number) => Math.hypot(taking(share).x - x, taking(share).y - floor - 0.55, taking(share).z + y);
+      if (offAt(0.36) > 0.8) { expect(offAt(0.7), `${who} in ${room.id}`).toBeLessThan(offAt(0.36) * 0.85); told.cameIn++; }
       // The end of the closing shot is of a face, and not from inside it: a head is no more than 0.2 across.
-      near.push(Math.hypot(closing(1).x - x, closing(1).y - floor - 0.55, closing(1).z + y));
+      told.near.push(Math.hypot(closing(1).x - x, closing(1).y - floor - 0.55, closing(1).z + y));
       // It hands over exactly where the page's own camera is.
       const last = opening(1);
       for (const key of ['x', 'y', 'z', 'pitch'] as const) expect(last[key]).toBeCloseTo(own[key], 5);
       expect(Math.cos(last.yaw - own.yaw)).toBeCloseTo(1, 6);
       }
     }
+  });
+
+  it('no shot of a scene’s end or beginning goes through stone: so many, all told', () => {
+    expect(told.cameIn).toBeGreaterThan(5);
+    expect(told.count).toBeGreaterThan(15);
+    expect(Math.min(...told.near), 'the nearest').toBeGreaterThan(0.27);
+  });
+
+  it('goes back out and up, through no stone, as a crown goes on to the head', () => {
+    const { level } = castle;
+    let [count, wentBack] = [0, 0];
+    for (const room of castle.plan.rooms.filter((one, i) => i % 5 === 1 && one.kind !== 'stairTower')) {
+      const [x, y] = castle.dressed.storeys.cells.get(room.cells[0])!.centre;
+      const floor = level.surfaceBelow(x, -y, (room.floor - 1) * 2 + 0.6, (room.floor - 1) * 2 - 0.6);
+      if (floor === undefined || level.nearest(x, -y, floor + 0.2, floor + 0.9, 0.2)) continue;
+      const yaw = [0.3, 1.9, 3.5, 5.1][count % 4];
+      const who = CREW_NAMES[count++ % 4];
+      const player = { ...placePlayer(x, floor, -y, yaw), standing: true };
+      const own = createFollowCamera(level).follow(createWalk(level, player).view(), 0);
+      const [taking, crowning] = [undefined, [0.5, 0.8] as const].map((wornAt) => closingShot(level, own, { who, at: player, facing: player.yaw }, { x: x - Math.sin(yaw) * 0.3, y: floor + 0.38, z: -y - Math.cos(yaw) * 0.3 }, wornAt));
+      for (let share = 0; share <= 1.0001; share += 0.1) expect(isInAir(level, crowning(share)), `crowning, the ${who} in ${room.id} at ${share.toFixed(2)}`).toBe(true);
+      const off = (view: { x: number; z: number }) => Math.hypot(view.x - x, view.z + y);
+      expect(crowning(0.4)).toEqual(taking(0.4));
+      expect(crowning(1).y).toBeGreaterThan(taking(1).y - 1e-6);
+      if (off(crowning(1)) > off(taking(1)) * 1.2) wentBack++;
+    }
     expect(count).toBeGreaterThan(15);
-    expect(Math.min(...near), 'the nearest').toBeGreaterThan(0.27);
+    expect(wentBack).toBeGreaterThan(count / 2);
   });
 
   it('blown, a guard has them by the collar in any room: he comes out of no wall, both are seen, and it is over in a second', () => {
@@ -435,4 +471,16 @@ describe('the telling over the plan', () => {
       expect(shares.every((share, i) => !i || share >= shares[i - 1])).toBe(true);
     }
   });
+});
+
+it('the plan has the scenes of one round up its side, and what it is all for: at an offer, the round just done', () => {
+  const marks = (states: string) => [...states].map((state, i): Mark => ({ who: 'fox', round: i < 3 ? 1 : i < 6 ? 2 : 3, isPrize: i === 8, isCrown: false, state: ({ d: 'done', n: 'now', x: 'next' } as const)[state as 'd'] ?? 'to come' }));
+  const rounds = (states: string) => marksShown(marks(states)).map(({ round }) => round);
+  expect(rounds('nx.......')).toEqual([1, 1, 1, 3]);
+  expect(rounds('ddnx.....')).toEqual([1, 1, 1, 3]);
+  expect(rounds('dddnx....')).toEqual([2, 2, 2, 3]);
+  expect(rounds('ddddddddn')).toEqual([3, 3, 3]);
+  // Before the first, and blown.
+  expect(rounds('x........')).toEqual([1, 1, 1, 3]);
+  expect(rounds('dddd.....')).toEqual([2, 2, 2, 3]);
 });

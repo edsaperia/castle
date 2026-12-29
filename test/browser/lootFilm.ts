@@ -72,6 +72,9 @@ try {
     last = now;
     await page.waitForTimeout(100);
   }
+  const things = await page.evaluate(() => (window as any).castleChecks.opening.inSight) as { kind: string; share: number }[];
+  assert.ok(things.length > 1 && things.every(({ share }) => share > 0.5), `nothing hides what is told of: ${JSON.stringify(things)}`);
+  step(`each thing is in plain sight: ${things.map(({ kind, share }) => `${kind} ${Math.round(share * 100)}%`).join(', ')}`);
   const told = await lines(page);
   const film = told.filter(({ isFilm }) => isFilm);
   assert.ok(told[0].words.includes(name) && !told[0].isFilm, told[0].words);

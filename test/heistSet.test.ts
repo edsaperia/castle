@@ -2,7 +2,7 @@
 // several pieces over the rooms of a floor or two, in the last round of a larger castle, each on somebody's way. In
 // castles of the campaign, made as the page makes them, a step in each hook; and its words, by hand.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { castleSolids, planFor } from '../src/castle/createCastle';
+import { castleSolids, type Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import { castleNamed } from '../src/campaign/castles';
@@ -15,17 +15,22 @@ import { withLinks } from '../src/heist/links';
 import { floorName, clearOf, marksOf, nameRooms, standingPlaces } from '../src/heist/places';
 import type { Plan, Start } from '../src/heist/plan';
 import { furtherIn, listed, nextRoundThings } from '../src/heist/rounds';
-import { isEmptyScene, SET, setTakenWords, setWords, withSet } from '../src/heist/sets';
+import { isEmptyScene, SET, everySetSaying, setSays, setTakenWords, setWords, withSet } from '../src/heist/sets';
+import { SET_KINDS } from '../src/heist/loot';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { flatGround } from './helpers/castleChecks';
+import { planInHooks as stepsInHooks } from './helpers/castleInHooks';
 
 const run = <T>(made: Generator<void, T>): T => { let next = made.next(); while (!next.done) next = made.next(); return next.value; };
 
 /** A castle of the campaign and its plan, linked, as the page makes it, a step in each hook. */
 function planInHooks(id: string, seed: number, done: (made: { dressed: DressedCastle; graph: NavGraph; linked: Plan; plan: Plan }) => void) {
   let [dressed, level, graph, starts, linked] = [] as unknown as [DressedCastle, Level, NavGraph, Start[], Plan];
-  beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); });
+  // Planned a step in each hook too, for one with a machine or a high bridge may be planned three times: in one, Foxhall's was over its ten seconds on a slow machine.
+  let planned: Planned;
+  stepsInHooks(settle(castleNamed(id)!.recipe, seed), seed, true, (own) => { planned = own; });
+  beforeAll(() => { dressed = planned.dressed ?? dressCastle(planned.plan); });
   beforeAll(() => { level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]); });
   beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); });
   beforeAll(() => {
@@ -110,7 +115,14 @@ describe('the words of a set', () => {
     expect(setWords({ kind: 'Gold candlestick', pieces: [3, 4, 4].map(piece) }, floorName)).toBe('Three gold candlesticks, all over the third floor and the second floor.');
   });
   it('say how many of how many are had as each is taken', () => {
-    expect([1, 2, 5, 6].map((taken) => setTakenWords(taken, 6))).toEqual(['One of six.', 'Two of six.', 'Five of six.', 'That’s all six.']);
+    const set = { kind: 'Gold candlestick' as const, pieces: [7, 7, 7, 7, 7, 7].map(piece) };
+    expect([1, 2, 5, 6].map((taken) => setTakenWords(taken, set))).toEqual(['One of six gold candlesticks', 'Two of six gold candlesticks', 'Five of six gold candlesticks', 'All six gold candlesticks']);
+  });
+  it('say once what a whole one is for, by what it is and how many there are', () => {
+    expect(setSays({ kind: 'Gold candlestick', pieces: [7, 7, 7].map(piece) })).toBe('One is a gold candlestick. All three is a fortune. Eyes open.');
+    expect(setSays({ kind: 'Amber necklace', pieces: [7, 7, 7, 7, 7, 7].map(piece) })).toBe('One is an amber necklace. All six is a fortune. Eyes open.');
+    // For whoever records them: each kind of set there is, of three to six.
+    expect(new Set(everySetSaying(SET_KINDS)).size).toBe(4 * SET_KINDS.length);
   });
   it('count several of a kind in a list, and take what is held off what is left a piece for a piece', () => {
     expect(listed(['Jewelled book', 'Gold candlestick', 'Gold candlestick', 'Gold candlestick'])).toBe('the jewelled book and three gold candlesticks');

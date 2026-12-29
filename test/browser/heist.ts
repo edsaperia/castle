@@ -213,14 +213,26 @@ const choose = async (way: 'out' | 'deeper') => {
   throw new Error(`walked the whole way ${way} and the offer still stands`);
 };
 // Into the next room of the way: the step is ticked.
-const segments = await heist<{ room: string; floor: number; out: number }[]>('heist.guiding.segments');
-if (segments.length >= 3) {
+const waySegments = () => heist<{ room: string; floor: number; out: number }[]>('heist.guiding.segments');
+let segments = await waySegments();
+// A minigame in that room begins as one comes in. It is played first, and the way told anew from there, with nothing to tick yet.
+if (segments.length >= 3 && await heist<string | undefined>('heist.plan.beats[0].game?.room') === segments[1].room) {
   await intoRoom(segments[1].room, segments[1].floor);
-  // Read as it shows: it is gone again after a few seconds.
-  const ticked = await (await page.waitForFunction(() => {
+  await page.waitForFunction(() => (window as any).castleChecks.minigames.isPlaying, null, { timeout: 10_000 });
+  await playOut(page);
+  await page.waitForFunction((room: string) => { const { heist, minigames } = (window as any).castleChecks; return !minigames.isPlaying && heist.guiding?.segments[0].room === room; }, segments[1].room, { timeout: 10_000 });
+  segments = await waySegments();
+}
+if (segments.length >= 3) {
+  // A minigame that the beat has in that room would begin instead, and whether its place has been found by now hangs on the machine.
+  await page.evaluate((room: string) => { const { heist } = (window as any).castleChecks; const beat = heist.plan.beats[heist.clock.beat]; if (beat.game?.room === room) delete beat.game; }, segments[1].room);
+  // Looked for from before they step in: it is gone again after 2.5 s, which a slow page can take to begin looking.
+  const isTicked = page.waitForFunction(() => {
     const [done, next] = ['#heist .heist-done', '#heist .heist-line'].map((selector) => document.querySelector(selector)?.textContent ?? '');
     return done.startsWith('✓ ') && `"${done}", then "${next}"`;
-  }, null, { timeout: 10_000 })).jsonValue();
+  }, null, { timeout: 20_000 });
+  await intoRoom(segments[1].room, segments[1].floor);
+  const ticked = await (await isTicked).jsonValue();
   await picture('heist-1-a-step-ticked');
   step(`in the next room of the way, the step is ticked: ${ticked}`);
   // Into a room off the way, next to one on it: said at once, and how to put it right. The first room on the way, after
@@ -498,7 +510,10 @@ for (let i = 0; i < count; i++) {
       assert.ok(seen.clock.every((one) => one === seen.clock[0]), `no clock runs in a change: ${JSON.stringify(seen.clock)}`);
       assert.ok(seen.isOver.every(Boolean), 'nothing is over the picture in a change');
       // What was done, a thing taken or a place got to, or a link's own words; then the next goal.
-      assert.match(seen.said.join(' | '), /(is ours|as planned|can come (in|through)|can open a door|can cross unseen|the key)\. \| (Next,|Then|Here|Meanwhile,|Last of all,) (I’ll|(?:the|our) (?:mouse|bat|dog)(?: friend)? will) .+\.$/);
+      const [isDone, ...goal] = seen.said;
+      const links = await heist<string[]>('heist.plan.beats.flatMap(({ links = [] }) => links.map(({ words }) => words))');
+      assert.ok(/ (is ours|as planned)\.$/.test(isDone) || links.includes(isDone), `“${isDone}” is none of the plan’s own: ${links.join(' ')}`);
+      assert.match(goal.join(' | '), /^(Next,|Then|Here|Meanwhile,|Last of all,) (I’ll|(?:the|our) (?:mouse|bat|dog)(?: friend)? will) .+\.$/);
       step(`the change to the next of the crew is watched whole, ${seen.parts.join(', ')}, with no clock running: "${seen.said.join(' ')}"`);
     }
   }
@@ -506,9 +521,9 @@ for (let i = 0; i < count; i++) {
   let further: { x: number; y: number; z: number } | undefined;
   if (i < count - 1 && await heist<string | undefined>('heist.offer')) {
     const offer = await heist<string>('heist.offer');
-    assert.match(offer, /^We leave now with .*, or we go deeper for .*\. (\d+ s|[\d½]+ minutes?) (in hand|behind)\.$/);
+    assert.match(offer, /^We leave now with .*, or we go deeper for .*\. (\d+ seconds?|[\d½]+ minutes?), and more with each scene\.$/);
     // The choice was told on the plan. On the screen, no larger than any other line: the way to each, a shared door said once.
-    assert.match(await words(), /^Leave now, or go deeper\?(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)(\d+ s|[\d½]+ minutes?) (in hand|behind)$/);
+    assert.match(await words(), /^Leave now, or go deeper\?(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)(\d+ seconds?|[\d½]+ minutes?), and more with each scene$/);
     const clear = await page.evaluate(() => {
       const box = document.querySelector('#heist')!.getBoundingClientRect();
       const others = ['#cog', '#move-stick', '#jump', '#crouch'].flatMap((selector) => { const one = document.querySelector(selector); return one ? [[selector, one.getBoundingClientRect()] as const] : []; });
@@ -781,7 +796,8 @@ const named: string[] = [];
 for (const [i, { room, floor, colour }] of way.slice(0, -1).entries()) {
   await intoRoom(room, floor, signed);
   await signed.waitForFunction((i: number) => (window as any).castleChecks.heist.guiding.at === i, i, { timeout: 10_000 });
-  if (!colour) continue;
+  // In the room of a door to unbar, that is what is said.
+  if (!colour || /We unbar/.test(await signed.textContent('#heist .heist-line') as string)) continue;
   await signed.waitForTimeout(300);
   const line = await signed.textContent('#heist .heist-line') as string;
   assert.ok(line.includes(`by the ${colour} shield`), `the sign in ${room} is ${colour}, and the line on the screen is "${line}"`);

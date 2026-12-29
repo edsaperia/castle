@@ -4,6 +4,8 @@
 import { judge, type Asked, type Happening, type MinigameResult, type Round } from '../frame';
 import { HELP_AFTER } from '../again';
 import { STEP } from './measures';
+import { fitPortcullis } from '../../doorFitting';
+import type { ArchedWay } from '../../doorFitting';
 import { backOf, isSolved, next, solve, step, stepsOf, WAYS, type Move, type Puzzle, type PushState, type StepKind, type Way } from './puzzle';
 
 export type PushKind = 'walk' | 'push' | 'pull' | 'blocked' | 'hold' | 'let go' | 'nothing to hold' | 'plate' | 'again' | 'undo' | 'help' | 'done';
@@ -54,6 +56,11 @@ const REPEAT = { walk: 0.12, crate: 0.3 };
  */
 export const GRILLE_WAITS = 0.5;
 export const GRILLE_RISES = 1.4;
+/**
+ * How far the grille goes up: as far as a portcullis drawn up is, with its spikes hanging under the arch, and not into the
+ * wall above, where nobody saw it go (#466).
+ */
+export const grilleRise = (way: ArchedWay): number => fitPortcullis(way)?.raised ?? way.top;
 export const grilleUp = (run: Pick<PushRun, 'time' | 'took'>): number => {
   const k = Math.min(1, Math.max(0, (run.time - run.took - GRILLE_WAITS) / GRILLE_RISES));
   return k * k * (3 - 2 * k);

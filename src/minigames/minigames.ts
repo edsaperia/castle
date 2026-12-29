@@ -28,7 +28,9 @@ import { tray } from './tray/onPage';
 import { ram } from './ram/onPage';
 import { tug } from './tug/onPage';
 import { sluice } from './sluice/onPage';
+import { haul } from './haul/onPage';
 import { sweep } from './sweep/onPage';
+import { stopped } from './stopped/onPage';
 import { wheel } from './wheel/onPage';
 import { walls } from './walls/onPage';
 import type { Minigame } from './minigame';
@@ -44,6 +46,7 @@ export const MINIGAMES: readonly Minigame[] = [
   tug,
   ram,
   sluice,
+  haul,
   tray,
   evade,
   bonk,
@@ -63,6 +66,7 @@ export const MINIGAMES: readonly Minigame[] = [
   brew,
   sweep,
   wheel,
+  stopped,
   balance,
   walls,
   longshot,

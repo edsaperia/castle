@@ -46,8 +46,18 @@ export function saysNow(run: PushRun, hasGrille = false): string | undefined {
 
 export function resultWords({ grade, isHelped }: MinigameResult & { isHelped?: boolean }, run: PushRun): string {
   const extra = run.moves - run.puzzle.best;
-  if (isHelped) return 'Done, with a little help.';
-  if (extra <= 0) return grade === 'well' ? 'Done, in the fewest pushes and pulls there are.' : 'Done, in the fewest pushes and pulls, if not the quickest.';
-  if (grade === 'well') return extra === 1 ? 'Done, and quick, for one push more than need be.' : 'Done, and quick about it.';
-  return grade === 'slowly' ? 'Done, in the end.' : 'Done. That took some shifting.';
+  // What came of it first: the way is clear (#161).
+  if (isHelped) return 'The way is clear, with a little help.';
+  if (extra <= 0) return grade === 'well' ? 'The way is clear, in the fewest pushes there are.' : 'The way is clear, in the fewest pushes, if not the quickest.';
+  if (grade === 'well') return 'The way is clear, and quick about it.';
+  return grade === 'slowly' ? 'The way is clear, in the end.' : 'The way is clear. That took some shifting.';
 }
+
+/** And in a heist, once the way is clear, for whoever it was cleared for. Never a sneer at whoever took a while, or undid a move (#466). */
+export function clearedWords(grade: MinigameResult['grade'], forWho: string): string {
+  const they = `${forWho[0].toUpperCase()}${forWho.slice(1)}`;
+  return grade === 'well' ? `Cleared, and quick. ${they} won’t even slow down.` : grade === 'slowly' ? `Cleared. ${they} can come through.` : 'Cleared, though it took some shifting.';
+}
+
+/** Said as she begins, in a heist. */
+export const shiftsFor = (forWho: string): string => `These are in ${forWho}’s way, so our dog shifts them.`;

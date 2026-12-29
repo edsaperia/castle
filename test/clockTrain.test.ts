@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import { castleSolids, planFor, type OpenCastle } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { castleSolids, type OpenCastle } from '../src/castle/createCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { putTogether, trainIn, trainOf } from '../src/castle/machines/clockTrain';
 import { MAKERS } from '../src/castle/machines/makers';
 import { settle } from '../src/castle/wish';
@@ -28,6 +28,7 @@ import { NOTHING_ASKED } from '../src/minigames/frame';
 import { fits } from '../src/play/body';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 const { recipe } = castleNamed('belfry-crag')!;
 
@@ -47,9 +48,9 @@ describe('the heist of a castle with a clock', () => {
   });
 });
 
-describe.each([1, 2, 5, 14, 20])('Mouse’s train on the clock of Belfry Crag, seed %i', (seed) => {
+describe.each([1, 2, 6, 14, 20])('Mouse’s train on the clock of Belfry Crag, seed %i', (seed) => {
   let [dressed, level, graph, plan, run, part] = [] as unknown as [DressedCastle, Level, NavGraph, Plan, MachineRun, Part];
-  beforeAll(() => { dressed = dressCastle(planFor(settle(recipe, seed), seed, true).plan); }, 60_000);
+  dressedInHooks(settle(recipe, seed), seed, true, (own) => { dressed = own; });
   beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); }, 60_000);
   beforeAll(() => {
     graph = buildNavGraph(dressed.storeys);

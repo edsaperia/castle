@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import { castleSolids, planFor } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { castleSolids } from '../src/castle/createCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { planFromAnswer } from '../src/heist/fromAnswer';
@@ -13,10 +13,11 @@ import { marksOf, nameRooms } from '../src/heist/places';
 import type { Plan } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 describe('a step at a wrong way out, in Bearbridge 7', () => {
   let [dressed, level, graph, plan] = [] as unknown as [DressedCastle, Level, NavGraph, Plan];
-  beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed('bearbridge')!.recipe, 7), 7, true).plan); }, 60_000);
+  dressedInHooks(settle(castleNamed('bearbridge')!.recipe, 7), 7, true, (own) => { dressed = own; });
   beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); }, 60_000);
   beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); plan = planFromAnswer(dressed, graph, level)!.plan; }, 60_000);
 

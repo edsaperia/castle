@@ -21,6 +21,8 @@ function canGo(plan: Plan, i: number): boolean {
   const isHalf = beat.isHalfway && endsWith(plan, i) !== i;
   // A round keeps its first scene, which goes on from where the last one ended, and so one at least.
   if (!isHalf && (i === 0 || beat.isHalfway || isGathered(plan, i))) return false;
+  // Nor the only one of whoever has been let out, who would be let out for nothing.
+  if (beats.some(({ friend }, k) => k < i && friend?.who === beat.who) && beats.filter(({ who, kind }) => who === beat.who && kind !== 'out').length === 1) return false;
   if (plan.set?.pieces.some(({ room }) => room === beat.where.room)) return false;
   // The first half of a walk ends in the second, which has to be there.
   if (beats.some((one, k) => k < i && one.isHalfway && !isHalf && one.who === beat.who && !beats.slice(k + 1, i).some(({ who }) => who === beat.who))) return false;
@@ -69,8 +71,15 @@ function without(plan: Plan, i: number, guide: Guide): Plan {
   return { ...plan, beats, ...renumbered(plan, moved), ...(waysOut && { waysOut }) };
 }
 
-/** The plan without them. The same plan, if it has none. */
+/** How many minigames are in rooms that their scenes' ways don't come to: whoever goes on from elsewhere may go a shorter way (goingOn.ts), and one of those would never begin. */
+const missed = ({ beats }: Plan, { graph }: Guide): number => beats.filter(({ game, route }) => game && !route.path.some((id) => graph.room[id] === game.room)).length;
+
+/** The plan without them, but for one that somebody would miss their minigame without. The same plan, if it has none. */
 export function withoutEmpty(plan: Plan, guide: Guide): Plan {
-  for (let i = plan.beats.length - 1; i >= 0; i--) if (canGo(plan, i)) plan = without(plan, i, guide);
+  for (let i = plan.beats.length - 1; i >= 0; i--) {
+    if (!canGo(plan, i)) continue;
+    const left = without(plan, i, guide);
+    if (missed(left, guide) <= missed(plan, guide)) plan = left;
+  }
   return plan;
 }

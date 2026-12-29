@@ -1,9 +1,11 @@
 // The golden glow round what there is to take (#408).
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { createLootGlow, reachOf, lootMaterial } from '../src/castle/lootGlow';
+import { standingPrize } from '../src/castle/crown';
+import { AFTER_GLOW, createLootGlow, lootMaterial, reachOf } from '../src/castle/lootGlow';
 import { LOOT } from '../src/heist/loot';
 import { writeAsk } from '../src/heist/writeAsk';
+import { createMaterialLibrary } from '../src/materials/library';
 import { isGreatPrize, THING_SIZES, type ThingKind } from '../src/play/carry';
 
 const KINDS = Object.keys(LOOT) as ThingKind[];
@@ -30,6 +32,47 @@ describe('the glow of what there is to take', () => {
     things[0].isTaken = false;
     expect(count(4)).toBe(2);
     expect(count(5, () => false)).toBe(0);
+    glow.dispose();
+  });
+
+  it('is drawn among what is solid, and before the things, a great prize on its stand among them: so nothing of it is ever over one', () => {
+    const glow = createLootGlow();
+    const mesh = glow.object as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+    expect(mesh.renderOrder).toBeLessThan(AFTER_GLOW);
+    // What is see-through is drawn after all that is solid, whatever its order.
+    expect([mesh.material.transparent, mesh.material.depthWrite, lootMaterial().transparent]).toEqual([false, false, false]);
+    for (const kind of ['Jewelled bell', 'Orrery', 'Crown'] as const) {
+      const stand = standingPrize(createMaterialLibrary(1), [0, 0, 0], kind);
+      const parts: THREE.Mesh[] = [];
+      stand.getObjectByName('Great prize')!.traverse((one) => { if (one instanceof THREE.Mesh) parts.push(one); });
+      expect(parts.length).toBeGreaterThan(0);
+      for (const one of parts) expect([one.renderOrder, [one.material].flat().some(({ transparent }) => transparent)], kind).toEqual([AFTER_GLOW, false]);
+    }
+    glow.dispose();
+  });
+
+  it('goes with a thing into the paws that take it, with no light left on the table', () => {
+    const glow = createLootGlow();
+    const own = thing('Ruby collar', 0);
+    const { geometry } = glow.object as THREE.Mesh<THREE.InstancedBufferGeometry>;
+    const [place, light] = ['place', 'own'].map((name) => geometry.getAttribute(name));
+    glow.show([own], () => true, 1);
+    expect([place.getX(0), place.getY(0)]).toEqual([0, expect.closeTo(0.4)]);
+    expect(light.getW(0)).toBeGreaterThan(0);
+    glow.show([{ ...own, held: { x: 0.3, y: 0.7, z: 0 } }], () => true, 1.1);
+    expect([place.getX(0), place.getY(0)]).toEqual([expect.closeTo(0.3), expect.closeTo(0.7)]);
+    expect(light.getW(0)).toBe(0);
+    glow.dispose();
+  });
+
+  it('begins at the outline of a crown as it is worn, which is smaller than on its stand', () => {
+    const glow = createLootGlow();
+    const own = thing('Crown', 0);
+    const { geometry } = glow.object as THREE.Mesh<THREE.InstancedBufferGeometry>;
+    const [place, light, radius] = ['place', 'own', 'radius'].map((name) => geometry.getAttribute(name));
+    const sizes = (size?: number) => { glow.show([{ ...own, held: { x: 0, y: 1, z: 0, ...(size && { size }) } }], () => true, 1); return [radius.getX(0), light.getX(0), place.getW(0)]; };
+    const whole = sizes();
+    expect(sizes(0.4)).toEqual(whole.map((one) => expect.closeTo(one * 0.4)));
     glow.dispose();
   });
 });

@@ -14,7 +14,7 @@ import { LINK_KINDS } from './linksInPlay';
 import type { HeistNow } from './play';
 import { laden, RIDE_NAME, RIDER, rideFrom, seekRide } from './ride';
 import { routeTo } from './route';
-import { endingWords, furtherIn, inHandWords, leavingBeats, nextRoundThings, offerHeld, offerNext, offerWords, outByWords, roundOf, springerOf } from './rounds';
+import { endingWords, furtherIn, inHandWords, leavingBeats, DEEPER, nextRoundThings, offerHeld, offerNext, offerWords, outByWords, roundOf, springerOf, TO_THE_VAULT, vaultNext } from './rounds';
 import type { Tried } from './tried';
 import { outByRope, zipLineOf } from './zipLine';
 
@@ -53,9 +53,13 @@ export function createLeaving(heist: HeistNow, { minigames, tried, scramble, hel
     // Each way named by where it goes, for the two may start through the same door.
     const outBy = outByWords(way!);
     const place = heist.names?.get(next.where.room);
-    const [now, further, inHand] = [held(), nextRoundThings(heist.plan, done), takenOn(heist.countdown.left, keptNow())];
-    const view = { held: offerHeld(now, sprung()), next: offerNext(further), time: inHandWords(inHand) };
-    return { words: offerWords(now, further, inHand, sprung()), view, out, outBy, deeper, deeperTo: place ? called(place) : 'the next room' };
+    const [now, inHand] = [held(), takenOn(heist.countdown.left, keptNow())];
+    // Of a set, some may be ours already.
+    const further = notHeld(nextRoundThings(heist.plan, done), now);
+    const { set } = heist.plan;
+    const vault = vaultNext(heist.plan, done);
+    const view = { title: vault ? TO_THE_VAULT : DEEPER, held: offerHeld(now, sprung(), set && { kind: set.kind, all: set.pieces.length }), next: offerNext(further), time: inHandWords(inHand) };
+    return { words: offerWords(now, further, inHand, sprung(), vault && (vault.item ? [vault.item.kind] : [])), view, out, outBy, deeper, deeperTo: place ? called(place) : 'the next room' };
   }
 
   /** Leaving: the beats from here are each of the crew getting out, after this round; blown, as a scramble. `end` is where the way out ends of the one played, if they are out by it already. */

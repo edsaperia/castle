@@ -37,7 +37,7 @@ export interface Progress {
   readonly caught?: Caught;
   readonly bend?: Bend;
   /** Between two rounds: the way out from where they are, and the way further in. */
-  readonly offer?: { readonly who: CrewName; readonly out: readonly OnSheet[]; readonly deeper: readonly OnSheet[] };
+  readonly offer?: { readonly who: CrewName; readonly out: readonly OnSheet[]; readonly deeper: readonly OnSheet[]; /** What going on is called: *Go deeper*, or *Try the vault*. */ readonly title: string };
   /** How far across the castle is, to draw things by. */
   readonly extent: Blueprint['extent'];
 }
@@ -54,6 +54,12 @@ export function justDone(beats: readonly Beat[], done: number): Beat[] {
 }
 
 const floorOf = (y: number) => Math.floor(y / 2 + 0.2) + 1;
+
+/** Those of them that the plan has up its side: a large heist has too many to be read on a phone (#425), so the round that is played, and what it is all for. */
+export function marksShown(marks: readonly Mark[]): readonly Mark[] {
+  const round = (marks.find(({ state }) => state === 'now') ?? marks.find(({ state }) => state === 'next') ?? marks.filter(({ state }) => state === 'done').at(-1) ?? marks[0])?.round;
+  return marks.filter((one) => one.round === round || one.isPrize);
+}
 
 /** `done` is the number of beats done; `ended`, that nobody is next, and which beat the plan was blown on, if it was. `spots` is where each of the crew stands, in the drawing's coordinates. */
 export function progressOf(plan: Plan, done: number, graph: Pick<NavGraph, 'x' | 'y'>, spotOf: (who: CrewName) => { x: number; y: number; z: number } | undefined, extent: Blueprint['extent'], ended?: { readonly blownOn?: number }, { isSeen = false, caught, walked }: Besides = {}): Progress {

@@ -3,7 +3,8 @@
 // what that costs without it. Any other castle goes without, at no cost.
 import { isRoom, type Storeys } from '../castle/storeys';
 import type { LaidCells } from '../minigames/push/cellsOnPage';
-import type { NavGraph } from '../guards/navigation';
+import { pathLength, type NavGraph } from '../guards/navigation';
+import { metres } from '../scale';
 import type { Round } from '../minigames/frame';
 import { dogsWorkIn, WORKS_FOR, type DogsWork } from './dogsWork';
 import { HEIST } from './measures';
@@ -25,10 +26,15 @@ export const shiftWords = (forWho: CrewMember, turn = 0): string => spokenOf(`${
 /** Every line of these, for whoever records them. */
 export const everyShiftLine = (): string[] => WORKS_FOR.flatMap((who) => everyForm(`${doing('dachshund', shiftDoes(who))}.`));
 
-/** Where the other comes to the board: the first of its cells on their way. */
-function whereTheyCome({ board: { cells } }: DogsWork, { route }: Beat, graph: NavGraph): { x: number; y: number; z: number } {
-  const near = (id: number) => cells.find(({ x, y, z }) => Math.hypot(graph.x[id] - x, graph.y[id] + z) < 0.1 && Math.abs((graph.floor[id] - 1) * 2 - y) < 1);
-  const { x, y, z } = route.path.map(near).find((one) => one !== undefined) ?? cells[0];
+/** The link is told only where the other comes to it within 80 m of where their scene begins: a promise is kept soon, or not made. */
+export const SHIFT = { soon: metres(80) } as const;
+
+/** Where the other comes to what she has shifted: where the first of the sacks on their way stood, if they come to it soon. */
+function whereTheyCome({ board: { cells }, start: { sacks } }: DogsWork, { route: { path } }: Beat, graph: NavGraph): { x: number; y: number; z: number } | undefined {
+  const stood = (id: number) => sacks.map((sack) => cells[sack]).find(({ x, y, z }) => Math.hypot(graph.x[id] - x, graph.y[id] + z) < 0.1 && Math.abs((graph.floor[id] - 1) * 2 - y) < 1);
+  const k = path.findIndex((id) => stood(id));
+  if (k < 0 || pathLength(graph, path.slice(0, k + 1)) > SHIFT.soon) return undefined;
+  const { x, y, z } = stood(path[k])!;
   return { x, y, z };
 }
 
@@ -51,9 +57,10 @@ export function withDogsWork(plan: Plan, storeys: Storeys, graph: NavGraph, name
   const forWho = our(work.forWho);
   // The rooms the board is in, from which its things may be seen.
   const rooms = [...new Set(work.board.cells.flatMap(({ id }) => { const room = storeys.at(work.floor, id); return isRoom(room) ? [room.id] : []; }))];
-  const link: PlanLink = { words: shiftWords(work.forWho, plan.seed + work.forBeat), for: work.forWho, kind: 'door', beat: work.forBeat, at: whereTheyCome(work, other, graph) };
+  const at = whereTheyCome(work, other, graph);
+  const link: PlanLink | undefined = at && { words: shiftWords(work.forWho, plan.seed + work.forBeat), for: work.forWho, kind: 'door', beat: work.forBeat, at };
   beats[work.dogBeat] = {
-    ...dog, links: [...(dog.links ?? []), link], game: { name: 'push', round, seed: plan.seed * 41 + work.dogBeat, room: work.room, work, laid: { work, round, forWho, rooms } satisfies LaidCells },
+    ...dog, ...(link && { links: [...(dog.links ?? []), link] }), game: { name: 'push', round, seed: plan.seed * 41 + work.dogBeat, room: work.room, work, laid: { work, round, forWho, rooms } satisfies LaidCells },
     leaves: [...dog.leaves, ...facts],
     words: `${dog.words} In ${place ? called(place) : 'a room on the way'}: the sacks out of ${forWho}’s way${work.grille ? ', and the crate on the plate that lifts the grille' : ''}.`,
   };

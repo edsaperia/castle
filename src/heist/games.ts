@@ -8,6 +8,7 @@ import type { NavGraph } from '../guards/navigation';
 import type { Round } from '../minigames/frame';
 import type { GamePlace, HeistGame } from './games/game';
 import { HEIST_GAMES, heistGameNamed } from './games/list';
+import { isShortScene } from './fuller';
 import type { Beat, Plan } from './plan';
 import { called, type NamedRoom } from './places';
 import { roomsOf as roomsAlong } from './stages';
@@ -34,7 +35,12 @@ export function isUsedBefore(beats: readonly Beat[], i: number, room: string, gr
 }
 export const roundsFor = ({ harder }: HeistGame, round: number) => harder[Math.min(round, harder.length) - 1];
 
-/** The settled ones: at most one in each round. It stops every few milliseconds, for a page that has pictures to draw meanwhile. */
+/**
+ * The settled ones: at most one in each round. The shot, which nearly every hall has a place for, is had once in a heist
+ * and no more: with nothing else settled it was twice in 27 heists of 63, mostly for another of the crew, and strangers
+ * took it for the same job again (#333, #413); `placeInstead` has another in its place. It stops every few milliseconds, for
+ * a page that has pictures to draw meanwhile.
+ */
 export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, games: readonly HeistGame[] = HEIST_GAMES): Generator<void, Plan> {
   const rng = createRng(plan.seed ^ 0x51a7);
   const beats = [...plan.beats];
@@ -49,7 +55,9 @@ export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, na
     if (round === undefined) continue;
     const places = plan.beats.flatMap((beat, i) => (beat.round === round && !beat.game ? roomsOf(beat).map((room) => ({ beat, i, room, order: rng() })) : []))
       .filter(({ room }) => !taken.has(room)).sort((a, b) => a.order - b.order);
-    search: for (const game of games.filter(({ isRough }) => !isRough)) {
+    const used = new Set(beats.flatMap(({ game }) => (game ? [game.name] : [])));
+    const settled = games.filter(({ isRough, name }) => !isRough && !(name === 'shot' && used.has(name)));
+    search: for (const game of settled) {
       // The harder one in any of them, before an easier; but the shot, in a room that another crosses later, before any other room.
       const tries = game.name === 'shot' ? [true, false].flatMap((crossed) => roundsFor(game, round).map((own) => ({ own, at: places.filter(({ i, room }) => isLitForLater(room, i) === crossed) })))
         : roundsFor(game, round).map((own) => ({ own, at: places }));
@@ -69,11 +77,47 @@ export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, na
   return { ...plan, beats };
 }
 
+/**
+ * In each later round that would have had the shot again, and has nothing settled for that, one more of those that are being
+ * tried, which this heist has nowhere else: the least seen first, on a beat that has no minigame yet, once all the rest are placed.
+ */
+export function* placeInstead(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, { seen = {}, games = HEIST_GAMES, graph }: RoughAsked = {}): Generator<void, Plan> {
+  const rng = createRng(plan.seed ^ 0x3c1b);
+  const beats = [...plan.beats];
+  const first = beats.find(({ game }) => game?.name === 'shot')?.round;
+  if (first === undefined) return plan;
+  const isSettled = new Set(games.filter(({ isRough }) => !isRough).map(({ name }) => name));
+  const later = [...new Set(beats.flatMap(({ round }) => (round !== undefined && round > first ? [round] : [])))].filter((round) => !beats.some(({ game, round: own }) => own === round && game && isSettled.has(game.name)));
+  for (const round of later) {
+    const order = games.filter(({ isRough, name }) => isRough && !beats.some(({ game }) => game?.name === name)).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
+    search: for (const game of order) for (const [i, beat] of beats.entries()) {
+      if (beat.round !== round || beat.kind === 'out' || beat.game || (game.who && game.who !== beat.who)) continue;
+      const taken = new Set(beats.flatMap((one) => (one.game ? [one.game.room] : [])));
+      for (const room of new Set(roomsOf(beat))) {
+        if (taken.has(room) || (game.isInTheWay && isUsedBefore(plan.beats, i, room, graph))) continue;
+        for (const own of roundsFor(game, round)) {
+          const seed = plan.seed * 31 + i;
+          try {
+            const found = yield* game.place({ dressed, level, graph }, { room, round: own, seed, beat, beats });
+            if (!found) continue;
+            beats[i] = withGame(beat, game, room, own, seed, found, names.get(room), true, plan.beats);
+            break search;
+          } catch (error) {
+            console.warn(`The minigame “${game.name}” could not be placed:`, error);
+            break;
+          }
+        }
+      }
+    }
+  }
+  return { ...plan, beats };
+}
+
 /** Which of the rough ones to have: how often each has been seen on this device, for the least seen to come first; and one asked for by name, wherever there is a place for it. */
 export interface RoughAsked { readonly seen?: Readonly<Record<string, number>>; readonly wants?: string; readonly games?: readonly HeistGame[]; readonly graph?: NavGraph }
 
 /**
- * The rough ones, once the rest are placed: at most one in a round, none twice, the least seen first, on beats that have
+ * The rough ones, once the rest are placed: at most one in a round, and one more in a scene that is over in seconds; none twice, the least seen first, on beats that have
  * no minigame yet. A castle that has a place for one only where another minigame is has it there instead: every heist has
  * one that can. `bare` is the plan as it was before any were placed. One that goes wrong as it looks is left out.
  */
@@ -87,9 +131,9 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
   const order = games.filter(({ isRough, name }) => isRough && !there.has(name) && !beats.some(({ game }) => game?.name === name)).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
   const wanted = heistGameNamed(wants, games);
 
-  function* put(game: HeistGame, mayReplace: boolean): Generator<void, boolean> {
+  function* put(game: HeistGame, mayReplace: boolean, only?: number): Generator<void, boolean> {
     const places = bare.beats.flatMap((beat, i) => {
-      if (beat.round === undefined || beat.kind === 'out' || had.has(beat.round) || (game.who && game.who !== beat.who) || beat.game || (beats[i].game && !mayReplace) || beats[i].game?.fed) return [];
+      if (beat.round === undefined || beat.kind === 'out' || (only === undefined ? had.has(beat.round) : i !== only) || (game.who && game.who !== beat.who) || beat.game || (beats[i].game && !mayReplace) || beats[i].game?.fed) return [];
       const others = new Set(beats.flatMap((one, j) => (one.game && j !== i ? [one.game.room] : [])));
       return [...new Set(roomsOf(beat))].filter((room) => !others.has(room) && !(game.isInTheWay && isUsedBefore(bare.beats, i, room, graph))).map((room) => ({ beat, i, room, round: beat.round! }));
     });
@@ -117,9 +161,17 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
     return kept !== undefined;
   }
 
+  // The crown at the end is lifted as a sleeper's keys are: so there are keys first, in one of Fox's earlier scenes, whatever else that might have had (allFour.ts).
+  const last = bare.beats.at(-1);
+  if (last?.game?.name === 'paw') for (const [i, { who, round = 1 }] of bare.beats.entries()) if (who === 'fox' && round < (last.round ?? 1) && (yield* put(heistGameNamed('paw', games)!, true, i))) break;
   if (wanted && !there.has(wanted.name)) yield* put(wanted, true);
   for (const game of order) if (game !== wanted) yield* put(game, false);
   if (had.size === 0) for (const game of order) if (yield* put(game, true)) break;
+  // And a scene that is over in seconds has one of its own, whatever its round has had (fuller.ts).
+  for (const [i, beat] of bare.beats.entries()) {
+    if (!isShortScene(beat) || beats[i].game || beats[i].dinner || beats[i].water) continue;
+    for (const game of order) if (!beats.some((one) => one.game?.name === game.name) && (yield* put(game, false, i))) break;
+  }
   return { ...plan, beats };
 }
 

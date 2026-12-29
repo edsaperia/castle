@@ -45,12 +45,14 @@ for (const [castle, seed, wakes] of [['belfry-crag', 202, true], ['mousehold', 1
   // Two metres or three from him, with space to run to and fro.
   await page.evaluate(() => {
     const { castle, placePlayer } = (window as any).castleChecks;
-    const { level, dungeon: { gaoler } } = castle();
+    const { level, dungeon: { gaoler, room }, dressed: { storeys } } = castle();
+    const { cells } = storeys.plan.rooms.find(({ id }: any) => id === room);
     for (let k = 0; k < 24; k++) for (const far of [1, 1.3, 1.6]) {
       const [x, z] = [gaoler.x + Math.cos((k / 12) * Math.PI) * far, gaoler.z + Math.sin((k / 12) * Math.PI) * far];
       // Not behind a pillar of the vault, where he would wake and see nobody.
       const isSeen = level.cast(gaoler.x, gaoler.y + 0.65, gaoler.z, (x - gaoler.x) / far, 0, (z - gaoler.z) / far, far) === undefined;
-      if (isSeen && !level.nearest(x, z, gaoler.y + 0.1, gaoler.y + 0.8, 0.4) && level.surfaceBelow(x, z, gaoler.y + 0.2, gaoler.y - 0.2) !== undefined) return placePlayer(x, gaoler.y + 0.02, z);
+      // In the jail itself, and not in the next room, by its open door.
+      if (isSeen && cells.includes(storeys.cellAt(x, -z)) && !level.nearest(x, z, gaoler.y + 0.1, gaoler.y + 0.8, 0.4) && level.surfaceBelow(x, z, gaoler.y + 0.2, gaoler.y - 0.2) !== undefined) return placePlayer(x, gaoler.y + 0.02, z);
     }
     throw new Error('no space by the gaoler');
   });

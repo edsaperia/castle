@@ -11,6 +11,7 @@ import { createGroundMaterial } from '../render/terrainView';
 import type { Sky } from '../sky/sky';
 import { lightByCarried } from './carriedLight';
 import { glassMaterials } from './castleLight';
+import { liesOn, ON_GROUND, ON_TREES, ROCK_FROM } from './snow';
 import { OUTDOORS } from './doors';
 import type { Extent } from './extents';
 import type { FeatureView } from './feature';
@@ -33,12 +34,13 @@ import { createLandView, type LandView } from './landView';
 import type { Surface } from '../materials/surface';
 import type { Glass } from './tasks';
 import { LOOK_AGAIN } from './outlook';
+import { curtainsInTheSun } from './sleepersInTheSun';
 import { createShafts, FEWER_SHAFTS, MOST_SHAFTS, type Shafts } from './shafts';
 import { toPitsMap } from './pits';
 import { passageCover } from './secretPassage';
 import { createStoneView, type StoneView } from './stoneView';
 import { coverWithLid } from './lid';
-import { facingOf, looksOut, Sightlines, type OuterDoor, type Sight, standsAt } from './sight';
+import { facingOf, looksOut, Sightlines, sightlinesOf, type OuterDoor, type Sight, standsAt } from './sight';
 
 /** Nearer than the player's side ever is to a wall. */
 const NEAREST = 0.04;
@@ -87,6 +89,8 @@ export interface CastleView {
   addFigure(object: THREE.Object3D, material: THREE.MeshLambertMaterial): void;
   /** Makes the next `draw` draw, even if nothing has changed: for a picture that must be copied as it is drawn. */
   redrawNext(): void;
+  /** The triangles, nine numbers each, of the furnishings near a place in the castle shown. */
+  furnishingsNear(at: { x: number; y: number; z: number }, reach: number): Float32Array;
   /** Which light the player carries, from the next picture on. */
   hold(light: HeldLight): void;
   readonly effort: Effort;
@@ -165,6 +169,8 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   const treeMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const landMaterials = { ground: groundMaterial, water: waterMaterial, trees: treeMaterial };
   for (const material of [groundMaterial, blades.material, waterMaterial, treeMaterial]) lightByCarried(material, materials.light.uniforms);
+  liesOn(groundMaterial, materials.light.uniforms, ON_GROUND);
+  liesOn(treeMaterial, materials.light.uniforms, ON_TREES);
   const darkMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 
   let shown: Shown | undefined;
@@ -187,15 +193,18 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   const effort: Effort = { triangles: 0, draws: 0, rooms: 0, outside: true };
 
   /** Draws the glass from where the sun is, on white: what light has come through it takes its colours from this. */
-  function mapSunThroughGlass(sheet: THREE.Texture, panes: THREE.Mesh[]) {
+  /** `curtains` are cloths that hang behind some of it, and keep the sun out: furniture casts no shadow of its own. */
+  function mapSunThroughGlass(sheet: THREE.Texture, panes: THREE.Mesh[], curtains: THREE.BufferGeometry[]) {
     const plain = new THREE.MeshBasicMaterial({ map: sheet, side: THREE.DoubleSide, fog: false });
     const glass = new THREE.Scene();
     glass.background = new THREE.Color(0xffffff);
     for (const { geometry } of panes) glass.add(new THREE.Mesh(geometry, plain));
+    const cloth = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide, fog: false });
+    for (const geometry of curtains) glass.add(new THREE.Mesh(geometry, cloth));
     renderer.setRenderTarget(sunThroughGlass);
     renderer.render(glass, direct.shadow.camera);
     renderer.setRenderTarget(null);
-    plain.dispose();
+    for (const one of [plain, cloth, ...curtains]) one.dispose();
     materials.light.setSunThroughGlass(sunThroughGlass.texture);
   }
   const groupOf = (children: THREE.Object3D[]) => {
@@ -310,10 +319,10 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const toFree: { dispose(): void }[] = [];
       const sheet = glassSheetTexture(new Uint8Array(0));
       const glass = glassMaterials(sheet);
-      glass.setSky(seen, skyward(seen.direct.direction), plan.recipe.asleep === 'by day');
+      glass.setSky(seen, skyward(seen.direct.direction), plan.recipe.household);
       toFree.push(sheet, glass.inside, glass.outside);
       const own = { 'Stained glass': glass.inside, 'Stained glass from outside': glass.outside };
-      const sightlines = new Sightlines(dressed.storeys, dressed.windows.filter(({ isOpen }) => isOpen));
+      const sightlines = sightlinesOf(dressed);
       const rooms = new Map([...dressed.rooms.keys()].map((id) => [id, new THREE.Group()]));
       const sheets = darkDoors(sightlines.doors, darkMaterial);
       const stone = createStoneView(dressed.rooms, [...dressed.outside, stoneOnLand].flat(), (name) => (name === 'Stained glass' || name === 'Stained glass from outside' ? own[name] : materials.get(name)));
@@ -344,6 +353,8 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const [front] = entrancesOf(plan);
       const land = createLandView(made, toPlan, landMaterials);
       const tufts = createTuftsView(made, { ...dressed, garden: { ...dressed.garden, covered: [...dressed.garden.covered, ...passageCover(castle.onLand['secret passage'])] } }, toPlan, seen.season, blades.material, grassLook, grounds ? (x, y) => isKept(grounds, ...(inFrame(front, x, y) as [number, number])) : undefined);
+      // The blades of grass are under the snow.
+      tufts.object.visible = !seen.hasSnow;
       const outside = groupOf([sheets.batch.mesh, ...features.flatMap(({ outside: own }) => own ?? []), land.object, tufts.object]);
       const object = groupOf([...rooms.values(), ...stone.meshes, outside, ...features.flatMap(({ object: own }) => own ?? [])]);
       // Before its shaders are made, so that taking a room's lid off later costs nothing then (lid.ts).
@@ -387,7 +398,8 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       (materials.get('Ledge plants') as THREE.MeshLambertMaterial).color.setRGB(...PLANT_TINTS[seen.season]);
       materials.setSeason(seen.season);
       grassWind.set(seen.wind, dressed.cloths.windWay);
-      materials.light.setSky(seen, plan.recipe.asleep === 'by day');
+      materials.light.setSky(seen, plan.recipe.household);
+      materials.light.uniforms.snowRock.value = toPlan.clone().invert().elements[13] + ROCK_FROM;
       // A room seen from too far off to look into: a little of the sky, and a little candlelight.
       darkMaterial.color.setHex(seen.ambient.sky).multiplyScalar(seen.ambient.strength * 0.03).add(CANDLELIT);
       materials.light.setLamps(lightsOf(dressed), dressed.roomNumbers, castle.snuffed, new Set(dressed.candlelit.map(({ room }) => room)));
@@ -399,10 +411,12 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       camera.position.set(0, 500, 0);
       camera.rotation.set(Math.PI / 2, 0, 0);
       renderer.render(scene, camera);
-      mapSunThroughGlass(sheet, stone.meshes.filter(({ name }) => name === 'Stained glass from outside'));
+      mapSunThroughGlass(sheet, stone.meshes.filter(({ name }) => name === 'Stained glass from outside'), curtainsInTheSun(dressed, seen.direct.direction));
       stoodAt = '';
       changed = true;
     },
+
+    furnishingsNear: (at, reach) => new Float32Array((shown?.props ?? []).flatMap((one) => one.near(at, reach))),
 
     async furnish({ dressed, snuffed }, store) {
       const into = shown;
@@ -468,6 +482,8 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
         lookedFromInside = from;
         lookedFromToo = view.alsoFrom;
         sight = from ? shown.sightlines.from(from.x, -from.z, from.y - EYE_HEIGHT, from.y) : shown.sightlines.from(view.x, -view.z, standsAt(view), view.y, facingOf(view, half + TURN_AGAIN));
+        // Never nothing: if the camera is somewhere that sees no room, as in the stone, what whoever is played sees from where they stand is drawn as well.
+        if (!sight.rooms.size && isIndoors(shown.storeys.under(carrier.x, carrier.y - EYE_HEIGHT, carrier.z))) sight = sightOfAll([sight, shown.sightlines.from(carrier.x, -carrier.z, carrier.y - EYE_HEIGHT, carrier.y)]);
         // From several rooms at once, what any of them sees.
         const { sightlines } = shown;
         if (from && view.alsoFrom?.length) sight = sightOfAll([sight, ...view.alsoFrom.map((one) => sightlines.from(one.x, -one.z, one.y - EYE_HEIGHT, one.y))]);

@@ -42,7 +42,7 @@ try {
   await until('checks && checks.heist.plan && checks.heist.toSay', 240_000);
   await until('checks.narrator.voice.has("The door straight ahead.")');
   await until('checks.narrator.voice.has("The crown. That one is for last.")');
-  assert.deepEqual(fetched.map(({ url, wasWalkable }) => [url.match(/recordings|seldom/)?.[0], wasWalkable]), [['recordings', true], ['seldom', true]]);
+  assert.deepEqual(fetched.map(({ url, wasWalkable }) => [url.match(/recordings|later|seldom/)?.[0], wasWalkable]), [['recordings', true], ['later', true], ['seldom', true]]);
   step('his recordings are fetched once, when the castle can be walked in: what every heist needs, and then the rest');
   await page.waitForTimeout(1500);
   assert.equal(await checks('checks.narrator.voice.last'), undefined);
@@ -59,6 +59,8 @@ try {
   await shot('voice-and-words');
 
   // Not said again for standing there a moment; but at a press on the words, the whole of it.
+  // Once he has said it again by himself, at five seconds and at fourteen, so that what is heard next is the press's.
+  await until('checks.heist.toSay.still > 16 && !checks.narrator.voice.isSpeaking');
   const whole = await checks<string>('checks.heist.toSay.words');
   await words().tap();
   await until('checks.narrator.voice.isSpeaking', 5000);
@@ -151,9 +153,9 @@ try {
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('heist-capture', { detail: { who: 'mouse', phase: 'led off' } })));
   await until('checks.narrator.voice.last === "“Mind the bottles! Mind the bottles!” says the mouse."', 20_000);
   step('Mouse cries out in her own voice as a guard takes her');
-  // A minigame: one line as it begins.
+  // A minigame: one line as it begins, which says what it is for (src/minigames/shot/words.ts `whyOf`).
   assert.equal(await checks('checks.minigames.begin("shot", 1, 1)'), true);
-  await until('/Old fox has brought the crossbow\\.$/.test(checks.narrator.voice.last)', 60_000);
+  await until('/: we want (the dark|that sack|the others).*\\.$/.test(checks.narrator.voice.last)', 60_000);
   step(`a minigame begins with “${await checks<string>('checks.narrator.voice.last')}”`);
   assert.deepEqual(errors, []);
   step('no errors');

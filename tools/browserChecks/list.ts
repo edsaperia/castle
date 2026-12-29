@@ -8,12 +8,12 @@ export interface Check {
 
 export const CHECKS: readonly Check[] = [
   { run: 'blownOnTheTray', minutes: 3 },
-  { run: 'campaign - mousehold', minutes: 4.5 },
+  { run: 'campaign - mousehold', minutes: 5 },
   { run: 'campaign - belfry-crag:14', minutes: 7.5 },
   { run: 'capture - 104 - bonked,nobody', minutes: 5.5 },
   { run: 'capture - 104 - late,blown', minutes: 6.5 },
   { run: 'clatter -', minutes: 1 },
-  { run: 'dogsWall 3 -', minutes: 2 },
+  { run: 'dogsWall - -', minutes: 2 },
   { run: 'dogsWork -', minutes: 3 },
   { run: 'gaoler', minutes: 1 },
   { run: 'gateShut -', minutes: 2.5 },
@@ -28,6 +28,11 @@ export const CHECKS: readonly Check[] = [
   { run: 'heistSite', minutes: 3 },
   { run: 'heistWindow -', minutes: 1.5 },
   { run: 'landing -', minutes: 3 },
+  { run: 'landing - - bonked', minutes: 2.5 },
+  { run: 'landing - - locked', minutes: 2.5 },
+  { run: 'vault -', minutes: 3 },
+  { run: 'vault - 22', minutes: 3 },
+  { run: 'allFour -', minutes: 3 },
   // Its pictures go with the run's, if it fails.
   { run: 'houseGuards crumb <pictures>', minutes: 1.5 },
   { run: 'hudRoom - 1/6', minutes: 3.5 },
@@ -47,13 +52,15 @@ export const CHECKS: readonly Check[] = [
   { run: 'offline -', minutes: 1.5 },
   { run: 'opening', minutes: 1 },
   { run: 'pastTheGuards -', minutes: 3.5 },
+  { run: 'phoneHints 3 -', minutes: 5 },
   { run: 'sounds', minutes: 1.5 },
   { run: 'spring - - mousehold', minutes: 2.5 },
   { run: 'spring - - belfry-crag', minutes: 3.5 },
   { run: 'spring - - houndsmoor', minutes: 4 },
   { run: 'tavern -', minutes: 1 },
   { run: 'tavernStart -', minutes: 5.5 },
+  { run: 'whyEmpty - houndsmoor', minutes: 2 },
   // The new minigames, each in a heist that has it, by a seed to begin looking from.
-  ...['balance 7', 'balance 113', 'bank 8', 'barge 9', 'box 12', 'brew 9', 'cogs 2', 'echo 2', 'paw 6', 'ram 9', 'ram 16', 'sweep 10', 'swing 2', 'swoop 3', 'topple 9', 'trap 8', 'tug 3', 'walls 8']
+  ...['balance 7', 'balance 113', 'bank 8', 'barge 9', 'box 12', 'brew 9', 'cogs 2', 'echo 2', 'paw 6', 'ram 9', 'ram 16', 'sweep 11', 'swing 2', 'swoop 3', 'topple 9', 'trap 8', 'tug 3', 'walls 8']
     .map((which): Check => ({ run: `tried ${which}`, minutes: 2 })),
 ];

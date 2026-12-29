@@ -1,6 +1,6 @@
-import { beforeAll, describe, expect, it } from 'vitest';
-import { castleSolids, planFor } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { castleSolids } from '../src/castle/createCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { planFromAnswer } from '../src/heist/fromAnswer';
@@ -14,16 +14,20 @@ import { EYE_HEIGHT } from '../src/player/measures';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { signShield } from '../src/props/signShield';
 import { flatGround } from './helpers/castleChecks';
+import { dressedInHooks } from './helpers/castleInHooks';
+
+let black = 0;
+afterAll(() => expect(black).toBeGreaterThan(0));
 
 /** Castles as the page rolls them. */
 describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed) => {
   let [dressed, graph, level, plan, plain, signed] = [] as unknown as [DressedCastle, NavGraph, Level, Plan, Guide, Guide];
   let signs: readonly Sign[] = [];
+  // A step in each hook.
+  dressedInHooks(settle({}, seed), seed, true, (own) => { dressed = own; });
+  beforeAll(() => { level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]); });
+  beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); }, 60_000);
   beforeAll(() => {
-    dressed = dressCastle(planFor(settle({}, seed), seed, true).plan);
-    level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]);
-    graph = buildNavGraph(dressed.storeys);
-    while (!clearJoins(graph, level)(1000));
     plan = planFromAnswer(dressed, graph, level)!.plan;
     signs = plan.signs!;
     plain = { graph, storeys: dressed.storeys, names: nameRooms(dressed), marks: marksOf(dressed) };
@@ -50,9 +54,24 @@ describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed
     for (const own of roomed()) own.forEach((a, i) => own.slice(i + 1).forEach((b) => expect(areUnlike(a.colour, b.colour), `${a.colour} and ${b.colour}`).toBe(true)));
   });
 
+  it('are black only by a lamp of that room, for a black one is not seen in the dark', () => {
+    for (const { colour, room, at } of signs) {
+      if (colour !== 'black') continue;
+      black++;
+      expect(Math.min(...dressed.lamps.filter((lamp) => lamp.room === room).map(({ light: [x, y, z] }) => Math.hypot(x - at.x, z - at.y, -y - at.z))), room).toBeLessThan(2.5);
+    }
+  });
+
   it('are nearer their own way out than any other, and those the words name much nearer', () => {
     for (const sign of signs) {
       const { room, floor, at, to, door } = sign;
+      // One by nothing hangs well away from the right way out, so that the other is not alone.
+      if (!to) {
+        const named = signs.filter((one) => one.room === room && one.floor === floor && one.to);
+        expect(named, `${floor} ${room}`).toHaveLength(1);
+        expect(Math.hypot(named[0].door.x - at.x, named[0].door.y + at.z), `${floor} ${room}`).toBeGreaterThan(2.5);
+        continue;
+      }
       const least = isNamed(sign) ? 0.45 : 0;
       const far = (one: { x: number; y: number }) => Math.hypot(one.x - at.x, one.y + at.z);
       const own = far(door);
@@ -62,10 +81,10 @@ describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed
   });
 
   it('hang flat on a bare wall, facing into the room, and apart from each other', () => {
-    for (const { at, turn, room } of signs) {
+    for (const { at, turn, room, share = 1 } of signs) {
       const [nx, nz] = [Math.sin(turn), Math.cos(turn)];
       for (const [across, up] of [[0, 0], [-1, 1], [1, 1], [0, -1]]) {
-        const [side, lift] = [across * SIGN.width / 2, up * SIGN.height / 2];
+        const [side, lift] = [across * SIGN.width * share / 2, up * SIGN.height * share / 2];
         const hit = level.cast!(at.x + nx * 0.4 + nz * side, at.y + lift, at.z + nz * 0.4 - nx * side, -nx, 0, -nz, 1);
         expect(hit?.distance, room).toBeCloseTo(0.4, 1);
       }
@@ -88,14 +107,14 @@ describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed
     }
   });
 
-  it('can be seen from the way in, or from the floor before the way out', () => {
+  it('can be seen from the way in, or from the floor before the way out or a cell or two before that', () => {
     const turnings = plan.beats.flatMap(({ route }) => turningsOf(plain, route));
     for (const { room, floor, at, turn, door } of signs) {
       const cells = dressed.storeys.plan.rooms.find(({ id }) => id === room)!.cells.map((id) => dressed.storeys.cells.get(id)!.centre);
-      const [before] = [...cells].sort((a, b) => Math.hypot(a[0] - door.x, a[1] - door.y) - Math.hypot(b[0] - door.x, b[1] - door.y));
+      const near = [...cells].sort((a, b) => Math.hypot(a[0] - door.x, a[1] - door.y) - Math.hypot(b[0] - door.x, b[1] - door.y));
       const spots = turnings.filter((one) => one.room === room && one.floor === floor).map(({ spot }) => spot);
       const inside = spots.map(({ x, y, yaw }) => ({ x: x - Math.sin(yaw) * 0.8, y: y + Math.cos(yaw) * 0.8 }));
-      const isSeen = [...spots, ...inside, { x: before[0], y: before[1] }].some(({ x, y }) => {
+      const isSeen = [...spots, ...inside, ...near.slice(0, 3).map(([x, y]) => ({ x, y }))].some(({ x, y }) => {
         const eye = [x, (floor - 1) * 2 + EYE_HEIGHT, -y];
         // To its middle, just before the wall.
         const [dx, dy, dz] = [at.x + Math.sin(turn) * 0.08 - eye[0], at.y - eye[1], at.z + Math.cos(turn) * 0.08 - eye[2]];
@@ -111,6 +130,8 @@ describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed
     let named = 0;
     for (const { route } of plan.beats) {
       for (const { room, floor, next, way, cameFrom, from } of turningsOf(signed, route)) {
+        // The near end of a passage has a sign of its own, and words of its own.
+        if (way.to !== next) continue;
         const sign = signs.find((one) => isAt(one, room, floor, way));
         const { words, isPlain } = wayOut(signed, { room, floor }, from, next, way, cameFrom);
         const colours = words.match(/by the (\w+) shield/g) ?? [];
@@ -123,6 +144,15 @@ describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed
       }
     }
     expect(named).toBeGreaterThan(0);
+  });
+
+  it('are named for the near end of a passage, where one hangs there', () => {
+    for (const { route } of plan.beats) for (const { room, floor, way, next } of turningsOf(plain, route)) {
+      if (way.to === next) continue;
+      const sign = signs.find((one) => isAt(one, room, floor, way));
+      const words = linesAlong(signed, route, 'x').map((one) => one.words).find((one) => /We |open window/.test(one)) ?? '';
+      expect(/ by the \w+ shield/.test(words), words).toBe(sign !== undefined);
+    }
   });
 
   it('are in the plan’s own words, and change no line that has none', () => {

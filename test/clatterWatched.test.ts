@@ -6,6 +6,8 @@ import { createClatterPlay } from '../src/clatter/play';
 import type { HeistPlay } from '../src/heist/play';
 import type { Plan } from '../src/heist/plan';
 import { withScenes } from '../src/heist/watches';
+import { OUT } from '../src/minigames/paw/measures';
+import type { Table } from '../src/minigames/paw/place';
 import { metres } from '../src/scale';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
@@ -35,5 +37,25 @@ describe('things that can fall, and a scene past the guards', () => {
     pass();
     expect(inTheWay()).toEqual([]);
     expect(clatter.clatter!.things.length).toBe(all - before);
+  });
+
+  it('stands in nobody who sleeps at a table for the fox to take his keys', () => {
+    const clatter = createClatterPlay({ append() {} } as unknown as HTMLElement);
+    clatter.open({ dressed: castle.dressed, level: castle.level } as unknown as OpenCastle);
+    const heist = { isOn: true, plan: castle.plan, graph: castle.graph, attempt: 0, clock: { state: 'waiting' } };
+    const pass = () => clatter.advance(1 / 60, heist as unknown as HeistPlay, 'fox');
+    for (const end = Date.now() + 4000; !clatter.clatter && Date.now() < end;) pass();
+    const all = clatter.clatter!.things.map(({ placed }) => placed);
+    // His table is put where one of them stands, the wall behind it.
+    const [{ at }] = all;
+    const laid: Table = { round: 1, seed: 1, room: 'a', wall: { ...at, x: at.x - OUT.guard }, out: { x: 1, z: 0 } };
+    const [first, ...rest] = castle.plan.beats;
+    heist.plan = { ...castle.plan, beats: [{ ...first, game: { name: 'paw', round: 1, seed: 1, room: laid.room, laid } }, ...rest] };
+    pass();
+    const left = clatter.clatter!.things.map(({ placed }) => placed);
+    expect(left).not.toContain(all[0]);
+    // And only those by him are gone.
+    expect(all.filter((one) => !left.includes(one)).every(({ at: { x, z } }) => Math.hypot(x - at.x, z - at.z) < OUT.feet + metres(1.5))).toBe(true);
+    expect(left.length).toBeGreaterThan(0);
   });
 });

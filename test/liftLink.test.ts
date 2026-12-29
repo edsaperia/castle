@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
 import { withCarriers } from '../src/castle/carriers';
-import { castleSolids, planFor, type OpenCastle } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { castleSolids, type OpenCastle } from '../src/castle/createCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { carriersIn, isDriven, LIFT_DRIVE, moveCarriers } from '../src/castle/machines/lift';
 import { liftPlaceOf } from '../src/castle/machines/liftPlace';
 import { putTogether, trainIn, trainOf } from '../src/castle/machines/clockTrain';
@@ -18,6 +18,7 @@ import { isLiftStuck, LIFT_GOES, lineAtClock, lineAtLift, riderIn, standForHeist
 import { everyLiftLine, LIFT_LINES, liftWords } from '../src/heist/liftWords';
 import { withLinks } from '../src/heist/links';
 import { marksOf, nameRooms } from '../src/heist/places';
+import { isVault } from '../src/heist/vault';
 import type { Beat, Plan } from '../src/heist/plan';
 import { goalOf } from '../src/heist/scenes/goals';
 import { beginsAt, withScenes } from '../src/heist/watches';
@@ -30,6 +31,7 @@ import { fits } from '../src/play/body';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, STAND_STILL, tick, type Player } from '../src/player/movement';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 const { recipe } = castleNamed('owlscar')!;
 const TICK = 1 / 60;
@@ -50,11 +52,11 @@ it('says who rides, and has every such line to be recorded', () => {
   expect(everyLiftLine()).toEqual(expect.arrayContaining([liftWords('mouse', 'dachshund'), ...Object.values(LIFT_LINES)]));
 });
 
-describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20, 'dachshund']] as const)('the lift found stuck, Owlscar %i', (seed, rides) => {
+describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [22, 'dachshund']] as const)('the lift found stuck, Owlscar %i', (seed, rides) => {
   let [dressed, stone, level, graph, before, plan] = [] as unknown as [DressedCastle, Level, Level, NavGraph, Plan, Plan];
   let runs: MachineRun[];
   let tends: ((seconds: number) => void)[];
-  beforeAll(() => { dressed = dressCastle(planFor(settle(recipe, seed), seed, true).plan); }, 60_000);
+  dressedInHooks(settle(recipe, seed), seed, true, (own) => { dressed = own; });
   beforeAll(() => {
     stone = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
     level = withCarriers(stone, carriersIn(dressed));
@@ -114,7 +116,9 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20,
     expect(next.route).toEqual(before.beats[rides0()].route);
     expect([own.leaves, next.needs]).toEqual([[LIFT_GOES], expect.arrayContaining([LIFT_GOES])]);
     expect(own.links).toEqual([expect.objectContaining({ words: anyTurn((turn) => liftWords('mouse', rides, turn)), kind: 'lift', for: rides, beat: rides0() + 1 })]);
-    expect(goalOf(plan, at(), nameRooms(dressed)).does).toBe(rides === 'fox' ? 'sets the lift going, so that I can ride up' : 'sets the lift going, so that {dachshund} can ride up');
+    // Owlscar's clock opens its vault too, wherever that scene comes before the vault's.
+    const isVaults = plan.doors?.some(({ lock, by }) => lock === 'strongroom' && by === at());
+    expect(goalOf(plan, at(), nameRooms(dressed)).does).toBe(isVaults ? 'starts the clock that opens the vault' : rides === 'fox' ? 'sets the lift going, so that I can ride up' : 'sets the lift going, so that {dachshund} can ride up');
     // On from where she was, or where that is far, from 40 m short of its end: never a long walk after a cut. Up to the topmost landing.
     const { well } = liftPlaceOf(dressed.storeys.plan)!;
     const last = plan.beats.slice(0, at()).filter(({ who }) => who === 'mouse').at(-1);
@@ -132,7 +136,8 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20,
       expect([own.kind, own.who, own.where, own.item]).toEqual([beat.kind, beat.who, beat.where, beat.item]);
       beat.links?.forEach((link, k) => expect(own.links![k].beat).toBe(moved(link.beat)));
     });
-    before.doors?.forEach((door, k) => expect([plan.doors![k].by, plan.doors![k].for]).toEqual([moved(door.by), moved(door.for)]));
+    // But the vault's door, which the clock that she sets going opens (vault.ts).
+    before.doors?.forEach((door, k) => expect([plan.doors![k].by, plan.doors![k].for]).toEqual([isVault(door) && moved(door.for) > at() ? at() : moved(door.by), moved(door.for)]));
     before.places?.forEach((place, k) => place.by.forEach((use, j) => expect(plan.places![k].by[j].beat).toBe(moved(use.beat))));
     // Her next beat goes on from the clock, by no longer a way than it had, or 40 m.
     const next = plan.beats.findIndex(({ who }, i) => i > at() && who === 'mouse');

@@ -1,6 +1,6 @@
 // The wet cellar of a castle with a mill (docs/MACHINES.md): a small room below the river, down a stair by the millstones. While
 // the sluice lets the river in, its water stands there, half way up the stair; and once it is shut, it runs off, slowly enough
-// to watch. What lies behind the water is somebody else's: this knows of the cellar, the water in it and the way down.
+// to watch. Behind the water there can be the castle's strongroom (`strongroom.ts`), whose door stands open for as long as it is gone.
 import type { Point } from '../grid/grid';
 import type { FloorPlan, Room } from '../floorplan/floorPlan';
 import { digWetCellar } from '../floorplan/underground';
@@ -20,13 +20,14 @@ const TAKES = { off: 14, in: 9 } as const;
 const DRY = 0.04;
 export const STANDING_WATER = 'standing water';
 
-/** Digs it, for a heist's castle that asks for it and has a mill to stop, if there is space by the mill. */
+/** Digs it, for a heist's castle that asks for it and has a mill to stop, if there is space by the mill: and with it the strongroom behind it, where the mill is to open that. */
 export function withWetCellar(plan: FloorPlan): FloorPlan {
-  const { recipe: { wetCellar }, critical } = plan;
-  if (!wetCellar || !critical) return plan;
+  const { recipe: { wetCellar, strongroom }, critical } = plan;
+  const hidesVault = strongroom === 'mill';
+  if (!(wetCellar || hidesVault) || !critical) return plan;
   const storeys = new Storeys(plan);
   const mill = millWallOf(storeys)?.room;
-  return mill ? digWetCellar(plan, mill, new Set(millStandsOn(storeys).flatMap((route) => route.map(({ cell }) => cell)))) : plan;
+  return mill ? digWetCellar(plan, mill, new Set(millStandsOn(storeys).flatMap((route) => route.map(({ cell }) => cell))), hidesVault) : plan;
 }
 
 /** The outlines of the cells that the water stands in: the lower half of the stair, and the cellar. */

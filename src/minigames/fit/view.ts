@@ -3,7 +3,7 @@
 // changes nothing in it. All of the lock is measured in hands, on the front of the leaf, and turns with it.
 import * as THREE from 'three';
 import { brushedLines, polishedBall, POLISHES, type PolishName } from '../../materials/polishedMetal';
-import { band, boxLine, coil, cuff, cutFlat, cutMetal, jewel, nail, screwHead, setting, sleeve, smallPaw, wheel } from '../../props/lockWorks';
+import { band, boxLine, bracer, coil, cutFlat, cutMetal, jewel, nail, screwHead, setting, sleeve, smallPaw, wheel } from '../../props/lockWorks';
 import { createRng } from '../../rng';
 import type { MinigameStage } from '../stage';
 import { outlineOf, type At } from './cut';
@@ -154,7 +154,7 @@ export function createFitView(stage: MinigameStage, run: FitRun, locked: LockedD
     return { body, turningPart, shadow, lift: 0, bounce: 0 };
   });
 
-  // Where the piece in the paws goes, in the first round.
+  // Where the piece in the paws goes, in the first round; and in all of them where it drops into, once it is near.
   const glowing = see(0xffb84d, 0, true);
   const glows = pieces.map(({ turned: [first] }) => {
     const one = mesh(cutFlat(outlineOf(first)!.map((line) => line.map(([x, y]): At => [(x - first.wide / 2) * square, (y - first.high / 2) * square])), 0.01), glowing, lock, 0, 0, LIES.floor + 0.02);
@@ -179,7 +179,9 @@ export function createFitView(stage: MinigameStage, run: FitRun, locked: LockedD
     hand.scale.x = side < 0 ? 1 : -1;
     for (const [geometry, name] of [[paw.bare, 'paw'], [paw.fur, 'fur']] as const) mesh(geometry, polish(name), hand).material = polish(name).clone();
     hand.children.forEach((one) => { const { material } = one as THREE.Mesh<THREE.BufferGeometry, THREE.Material>; material.side = THREE.DoubleSide; plain.push(material); });
-    const wrist = mesh(cuff(), polish('cape'), lock);
+    const { plate, edge } = bracer();
+    const wrist = mesh(edge, polish('edge'), lock);
+    mesh(plate, polish('leather'), wrist);
     const arm = mesh(sleeve(), polish('sleeve'), lock);
     return { side, hand, wrist, arm, at: new THREE.Vector3(side * 0.34, -0.9, 0.2) };
   });
@@ -259,13 +261,14 @@ export function createFitView(stage: MinigameStage, run: FitRun, locked: LockedD
         rims[i].rotation.z = own.turningPart.rotation.z;
       });
 
-      const { glow } = now;
+      // Where it drops into if it is let go now is lit, and brighter than where the first round says that it goes.
+      const glow = now.lands ?? now.glow;
       glows.forEach((one, i) => { one.visible = glow?.piece === i; });
       if (glow) {
         const { wide, high: tall } = pieces[glow.piece].turned[glow.at.turn];
         glows[glow.piece].position.set(corner.x + (glow.at.x + wide / 2) * square, corner.y + (glow.at.y + tall / 2) * square, LIES.floor + 0.02);
         glows[glow.piece].rotation.z = -glow.at.turn * (Math.PI / 2);
-        glowing.opacity = 0.42 + 0.18 * Math.sin(clock * 4.5);
+        glowing.opacity = now.lands ? 0.85 : 0.42 + 0.18 * Math.sin(clock * 4.5);
       }
       flash.opacity = isFull ? 0.55 * Math.exp(-since * 3.2) * Math.min(1, since * 14) : 0;
 

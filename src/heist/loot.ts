@@ -39,9 +39,10 @@ const HOARD: Readonly<Record<Exclude<Hoard, 'mixed'>, { things: readonly (readon
   },
   'belfry-crag': {
     things: [
-      ['Moonstone earrings', { name: 'moonstone earrings', weight: 0.05, rooms: ['great hall'] }],
       ['Silver hand bell', { name: 'silver hand bell', weight: 0.4, rooms: ['bell tower'] }],
       ['Reliquary', { name: 'reliquary', weight: 3, rooms: ['chapel'] }],
+      // The greatest of the three, for the last round, whose bedside they lie by (docs/ASLEEP.md).
+      ['Moonstone earrings', { name: 'moonstone earrings', weight: 0.05, rooms: ['best bedchamber'] }],
     ],
     prize: ['Jewelled bell', { name: 'jewelled bell', weight: 3 }],
   },
@@ -77,8 +78,9 @@ const HOARD: Readonly<Record<Exclude<Hoard, 'mixed'>, { things: readonly (readon
     things: [
       ['Emerald spectacles', { name: 'emerald spectacles', weight: 0.1, rooms: ['library', 'study'] }],
       ['Jet owl', { name: 'jet owl', weight: 1.1, rooms: ['great hall', 'chapel', 'games room'] }],
-      ['Diamond hourglass', { name: 'hourglass of diamond dust', weight: 0.9, rooms: ['bath room', 'best bedchamber'] }],
       ['Astrolabe', { name: 'astrolabe', weight: 1.5, rooms: ['study', 'library'] }],
+      // By the bed of whoever is asleep there, for the last round (docs/ASLEEP.md).
+      ['Diamond hourglass', { name: 'hourglass of diamond dust', weight: 0.9, rooms: ['bath room', 'best bedchamber'] }],
     ],
     prize: ['Orrery', { name: 'orrery', weight: 30 }],
     set: ['Star globe', { name: 'silver star globe', weight: 3 }],
@@ -113,6 +115,9 @@ export const prizeOf = ({ recipe, seed }: Pick<FloorPlan, 'recipe' | 'seed'>): G
 
 /** What the pieces of a castle's set are (sets.ts), if its loot has one; a castle that is nobody's has the candlesticks, once it is large enough for a set. */
 export const setKindOf = (hoard: Hoard): ThingKind | undefined => HOARD[hoard === 'mixed' ? 'foxhall' : hoard].set?.[0];
+
+/** Each thing that any castle's set is of. */
+export const SET_KINDS: readonly ThingKind[] = [...new Set(OWNERS.flatMap((of) => HOARD[of].set?.[0] ?? []))];
 
 /** The great prize among these things, if it is there. */
 export const prizeAmong = (kinds: readonly ThingKind[]): GreatPrize | undefined => kinds.find(isGreatPrize);
@@ -160,7 +165,13 @@ export function dealLoot<Ask extends Pick<HeistAsk, 'stops' | 'places'>>(ask: As
 
   // So many of them as there are places, the least of them first.
   const left = [...dear];
-  while (left.length > count() - (keepsake ? 1 : 0)) left.splice(Math.floor(rng() * left.length), 1);
+  // Whichever goes without a place, it is not what somebody is sent to a bedside for.
+  const bedside = hoard !== 'mixed' && kept.at(-1)?.round === last && kept.at(-1)!.stops.some(({ purpose }) => purpose === 'best bedchamber') ? left.at(-1) : undefined;
+  const isBy = (kind: ThingKind) => kind === bedside && LOOT[kind]?.rooms?.includes('best bedchamber') === true;
+  while (left.length > count() - (keepsake ? 1 : 0)) {
+    const i = Math.floor(rng() * left.length);
+    left.splice(isBy(left[i]) && left.length > 1 ? (i + 1) % left.length : i, 1);
+  }
   left.sort((a, b) => byGreatness(b, a));
   const dealt = new Map<string, ThingKind>();
   for (const { round, stops } of kept) {

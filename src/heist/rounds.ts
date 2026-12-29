@@ -43,6 +43,15 @@ export const furtherIn = (plan: Plan, i: number): ThingKind[] => [
   ...(plan.set && plan.beats.slice(i + 1).some((beat) => beat.kind !== 'out' && roundOf(beat) === plan.set!.round) ? plan.set.pieces.map(() => plan.set!.kind) : []),
 ];
 
+/** The beat that goes into the castle's vault, where it is in the round after beat `i`: then the offer is to try that. */
+export function vaultNext({ beats, doors }: Pick<Plan, 'beats' | 'doors'>, i: number): Beat | undefined {
+  const goesIn = beats[doors?.find(({ lock }) => lock === 'strongroom')?.for ?? -1];
+  return goesIn && beats[i + 1] && goesIn.kind !== 'out' && roundOf(goesIn) === roundOf(beats[i + 1]) ? goesIn : undefined;
+}
+/** The two ways that going on is called: on its button, on the plan, and over the way there. */
+export const DEEPER = 'Go deeper';
+export const TO_THE_VAULT = 'Try the vault';
+
 /** The things the next round asks for. */
 export function nextRoundThings(plan: Plan, i: number): ThingKind[] {
   const round = roundOf(plan.beats[i + 1]);
@@ -52,29 +61,49 @@ export function nextRoundThings(plan: Plan, i: number): ThingKind[] {
 
 /**
  * The offer, in words (Ed: "The voice says what is held, what is next and how much time is in hand"): "We leave now with the
- * goblet, or we go deeper for the book and the chess king. 40 s in hand."
+ * goblet, or we go deeper for the book and the chess king. 40 seconds, and more with each scene." Where the next round is the vault's, that is what it
+ * is for, with `vault` what lies in it: "or we try the vault for the orrery."
  */
-export function offerWords(held: readonly ThingKind[], next: readonly ThingKind[], inHand: number, friend?: CrewName): string {
+export function offerWords(held: readonly ThingKind[], next: readonly ThingKind[], inHand: number, friend?: CrewName, vault?: readonly ThingKind[]): string {
   const leave = `We leave now with ${friend ? `${our(friend)}${held.length ? ', and ' : ''}` : held.length ? '' : 'nothing'}${listed(held)}`;
-  const deeper = next.length ? `, or we go deeper for ${listed(next)}` : ', or we go deeper';
-  return `${leave}${deeper}. ${inHandWords(inHand)}.`;
+  const deeper = vault ? `, or we try the vault${vault.length ? ` for ${listed(vault)}` : ''}` : next.length ? `, or we go deeper for ${listed(next)}` : ', or we go deeper';
+  return `${leave}${deeper}. ${inHandWords(inHand)}, ${MORE_TIME}.`;
 }
 
-/** "18 minutes in hand", to the half minute under five, "40 s in hand" under one, and "13 s behind". Never more than there is. */
+/**
+ * What of the clock goes on with them, "1½ minutes": to the half minute under five, and "40 seconds" under one. Never more
+ * than there is. It is not all that they will have, nor what the clock showed (`hardness.ts`, `kept`): so *in hand* and
+ * *left on the clock* are not said. Three strangers of three took the second for all the time there would be.
+ */
 export function inHandWords(inHand: number): string {
-  if (inHand < 0) return `${Math.round(-inHand)} s behind`;
-  if (inHand < 60) return `${Math.floor(inHand)} s in hand`;
-  const halves = inHand < 300 ? Math.floor(inHand / 30) : Math.floor(inHand / 60) * 2;
-  return `${Math.floor(halves / 2)}${halves % 2 ? '½' : ''} minute${halves === 2 ? '' : 's'} in hand`;
+  const seconds = Math.max(0, Math.floor(inHand));
+  if (seconds < 60) return `${seconds} second${seconds === 1 ? '' : 's'}`;
+  const halves = seconds < 300 ? Math.floor(seconds / 30) : Math.floor(seconds / 60) * 2;
+  return `${Math.floor(halves / 2)}${halves % 2 ? '½' : ''} minute${halves === 2 ? '' : 's'}`;
+}
+/** And this goes with it, for each scene has its own time besides. */
+export const MORE_TIME = 'and more with each scene';
+
+const NUMBERS = ['none', 'one', 'two', 'three', 'four', 'five', 'six'];
+/** So many pieces of a set, and of how many: "one of six amber necklaces", "all six amber necklaces". Two strangers in two made nothing of *One of four* (#506). */
+export const piecesOf = (had: number, { kind, all }: { readonly kind: ThingKind; readonly all: number }): string =>
+  `${had === all ? 'all' : `${NUMBERS[had] ?? had} of`} ${NUMBERS[all] ?? all} ${thingName(kind)}s`;
+
+/**
+ * For the offer on the screen, so that a stranger knows it at a glance (#94): what is ours by leaving, "We keep our mouse, the
+ * silver thimble and one of six amber necklaces". The three sentences are the ones that three strangers of three put first.
+ */
+export function offerHeld(held: readonly ThingKind[], friend?: CrewName, set?: { readonly kind: ThingKind; readonly all: number }): string {
+  const pieces = held.filter((kind) => kind === set?.kind).length;
+  const own = [...(friend ? [our(friend)] : []), ...[...new Set(held)].map((kind) => (set && kind === set.kind ? piecesOf(pieces, set) : listed(held.filter((one) => one === kind))))];
+  return own.length ? `We keep ${own.length === 1 ? own[0] : `${own.slice(0, -1).join(', ')} and ${own.at(-1)}`}` : 'We have nothing yet';
 }
 
-const capital = (words: string) => words.replace(/^./, (first) => first.toUpperCase());
+/** What there is further in, "There’s still the reliquary". */
+export const offerNext = (next: readonly ThingKind[]): string => (next.length ? `There’s still ${listed(next)}` : 'There’s more further in');
 
-/** For the offer on the screen, plain at a glance: what leaving keeps, "The silver ewer". */
-export const offerHeld = (held: readonly ThingKind[], friend?: CrewName): string => (friend ? `${ourFirst(friend)}${held.length ? `, and ${listed(held)}` : ''}` : held.length ? capital(listed(held)) : 'Nothing yet');
-
-/** And what going deeper is for, "The reliquary". */
-export const offerNext = (next: readonly ThingKind[]): string => (next.length ? capital(listed(next)) : 'What is further in');
+/** And what going on puts at stake: a plan that is blown brings nothing home, not even what was held (`verdict.ts`). */
+export const OFFER_RISK = 'If time runs out, we lose everything';
 
 /** Where the player is on one of an offer's two ways, by its guide, and whether they are at the very end of it. */
 export interface OnWay { readonly at: number; readonly segments: readonly unknown[]; readonly still: number; readonly isAtEnd: boolean; /** Out of the castle altogether, by whatever door. */ readonly isOutside?: boolean }

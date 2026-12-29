@@ -4,18 +4,21 @@
 import { shiftDoes } from '../dogsPlace';
 import { WORKS_FOR } from '../dogsWork';
 import type { LaidRam } from '../../minigames/ram/onPage';
+import type { LaidSluice } from '../../minigames/sluice/onPage';
 import { breakDoes } from '../dogBreaks';
 import { createRng } from '../../rng';
 import { dinnerDoes, ridesDoes } from '../dinnerWords';
 import { waterDoes } from '../fountainWords';
-import { liftDoes, ridesLift } from '../liftWords';
+import { CLOCK_DOES, liftDoes, ridesLift } from '../liftWords';
 import { darkDoes, doorDoes, everyWindowDoes, keyDoes, passDoes, windowDoes } from '../links';
-import { GREAT_PRIZES, isGreatPrize } from '../../play/carry';
+import { GREAT_PRIZES, isGreatPrize, type ThingKind } from '../../play/carry';
 import { CREW_NAMES, type CrewName } from '../ask';
 import { doneTo, everyForm, spokenOf, willDo } from '../crewNames';
 import { thingName } from '../beats/pickUp';
+import { SET_KINDS } from '../loot';
 import { called, type NamedRoom } from '../places';
 import { endsWith, type Beat, type Plan } from '../plan';
+import { isEmptyScene } from '../sets';
 
 export interface Goal { readonly joins: string; readonly who: CrewName; readonly does: string; readonly words: string }
 
@@ -65,10 +68,13 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
       // What is in another's way shifted out of it (dogsPlace.ts).
       ...(who === 'dachshund' ? WORKS_FOR.map(shiftDoes) : []),
       // A lift set going for another, which is Mouse's to do (liftLink.ts).
-      ...(who === 'mouse' ? CREW_NAMES.filter(ridesLift).map(liftDoes) : []),
+      ...(who === 'mouse' ? CREW_NAMES.filter(ridesLift).map(liftDoes).concat(CLOCK_DOES) : []),
       // A dinner sent up for the one who waits for it (dinner.ts).
       ...CREW_NAMES.map((other) => dinnerDoes(who, other)),
       ...(who === 'mouse' ? CREW_NAMES.filter((other) => other !== 'mouse').map(ridesDoes) : []),
+      ...(who === 'dachshund' ? [STOPS_THE_MILL, HAULS_IT_OPEN] : []),
+      ...(who === 'mouse' ? [PICKS_THE_VAULT] : []),
+      ...SET_KINDS.map(gathers),
       // The water turned off under the guard who looks after a fountain (fountain.ts).
       ...(who === 'mouse' ? CREW_NAMES.map((other) => waterDoes(other)) : []),
     ];
@@ -79,10 +85,20 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
   });
 }
 
+/** At the door of the family's vault, one after another (allFour.ts). */
+export const [PICKS_THE_VAULT, HAULS_IT_OPEN] = ['picks the lock of the vault', 'hauls the vault open'] as const;
+/** Dog's, in a castle whose vault is behind the mill's water. */
+export const STOPS_THE_MILL = 'stops the mill, for the river stands before the vault';
+
+/** Of a walk that is there for the pieces of a set (sets.ts): what they are, and not the room it ends in. */
+const gathers = (kind: ThingKind): string => `gathers the ${thingName(kind)}s`;
+
 const isPrize = ({ item }: Beat) => item !== undefined && isGreatPrize(item.kind);
 
+/** At one door, one after another, within the hour. */
+const IN_TURN: ReadonlySet<string> = new Set(['lock', 'haul']);
 /** Whether a beat begins no later than the one before it, by the plan's own hours. Its targets would not do: a minigame on the way makes one longer, and nothing begins sooner for that. */
-export const isMeanwhile = (plan: Pick<Plan, 'beats'>, i: number): boolean => i > 0 && plan.beats[i].hour <= plan.beats[i - 1].hour;
+export const isMeanwhile = (plan: Pick<Plan, 'beats'>, i: number): boolean => i > 0 && plan.beats[i].hour <= plan.beats[i - 1].hour && !IN_TURN.has(plan.beats[i].kind);
 
 function joining(plan: Pick<Plan, 'beats' | 'seed'>, i: number): string {
   const { beats, seed } = plan;
@@ -93,7 +109,7 @@ function joining(plan: Pick<Plan, 'beats' | 'seed'>, i: number): string {
   return ['Next,', 'Then', 'Here'][(seed + i) % 3];
 }
 
-export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, 'windows'>>, i: number, names: ReadonlyMap<string, NamedRoom>): Goal {
+export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, 'windows' | 'doors' | 'set'>>, i: number, names: ReadonlyMap<string, NamedRoom>): Goal {
   // Of a walk in two parts, what the whole of it is for.
   const beat: Beat = plan.beats[endsWith(plan, i)];
   const { who, item, where } = beat;
@@ -120,7 +136,11 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, '
     : window ? windowDoes(window.for, plan.windows?.find(({ by }) => by === endsWith(plan, i))?.told)
     : dark ? darkDoes(dark.for)
     : shifted ? shiftDoes(shifted.for)
-    : lift ? liftDoes(lift.for)
+    : lift ? (plan.doors?.some((door) => door.lock === 'strongroom' && door.opener === 'clock' && door.by === endsWith(plan, i)) ? CLOCK_DOES : liftDoes(lift.for))
+    : beat.kind === 'lock' ? PICKS_THE_VAULT
+    : beat.kind === 'haul' ? HAULS_IT_OPEN
+    // Before what she takes from the mill's chest, for without a word of why nobody knows what the mill is to them.
+    : beat.game?.name === 'sluice' && (beat.game.laid as LaidSluice | undefined)?.isBeforeVault && !isPrize(beat) ? STOPS_THE_MILL
     : beat.dinner?.rides ? ridesDoes(beat.dinner.for)
     : beat.dinner ? dinnerDoes(who, beat.dinner.for)
     : beat.water ? waterDoes(beat.water.for)
@@ -132,6 +152,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, '
     : beat.game?.watch ? any(beat.game.watch.guards.length > 1 ? PAST_THE_GUARDS : PAST_A_GUARD)
     : item ? any(TAKES[who]).replace('*', `the ${thingName(item.kind)}`)
     : beat.game?.name === 'shot' ? any(WITH_A_SHOT)
+    : plan.set && isEmptyScene(beat) && beat.round === plan.set.round && plan.set.pieces.some(({ room }) => room === where.room) ? gathers(plan.set.kind)
     : any(GOES[who]).replace('*', there);
   const joins = joining(plan, i);
   // By the seed and the beat, so that no two on end speak of the crew alike.

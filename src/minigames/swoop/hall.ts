@@ -2,6 +2,7 @@
 // through them. The candles are the hall's own: its candelabra, chandeliers and torches, and those on its tables. The stone is asked for all of it. Places are the drawing's: x and z level, y up. Plain data.
 import type { DressedCastle } from '../../castle/dressCastle';
 import type { Model } from '../../castle/furnish';
+import { burnsLowIn } from '../../castle/shutUp';
 import { isRoom, type Storeys } from '../../castle/storeys';
 import type { Room } from '../../floorplan/floorPlan';
 import { hasCandles, type FurnitureKind } from '../../furnitureFitting';
@@ -33,7 +34,7 @@ export interface Air {
   readonly places: readonly Place[];
 }
 
-type Dressed = Pick<DressedCastle, 'storeys' | 'lamps' | 'candlelit' | 'furnishings'>;
+type Dressed = Pick<DressedCastle, 'storeys' | 'lamps' | 'candlelit' | 'furnishings'> & Partial<Pick<DressedCastle, 'windows'>>;
 /** The map is drawn so finely. */
 const GRID = 0.2;
 
@@ -149,8 +150,10 @@ const isHall = (room: Room) => !room.openToSky && !/stair|bridge|gallery|wallWal
 
 /** The rooms that may do, the most of them first. */
 /** All that burns in a room, or none if that is a fire, which no wing puts out, or something too high for him. */
-export function candlesOf({ storeys, lamps, candlelit, furnishings }: Dressed, room: Room): Candle[] | undefined {
-  const own = [...lamps, ...candlelit].filter((lamp) => lamp.room === room.id);
+export function candlesOf(dressed: Dressed, room: Room): Candle[] | undefined {
+  const { storeys, lamps, candlelit, furnishings } = dressed;
+  const low = burnsLowIn(dressed);
+  const own = [...lamps, ...candlelit].filter((lamp) => lamp.room === room.id && low(room.id, lamp.light[0], lamp.light[1]) > 0);
   const floor = (room.floor - 1) * 2 - storeys.dropOf(room);
   if (own.some(({ kind }) => kind === 'Fireplace') || furnishings.fires.some((fire) => fire.room === room.id)) return undefined;
   const candles = own.map(({ kind, light: [x, y, z] }): Candle => ({ x, z: -y, y: Math.max(floor + HALL.high, z - (kind === 'Chandelier' ? HALL.under : 0)), reach: metres(0.7) }));
@@ -162,7 +165,7 @@ export function candlesOf({ storeys, lamps, candlelit, furnishings }: Dressed, r
   return candles.some(({ y }) => y > floor + HALL.highest) ? undefined : candles;
 }
 /** Whether a piece has candles on it. */
-const burns = ({ kind, furniture }: Model): boolean => kind === 'Trestle table' || (furniture !== undefined && hasCandles(kind as FurnitureKind, furniture.design));
+const burns = ({ kind, furniture, isPutUp }: Model): boolean => (kind === 'Trestle table' && !isPutUp) || (furniture !== undefined && hasCandles(kind as FurnitureKind, furniture.design));
 
 export const hallsOf = ({ storeys }: Pick<DressedCastle, 'storeys'>): Room[] => storeys.plan.rooms.filter((room) => isRoom(room) && isHall(room) && room.cells.length >= 3).sort((a, b) => b.cells.length - a.cells.length || (a.id < b.id ? -1 : 1));
 
@@ -303,7 +306,9 @@ const LARGEST = 8;
 /** A hall for a round and a seed, or none. It stops every few milliseconds, with nothing, for a page that has pictures to draw. */
 export function* findHall(castle: { dressed: Dressed; level: Level }, round: Round, seed: number, wanted?: string): Generator<void, Hall | undefined> {
   const rng = createRng(seed * 7 + 5);
-  const all = hallsOf(castle.dressed).filter(({ id }) => wanted === undefined || id === wanted);
+  // Not where somebody sleeps behind drawn curtains: nothing burns there (docs/ASLEEP.md).
+  const dark = new Set((castle.dressed.windows ?? []).flatMap(({ room, isCurtained }) => (isCurtained ? [room] : [])));
+  const all = hallsOf(castle.dressed).filter(({ id }) => (wanted === undefined || id === wanted) && !dark.has(id));
   // The castle's candlelit halls first.
   const isLit = new Set(castle.dressed.candlelit.map(({ room }) => room));
   const order = [...all.slice(0, LARGEST).map((room) => ({ room, at: rng() })).sort((a, b) => a.at - b.at).map(({ room }) => room), ...all.slice(LARGEST)];
