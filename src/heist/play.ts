@@ -23,6 +23,10 @@ import { kindOf } from './beats';
 import { atTheGate, startClock, tick, type Clock } from './clock';
 import { beginScene, loseTime, runDown, sceneSeconds, startCountdown, warningBetween, type Countdown } from './countdown';
 import { createHeistHud } from './hud';
+import { chestBy, type ChestAt } from './chestBy';
+import { isInJump } from './climbOut';
+import { holeFor, HOLE_SAYS } from './holeWords';
+import type { HoleSpot } from '../castle/holeEyes';
 import { heistInPlay, setHeistInPlay, type DoorInPlay, type KeyInPlay, type Carried, type ThingToTake, type WindowInPlay } from './live';
 import type { ShutWay } from '../castle/shutWays';
 import { planFromAnswer, startsOf } from './fromAnswer';
@@ -75,9 +79,6 @@ import { onwardSeconds, type LockedUp } from './lockedUp';
 import type { CaptureView, Rescue } from './capture';
 import type { BatFlight } from './batFlight';
 import { isSameRope } from '../ropes/ropes';
-import { chestBy, solidOf, type PackingChest } from './ridesIn';
-import { holeFor, HOLE_SAYS } from './holeWords';
-import type { HoleSpot } from '../castle/holeEyes';
 import { findBatsWayIn, isByRope, startsIn, withRopeKept, withWayIn, type BatRope } from './batRope';
 import { gliding } from '../minigames/glide/onPage';
 import { overRoofs } from '../minigames/roofs/overPage';
@@ -346,6 +347,8 @@ export interface HeistNow {
   countdown: ReturnType<typeof startCountdown>;
   isCounting: boolean;
   things: ThingToTake[];
+  /** The chest that the mouse came in, beside where she begins. */
+  chest?: ChestAt;
   doors: DoorInPlay[];
   keys: KeyInPlay[];
   windows: WindowInPlay[];
@@ -359,8 +362,6 @@ export interface HeistNow {
   shutSaid: { words: string; left: number; /** What it is said of, if that is something that can open. */ way?: ShutWay } | undefined;
   metFor: number | undefined;
   starts: Start[];
-  /** The chest that Mouse rode in by, and what is solid of it. */
-  chest: { at: PackingChest; solid: ShutWay } | undefined;
   spots: Map<CrewName, Spot>;
   playing: CrewName | undefined;
   seen: Player | undefined;
@@ -514,7 +515,6 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   heist.metFor = undefined;
   /** For a castle built round its heist: where each of the crew starts, where each is now, and whose beat it is. */
   heist.starts = [];
-  heist.chest = undefined;
   heist.spots = new Map<CrewName, Spot>();
   heist.playing = undefined;
   heist.seen = undefined;
@@ -648,6 +648,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [heist.metOnStairs, heist.stairTime] = [undefined, 0];
     if (heist.castle?.dungeon) for (const { friend } of heist.plan?.beats ?? []) if (friend) heist.prisoners.set(friend.who, friend.cell);
     heist.things = (heist.plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, turn: item.turn, isTaken: false }] : []));
+    const hers = heist.plan?.beats.find(({ who }) => who === 'mouse')?.route.path ?? [];
+    heist.chest = heist.castle && heist.graph && chestBy(heist.castle.level, heist.plan?.starts?.find(({ who }) => who === 'mouse'), hers.slice(0, 12).map((id) => ({ x: heist.graph!.x[id], z: -heist.graph!.y[id] })));
     // And a set's pieces, each on its piece of furniture (sets.ts).
     const set = heist.plan?.set;
     if (set) heist.things.push(...set.pieces.map(({ at, turn }) => ({ kind: set.kind, at, turn, isTaken: false })));
@@ -660,10 +662,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     resetFloorLevers();
     // Those of the castle's own are drawn as they move, and not twice.
     takeDown('heist', heist.castle?.dressed, heist.doors.flatMap(({ door: { leaves = [] } }) => leaves.map(({ piece }) => piece)));
+    showInPlay();
     standThings();
     toTheStart(isAgain);
-    standChest();
-    showInPlay();
   }
 
   /** Everybody at their way in, and the player as the first of them; or where they have got to, if they are already. */
@@ -980,23 +981,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   const linksNow = (): LinksNow => ({ plan: heist.plan, castle: heist.castle, graph: heist.graph, doors: heist.doors, keys: heist.keys, windows: heist.windows, dark, clock: heist.clock, playing: heist.playing, spots: heist.spots });
 
   function showInPlay() {
-    if (heist.castle && heist.plan) setHeistInPlay({ dressed: heist.castle.dressed, things: heist.things, signs: heist.plan.signs ?? [], doors: heist.doors, keys: heist.keys, windows: heist.windows, ...(heist.chest && { chest: heist.chest.at }) });
-  }
-
-  /** Mouse's chest stands open by where she starts, clear of whoever goes by there. */
-  function standChest() {
-    if (heist.chest) heist.castle?.shut.delete(heist.chest.solid);
-    heist.chest = undefined;
-    const { castle, graph, plan } = heist;
-    const start = heist.starts.find(({ who, by }) => who === 'mouse' && by === 'in a chest');
-    if (!start || !castle || !graph || !plan) return;
-    const first = plan.beats.findIndex(({ who }) => who === 'mouse');
-    const ways = plan.beats.map(({ route }) => route.path.filter((id) => graph.floor[id] === start.where.floor).map((id) => ({ x: graph.x[id], z: -graph.y[id] })));
-    const holes = castle.dressed.mouseholes.holes.filter(({ floor }) => floor === start.where.floor).map(({ at: [x, y] }) => ({ x, z: -y }));
-    const at = chestBy(castle.level, { ...start.at, yaw: first < 0 ? start.yaw : wayFrom('mouse', first) }, ways, holes);
-    if (!at) return;
-    heist.chest = { at, solid: solidOf(at) };
-    castle.shut.add(heist.chest.solid);
+    if (heist.castle && heist.plan) setHeistInPlay({ dressed: heist.castle.dressed, things: heist.things, signs: heist.plan.signs ?? [], chest: heist.chest, doors: heist.doors, keys: heist.keys, windows: heist.windows });
   }
 
   /** A scene begun at a link (linksInPlay.ts): the beat's clock stands while it is played, and goes on by what it took. */
@@ -1677,8 +1662,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const tower = !heist.leaving && heist.plan.beats.findIndex(({ where }) => where.room === heist.castle!.dressed.bells?.room) === beat + 1 ? towerOf(heist.castle!.dressed.bells!, heist.plan.beats[beat + 1], heist.graph) : undefined;
       return {
         ...(tower && { tower }),
-        // Out of the chest that she rode in by, the first time that she is seen.
-        ...(heist.chest && to === 'mouse' && !heist.leaving && !heist.met.has(to) && at && Math.hypot(at.x - heist.starts.find(({ who }) => who === to)!.at.x, at.z - heist.starts.find(({ who }) => who === to)!.at.z) < 0.1 && { climbsOutOf: heist.chest.at }),
+        // Out of the chest that she came in, the first time that she is seen, if she is there still.
+        ...(heist.chest && to === 'mouse' && !heist.leaving && !heist.met.has(to) && at && isInJump(heist.chest, at) && { climbsOutOf: heist.chest }),
         from: heist.playing, to, side: at ? wipeFrom(wayFrom(to, beat + 1) - at.yaw) : 'right', isLate: heist.countdown.left < HURRIED, before: heist.changes,
         // Leaving, straight on to the next who is still inside.
         kind: heist.choice !== 'moment' ? heist.choice : heist.leaving ? 'straight' : chooseCut({ to, isFirstMeeting: !heist.met.has(to), left: heist.countdown.left, isSudden: false }),

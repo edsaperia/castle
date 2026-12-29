@@ -29,7 +29,8 @@ import type { Answer } from '../offering';
 import { canAnswer, wayMeant, type Asks } from './offerButtons';
 import { createPlanView, type Inked } from './planView';
 import type { Progress } from './progress';
-import { climbOut, type PackingChest } from '../ridesIn';
+import type { ChestAt } from '../chestBy';
+import { climbOut, comesOutOf } from '../climbOut';
 import { downTheTower, type Tower } from './bellTower';
 import { shotOfThing, type LootShot, type Seen } from './lootShots';
 import { clearTo, closingShot, ease, openingShot, shotOfTwo, type Shot } from './shots';
@@ -60,7 +61,7 @@ export interface Change {
   /** Whoever is next goes on at once where this one left off: a cut to them, and no plan. */
   readonly isStraightOn?: boolean;
   /** Whoever is next is in this chest as they are found, and climbs out of it to where they begin. */
-  readonly climbsOutOf?: PackingChest;
+  readonly climbsOutOf?: ChestAt;
   /** What the scene was for, if that is a thing: it is taken now, and seen to be. */
   readonly thing?: ThingToTake;
   /** Or if it is a friend, who comes out now. */
@@ -501,7 +502,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   /** Where whoever is in a chest begins, once they are out of it: in it until then. */
   let begins: Player | undefined;
   /** Out of the chest, seen from where the picture has begun: it was worked out for where they are to stand. */
-  function comeOut(walk: Walk, chest: PackingChest, share: number, seconds: number) {
+  function comeOut(walk: Walk, chest: ChestAt, share: number, seconds: number) {
     const to = begins ??= walk.player;
     const at = climbOut(chest, to, share);
     facing = at?.facing;
@@ -734,7 +735,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       if (part === 'stake') return from((stake ??= shotOfThing(level, stakeSeen(change.stake!), 1, change.stake!.isPrize))(isStill() ? 0.5 : share));
       if (part === 'bells') return from((tower ??= downTheTower(level, change.tower!))(isStill() ? 1 : share));
       if (!here) return own;
-      opening ??= openingShot(level, { who: change.to ?? change.from, at: here, facing: here.yaw }, own);
+      opening ??= openingShot(level, { who: change.to ?? change.from, at: here, facing: here.yaw }, own, change.climbsOutOf && !isStill() ? comesOutOf(change.climbsOutOf) : undefined);
       const view = opening(isStill() ? 1 : share);
       return from(view, own.isFirstPerson && share > 0.93 ? 0 : 10);
     },

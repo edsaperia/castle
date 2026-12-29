@@ -103,7 +103,7 @@ export interface TimelineAsk {
   readonly isFlown?: boolean;
   /** Whoever is next goes on where this one left off: only a cut to them. */
   readonly isStraightOn?: boolean;
-  /** Whoever is next climbs out of a chest as they are found (ridesIn.ts). */
+  /** Whoever is next climbs out of a chest as they are found (climbOut.ts). */
   readonly climbsOut?: boolean;
   /** Out with a thing in their paws: their face is seen, and what is said of it. */
   readonly isKept?: boolean;

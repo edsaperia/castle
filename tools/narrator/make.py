@@ -28,7 +28,7 @@ def plain(words):
     """As two ears would agree on it: "bedchamber" and "bed chamber", "10" and "ten", "straight onto" and "straight on to"."""
     words = re.sub(r'\d+', lambda n: NUMBERS.get(n[0], n[0]), words.lower())
     # Spelt the American way, or as another word that sounds the same.
-    for one, ours in [('jeweled', 'jewelled'), ('armor', 'armour'), ('spirals stare', 'spiral stair'), ('spirals stair', 'spiral stair'), ('stare', 'stair'), ('pass ', 'past '), ('saks', 'sacks'), ('houndsmore', 'houndsmoor'), ('goosmere', 'goosemere'), ('krag', 'crag'), ('orary', 'orrery'), ('cent bottle', 'scent bottle'), ('buy ', 'by '), ('grille', 'grill'), ("we'll ", 'will '), ('two', 'to'), ('hear ', 'here '), ('than ', 'then '), ('four', 'for'), ('flitter ', 'flit to '), ('aisle ', "i'll "), ('isle ', "i'll ")]: words = words.replace(one, ours)
+    for one, ours in [('jeweled', 'jewelled'), ('armor', 'armour'), ('spirals stare', 'spiral stair'), ('spirals stair', 'spiral stair'), ('stare', 'stair'), ('pass ', 'past '), ('saks', 'sacks'), ('houndsmore', 'houndsmoor'), ('goosmere', 'goosemere'), ('krag', 'crag'), ('orary', 'orrery'), ('cent bottle', 'scent bottle'), ('buy ', 'by '), ('seller', 'cellar'), ('draft', 'draught'), ('sax ', 'sacks '), ('father door', 'farther door'), ('grille', 'grill'), ("we'll ", 'will '), ('two', 'to'), ('hear ', 'here '), ('than ', 'then '), ('four', 'for'), ('flitter ', 'flit to '), ('aisle ', "i'll "), ('isle ', "i'll ")]: words = words.replace(one, ours)
     return re.sub(r'[^a-z]', '', words)
 
 def trimmed(sound):

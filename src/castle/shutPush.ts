@@ -16,7 +16,6 @@ export function pushedAgainst(ways: Iterable<ShutWay>, player: { readonly x: num
   const [fx, fy] = [-Math.sin(player.yaw), Math.cos(player.yaw)];
   let best: (Pushed & { far: number }) | undefined;
   for (const way of ways) {
-    if (way.isOnlyThere) continue;
     const { at: [x, y, z], out: [ox, oy], half, high, thick } = way;
     if (player.y < z - 0.4 || player.y > z + Math.max(high, 1)) continue;
     const [dx, dy] = [px - x, py - y];

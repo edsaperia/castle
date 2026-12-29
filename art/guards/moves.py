@@ -157,6 +157,13 @@ def of(F):
         a.feet((-.10, 0, 0), (.07, 0, 0), .04)
         return on_rope(a).tail_(1.5 * q, 2).wings(6)
 
+    @clip('holds tight', 1.6, 24, loops=True, face='awake')
+    def holds_tight(t):
+        """Up with it, and not at all sure: knees and all wrapped round it, his eyes on the top."""
+        q = wave(t); a = G(at=(0, -.03, -b['arm'] * .20 + .008 * q), hips=(-14, 0, 3 * q), spine=(4, 0, 0), chest=(4, 0, 0), neck=(2, 0, 0), head=(-16 + 2 * q, 0, 3 * wave(t, .2)))
+        for S, g in (('L', 1), ('R', -1)): a.foot(S, FX * .62, ROPE * .95, L * .52 + .012 * q + g * .02, 16, 4, 6)
+        return on_rope(a).tail_(q, 3).wings(3)
+
     @clip('dangles', 1.2, 26, loops=True, face='awake')
     def dangles(t):
         """The rope has him: he hangs by his paws and looks down for the floor, and his feet run on nothing."""

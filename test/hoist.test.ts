@@ -64,6 +64,33 @@ for (const seed of [1, 4]) describe(`the guard and the hoist of Bearbridge, seed
     }
   });
 
+  it('has him kick for just as long as letting go would leave him up there, and hold tight before and after', () => {
+    for (const round of ROUNDS) {
+      const machine = mill();
+      const game = startHoist(machine, round, 2);
+      // Let go at every tenth of a second of the ride, each in a run of its own up to there.
+      const rideTo = (seconds: number) => {
+        const own = mill();
+        const one = startHoist(own, round, 2);
+        let [rode, isKicking] = [0, false];
+        for (let t = 0; t < 60 && !one.result && one.phase !== 'drops off' && one.phase !== 'let down'; t += STEP) {
+          if (one.phase === 'rides') rode += STEP;
+          const isHeld = one.phase === 'hauls' || (one.phase === 'rides' && rode < seconds);
+          if (isHeld) isKicking = one.isKicking;
+          one.tick(STEP, { isHeld });
+          own.tick(STEP);
+        }
+        return { isKicking, isLeft: one.phase === 'over' };
+      };
+      expect(game.isKicking).toBe(false);
+      const tried = Array.from({ length: 34 }, (_, i) => rideTo(0.4 + i * 0.3));
+      // Whoever lets go as he kicks has him; and it lasts long enough to be seen and answered.
+      expect(tried.filter(({ isKicking, isLeft }) => isKicking && !isLeft).length, `${round}`).toBeLessThanOrEqual(1);
+      expect(tried.filter(({ isKicking }) => isKicking).length * 0.3, `${round}`).toBeGreaterThan(1.4);
+      expect(tried.some(({ isKicking }) => !isKicking)).toBe(true);
+    }
+  });
+
   it('gives the river time to come while he hangs there, in every round, and to somebody slow', () => {
     for (const round of ROUNDS) for (const long of HAULS_FOR[round]) expect(long).toBeGreaterThan(2.6);
   });

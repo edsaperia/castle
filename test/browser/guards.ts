@@ -117,17 +117,21 @@ for (let tries = 0; tries < 6 && struck < 0; tries++) {
   // From near by: a bolt shot level falls short of a guard some 5 units off, which is how far ahead some of the places are.
   i = await standBefore(3);
   // The bolt leaves from where the last picture had them. Aimed in one picture and shot in the next, however few are drawn a
-  // second: a guard who has seen them walks on in between.
+  // second. The clock is held while it aims, so that the guard stands where it was aimed at (on GitHub's slow machines it
+  // walked on between the two pictures, and five or six bolts in a row passed it); and it goes again as the bolt is shot,
+  // which in that picture is before the guards walk.
   since = await logged();
   const [x, z, target] = await page.evaluate((i: number) => new Promise((done) => {
-    const { player, guards, face } = (window as any).castleChecks;
+    const { player, guards, face, hold } = (window as any).castleChecks;
+    hold(true);
     requestAnimationFrame(() => {
       const [{ x, z }, at] = [player(), { ...guards.bodies()[i] }];
       face(Math.atan2(x - at.x, z - at.z));
-      requestAnimationFrame(() => {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        hold(false);
         for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyG', key: 'g' }));
         done([x, z, { x: at.x, z: at.z }]);
-      });
+      }));
     });
   }), i) as [number, number, { x: number; z: number }];
   for (let k = 0; k < 20 && struck < 0; k++) {
