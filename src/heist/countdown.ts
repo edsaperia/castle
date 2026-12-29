@@ -59,6 +59,17 @@ export function sceneSeconds(plan: Plan, start: number): number {
   return Math.round(seconds * COUNTDOWN.give);
 }
 
+/**
+ * A scene that has begun is given `seconds` more, for a minigame placed in it since: all through, so that what it had as it
+ * began and what was added still say what it was given, which the music goes by (#267).
+ */
+export const givenMore = (countdown: Countdown, seconds: number): Countdown => ({
+  ...countdown,
+  left: countdown.left + seconds,
+  ...(countdown.full !== undefined && { full: countdown.full + seconds }),
+  ...(countdown.added && { added: { ...countdown.added, seconds: countdown.added.seconds + seconds } }),
+});
+
 /** What is taken on of so many seconds left over at the end of a scene, where no more than `kept` may be. */
 export const takenOn = (left: number, kept: number): number => Math.min(left, kept);
 
