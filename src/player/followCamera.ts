@@ -197,9 +197,7 @@ export interface Kept { readonly x: number; readonly y: number; readonly z: numb
 export interface FollowCamera {
   /** Where to draw from, for an eye where `walk.view()` has it, `seconds` after the last picture, aiming or not; or peeking past the player at what is close before them; and with what is to be kept in view, if anything is. */
   follow(eye: View, seconds: number, isAiming?: boolean, isPeeking?: boolean, kept?: readonly Kept[]): FollowView;
-  /** How far aside of the way the player faces it looks for want of room, to the left; 0 on a spiral stair, where the steps lead. */
-  readonly looksAside: number;
-  /** How far the picture looks aside of the way they face for any reason, that of a spiral stair too. */
+  /** How far the picture looks aside of the way the player faces, to the left, for want of room or on a spiral stair: the stick and the words, *left* and *right*, go by it. */
   readonly turned: number;
   /** On a spiral stair, which way the player is to go, where that is known: 1 up, -1 down. The picture keeps to that side. */
   on?: 1 | -1;
@@ -506,7 +504,6 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
   }
 
   return {
-    get looksAside() { return isWinding ? 0 : swing ?? 0; },
     get turned() { return swing ?? 0; },
     on: undefined,
     tall: undefined,

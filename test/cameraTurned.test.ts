@@ -88,7 +88,7 @@ describe.each([0, 1])('the camera behind one who stops along the ways of the hei
       const by = camera.takeAside();
       if (by === 0) continue;
       given++;
-      expect(camera.looksAside).toBe(0);
+      expect(camera.turned).toBe(0);
       let after = before;
       for (let k = 0; k < 60; k++) after = camera.follow({ ...eye, yaw: yaw + by }, TICK);
       expect(Math.abs(Math.atan2(Math.sin(after.yaw - before.yaw), Math.cos(after.yaw - before.yaw)))).toBeLessThan(0.02);
