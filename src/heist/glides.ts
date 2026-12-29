@@ -109,7 +109,14 @@ function edgesOn({ graph, storeys }: Guide, level: Level, path: readonly number[
   };
   path.forEach((id, k) => {
     if (graph.kind[id] !== 'cell' || Number.isNaN(graph.height[id]) || graph.height[id] - lowest < GLIDE.least) return;
-    for (const out of WAYS_OUT) add([graph.x[id], graph.height[id], -graph.y[id]], out, graph.room[id], k, 0);
+    // Only towards a side with no floor and no stone beyond it: nearly every cell indoors has none, and looking is slow.
+    const { centre: [cx, cy], sides } = storeys.cells.get(graph.cell[id])!;
+    const drops = sides.flatMap(({ from: [ax, ay], to: [bx, by], beyond }) => {
+      const over = storeys.at(graph.floor[id], beyond);
+      const [dx, dy] = [(ax + bx) / 2 - cx, (ay + by) / 2 - cy];
+      return over === 'solid' || (isRoom(over) && over.floor === graph.floor[id]) ? [] : [[dx / Math.hypot(dx, dy), dy / Math.hypot(dx, dy)] as const];
+    });
+    for (const out of WAYS_OUT) if (drops.some(([dx, dy]) => out[0] * dx - out[1] * dy > 0.7)) add([graph.x[id], graph.height[id], -graph.y[id]], out, graph.room[id], k, 0);
   });
   for (const { kind, floor, doors } of storeys.plan.walkways) {
     if (kind === 'outsideStair') continue;
