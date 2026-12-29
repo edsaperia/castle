@@ -157,7 +157,8 @@ await page.evaluate(() => {
   const look = () => {
     requestAnimationFrame(look);
     const isPlaying = scenes.isPlaying;
-    if (isPlaying && !wasPlaying) changes.push({ beat: heist.clock.beat, parts: [], said: [], clock: [], isOver: [] });
+    // A picture that took long may have the end of one, a scene that is over at once, and the next one's beginning.
+    if (isPlaying && (!wasPlaying || changes.at(-1)!.beat !== heist.clock.beat)) changes.push({ beat: heist.clock.beat, parts: [], said: [], clock: [], isOver: [] });
     wasPlaying = isPlaying;
     if (!isPlaying) return;
     const seen = changes.at(-1)!;
