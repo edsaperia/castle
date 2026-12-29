@@ -2,6 +2,7 @@
 // came of it, with how well as a second half at most. Short enough for a breath, and with no numbers, for each is recorded.
 import { describe, expect, it } from 'vitest';
 import type { MinigameResult } from '../src/minigames/frame';
+import { ROPE_WORDS } from '../src/heist/games/balance';
 import { INTROS as BALANCE, resultWords as afterBalance } from '../src/minigames/balance/words';
 import { resultWords as afterBank } from '../src/minigames/bank/words';
 import { resultWords as afterBarge } from '../src/minigames/barge/words';
@@ -33,11 +34,14 @@ describe('what Fox says as a minigame begins: what is to be done, and what for',
     longshot: [LONG_SHOT, 'One bolt, with our rope behind it: the way home, over the river.'],
     rope: [BALANCE.rope, 'And there’s our rope: along it, over their heads.'],
     ledge: [BALANCE.ledge, 'A barred door. An open window. Round by the ledge, then.'],
-    beam: [BALANCE.beam, 'Not by the stairs, not tonight: over the hall, by the beam.'],
+    beam: [BALANCE.beam, 'Not by the stairs, not this time: over the hall, by the beam.'],
   } as const;
   it.each(Object.entries(befores))('%s', (_, [line, said]) => {
     expect(line).toBe(said);
     expect(breath(line), line).toBe(true);
+  });
+  it('says no hour, and of nobody that they sleep: half the castles are robbed by day, and in some they are out', () => {
+    for (const line of [...Object.values(BALANCE), ROPE_WORDS]) expect(line).not.toMatch(/night|evening|morning|noon|sleep/i);
   });
   it('keeps the old words as the hint while the bat waits to set off', () => {
     expect([ECHO_HINT, SWING_HINT]).toEqual(['One cry shows what is ahead. Then it is dark.', 'Hold, and he leaps.']);

@@ -396,7 +396,9 @@ Every castle has one reason for being mostly empty, and it is the countdown's re
 **`out hunting`: Houndsmoor's hounds** ([#429](https://github.com/edsaperia/castle/issues/429)), on a clear autumn morning, all of them, until the horns come home. Nobody is asleep; what is left says that they went, and in haste (`layBreakfast` and `standByDoor` in `src/castle/furnish.ts`, as for the geese):
 
 - **Breakfast, half eaten** (`isLeft`, `src/props/tables.ts`), for seven, on the table that most of the crew's ways go by: chops with a bite out or only the bone, crusts, every third mug knocked over, and one plate licked quite clean. It is told of over a shot of it, as the last of the briefing (`whereTheyAre`, `src/tavern/opening.ts`).
-- **The boot rack** (`src/props/bootRack.ts`, sized in `src/bootsFitting.ts`), just inside a door to a court or out of the castle: places for seven pairs, or five or four on a shorter wall, with the mud that they left; and one boot, one lead and one glove. A room is known by it: *a room with an empty boot rack*.
+- **The boot racks** (`src/props/bootRack.ts`, sized in `src/bootsFitting.ts`): one just inside a door to a court or out of the castle, and one more on each way of the heist's that goes by nothing of the hunt (`goHunting`; asked by `waysWithout`, as Bearbridge's honey is). Each has places for seven pairs or fewer, with the mud that they left; a lead or two on its pegs; and something nobody took: a boot and a glove, a boar spear, or a glove. A room is known by it: *a room with an empty boot rack*.
+- **The weapon racks** are bare but for one weapon.
+- **Seen:** of the 113 ways of seeds 1 to 24, 108 go by some of all this, where 41 went by the table or the one rack by the door before. In Houndsmoor 7 none did, and a stranger there knew of the hunt from Fox's one line alone.
 - It is as light indoors by day as where the house is asleep (`DAY_INDOORS`).
 
 **Asleep: Belfry Crag's bats and Owlscar's owls by day, Bearbridge's bears until spring, and Mousehold's mice by night** ([ASLEEP.md](ASLEEP.md)). As the countdown runs out all of them wake at once, but for the mice, who only turn over.

@@ -226,7 +226,7 @@ export function wallArms(library: MaterialLibrary, wall: Wall, display: Display,
 }
 
 /** Spears and halberds standing in a rack of timber, as many as fit along a wall. */
-export function weaponRack(library: MaterialLibrary, wall: Wall, { seed = library.seed }: ArmsOptions = {}): THREE.Group | undefined {
+export function weaponRack(library: MaterialLibrary, wall: Wall, { seed = library.seed, isEmpty = false }: ArmsOptions & { /** All of it is out, but for the one that nobody took. */ readonly isEmpty?: boolean } = {}): THREE.Group | undefined {
   const fit = fitWeaponRack(wall);
   if (!fit) return undefined;
   const { width, weapons } = fit;
@@ -242,6 +242,7 @@ export function weaponRack(library: MaterialLibrary, wall: Wall, { seed = librar
   // A shaft goes between the two rails of each pair.
   for (const y of [0.62, 1.26]) for (const z of [-1, 1]) work.add('timber', box(width - post * 2, metres(0.075), metres(0.022), 0, metres(y), middle + z * metres(0.032)));
   for (let k = 0; k < weapons; k++) {
+    if (isEmpty && k !== Math.floor(weapons / 3)) continue;
     const isHalberd = k % 2 === 1;
     // The blades are turned a little, so that each clears the next.
     work.take(weaponWork(isHalberd ? 'Halberd' : 'Spear'), new THREE.Matrix4().makeRotationY(isHalberd ? -Math.PI / 4 : 0).setPosition((k - (weapons - 1) / 2) * unit, foot + WEAPON_LENGTHS.Spear / 2, middle));
