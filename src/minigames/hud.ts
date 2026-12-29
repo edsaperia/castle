@@ -5,7 +5,7 @@ import type { Playing } from './minigame';
 import { onlyPlays } from './onlyPlays';
 import './minigames.css';
 
-export interface HudHandlers { again(): void; round(round: Round): void; another(): void; leave(): void; /** One of the minigame's own small buttons. */ act?(name: string): void }
+export interface HudHandlers { again(): void; round(round: Round): void; another(): void; leave(): void; /** One of the minigame's own small buttons. */ act?(name: string): void; /** How a line is told just now (src/heist/alone.ts). */ tells?(line: string): string }
 
 export interface MinigameHud {
   /** `isAlone` for one played by itself, which has its own clock: a heist's runs beside the cog. `intro` is said in place of what matters just now, and `buttons` are the small ones, if they are not only its own. */
@@ -118,6 +118,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
     if (!meter.classList.contains('shown')) put(meterName, '');
   }, FADES * 1000);
   const jumpWords = jump?.textContent ?? '';
+  const tells = (line: string) => handlers.tells?.(line) ?? line;
   const put = (element: HTMLElement, words: string) => { if (element.textContent !== words) element.textContent = words; };
   /** The countdown at its largest, for the page as large as it is now. */
   let largest: { size: string; place: Place | undefined } | undefined;
@@ -159,14 +160,14 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       box.hidden = false;
       page.classList.add('minigame');
       const { says } = playing;
-      put(task, says.task);
+      put(task, tells(says.task));
       const counts = [says.left, isAlone && seconds(playing.seconds)].filter(Boolean).join(' · ');
       put(clock, counts);
       // One that has nothing more to ask, as it plays to its end, has no empty box.
       box.hidden = !says.task && !counts;
       clock.classList.toggle('is-behind', isAlone && !playing.isUnhurried && playing.seconds > playing.par);
       const words = intro ?? says.now;
-      if (words) put(now, words);
+      if (words) put(now, tells(words));
       now.classList.toggle('shown', words !== undefined);
       keepClear();
       meter.classList.toggle('shown', playing.meter !== undefined && (playing.meterIs !== undefined || playing.meter < 0.995));
@@ -231,7 +232,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       button('All minigames', handlers.leave);
     },
     tell(verdict) {
-      put(now, verdict);
+      put(now, tells(verdict));
       now.classList.add('shown', 'verdict');
       keepClear();
       telling = setTimeout(() => { now.classList.remove('shown'); empty(); }, 2600);

@@ -247,7 +247,7 @@ describe('the map', () => {
       expect(all, id).not.toContain('class="star');
     }
     // The land's names come with the road too.
-    expect([{}, { mousehold: 1 }].map((stars) => draw(stars).includes('The Flapping Heights'))).toEqual([false, true]);
+    expect([draw({}), draw({ mousehold: 1 })].map((map) => map.includes('The Flapping Heights'))).toEqual([false, true]);
   });
 
   it('has the next castle’s colours come along the road as the crew walk there', () => {
