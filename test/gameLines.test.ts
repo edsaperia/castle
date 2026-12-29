@@ -40,8 +40,8 @@ describe('what Fox says as a minigame begins: what is to be done, and what for',
     expect(line).toBe(said);
     expect(breath(line), line).toBe(true);
   });
-  it('says no hour, for half the castles are robbed by day', () => {
-    for (const line of [...Object.values(BALANCE), ROPE_WORDS]) expect(line).not.toMatch(/night|evening|morning|noon/i);
+  it('says no hour, and of nobody that they sleep: half the castles are robbed by day, and in some they are out', () => {
+    for (const line of [...Object.values(BALANCE), ROPE_WORDS]) expect(line).not.toMatch(/night|evening|morning|noon|sleep/i);
   });
   it('keeps the old words as the hint while the bat waits to set off', () => {
     expect([ECHO_HINT, SWING_HINT]).toEqual(['One cry shows what is ahead. Then it is dark.', 'Hold, and he leaps.']);
