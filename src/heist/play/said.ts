@@ -61,10 +61,13 @@ export function createSaid(heist: HeistNow, { roomOf, hud, showCountdown, doorFr
     return own && place ? { own, place } : undefined;
   }
   /** Until it is in their paws, it is that room that they are on their way to: a stranger, told of the hall that they had set out from, looked for the key there. */
-  function keyFirst(): { readonly goal: string } | undefined {
+  function keyFirst(): { readonly goal: string; readonly room: string; /** Which place of the beat's way is by it. */ readonly at: number } | undefined {
     const beat = heist.clock.state === 'running' ? heist.plan!.beats[heist.clock.beat] : undefined;
     const key = beat && keyOf(beat);
-    return key && key.own.handed === 0 ? { goal: `To ${whereIs(key.place, key.place.floor)}, for the key` } : undefined;
+    if (!key || key.own.handed > 0) return undefined;
+    const { room, at } = key.own.key;
+    const far = beat!.route.path.map((node) => (heist.graph!.room[node] === room ? Math.hypot(heist.graph!.x[node] - at.x, heist.graph!.y[node] + at.z) : Infinity));
+    return { goal: `To ${whereIs(key.place, key.place.floor)}, for the key`, room, at: far.indexOf(Math.min(...far)) };
   }
   /** What there is to do where a beat ends. */
   function actIn(beat: Beat, player: Player): string {
@@ -92,10 +95,11 @@ export function createSaid(heist: HeistNow, { roomOf, hud, showCountdown, doorFr
     if (heist.clock.state === 'running' || (heist.clock.state === 'waiting' && heist.playing && before === undefined)) {
       const beat = heist.plan.beats[heist.clock.beat];
       const act = actIn(beat, player);
+      const first = keyFirst();
       const floor = Math.floor(player.y / 2 + 0.2) + 1;
       const ways = waysFor(heist.clock.beat);
       // In the air it stays as it was told at the edge.
-      const told = isGliding() && heist.guiding ? { state: heist.guiding, cues: [] } : guideOn({ graph: ways, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks, cameIn: heist.cameIn, onward: (from, by = ways) => onwardFrom(by, beat, from, isGameToCome(beat, room)) }, heist.guiding ?? (waiting?.of === beat.route ? waiting.state : undefined), heist.clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw + heist.looksAside, height: player.y }, seconds);
+      const told = isGliding() && heist.guiding ? { state: heist.guiding, cues: [] } : guideOn({ graph: ways, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks, cameIn: heist.cameIn, onward: (from, by = ways) => onwardFrom(by, beat, from, isGameToCome(beat, room), first?.at), ...(first && { first: first.room }) }, heist.guiding ?? (waiting?.of === beat.route ? waiting.state : undefined), heist.clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw + heist.looksAside, height: player.y }, seconds);
       if (heist.clock.state === 'running') [heist.guiding, waiting] = [told.state, undefined];
       else {
         setting = told.state;

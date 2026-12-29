@@ -8,6 +8,7 @@ import type { Pages } from '../../castle/pages';
 import type { View } from '../../player/walk';
 import { onPicture } from '../../tavern/flight';
 import type { CrewName } from '../ask';
+import { labelOf } from '../crewNames';
 import type { Answer } from '../offering';
 import { floorName } from '../places';
 import { SIGN_PAINTS } from '../signColours';
@@ -552,6 +553,8 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
           const foot = page(first);
           if (!step.isWhole) drawStair(foot, thick, k * strength);
           lay(cells.pawn[step.who], [foot[0], foot[1] - (1 - ease(k)) * 24], metre * ON_PAGE, k * stands * strength);
+          // Who it is, as they are first spoken of: "I" is nobody yet to whoever has not seen him before.
+          if (now.i === nth && !(asks && ink.chosen)) written(labelOf(step.who), [foot[0], foot[1] + 13], k * stands * strength);
         }
       }
     }

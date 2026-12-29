@@ -34,6 +34,13 @@ describe('going on from where they stand', () => {
     expect(onwardFrom(far, guarded, 0, true)!.path).toEqual([0, 1, 2, 3, 4]);
   });
 
+  it('goes by a key that is to be brought to its end first, however far round that is', () => {
+    const [far, fetched] = [{ ...graph, x: graph.x.map((x, i) => (i === 5 ? -40 : x)) } as NavGraph, { route }];
+    expect(onwardFrom(far, fetched, 1, false)!.path).toEqual([1, 2, 3, 4]);
+    // By the second place of its own way, in the kitchen.
+    expect(onwardFrom(far, fetched, 1, false, 1)!.path).toEqual([1, 0, 5, 6, 3, 4]);
+  });
+
   it('makes a beat’s time shorter by the walk that is spared', () => {
     const begun = begunFrom(graph, guarded, 6);
     expect(begun.route.path).toEqual([6, 3, 4]);
