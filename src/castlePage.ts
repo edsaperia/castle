@@ -1,3 +1,4 @@
+import { createCastleTick } from './page/castleTick';
 import { createBlownWord } from './heist/blown';
 import { HEIST_LIGHT, USUAL_LIGHT } from './castle/carriedLight';
 import { labelOf } from './heist/crewNames';
@@ -20,7 +21,7 @@ import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './cast
 import { settle } from './castle/wish';
 import { createWorkshop } from './castle/workshop';
 import type { Gaoler } from './guards/gaoler';
-import { asleepIn, clearSleepers, gaolerOf, setGaolerInPlay, setGuardsInPlay, stirAll, wakeAll } from './guards/live';
+import { asleepIn, clearSleepers, gaolerOf, setGaolerInPlay, setGuardsInPlay, stirAll } from './guards/live';
 import { houseOf, nameHouse } from './houses';
 import { plantOf } from './materials/housePlants';
 import { stoneOf } from './materials/houseStone';
@@ -69,7 +70,7 @@ import { tableAt } from './tavern/tables';
 import { climbing } from './minigames/climb/onPage';
 import { asksForCell, asksForCrown } from './minigames/names';
 import { createClub } from './minigames/bonk/view';
-import { createGlobes, globesInPlay, globesOf, setGlobesInPlay } from './clatter/globes';
+import { createGlobes, globesOf, setGlobesInPlay } from './clatter/globes';
 import { createClatterPlay } from './clatter/play';
 import type { Friend } from './minigames/minigame';
 import { createMinigamePlay } from './minigames/play';
@@ -81,9 +82,6 @@ import { setUpSoundControls } from './sounds/soundSwitch';
 import { createTavernAir } from './sounds/tavernAir';
 import { createSmallSounds } from './sounds/smallSounds';
 import { createWorldSounds } from './sounds/world';
-import { GIVES, hasGiven, pushedAgainst, pushTick, type Pushing } from './castle/shutPush';
-import { shutWaysIn } from './castle/shutWays';
-import { setShutGive } from './castle/shutGive';
 import type { CrewName } from './heist/ask';
 import { aloud, beginning, WARNINGS } from './heist/spoken';
 import { createNarrator, setUpNarratorControls } from './narrator/narrator';
@@ -242,6 +240,9 @@ addEventListener('heist-cut', (event) => {
   if (kind === 'straight' ? phase === 'switch' : phase === 'start') heistMusic.cue(kind === 'straight' ? 'straight cut' : kind);
 });
 
+/** What the castle's own does in each picture (page/castleTick.ts). */
+const castleTick = createCastleTick({ heistPlay, sounds, atHome, theyComeHome });
+
 const anySeed = () => Math.floor(Math.random() * 1_000_000);
 
 let view: CastleView | undefined;
@@ -267,8 +268,6 @@ function ourDoor(): { x: number; y: number; z: number } | undefined {
 let windsFrom = 0;
 /** Which way round they are going on it, while the stick is held. */
 let going: Going | undefined;
-/** Whoever is played pushing at something shut, and for how long (castle/shutPush.ts). */
-let pushing: Pushing = { since: 0 };
 let rideShot: RideShot | undefined;
 /** The cuts between the crew in a heist, over the picture; and whether the last copy of the picture had anything in it. */
 const cutView = createCutView(canvas);
@@ -1002,15 +1001,7 @@ function walkAndDraw(now: number) {
     // Pushing at something shut: it gives a little, with dust and a rattle, and it is said what it wants. One rule for all.
     const isTrying = !isInMinigame && !isClimbing && !scenes.isPlaying && Math.hypot(wish.right, wish.forward) > 0.2;
     const goes = { ...walk.player, yaw: walk.player.yaw - Math.atan2(wish.right, wish.forward) };
-    pushing = pushTick(pushing, castle && isTrying ? pushedAgainst([...shutWaysIn(castle.level), ...castle.dressed.doors.neverOpen], goes) : undefined, isTrying, seconds);
-    if (castle && pushing.gives) {
-      const { way, at } = pushing.gives;
-      const side = Math.sign((walk.player.x - way.at[0]) * way.out[0] + (-walk.player.z - way.at[1]) * way.out[1]) || 1;
-      setShutGive({ dressed: castle.dressed, at, toward: { x: way.out[0] * side, z: -way.out[1] * side }, top: way.at[2] + way.high });
-      sounds.hear([{ ...GIVES[way.stuff ?? 'wood'], at }]);
-    }
-    // Said from its first give, and for as long as they go on pushing, and a little after.
-    if (pushing.way && hasGiven(pushing)) heistPlay.pushedAt(pushing.way, walk.player);
+    castleTick.push(castle, walk.player, goes, isTrying, seconds);
     // Caught by a guard: back to the start.
     if (!isInMinigame && !isClimbing && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
     const hadTaken = heistPlay.taken.length;
@@ -1021,28 +1012,11 @@ function walkAndDraw(now: number) {
     const tookThing = heistPlay.taken.length > hadTaken;
     const took = tookThing || (!isKeyInPaws && heistPlay.keys.some(({ toBelt }) => toBelt !== undefined));
     if (tookThing) narrator.own(fox.animal.name as CrewName, 'taken');
-    castle?.greatDoors.tick(seconds);
-    castle?.strongroom?.tick(seconds, walk.player);
+    castleTick.doors(castle, walk.player, seconds);
     sounds.hear(heistPlay.jingled(isTrying ? goes.yaw : undefined));
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
     blownWord.show(heistPlay.scramble);
-    // The castle's own great bell, if it has one.
-    const clock = heistPlay.tolls && castle && (atHome?.heard.name ?? 'bell rings') === 'bell rings' ? clockAmong(machinesInPlay(castle.dressed)) : undefined;
-    if (clock) clock.ring(CLOCK_BELLS.hour);
-    else if (heistPlay.tolls && (heistPlay.tolls - 1) % (atHome?.heard.every ?? 1) === 0) theyComeHome(1);
-    // Whoever is asleep in the castle is up as the plan is blown.
-    if (castle && heistPlay.scramble !== undefined) wakeAll(castle.dressed);
-    // Those who are out on the lake come home when the plan is blown, and are home until the next begins.
-    const flock = castle && geeseInPlay(castle.dressed);
-    if (flock) sounds.hear(flock.advance(seconds, heistPlay.scramble !== undefined || (flock.isComing && heistPlay.clock.state !== 'waiting')));
-    if (flock?.isAtGate) castle?.greatDoors.open();
-    if (castle && !isInMinigame) sounds.hear(globesInPlay(castle.dressed)?.advance(seconds, walk.player) ?? []);
-    const holes = castle && !isInMinigame && !scenes.isPlaying ? holeEyesInPlay(castle.dressed) : undefined;
-    if (holes) {
-      sounds.hear(holes.advance(seconds, walk.player, fox.animal.name, heistPlay.isOn ? heistPlay.isHoleTheWay : undefined));
-      const tried = holes.takeTried();
-      if (tried && heistPlay.isOn) heistPlay.triesHole(tried);
-    }
+    castleTick.household(castle, walk.player, seconds, fox.animal.name, { isInMinigame, isInScene: scenes.isPlaying });
     const line = heistPlay.takeLine();
     if (line) scenes.tell(line.words, line.who, secondsToRead(line.words));
     lookForEscapes();
