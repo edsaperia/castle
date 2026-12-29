@@ -1,6 +1,9 @@
 import { createTelling } from './page/telling';
 import type { PageNow } from './page/now';
 import { createDrawCrew } from './page/drawCrew';
+import { element } from './page/element';
+import { createPanel, setUpChoices } from './page/panel';
+import { createVersion } from './page/version';
 import { createHearing } from './page/hearing';
 import { createCastleTick } from './page/castleTick';
 import { createBlownWord } from './heist/blown';
@@ -31,8 +34,7 @@ import { plantOf } from './materials/housePlants';
 import { stoneOf } from './materials/houseStone';
 import { keptPictures, type Pictures } from './castle/keptPictures';
 import { BUILT_OF, createMaterialLibrary } from './materials/library';
-import { keptVersions, rememberPageVersion } from './offline/keptVersions';
-import { checkForUpdate, type Found } from './offline/updates';
+import { rememberPageVersion } from './offline/keptVersions';
 import { setUpControls } from './player/controlsOnPage';
 import { createFollowCamera, type FollowCamera, type FollowView } from './player/followCamera';
 import { animalNamed, fetchCrew, wearOutfit } from './crew/crew';
@@ -57,8 +59,7 @@ import { setUpPlayAs } from './crew/playAs';
 import { feelingOfGuards } from './crew/storybook/ofGuards';
 import { EYE_HEIGHT } from './player/measures';
 import { placePlayer } from './player/movement';
-import { deviceStore, LIMITS, type ViewKind } from './player/settings';
-import { setUpTurnedSliders } from './player/turnedSliders';
+import { deviceStore } from './player/settings';
 import { createWalk, type View, type Walk } from './player/walk';
 import { doingOf, NOTHING_SEEN, type Watch } from './play/foxDoing';
 import { setUpPrototypes } from './play/prototypes';
@@ -79,12 +80,11 @@ import { createHallsAtRest } from './minigames/atRest';
 import { HEIST } from './heist/measures';
 import { createHeistMusic } from './music/heistMusic';
 import { createSpeaker, wakeOnTouch } from './sounds/speaker';
-import { setUpSoundControls } from './sounds/soundSwitch';
 import { createTavernAir } from './sounds/tavernAir';
 import { createWorldSounds } from './sounds/world';
 import type { CrewName } from './heist/ask';
 import { aloud } from './heist/spoken';
-import { createNarrator, setUpNarratorControls } from './narrator/narrator';
+import { createNarrator } from './narrator/narrator';
 import { createVoice } from './narrator/voice';
 import narratorsFirst from './narrator/recordings.pack?url';
 import narratorsLater from './narrator/later.pack?url';
@@ -100,7 +100,7 @@ import { createSky, timeOfDayAt } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
 import { SITE } from './site/site';
 import { atHomeIn } from './campaign/atHome';
-import { asksFirst, PANEL_CLOSED } from './campaign/leaveAsk';
+import { asksFirst } from './campaign/leaveAsk';
 import { campaignHeist, offerMap } from './campaign/onCastlePage';
 
 /** Every error from here on, for a report. */
@@ -108,9 +108,7 @@ const errors = hearErrors();
 const walkRecord = createWalkRecord();
 const pageVersion = rememberPageVersion(import.meta.url);
 
-const element = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const canvas = element<HTMLCanvasElement>('#view');
-const fullScreen = element<HTMLButtonElement>('#full-screen');
 const making = element('#making');
 const link = element<HTMLAnchorElement>('#this-castle');
 
@@ -649,26 +647,8 @@ async function makeFurnishings(models: readonly Model[]) {
   }));
 }
 
-// The cog's panel closes by the cog, by a press anywhere else, by Esc, and when something in it has been chosen.
-const [cog, panel] = [element<HTMLButtonElement>('#cog'), element('#controls')];
-function openPanel(isOpen: boolean) {
-  panel.hidden = !isOpen;
-  if (!isOpen) panel.dispatchEvent(new Event(PANEL_CLOSED));
-  cog.setAttribute('aria-expanded', String(isOpen));
-}
-cog.addEventListener('click', () => {
-  openPanel(panel.hidden !== false);
-  cog.blur();
-});
-document.addEventListener('pointerdown', ({ target }) => { if (!element('#options').contains(target as Node)) openPanel(false); }, { capture: true });
-window.addEventListener('keydown', ({ key }) => { if (key === 'Escape') openPanel(false); });
-
-/** Buttons give the keyboard back to the walk, or the space bar and Enter would press them again. */
-const onPress = (button: HTMLButtonElement, act: () => void) => button.addEventListener('click', () => {
-  button.blur();
-  openPanel(false);
-  act();
-});
+// The cog's panel (page/panel.ts).
+const { cog, panel, openPanel, onPress } = createPanel();
 /** Back to where the player began: the road, or in a heist the wall. */
 function startAgain() {
   minigames.stop();
@@ -691,63 +671,7 @@ const chooser = createChooser(element<HTMLDialogElement>('#chooser'), (chosen) =
 });
 onPress(element('#choose'), () => chooser.open(wanted));
 
-// The sensitivities. A slider moves by hundredths, as it says.
-for (const name of ['look', 'move'] as const) {
-  const [slider, says] = [element<HTMLInputElement>(`#${name}-sensitivity`), element(`#${name}-percent`)];
-  [slider.min, slider.max] = LIMITS[name].map((share) => String(Math.round(share * 100)));
-  const show = () => { says.textContent = `${Math.round(settings[name] * 100)}%`; };
-  slider.valueAsNumber = Math.round(settings[name] * 100);
-  show();
-  slider.addEventListener('input', () => {
-    set({ [name]: slider.valueAsNumber / 100 });
-    show();
-  });
-}
-setUpTurnedSliders(element('#sensitivities'), page);
-setUpSoundControls(element('#music-kind'), 'music', heistMusic);
-setUpSoundControls(element('#music-kind'), 'sounds', sounds);
-setUpNarratorControls(element('#music-kind'), narrator);
-element('#heist').addEventListener('click', ({ target }) => { if (!(target as Element).closest('button')) narrator.again(); });
-setUpTurnedSliders(element('#music-kind'), page);
-const invertUp = element<HTMLInputElement>('#invert-up');
-invertUp.checked = settings.isUpInverted;
-invertUp.addEventListener('change', () => set({ isUpInverted: invertUp.checked }));
-// First person or third, as kept on the device.
-for (const choice of document.querySelectorAll<HTMLInputElement>('#view-kind input')) {
-  choice.checked = choice.value === settings.view;
-  choice.addEventListener('change', () => {
-    if (!choice.checked) return;
-    set({ view: choice.value as ViewKind });
-    choice.blur();
-  });
-}
-// The keys walk again once a slider has been let go.
-for (const input of document.querySelectorAll<HTMLInputElement>('#sensitivities input')) input.addEventListener('change', () => input.blur());
-
-// iPhones have no full screen for a page, so there the button stays hidden.
-fullScreen.hidden = !document.fullscreenEnabled;
-// There a page on the home screen has it instead. Only Safari has `standalone`, which is false in the browser itself.
-const HINT_READ = 'castle full-screen hint read';
-/** A browser that keeps nothing (a private window, say) shows the hint at each visit. */
-const hintIsRead = () => { try { return localStorage.getItem(HINT_READ) !== null; } catch { return false; } };
-const hint = element('#full-screen-hint');
-hint.hidden = document.fullscreenEnabled || (navigator as { standalone?: boolean }).standalone !== false || hintIsRead();
-element('#hint-read').addEventListener('click', () => {
-  hint.hidden = true;
-  try { localStorage.setItem(HINT_READ, ''); } catch { /* It is hidden for this visit. */ }
-});
-onPress(fullScreen, async () => {
-  if (document.fullscreenElement) {
-    await document.exitFullscreen();
-    return;
-  }
-  await document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
-  // Where the browser allows it, hold the page sideways. TypeScript's own list leaves `lock` out.
-  await (screen.orientation as { lock?: (way: string) => Promise<void> } | undefined)?.lock?.('landscape').catch(() => {});
-});
-document.addEventListener('fullscreenchange', () => {
-  fullScreen.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen';
-});
+setUpChoices({ settings, set, page, heistMusic, sounds, narrator, onPress });
 document.addEventListener('pointerlockchange', () => {
   document.body.classList.toggle('looking', document.pointerLockElement === canvas);
 });
@@ -993,30 +917,15 @@ const condition = () => ({
 });
 if (new URLSearchParams(location.search).has('debug')) showDiagnostic(condition);
 
+const version = createVersion({ pageVersion, cog });
 // The text is ready before the button is pressed, for an iPhone copies only at once. This part of it takes a moment.
-let offline = 'not known yet';
-/** The commit it was built from. A build by hand may have none. */
-const commit = String(import.meta.env.VITE_COMMIT ?? 'not deployed');
-const buildName = commit.slice(0, commit === 'not deployed' ? undefined : 7);
-async function askOffline() {
-  try {
-    const version = await pageVersion();
-    element('#version').textContent = `Version ${version ?? 'not kept yet'}, build ${buildName}`;
-    offline = await keptVersions(version);
-  } catch (error) {
-    element('#version').textContent = `Build ${buildName}`;
-    offline = `could not be read: ${(error as Error).message}`;
-  }
-}
-void askOffline();
-cog.addEventListener('click', () => void askOffline());
 function report(): string {
   const now = performance.now();
   const sky = castle && skyOver(castle.plan.seed, asked.sky);
   const isOnHomeScreen = (navigator as { standalone?: boolean }).standalone === true || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
   return reportText({
-    ...condition(), told: errors.told, offline,
-    when: new Date().toISOString(), commit,
+    ...condition(), told: errors.told, offline: version.offline,
+    when: new Date().toISOString(), commit: version.commit,
     address: location.href,
     castle: castle ? `seed ${castle.plan.seed}, ${new URL(link.href).search}` : `none yet; asked for seed ${seedAsked}`,
     sky: sky ? `${sky.season}, ${sky.weather}, ${sky.hour.toFixed(1)} h` : 'none yet',
@@ -1040,42 +949,6 @@ copyButton.addEventListener('click', async () => {
     copyButton.textContent = words;
     copyButton.disabled = false;
   }, 2000);
-});
-
-const FOUND: Record<Found, string> = {
-  ready: 'A new version is ready.',
-  'up to date': 'Up to date.',
-  offline: 'Offline: can’t check.',
-  'not fetched': 'There is a new version, but it could not all be fetched. Try again.',
-  'not kept': 'Can’t check here. Refresh the page for the newest version.',
-};
-const [updateButton, updateSays] = [element<HTMLButtonElement>('#update'), element('#update-says')];
-function sayOfUpdate(words: string) {
-  updateSays.textContent = words;
-  // On a phone the panel is taller than the screen, and the words would be below its edge.
-  updateSays.scrollIntoView({ block: 'nearest' });
-}
-let isReady = false;
-updateButton.addEventListener('click', async () => {
-  updateButton.blur();
-  // Only ever on to a version that is all on the device.
-  if (isReady) {
-    location.reload();
-    return;
-  }
-  updateButton.disabled = true;
-  sayOfUpdate('Checking…');
-  try {
-    const found = await checkForUpdate(`${import.meta.env.BASE_URL}service-worker.js`, pageVersion, () => sayOfUpdate('Fetching the new version…'));
-    sayOfUpdate(FOUND[found]);
-    isReady = found === 'ready';
-    if (isReady) updateButton.textContent = 'Update now';
-  } catch (error) {
-    console.error(error);
-    sayOfUpdate(`Can’t check. ${(error as Error).message}`);
-  }
-  updateButton.disabled = false;
-  void askOffline();
 });
 
 build(seedAsked);
