@@ -1,6 +1,7 @@
 // Minigames on the castle's page: one is begun in the castle being walked in, takes the stick, the button, the body and
 // the camera while it lasts, and gives them back at its end. The heist begins one with `begin`; the address begins one by
 // itself, `?minigame=climb&round=2`, which `minigames.html` writes, with a card at the end to play it again.
+import { NO_DEEDS, type Deeds, type Done } from '../deeds/deed';
 import type { OpenCastle } from '../castle/createCastle';
 import type { GuardBody } from '../guards/guards';
 import { setGuardsInPlay } from '../guards/live';
@@ -16,6 +17,7 @@ import { createMinigameHud } from './hud';
 import type { Playing, Seen, Spot } from './minigame';
 import { minigameNamed } from './minigames';
 import { crossbowIn } from './fit/crossbow/onPage';
+import { createAnywhere } from './anywhere';
 import { createButton } from './button';
 import { askedFor, asksForCrossbow } from './names';
 import { minigameStage } from './stage';
@@ -78,6 +80,10 @@ const CARD_AFTER = 1.2;
 /** A finger that has pressed and moves so far, in pixels of the page, is swiping, where swipes look round: a still thumb moves less (two fresh players fired by drags of some 10 px, when it was 14). */
 const LOOKS_AFTER = 6;
 
+/** What is told of a deed once, in one tick; and what of that is untold yet, with what has been done since. */
+const TOLD = { isPressed: false, isLetGo: false, isTap: false, isDone: false } as const;
+const stillTold = (was: Done | undefined, now: Done): Done => (was ? { ...now, isPressed: was.isPressed || now.isPressed, isLetGo: was.isLetGo || now.isLetGo, isTap: was.isTap || now.isTap, isDone: was.isDone || now.isDone } : now);
+
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const turnTo = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
@@ -88,8 +94,8 @@ const between = (a: View, b: View, k: number) => ({ x: lerp(a.x, b.x, k), y: ler
  */
 export const seenIn = <Own extends View>(own: Own, seen: Seen) => ({ ...own, distance: 10, isFirstPerson: false, ...seen, body: seen.body ?? (seen.distance === 0 ? 0 : 1) });
 
-/** `surface` is the view: on a phone a touch anywhere on its right half is a press of the button. */
-export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: HTMLElement = document.body): MinigamePlay {
+/** `surface` is the view: on a phone a touch anywhere on its right half is a press of the button. `deeds` has the buttons at the things themselves. */
+export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, deeds: Deeds = NO_DEEDS, body: HTMLElement = document.body): MinigamePlay {
   const asked = askedFor(location.search);
   let castle: OpenCastle | undefined;
   let light = 1;
@@ -97,6 +103,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   let told: ((result: MinigameResult, ends: Spot) => void) | undefined;
   let [round, turn] = [asked?.round ?? 1 as Round, asked?.turn ?? 0];
   const button = createButton();
+  const anywhere = createAnywhere();
   let isHeld = false;
   /** Begun while the player walks, it may go on from where they are. */
   let isJoining = false;
@@ -109,6 +116,8 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   let touches: Touch[] = [];
   let isTurned = false;
   let stick = createStickAfresh();
+  /** What was done of the deeds that it offers, and is still to be told in a tick: a picture may be too short for one. */
+  let doings: ReadonlyMap<string, Done> = new Map();
   /** The camera as it was when the minigame ended, and how much of the way back is left. */
   let last: Seen | undefined;
   let back = 0;
@@ -326,13 +335,17 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       if (!isHeld) playedFor += seconds;
       if (press) button.tap();
       let { left, up } = turned;
+      doings = new Map(isHeld || own.result ? [] : guarded(() => own.deeds, undefined)?.map((deed) => [deed.id, stillTold(doings.get(deed.id), deeds.offer(deed))]));
       walk.advance(seconds * this.pace, STAND_STILL, (player): Player => guarded(() => {
         if (isJoining) own.joins?.(player);
         isJoining = false;
         const push = { right: wish.right, up: wish.forward };
         const pressed = button.take();
-        if (!isHeld) own.tick(1 / 60, { ...(own.isPointed || own.isByTouch ? stick(push) : push), ...pressed, isLook, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
+        // Where one walks, only the button itself is a press.
+        const done = own.walksToo ? doings : own.keepsButton ? anywhere.apart(doings, pressed.press, 1 / 60) : anywhere.tell(own.deeds ?? [], doings, pressed, 1 / 60);
+        if (!isHeld) own.tick(1 / 60, { ...(own.isPointed || own.isByTouch ? stick(push) : push), ...pressed, isLook, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, deeds: done, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
         [isTurned, left, up, touches, isLook] = [false, 0, 0, [], false];
+        if (doings.size) doings = new Map([...doings].map(([id, one]) => [id, { ...one, ...TOLD }]));
         const { x, y, z, yaw, standing, vy, walks } = own.body;
         return { ...player, x, y, z, yaw, pitch: 0, vx: 0, vz: 0, vy, standing, crouching: false, ...walks };
       }, player));

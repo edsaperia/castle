@@ -16,6 +16,7 @@ import type { CrewName } from '../ask';
 import { comingOut, isAtDoor, letOut, ON_A_LEVEL, WHISPERS, type Friend } from '../friend';
 import type { Beat } from '../plan';
 import { our } from '../crewNames';
+import { takeDeed, unlockDeed } from '../walkDeeds';
 import type { HeistMinigames, HeistNow } from './now';
 import type { HeistHud } from '../hud';
 
@@ -138,7 +139,7 @@ export function createJail(heist: HeistNow, { speak, minigames, hud }: JailTools
       beginOpening(friend);
       if (!heist.game!.isOver) return undefined;
     }
-    const isFree = isPlayed(friend) ? isOpen : letOut(dungeon, friend, player, seconds, isHooked(friend));
+    const isFree = isPlayed(friend) ? isOpen : letOut(dungeon, friend, player, seconds, (what, far) => heist.deeds.offer(what === 'keys' ? takeDeed('the keys', dungeon.keys, far) : unlockDeed(`cell ${friend.cell}`, dungeon.cells[friend.cell].door, far)).isDone, isHooked(friend));
     if (dungeon.keys.isTaken && !hadKeys) cue('right');
     if (isFree) {
       heist.freed = comingOut(dungeon, friend, heist.castle!.level);

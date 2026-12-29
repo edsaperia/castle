@@ -140,9 +140,11 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
     }
   });
 
-  it('is won by the player’s own movement: to the keys, then to the door, and not before', () => {
+  it('is won by the player’s own movement: to the keys, then to the door, and not before, nor by themselves', () => {
     dungeon.reset();
     const { friend, route } = beat;
+    /** Presses whatever there is to press. */
+    const presses = () => true;
     const at = (id: number): Waypoint => ({ at: [graph.x[id], graph.y[id]], height: NaN, name: `place ${id}` });
     const spot = ({ x, z, yaw }: { x: number; z: number; yaw: number }, out: number): Waypoint => ({ at: [x - Math.sin(yaw) * out, -(z - Math.cos(yaw) * out)], height: NaN, name: 'in the jail' });
     const goes = (from: Player, to: Waypoint[]) => walkTo(level, from, to).player;
@@ -151,7 +153,7 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
     const { door } = dungeon.cells[friend!.cell];
     // At the door with no keys, nothing happens.
     player = goes(player, wayOver(level, player, spot(door, 0.4).at));
-    expect(letOut(dungeon, friend!, player, 5)).toBe(dungeon.keys.isTaken && door.share >= 1);
+    expect(letOut(dungeon, friend!, player, 5, presses)).toBe(dungeon.keys.isTaken && door.share >= 1);
     dungeon.reset();
     if (friend!.by === 'lock') {
       // Mouse needs no keys: at the door the lock begins, and filled, it swings that very door open.
@@ -199,11 +201,15 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
       expect(near, 'a way to the keys').toBeDefined();
       player = goes(player, near);
       expect(Math.hypot(player.x - dungeon.keys.x, player.z - dungeon.keys.z)).toBeLessThan(REACH.keys);
-      expect(letOut(dungeon, friend!, player, 0.02)).toBe(false);
+      // In reach nothing goes by itself: it is taken at a press.
+      expect(letOut(dungeon, friend!, player, 0.02, () => false)).toBe(false);
+      expect(dungeon.keys.isTaken).toBe(false);
+      expect(letOut(dungeon, friend!, player, 0.02, (what) => what === 'keys')).toBe(false);
       expect(dungeon.keys.isTaken).toBe(true);
       player = goes(player, wayOver(level, player, spot(door, 0.4).at));
+      expect(letOut(dungeon, friend!, player, 5, () => false)).toBe(false);
       let took = 0;
-      while (!letOut(dungeon, friend!, player, 0.05) && took < 5) took += 0.05;
+      while (!letOut(dungeon, friend!, player, 0.05, presses) && took < 5) took += 0.05;
       expect(took).toBeLessThan(2);
     }
 

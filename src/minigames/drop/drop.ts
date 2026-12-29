@@ -1,6 +1,7 @@
 // The drop itself, a tick at a time, as plain numbers: the bat goes round its way by itself, the stick takes it across, and
-// the button lets go. What it lets go keeps its speed and falls on ahead, on to a guard's head, into a friend's paws, or
+// *Let go* comes up on whom it is for as she comes over them (docs/DEEDS.md). What it lets go keeps its speed and falls on ahead, on to a guard's head, into a friend's paws, or
 // on the floor, which is heard. After a miss the thing is fetched, and there is another time round.
+import type { Deed } from '../../deeds/deed';
 import type { Level } from '../../player/level';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import { createRng } from '../../rng';
@@ -9,9 +10,10 @@ import { STEPS, type Drop, type GuardPost, type Vec } from './lay';
 import { landingOf, onOval } from './space';
 import type { Thing } from './things';
 import { clamp } from '../../sums';
+import { metres } from '../../scale';
 
 /** `caught` and `knocked` are hits; `beside` a friend it still counts; `missed` it does not; `done without` is after too many. `looks up` is a guard's. */
-export type DropKind = 'lets go' | 'nothing to drop' | 'caught' | 'beside' | 'knocked' | 'missed' | 'looks up' | 'next' | 'done without' | 'draught';
+export type DropKind = 'lets go' | 'caught' | 'beside' | 'knocked' | 'missed' | 'looks up' | 'next' | 'done without' | 'draught';
 export interface DropHappening extends Happening<DropKind> { readonly thing?: Thing; readonly where?: Vec; readonly guard?: number; /** For a miss by not much: whether it was let go too soon, too late or to one side. */ readonly was?: 'early' | 'late' | 'wide' }
 
 export interface GuardNow {
@@ -58,8 +60,16 @@ export interface DropRun {
   readonly happenings: readonly DropHappening[];
   readonly par: number;
   readonly result: MinigameResult | undefined;
+  /** *Let go*, on whom it is for, from a moment before the mark is over them till a moment after: its ring closes as it comes. Where she would pass them by, it is faint. */
+  readonly deeds: readonly Deed[];
   tick(seconds: number, asked: Asked): void;
 }
+
+/** The name of the one thing to press. */
+export const LET_GO = 'let go';
+/** It is there from so many seconds before the best moment till so many after, looked for in such steps, and then finer; and over the head of whoever it is for by so much. */
+const [BEFORE, PAST, COARSE, FINE] = [1.2, 0.5, 0.1, 0.02];
+const OVER_HEADS = { friend: metres(1.3), guard: metres(2.1) } as const;
 
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
@@ -141,6 +151,29 @@ export function startDrop(drop: Drop, level?: Pick<Level, 'cast'>): DropRun {
     const reach = (thing.for === 'friend' ? own.paws : own.head) * wider();
     const all = thing.for === 'friend' ? [drop.friend!] : guards.filter(({ downAt }) => downAt === undefined).map((guard) => willBe(guard, after));
     return clamp(1 - (Math.min(...all.map((at) => Math.hypot(at.x - x, at.z - z))) - reach) / SLOWS.within, 0, 1);
+  }
+  /** Over whom she comes next with what she has: how long before the mark is nearest to them, or since then, below 0; and how near that is. */
+  function comesOver(thing: Thing): { at: Vec; in: number; off: number } | undefined {
+    const all = thing.for === 'friend' ? [{ at: drop.friend! as Vec, will: () => drop.friend! as Vec }] : guards.filter(({ downAt }) => downAt === undefined).map((guard) => ({ at: guard.at, will: (after: number) => willBe(guard, after) }));
+    let best: { at: Vec; in: number; off: number } | undefined;
+    for (const { at, will } of all) {
+      const offAt = (t: number) => {
+        const { x, z, seconds } = landingOf(oval, s + own.speed * t, right, across, own.speed, thing.drag, floorNow(thing));
+        const to = will(seconds + t);
+        return Math.hypot(to.x - x, to.z - z);
+      };
+      const nearest = (from: number, to: number, by: number) => {
+        let [when, off] = [from, Infinity];
+        for (let t = from; t < to + by / 2; t += by) { const now = offAt(t); if (now < off) [when, off] = [t, now]; }
+        return { in: when, off };
+      };
+      const about = nearest(-PAST, BEFORE, COARSE).in;
+      // Still nearer beyond either end, it is not its time.
+      if (about < -PAST + COARSE / 2 || about > BEFORE - COARSE / 2) continue;
+      const one = nearest(about - COARSE, about + COARSE, FINE);
+      if (one.off < FALLING.nearly && (!best || one.off < best.off)) best = { at, ...one };
+    }
+    return best;
   }
   /** Whether the mark is coming up to somebody the thing is for, or is on them. */
   function isClose(): boolean {
@@ -233,6 +266,13 @@ export function startDrop(drop: Drop, level?: Pick<Level, 'cast'>): DropRun {
       });
     },
     get friend() { return friend; },
+    get deeds() {
+      const own = held && !result && comesOver(held);
+      if (!held || !own) return [];
+      const { at: { x, y, z }, off } = own;
+      const isWide = off > (held.for === 'friend' ? this.reach.friend : this.reach.guard);
+      return [{ id: LET_GO, at: { x, y: y + OVER_HEADS[held.for], z }, isBeside: true, word: 'Let go', gesture: { kind: 'timed', in: Math.max(0, own.in) } as const, key: 'Space', ...(isWide && { isIdle: true }) }];
+    },
     get result() { return result; },
     tick(real, asked) {
       if (result) return;
@@ -272,13 +312,11 @@ export function startDrop(drop: Drop, level?: Pick<Level, 'cast'>): DropRun {
         const { x, z, seconds: after } = wouldLand(held);
         if (hitAt(held, x, z, after)) greenAt = spent;
       }
-      if (asked.press) {
-        if (held) {
-          falling = { thing: held, began: time, from: s, right, across, floor: floorNow(held), spare: spent > greenAt && spent - greenAt <= GRACE + 1e-6 ? own.speed * GRACE : 0 };
-          greenAt = -1;
-          tell('lets go', { thing: held });
-          held = undefined;
-        } else if (!falling) tell('nothing to drop');
+      if (asked.deeds?.get(LET_GO)?.isPressed && held) {
+        falling = { thing: held, began: time, from: s, right, across, floor: floorNow(held), spare: spent > greenAt && spent - greenAt <= GRACE + 1e-6 ? own.speed * GRACE : 0 };
+        greenAt = -1;
+        tell('lets go', { thing: held });
+        held = undefined;
       }
       if (falling && time - falling.began >= landingOf(oval, falling.from, falling.right, falling.across, own.speed, falling.thing.drag, falling.floor, level).seconds) lands();
       if (nextAt !== undefined && time >= nextAt) {

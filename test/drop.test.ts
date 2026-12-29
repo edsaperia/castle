@@ -1,18 +1,20 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { onRound, startDrop, type DropRun } from '../src/minigames/drop/drop';
+import { NOTHING_DONE } from '../src/deeds/deed';
+import { LET_GO, onRound, startDrop, type DropRun } from '../src/minigames/drop/drop';
 import type { Drop } from '../src/minigames/drop/lay';
 import { FALLING, GRACE, HELP, MARK, MEASURES, ringOf } from '../src/minigames/drop/measures';
 import { hungIn, inPicture, isBehind, leaning } from '../src/minigames/drop/seat';
 import { onOval } from '../src/minigames/drop/space';
 import { INTRO, resultWords, saysNow, taskOf, theStick } from '../src/minigames/drop/words';
-import { ROUNDS } from '../src/minigames/frame';
+import { NOTHING_ASKED, ROUNDS, type Asked } from '../src/minigames/frame';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { metres } from '../src/scale';
 import { DROPPERS, dropper, heedless, idle, playOut, TICK } from './helpers/droppers';
 import { dropOf, OVAL, thing, under } from './helpers/drops';
 
-const stick = (right = 0, press = false) => ({ right, up: 0, press, isHeld: false });
+/** Let go at any moment, though its button should not be there: what comes of it is asked here. */
+const stick = (right = 0, press = false): Asked => ({ ...NOTHING_ASKED, right, ...(press && { deeds: new Map([[LET_GO, { ...NOTHING_DONE, isPressed: true }]]) }) });
 /** Goes on till it is so far along, and lets go there. */
 function letGoAt(run: DropRun, s: number, right = 0) {
   while (run.s < s) run.tick(TICK, stick(right));
@@ -191,6 +193,42 @@ describe('the drop', () => {
     letGoAt(run, 2);
     run.tick(TICK, stick(0, true));
     expect(run.loose).toHaveLength(1);
+  });
+});
+
+describe('its button', () => {
+  it('comes up on whom it is for before the mark is over them, its ring closing till then, and goes once they are passed', () => {
+    const run = startDrop(dropOf());
+    const { x, z } = run.drop.friend!;
+    const seen: { in: number; off: number }[] = [];
+    while (run.s < 4 + OVAL.length * 0.6) {
+      run.tick(TICK, stick());
+      const [one] = run.deeds;
+      if (!one) continue;
+      expect(one).toMatchObject({ id: LET_GO, word: 'Let go', at: { x, z } });
+      expect(one.isIdle).toBeUndefined();
+      seen.push({ in: (one.gesture as { in: number }).in, off: Math.hypot(run.mark!.x - x, run.mark!.z - z) });
+    }
+    expect(seen[0].in).toBeGreaterThan(1);
+    seen.slice(1).forEach((now, i) => expect(now.in).toBeLessThanOrEqual(seen[i].in + 0.021));
+    // Closed just as the mark is nearest to them.
+    const closed = seen.find((now) => now.in < 0.02)!;
+    expect(closed.off).toBeLessThan(Math.min(...seen.map(({ off }) => off)) + 0.1);
+    expect(seen.at(-1)!.in).toBe(0);
+    // It was there for the moment before and after, and not for the rest of the way round.
+    expect(run.deeds).toEqual([]);
+  });
+  it('is faint where she would pass them by, until she is steered to them', () => {
+    const at = under(8, 'ham', 2);
+    // Two metres to one side of where it falls from the middle of her way.
+    const { yaw } = onOval(OVAL, 8);
+    const aside = { ...at, x: at.x + Math.cos(yaw) * 0.9, z: at.z - Math.sin(yaw) * 0.9 };
+    const make = () => startDrop(dropOf({ round: 1, friend: undefined, guards: [{ from: aside, to: aside, phase: 0 }], things: [thing('ham')] }));
+    for (const [right, isFaint] of [[0, true], [1, undefined]] as const) {
+      const run = make();
+      while (run.s < 7.5) run.tick(TICK, stick(right));
+      expect(run.deeds.map(({ isIdle }) => isIdle)).toEqual([isFaint]);
+    }
   });
 });
 

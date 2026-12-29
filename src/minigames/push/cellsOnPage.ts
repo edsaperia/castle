@@ -8,10 +8,11 @@ import type { View } from '../../player/walk';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
 import type { Playing, Spot } from '../minigame';
+import { arrowOn } from './arrows';
 import { startCellRun, type CellRun, type StickWays } from './cellRun';
 import { FRAME, roomInPicture, type PushGrille } from './place';
 import { GRILLE_WAITS, PROUD } from './run';
-import { createCellStandingView, createCellView } from './view';
+import { CELL_THING, createCellStandingView, createCellView } from './view';
 import { clearedWords, shiftsFor } from './words';
 import { standFor, standingFor, type Standing } from '../standing';
 import { dogsShutWays, dogsThingsAt } from '../../heist/dogsThings';
@@ -210,14 +211,12 @@ export function wordsOf(run: CellRun, floor: Pick<CellFloor, 'grille'>, forWho: 
     : undefined;
   const now = run.took < run.time ? `Done. ${first(forWho)} can come through.`
     : run.isStuck ? 'Stuck now: Undo.'
-    : recent === 'crate' ? 'Crates only go by pushing.'
-    : recent === 'nothing to hold' ? 'Nothing here to take hold of.'
     : recent === 'wall' ? 'A wall that way.'
     : recent === 'narrow' ? 'Too narrow for that: only the dog goes through there.'
-    : recent === 'sack' ? 'Sacks don’t push: take hold, and drag it.'
+    : recent === 'sack' ? 'Sacks don’t push: pull it.'
     : recent === 'blocked' ? (run.holding !== undefined ? 'No room to drag it that way.' : 'Something in the way beyond it.')
     : recent === 'plate' && floor.grille ? `On the plate: the grille stirs.${left ? ` ${left}` : ''}`
-    : left ?? (run.holding !== undefined ? 'It follows wherever you walk. Let go to leave it.' : undefined);
+    : left ?? (run.holding !== undefined ? 'It follows wherever you walk.' : undefined);
   return { task: `${first(task)}.`, ...(now && { now }) };
 }
 
@@ -273,6 +272,7 @@ export function cellPushing(castle: Pick<OpenCastle, 'level' | 'dressed'>, laid:
   const { cells } = work.board;
   let view: ReturnType<typeof createCellView> | undefined;
   let off = 0;
+  const spotOf = (cell: number) => ({ x: cells[cell].x, y: floor.floors[cell], z: cells[cell].z });
   const spot = (): Spot => {
     const { moving, state, yaw } = run;
     const [from, to] = [moving ? moving.from.dog : state.dog, moving ? moving.to.dog : state.dog];
@@ -314,9 +314,18 @@ export function cellPushing(castle: Pick<OpenCastle, 'level' | 'dressed'>, laid:
     },
     get says() { return wordsOf(run, floor, forWho); },
     intro: shiftsFor(forWho),
-    get button() { return run.holding !== undefined ? 'Let go' : 'Take hold'; },
+    button: '',
+    isByDeeds: true,
+    get deeds() {
+      const [dog, ahead] = [spotOf((run.moving?.to ?? run.state).dog), { x: -Math.sin(run.yaw), z: -Math.cos(run.yaw) }];
+      return run.arrows.map(({ id, kind, cell }) => {
+        const thing = spotOf(cell);
+        const [dx, dz] = [thing.x - dog.x, thing.z - dog.z];
+        return arrowOn({ id, kind, dog, thing, high: CELL_THING / 2, isAhead: dx * ahead.x + dz * ahead.z > 0.9 * Math.hypot(dx, dz) });
+      });
+    },
     get actions() { return againAndUndo(run); },
-    // Once it is done there is nothing to take hold of, and nothing to undo.
+    // Once it is done there is nothing to move, and nothing to undo.
     get isDone() { return run.took < run.time; },
     act: (name) => againOrUndo(name, run),
     meter: undefined,

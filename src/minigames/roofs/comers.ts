@@ -9,7 +9,7 @@ import { lieOf, type Ropes } from '../../ropes/ropes';
 import { metres } from '../../scale';
 import type { Friend } from '../minigame';
 
-const COMERS = [{ who: 'fox', called: 'Old fox' }, { who: 'mouse', called: 'The mouse' }, { who: 'dachshund', called: 'The dog' }] as const;
+const COMERS = [{ who: 'fox', called: 'Fox' }, { who: 'mouse', called: 'Mouse' }, { who: 'dachshund', called: 'Dog' }] as const;
 /** They stand so far apart at the top, and take so long to step aside. */
 const APART = metres(0.9);
 const STEPS_ASIDE = 0.5;
@@ -18,6 +18,8 @@ interface Comer { readonly who: string; at: Vec; yaw: number; on: OnRope | undef
 export interface Comers {
   /** Who would come up the last rope that was left, if anybody. */
   readonly next: string | undefined;
+  /** The top of that rope, where they come to. */
+  readonly top: Vec | undefined;
   call(): void;
   tick(seconds: number): void;
   readonly friends: readonly Friend[];
@@ -40,6 +42,7 @@ export function createComers(level: Level, ropes: Pick<Ropes, 'all'>): Comers {
   }
   return {
     get next() { return last() && !isUsed() ? COMERS[come.length]?.called : undefined; },
+    get top() { return last()?.stands!.top; },
     call() {
       const rope = last();
       if (!rope || isUsed() || !COMERS[come.length]) return;

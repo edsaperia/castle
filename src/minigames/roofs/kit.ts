@@ -45,11 +45,11 @@ export interface Kit {
   /** On his wings: how far he leans, and how steeply he goes up. */
   readonly lean: number;
   readonly slope: number;
-  /** He stands at the edge of a drop that a rope would take him down. */
-  readonly canGoDown: boolean;
+  /** Where a rope would take him down, from the edge of a drop just before him, or one that hangs or slopes from there already. */
+  readonly downAt: Vec | undefined;
   goDown(): void;
-  /** There is a place across the drop before him that a rope could be pulled tight to. */
-  readonly canGoAcross: boolean;
+  /** The place across the drop before him that a rope could be pulled tight to. */
+  readonly acrossTo: Vec | undefined;
   /** Begins to aim at one, or leaves it. */
   goAcross(): void;
   /** Has him stand somewhere and string this one, and no other: turned this way to begin with, he finds the line of it. */
@@ -102,7 +102,7 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
   /** Which way the button takes him on it: up is 1. */
   let goes: 1 | -1 = 1;
   /** The rope across: where he saw that there could be one, which way he looked last, the one he aims at, and how tight it is. */
-  let seen: { from: Vec; yaw: number } | undefined;
+  let seen: { from: Vec; yaw: number; to: Vec } | undefined;
   let turn = 0;
   let strung: Strung | undefined;
   let given: Strung | undefined;
@@ -497,7 +497,8 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
     if (seen || !edge()) return;
     turn = (turn + 1) % KIT.across.looks.length;
     const look = yaw + KIT.across.looks[turn];
-    if (acrossAt(look)) seen = { from: at, yaw: look };
+    const one = acrossAt(look);
+    if (one) seen = { from: at, yaw: look, to: farEnd(one) };
   }
   function aims(seconds: number, asked: KitAsked, isNew: boolean, isLetGo: boolean) {
     v = vec(0, 0, 0);
@@ -623,8 +624,8 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
     get out() { return doing === 'along a wall' || doing === 'climbs' ? out : undefined; },
     get rope() { return rope && { anchor: rope.anchor, long: rope.long }; }, get on() { return on; }, get sliding() { return sliding; },
     get hold() { return doing === 'leaps' || doing === 'runs' ? hold : undefined; }, get next() { return whatNext(); },
-    get lean() { return lean; }, get slope() { return slope; }, get canGoDown() { return doing === 'runs' && (ropeAt(ropes, at, 'top', KIT.down.near, STEP_HEIGHT) !== undefined || ropeAt(ropes, at, 'top', KIT.down.near, STEP_HEIGHT, 'slopes') !== undefined || edge() !== undefined); }, get row() { return row; }, get best() { return best; }, happenings,
-    get canGoAcross() { return doing === 'runs' && seen !== undefined && length(sub(seen.from, at)) < KIT.across.moved; },
+    get lean() { return lean; }, get slope() { return slope; }, get downAt() { return doing === 'runs' ? (ropeAt(ropes, at, 'top', KIT.down.near, STEP_HEIGHT) ?? ropeAt(ropes, at, 'top', KIT.down.near, STEP_HEIGHT, 'slopes'))?.stands!.top ?? edge()?.anchor : undefined; }, get row() { return row; }, get best() { return best; }, happenings,
+    get acrossTo() { return doing === 'runs' && seen !== undefined && length(sub(seen.from, at)) < KIT.across.moved ? seen.to : undefined; },
     get across() {
       if (!strung || (doing !== 'aims across' && doing !== 'throws across' && doing !== 'draws in' && doing !== 'pulls tight')) return undefined;
       return {
@@ -653,7 +654,7 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
         strung = undefined;
         return now('runs');
       }
-      if (!this.canGoAcross) return;
+      if (!this.acrossTo) return;
       yaw = seen!.yaw;
       v = vec(0, 0, 0);
       looked = -9;

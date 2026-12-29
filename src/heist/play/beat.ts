@@ -5,7 +5,9 @@ import { tick } from '../clock';
 import { beginsAt } from '../watches';
 import { isPrizes, type Table } from '../../minigames/paw/place';
 import { LINK_KINDS } from './links';
-import { isInReach } from '../inReach';
+import { reachOf } from '../inReach';
+import { SLACK } from '../../deeds/deed';
+import { takeDeed } from '../walkDeeds';
 import { meetsGuard } from '../stairGuard';
 import { onwardSeconds } from '../lockedUp';
 import { called } from '../places';
@@ -59,18 +61,19 @@ export function createBeatPlay(heist: HeistNow, { beginGame, playAt, linksNow, t
     for (const kind of LINK_KINDS) kind.play?.(linksNow(), player, seconds);
     if (throwLever(player)) return true;
     if (goUp(player)) return true;
-    // Whoever is locked up is let out by going up to their keys, and then to their door.
+    // Whoever is locked up is let out by the keys on their board, and then at their door.
     const isFree = springs(beat, player, seconds);
     if (isFree === undefined) return true;
     if (isFree && beat.isBackup && heist.taken) {
       goOnWith(onwardSeconds(heist.onward), heist.plan.beats[heist.clock.beat + 1].route.length);
       setPhase(heist.taken, 'sprung');
     }
-    // A thing is taken by walking up to it.
+    // A thing is taken by its button beside it, once they are up to it.
     const thing = beat.item && heist.things.find(({ at }) => at === beat.item!.at);
     // The crown is lifted off its hook in the steady paw, and is in Fox's paws as that is over.
     const isLifted = beat.game?.name === 'paw' && isPrizes(beat.game.laid as Table | undefined) && heist.game?.beat === heist.clock.beat && heist.game.isOver;
-    if (thing && !thing.isTaken && (isLifted || isInReach(player, thing.at, heist.castle.level))) {
+    const far = thing && !thing.isTaken && !isLifted ? reachOf(player, thing.at, heist.castle.level) : Infinity;
+    if (thing && !thing.isTaken && (isLifted || (far <= SLACK && heist.deeds.offer(takeDeed(`${heist.clock.beat}`, thing.at, far)).isDone))) {
       thing.isTaken = true;
       // It is seen to be taken as a beat ends. Where there is more to do in the same one, now.
       if (beat.dinner?.rides || leverLeft()) {

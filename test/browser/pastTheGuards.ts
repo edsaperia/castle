@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { playEvadeOut } from '../helpers/playEvade.ts';
 import { beginWatch, toWatch } from '../helpers/toWatch.ts';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -25,6 +26,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const errors: string[] = [];
 const open = async (deviceScaleFactor: number) => {
   const own = await (await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage();
+  await pressDeeds(own);
   own.on('pageerror', (error: Error) => errors.push(error.message));
   return own;
 };

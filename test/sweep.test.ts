@@ -2,8 +2,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { NOTHING_ASKED, ROUNDS } from '../src/minigames/frame';
-import { darkness, lanesFor, lengthFor, wayThrough, type Lanes, type Light } from '../src/minigames/sweep/floor';
-import { BACK, HALF, SWEEP } from '../src/minigames/sweep/measures';
+import { pressed } from '../src/minigames/pressed';
+import { darkness, lanesFor, lengthFor, wayThrough, type Lanes, type Light, type Reach } from '../src/minigames/sweep/floor';
+import { BACK, FOX, HALF, SWEEP } from '../src/minigames/sweep/measures';
 import { findGallery, placeAt, type Gallery } from '../src/minigames/sweep/place';
 import { parOf, startSweep, type SweepRun } from '../src/minigames/sweep/sweep';
 import { fits } from '../src/play/body';
@@ -18,33 +19,50 @@ const kinds = (run: SweepRun) => run.happenings.map(({ kind }) => kind);
 /** One pool of light that stands still, 1 m wide to each side, so far along and to the right. */
 const still = (far: number, side: number): Light => ({ far: far * M, side: side * M, swings: 0, every: 4, phase: 0, pool: M });
 const floor = (lights: Light[], long = 9): Lanes => ({ round: 1, half: 2 * M, long: long * M, lights, strips: [0, 3 * M, 6 * M, long * M].filter((far, i, all) => i === 0 || far > all[i - 1]) });
-const dash = (run: SweepRun, right = 0, up = 0) => {
-  pass(run, 0.2, { ...NOTHING_ASKED, right, up, isHeld: true });
-  run.tick(TICK, { ...NOTHING_ASKED, right, up });
+const dash = (run: SweepRun, id: Reach['id']) => {
+  pass(run, 0.2);
+  run.tick(TICK, { ...NOTHING_ASKED, deeds: pressed(run.reach, id) });
   pass(run, 1.2);
 };
 
 describe('the sweep', () => {
-  it('dashes where the stick points when the button is let go, and is across at the far end', () => {
-    const run = startSweep(floor([], 6.5));
+  it('dashes to the dark place whose arrow is pressed, and is across at the far end', () => {
+    const run = startSweep(floor([], 9));
     pass(run, 0.5, { ...NOTHING_ASKED, up: 1 });
     expect(run.fox.far).toBe(0);
-    dash(run);
-    expect(run.fox.far).toBeCloseTo(3 * M);
-    // To another side of the same dark place, and then over two rows at once.
-    dash(run, 1, -1);
-    expect(run.fox.far).toBeCloseTo(3 * M);
-    expect(run.fox.side).toBeGreaterThan(1.7 * M);
-    dash(run, 0, 1);
+    // From the middle of the start: the next, on either side, and the one after.
+    expect(run.reach.map(({ id }) => id)).toEqual(['left', 'right', 'two ahead']);
+    const wide = 2 * M - FOX;
+    dash(run, 'left');
+    expect([run.fox.far, run.fox.side]).toEqual([expect.closeTo(3 * M), expect.closeTo(-wide)]);
+    // To the other side of the same dark place, and then over two rows at once, straight on.
+    dash(run, 'across');
+    expect([run.fox.far, run.fox.side]).toEqual([expect.closeTo(3 * M), expect.closeTo(wide)]);
+    dash(run, 'two ahead');
+    expect(run.fox.side).toBeCloseTo(wide);
     pass(run, 1);
     expect(kinds(run)).toContain('across');
+    expect(run.reach).toEqual([]);
     expect(run.result?.grade).toBe('well');
+  });
+
+  it('has nothing to press under way, or while held back, and keeps a press made just as it lands', () => {
+    const run = startSweep(floor([still(1.6, -1.2)]));
+    pass(run, 0.3);
+    run.tick(TICK, { ...NOTHING_ASKED, deeds: pressed(run.reach, 'right') });
+    expect([run.dash !== undefined, run.reach]).toEqual([true, []]);
+    while (run.dash) run.tick(TICK, NOTHING_ASKED);
+    // There is a breath between two dashes: it goes once that is over.
+    run.tick(TICK, { ...NOTHING_ASKED, deeds: pressed(run.reach, 'right') });
+    expect(run.dash).toBeUndefined();
+    pass(run, 0.15);
+    expect((run.dash as SweepRun['dash'])?.to.far).toBeCloseTo(6 * M);
   });
 
   it('is seen in the light, even dashing through it, and is back in the last dark place', () => {
     const run = startSweep(floor([still(1.6, 0)]));
     pass(run, 0.5);
-    dash(run);
+    dash(run, 'two ahead');
     expect(kinds(run)).toContain('seen');
     pass(run, BACK);
     expect(run.fox.far).toBe(0);
@@ -56,7 +74,7 @@ describe('the sweep', () => {
     // The edge of the light, and half of Fox, 1.11 m from its middle: past it by 10 cm, and by 60.
     const near = startSweep(floor([still(1.6, 1.21)]));
     const clear = startSweep(floor([still(1.6, 1.71)]));
-    for (const run of [near, clear]) { pass(run, 0.5); dash(run); }
+    for (const run of [near, clear]) { pass(run, 0.5); dash(run, 'two ahead'); }
     expect([near.whiskers, clear.whiskers]).toEqual([1, 0]);
     expect([near.times, clear.times]).toEqual([0, 0]);
     expect(near.took).toBeLessThan(clear.took);

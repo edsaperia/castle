@@ -11,6 +11,7 @@ import { withShutWays } from '../src/castle/shutWays';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
+import { heardAt } from '../src/heist/spoken';
 import { canComeBefore, darkWords, doorLine, doorFact, doorWords, everyLinkLine, findDoorLink, isIn, keyWords, LINK_DARK, LINK_DOOR, LINK_KEY, madeLinks, passWords, windowWords, withDarkLink, withLinks } from '../src/heist/links';
 import { withScenes } from '../src/heist/watches';
 import type { Guide } from '../src/heist/guide';
@@ -327,6 +328,9 @@ describe('the words of a link', () => {
     const hall = { room: 'greatHall-1', name: 'great hall on the third floor', isOnly: true, short: 'great hall', isOnlyShort: true } as unknown as Parameters<typeof doorLine>[0];
     expect(doorLine(hall)).toMatch(/^We unbar the door to the great hall\.$/);
     expect(doorLine(undefined)).toBe('We unbar the door.');
+    // Fox has only that recorded, and says it of any door.
+    expect(heardAt(doorLine(hall))).toBe('We unbar the door.');
+    expect(heardAt('We take the key.')).toBe('We take the key.');
   });
 
   it('are short, for they are said aloud, and Fox, who tells it, is "I"', () => {

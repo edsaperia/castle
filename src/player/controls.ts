@@ -25,6 +25,10 @@ export interface Controls {
   stand(): void;
   /** Lets something else decide whether a press of the jump button is a jump: false keeps it for itself. */
   gateJump(gate: () => boolean): void;
+  /** Something else has this touch from now on: a button that it had landed beside (src/deeds/). It neither walks nor looks round any more. */
+  yields(touch: number): void;
+  /** Crouches, or stands up again, as its button does. */
+  toggleCrouch(): void;
 }
 
 export interface TouchNote { words: string; at: number }
@@ -285,6 +289,8 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, sett
       return was;
     },
     gateJump(next) { gate = next; },
+    yields(touch) { sides.find((side) => side.holds(touch))?.release(); },
+    toggleCrouch() { crouch(!isCrouching); },
     wish() {
       const wish = ownWish();
       // Crouched, never at the faster pace.

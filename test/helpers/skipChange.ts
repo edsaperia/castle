@@ -34,6 +34,8 @@ export const playBeat = async (page: any, i: number, staysAtOffer = false): Prom
     return undefined;
   }
   if (heist.clock.beat > i || heist.clock.state === 'done') return 'over';
+  // There already, with something to press is being pressed (pressDeeds.ts): they stay where they stand.
+  if ((window as any).castleChecks.deeds().some(({ deed }: any) => deed.key === 'KeyE')) return undefined;
   const { x, y, z } = heist.endOf(i);
   placePlayer(x, y + 0.02, z);
   return undefined;

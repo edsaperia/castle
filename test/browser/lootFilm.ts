@@ -12,6 +12,7 @@ import { build, preview } from 'vite';
 import { letBatIn } from '../helpers/playGlide.ts';
 import { playOut } from '../helpers/playOut.ts';
 import { playBeat } from '../helpers/skipChange.ts';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [folder = '-', castle = 'goosemere', seed = '9'] = process.argv.slice(2);
@@ -28,6 +29,7 @@ const name = castle.split('-').map((word) => word[0].toUpperCase() + word.slice(
 
 async function open(address: string) {
   const page = await (await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage();
+  await pressDeeds(page);
   page.on('pageerror', (error: Error) => errors.push(error.message));
   await page.goto(`http://localhost:4432/castle/?castle=${castle}&heist&seed=${seed}${address}`);
   return page;

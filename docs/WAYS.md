@@ -58,7 +58,7 @@ There are 31 to 187 in a castle, found in 8 to 19 ms. Asked for on each of Dog's
 
 ## Over the edge
 
-**Where Bat's way goes down and he comes by a drop, he goes over it and glides** (`src/heist/glides.ts`). At the edge the jump button says *Glide*; pressed, it takes him over, his wings open by themselves, and the player steers him down. To try one: `?heist&castle=foxhall&try=edge&seed=3`.
+**Where Bat's way goes down and he comes by a drop, he goes over it and glides** (`src/heist/glides.ts`). At the edge a button comes up, *Glide* ([DEEDS.md](DEEDS.md)); pressed, it takes him over, his wings open by themselves, and the player steers him down. To try one: `?heist&castle=foxhall&try=edge&seed=3`.
 
 - **The edges** are those of the cells that he walks over (bridges, wall-walks, landings), and of the balconies and galleries off the rooms he goes through. The castle has them for its own sake: none is laid out for him, and a castle without one is as it was.
 - **Which is taken** (`glideOn`): the ways on from below never go up again, have all that this way has to go by (a door that is opened for him, a room where he crosses another), and are 8 m shorter at least. Of those it is the one that gives up the least of the walk, and one that comes back to a room he was going through before all others.

@@ -25,12 +25,10 @@ export function saysNow(run: ToppleRun): string | undefined {
   if (just('barricade')) return 'Too much for the dog alone. Bring something down on it.';
   if (just('again')) return 'From the start.';
   if (just('undo')) return 'Up they stand again.';
-  if (just('nothing to turn')) return 'Nothing beside her to turn.';
   if (help) return help.way === undefined ? 'They all stand right. Ram the one with the frame.' : 'Turn the one with the frame, to fall the way the paw prints go.';
   const has = (kind: string) => happenings.some((one) => one.kind === kind);
-  if (beside !== undefined && !has('turn') && run.rams === 0) return 'Tap to turn it. Hold to wind up, and let go to ram it.';
+  if (beside !== undefined && !has('goes') && has('turn')) return 'Hold the straight arrow to wind up, and let go to ram it.';
   if (run.rams === 0 && !has('turn')) return 'Each falls the way its arrow points, as far as its marks.';
-  if (beside !== undefined && run.rams === 0 && time < 20) return 'Tap turns it; hold and let go rams it.';
   return undefined;
 }
 

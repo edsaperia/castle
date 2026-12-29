@@ -8,7 +8,8 @@ export async function endBeat(page: any, beat: number): Promise<void> {
       const { heist, minigames, placePlayer } = (window as any).castleChecks;
       if (heist.clock.beat > beat || heist.clock.state === 'done') return true;
       const at = heist.endOf(beat);
-      if (!minigames.isPlaying && !heist.isCutting && at) placePlayer(at.x, at.y + 0.02, at.z, 0);
+      // Not while something to press is being pressed (pressDeeds.ts).
+      if (!minigames.isPlaying && !heist.isCutting && at && !(window as any).castleChecks.deeds().some(({ deed }: any) => deed.key === 'KeyE')) placePlayer(at.x, at.y + 0.02, at.z, 0);
       return false;
     }, beat);
     if (isOver) return;

@@ -39,7 +39,8 @@
 /* What matters just now: in the middle at the top, over the climber's head and clear of both thumbs. */
 #minigame-now {
   position: fixed;
-  z-index: 2;
+  /* Over the ring that closes on a button (src/deeds/deeds.css), which can pass there: it is still read. */
+  z-index: 3;
   top: calc(40px + var(--safe-top));
   left: 50%;
   box-sizing: border-box;
@@ -111,6 +112,10 @@ body.minigame-flies #minigame-meter {
 
 #minigame-now.shown {
   opacity: 1;
+}
+
+#minigame-now.shown.fades {
+  opacity: 0;
 }
 
 #minigame-meter {
@@ -282,6 +287,19 @@ body.minigame-by-touch #jump,
 body.minigame-by-touch #move-stick,
 body.minigame-all-button #move-stick {
   display: none;
+}
+
+/* A button that is open in the middle, for its thing to be seen in it: a hold on a wall. */
+body.minigame-sees-through .deed:not(.is-held) {
+  background: radial-gradient(circle closest-side, transparent 72%, rgb(36 32 28 / 55%));
+}
+
+body.minigame-sees-through .deed.is-held {
+  background: rgb(232 201 122 / 45%);
+}
+
+body.minigame-sees-through .deed .deed-face {
+  visibility: hidden;
 }
 
 /* The stick leans by itself, as it is to be pushed, until a thumb is on it (`shows`). */

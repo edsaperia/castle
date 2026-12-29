@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { NOTHING_ASKED } from '../src/minigames/frame';
 import { startClimb, type ClimbKind, type ClimbRun, type Doing } from '../src/minigames/climb/climb';
 import { layHolds, type Climb } from '../src/minigames/climb/holds';
 import { createClimbEars, type HeardOnWall } from '../src/minigames/climb/sounds';
@@ -112,7 +111,7 @@ describe('what is heard of the climb', () => {
       const [heard, told]: string[][] = [[], []];
       let last = 0;
       for (let i = 0; i < 300 * 60 && !run.result; i++) {
-        run.tick(TICK, i ? player(run) : NOTHING_ASKED);
+        run.tick(TICK, i ? player(run) : undefined);
         for (const { kind, number } of run.happenings) if (number > last) told.push(kind);
         last = run.happenings.at(-1)?.number ?? 0;
         // A page draws fewer pictures than there are ticks.

@@ -1,6 +1,7 @@
 // The snatch itself, a tick at a time, as plain numbers: Bat goes round by himself; as he comes to where the keys lie
-// straight ahead a light turns green, and the button sends him down to take them in passing. He comes back up with a roll,
-// and the second time it is the lock. Pressed too soon or too late, he only goes round again.
+// straight ahead a light turns green, and *Swoop*, on the keys (docs/DEEDS.md), sends him down to take them in passing. He
+// comes back up with a roll, and the second time it is on the lock. Pressed too soon or too late, he only goes round again.
+import type { Deed } from '../../deeds/deed';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import type { Vec } from '../drop/lay';
 import { onRing, type Aim, type Snatch } from './lay';
@@ -30,8 +31,14 @@ export interface SnatchRun {
   readonly happenings: readonly Happening<SnatchKind>[];
   readonly par: number;
   readonly result: MinigameResult | undefined;
+  /** *Swoop*, on the keys or the lock, from a moment before the light till a moment after: its ring closes as he comes to it. */
+  readonly deeds: readonly Deed[];
   tick(seconds: number, asked: Asked): void;
 }
+
+/** The name of the one thing to press; and it is there for so long before the light, and after a press is in time no more. */
+export const SWOOPS = 'swoop';
+const [BEFORE, PAST] = [1.1, 0.3];
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const between = (a: Vec, b: Vec, k: number): Vec => ({ x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), z: mix(a.z, b.z, k) });
@@ -94,8 +101,13 @@ export function startSnatch(snatch: Snatch, from?: Vec): SnatchRun {
     get misses() { return misses; },
     get door() { return door; },
     get result() { return result; },
-    tick(seconds, { press }) {
+    get deeds() {
+      if (part !== 'round' || isSpent || till() > BEFORE || till() < -window() - GRACE - PAST) return [];
+      return [{ id: SWOOPS, at: aimNow().thing, isBeside: true, word: 'Swoop', gesture: { kind: 'timed', in: Math.max(0, till()) } as const, key: 'Space' }];
+    },
+    tick(seconds, { deeds }) {
       if (result) return;
+      const press = deeds?.get(SWOOPS)?.isPressed === true;
       time += seconds;
       since += seconds;
       const before = at;
