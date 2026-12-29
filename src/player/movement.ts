@@ -322,6 +322,30 @@ const HOP = { reach: 0.03, facing: 0.5, over: 0.03 } as const;
 
 const towards = (from: number, to: number, most: number) => from + Math.min(most, Math.max(-most, to - from));
 
+/**
+ * Out from between things that stand so close that the body doesn't fit where it came down: a player was wedged among a room's furniture,
+ * between a globe, a dresser and a chest, and no way they pushed got them out. The way, of length 1 at the most, to the nearest place
+ * where it stands freely on the same floor and to which its middle goes through nothing, the way it wants to go before any other.
+ */
+function squeezeOut(level: Level, { x, y, z }: Player, wantX: number, wantZ: number): readonly [number, number] | undefined {
+  let [best, least]: [readonly [number, number] | undefined, number] = [undefined, Infinity];
+  for (let k = 0; k < SQUEEZE.ways; k++) {
+    const [dx, dz] = turned(wantX, wantZ, (k * 2 * Math.PI) / SQUEEZE.ways);
+    for (let far = SQUEEZE.step; far <= SQUEEZE.far + HAIR; far += SQUEEZE.step) {
+      // Its middle goes through nothing, at whatever height.
+      if (level.nearest(x + dx * far, z + dz * far, y + STEP_HEIGHT + HAIR, y + BODY_HEIGHT, SQUEEZE.step)) break;
+      const ground = groundUnder(level, x + dx * far, y, z + dz * far, STEP_HEIGHT);
+      if (ground === undefined || touching(level, x + dx * far, ground, z + dz * far)) continue;
+      const costs = far * (1 + SQUEEZE.aside * (1 - dx * wantX - dz * wantZ));
+      if (costs < least) [best, least] = [[dx, dz], costs];
+      break;
+    }
+  }
+  return best;
+}
+/** It looks so many ways, in steps of so much, so far off; and right behind counts as so much further, twice over. */
+const SQUEEZE = { ways: 16, step: 0.02, far: 0.4, aside: 1 } as const;
+
 /** One tick of the player's life. */
 export function tick(level: Level, player: Player, wish: Wish): Player {
   // The wish is a pace in the direction faced. Two keys at once are no faster than one.
@@ -353,7 +377,7 @@ export function tick(level: Level, player: Player, wish: Wish): Player {
   const crouching = wish.crouch === true;
   // On the way up, a head against something stops rising there, and falls from the next tick.
   const rise = vy > 0 ? (attempt(vx * TICK, vz * TICK, vy) ?? attempt(vx * TICK, vz * TICK, 0) ?? attempt(0, 0, 0)) : undefined;
-  // Where the body can't fit at all it stays put, wedged if it was falling, and is free to walk back out.
+  // Where the body can't fit at all it stays put, wedged if it was falling, and walks back out.
   const moved = rise ?? attempt(vx * TICK, vz * TICK, vy);
   const want = Math.hypot(wantX, wantZ);
   if (standing && want > 0) {
@@ -374,5 +398,9 @@ export function tick(level: Level, player: Player, wish: Wish): Player {
       }
     }
   }
-  return moved ?? attempt(0, 0, vy) ?? { ...player, vx, vz, vy: 0, standing: true, crouching };
+  const kept = moved ?? attempt(0, 0, vy);
+  if (kept) return kept;
+  const freed = want > 0 ? squeezeOut(level, player, wantX / want, wantZ / want) : undefined;
+  const [outX, outZ] = freed ? [freed[0] * want * TICK, freed[1] * want * TICK] : [0, 0];
+  return { ...player, x: player.x + outX, z: player.z + outZ, vx, vz, vy: 0, standing: true, crouching };
 }
