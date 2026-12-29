@@ -17,8 +17,8 @@ describe('the sleeper’s table in Houndsmoor 3', () => {
     expect(tables.length).toBeGreaterThan(5);
     const { dressed: { storeys }, level } = castle;
     for (const table of tables) expect(canLeave(storeys, level, table.room, placeAt(table, OUT.feet)), table.room).toBe(true);
-    // Where the player was.
-    const [x, y, z] = [8.65, 2, 10.85];
+    // The table that shut the player in is not in this castle since the house has things of its own means (#624): another place that has no way out on foot.
+    const [x, y, z] = [-8.15, 0, 6.34];
     const room = storeys.under(x, y + 0.2, z);
     expect(canLeave(storeys, level, (room as { id: string }).id, { x, y, z })).toBe(false);
   });

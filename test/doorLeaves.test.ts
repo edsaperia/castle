@@ -40,6 +40,16 @@ describe('a door that stands open, in Mousehold 1407 where a player was trapped'
 
   it.each([0, 1, 2, 3])('lets the body walk away from all round every leaf that stands open, two ways of four at the least: share %i of 4', (share) => {
     const fits = (x: number, z: number, base: number) => !level.nearest(x, z, base + STEP_HEIGHT + 0.001, base + BODY_HEIGHT, BODY_RADIUS + 0.01) && level.surfaceBelow(x, z, base + 0.1, base - 0.1) !== undefined;
+    /** Whether there is floor and room for a body from there to half a unit away, by the stone alone and not by how it walks: a pocket that nobody can come into is no trap. */
+    const isWithin = (x: number, z: number, base: number) => {
+      const seen = new Set(['0,0']);
+      for (const at of seen) {
+        const [i, k] = at.split(',').map(Number);
+        if (Math.hypot(i, k) * 0.05 >= 0.5) return false;
+        for (const [a, b] of [[i + 1, k], [i - 1, k], [i, k + 1], [i, k - 1]]) if (!seen.has(`${a},${b}`) && fits(x + a * 0.05, z + b * 0.05, base)) seen.add(`${a},${b}`);
+      }
+      return true;
+    };
     const leaves = [...new Set(dressed.doors.pieces.filter((piece) => piece.leaf && piece.block).flatMap(({ at: [x, y] }) => level.pieces!.leavesNear(x, -y)))].filter((_, i) => i % 4 === share);
     const held: string[] = [];
     let starts = 0;
@@ -51,7 +61,7 @@ describe('a door that stands open, in Mousehold 1407 where a player was trapped'
         starts++;
         // Along it and across it, each way: two thirds of a second's walk, 0.45, unless something is in the way at once.
         const ways = [run, wall].flatMap(([a, b]) => [Math.atan2(-a, -b), Math.atan2(a, b)]).map((yaw) => gets(level, [x, base, z], yaw, 40)).filter((far) => far > 0.2).length;
-        if (ways < WAYS) held.push(`${ways} of 4 at x ${x.toFixed(2)}, z ${z.toFixed(2)}, floor ${base / 2 + 1}`);
+        if (ways < WAYS && !isWithin(x, z, base)) held.push(`${ways} of 4 at x ${x.toFixed(2)}, z ${z.toFixed(2)}, floor ${base / 2 + 1}`);
       }
     }
     expect(starts).toBeGreaterThan(150);

@@ -5,7 +5,7 @@ import { beforehand, doing, everyForm, our, the } from '../../src/heist/crewName
 import { ROPE_WORDS } from '../../src/heist/games/balance';
 import { AGAIN, overTheWall } from '../../src/tavern/opening';
 import { EVERY_WORD } from '../../src/heist/places';
-import { NEXT_DAY } from '../../src/heist/scenes/inTheAir';
+import { NEXT_DAY, OVER_THE_WALL_FIRST } from '../../src/heist/scenes/inTheAir';
 import { everyTellingPiece } from '../../src/heist/telling/every';
 import { everyLineAlone, everyLootLine } from '../../src/heist/scenes/lootWords';
 import type { ThingKind } from '../../src/play/carry';
@@ -98,6 +98,8 @@ export const ALWAYS: readonly string[] = [
   ...Object.values(WARNINGS),
   // Of a castle's machines, at the table.
   CLOCK_LINE,
+  // In the air, of a castle whose wall is climbed.
+  OVER_THE_WALL_FIRST,
   // Of a dinner sent up to a guard, and of whoever is in the kitchen for it.
   LEVER_LINE, ...Object.values(DINNER), ...Object.values(SOMEBODY), ...Object.values(AFTER_A_CRASH), ...Object.values(DRAUGHT), TO_HIS_CUP,
   // Of the briefing, and home: what is said depends on how hard it is, and on how it went.

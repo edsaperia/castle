@@ -107,8 +107,12 @@ describe.each(CASTLES.map(({ id }) => id))('the doors that are only shut in %s',
     });
   });
 
-  it('are two to five, one to a walk at the most, and not on every walk', () => {
-    expect(made.length).toBeGreaterThanOrEqual(2);
+  it('are two to five where the walks have them, one to a walk at the most, and not on every walk', () => {
+    // Never on two walks running, unless somebody would hear: so many there can be.
+    const has = whole.plan.beats.map((_, i) => latchable(asked, i).length > 0);
+    const most = has.reduce(({ many, last }, is, i) => (is && i > last + 1 ? { many: many + 1, last: i } : { many, last }), { many: 0, last: -2 }).many;
+    expect(made.length).toBeGreaterThanOrEqual(Math.min(LATCHED.least, most));
+    expect(made.length).toBeGreaterThanOrEqual(1);
     expect(made.length).toBeLessThanOrEqual(LATCHED.most);
     expect(new Set(made.map(({ beat }) => beat)).size).toBe(made.length);
     expect(made.length).toBeLessThan(whole.plan.beats.length);

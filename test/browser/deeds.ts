@@ -42,9 +42,13 @@ const toEnd = async (page: any, beat: number, aside = 0) => {
 };
 const button = async (page: any, word: string) => {
   await page.waitForFunction((word: string) => [...document.querySelectorAll('.deed.is-there')].some((one) => one.getAttribute('aria-label') === word), word, limit);
-  // It has come up whole.
-  await page.waitForTimeout(400);
-  return (await page.locator(`.deed.is-there[aria-label="${word}"]`).boundingBox())!;
+  // It has come up whole: it grows no more, however slow the pictures are.
+  const box = () => page.locator(`.deed.is-there[aria-label="${word}"]`).boundingBox();
+  for (let [was, now] = [-1, (await box())!.width]; now > was;) {
+    await page.waitForTimeout(400);
+    [was, now] = [now, (await box())!.width];
+  }
+  return (await box())!;
 };
 const middle = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }): Spot => ({ x: x + width / 2, y: y + height / 2 });
 const touching = async (page: any) => {

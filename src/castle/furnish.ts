@@ -28,7 +28,7 @@ import { crownHookIn, keptFor, wayToHook } from './crownHook';
 import { standIn, STAND_ROOM } from './strongroom';
 import { lanesOf, type Lanes } from './lanes';
 import type { Lamp } from './lamps';
-import { spitWallsOf } from './machines/spitPlace';
+import { spitWallsOf, waiterFloorIn } from './machines/spitPlace';
 import { floorOf } from './floorOf';
 import { livingOf, type HomelyKind, type Ware, type Yarn } from './means';
 import { FLOOR, HALF_WALL, wayThrough } from './measures';
@@ -534,7 +534,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   }
   /** What stands by the walls of a poor house's halls, which would be empty without: people sit there, and work there, and it is where things are kept. */
   function crowd(room: Room, kinds: readonly FurnitureKind[], taken: ReadonlySet<string>) {
-    const own: Footprint[] = [];
+    const own: Footprint[] = waiterFloorIn(storeys, room.id);
     kinds.forEach((kind, nth) => {
       const design = taste.designOf(kind, room.id, nth);
       const walls = plainWalls(room, true).filter(({ cell, floor, name, hasStand }) => floor === room.floor && !hasStand && !armed.has(name) && !taken.has(cell) && !onRoute.has(`${floor} ${cell}`) && !waysAt.has(`${floor} ${cell}`) && !nearFire(room, cell));

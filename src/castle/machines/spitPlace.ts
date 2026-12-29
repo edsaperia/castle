@@ -40,6 +40,12 @@ const footprint = (wall: PlainWall, wide: number, deep: number): Footprint => ({
 const hearthOn = (wall: PlainWall, before = 0) => footprint(wall, metres(SPIT.wide), metres(SPIT.deep) + before);
 const waiterOn = (wall: PlainWall, before = 0) => footprint(wall, metres(SPIT.waiter.wide), metres(SPIT.waiter.deep) + before);
 
+/** In the hall, what the dumb waiter comes up on, and where one stands to be served by it: nothing else is put there. */
+export function waiterFloorIn(storeys: Storeys, room: string): Footprint[] {
+  const { hall, waiter } = spitWallsOf(storeys) ?? {};
+  return waiter && hall?.id === room ? [waiterOn(waiter, BEFORE)] : [];
+}
+
 const into = ({ middle: [x, y], inwards: [ix, iy] }: PlainWall, deep: number): Point => [x + ix * deep, y + iy * deep];
 
 function find(storeys: Storeys): SpitWalls | undefined {

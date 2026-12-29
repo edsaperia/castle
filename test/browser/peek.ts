@@ -93,7 +93,7 @@ if (!isOnWalk) for (const seed of [5, 9, 3]) {
   step('out of a guard’s sight the eye comes up; held, one sees round the corner and is not seen; let go, one is back');
   break;
 } else {
-  await open('castle=mousehold&seed=3');
+  await open('castle=mousehold&seed=42');
   /** The places of the plan's ways within some metres of somebody asleep, each with the way on from it. */
   const places = await page.evaluate(() => {
     const { heist, sleepers } = (window as any).castleChecks;

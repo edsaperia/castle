@@ -274,7 +274,7 @@ export function drawings({ width, height, design }: Order): Joinery {
 /** What our mouse has over her bed: a shelf of locks that she has opened, with their keys never needed, her picks on two nails under it, and a candle. */
 export function lockShelf({ width, depth, height }: Order): Joinery {
   const work = new Joinery();
-  const top = height - 0.27;
+  const top = height - 0.165;
   work.solid('pine', box(width, 0.03, depth, 0, top - 0.015, depth / 2));
   for (const side of [-1, 1]) work.solid('pine', box(0.03, 0.16, depth - 0.05, side * (width / 2 - 0.09), top - 0.11, (depth - 0.05) / 2));
   const locks = width > 0.7 ? 3 : 2;

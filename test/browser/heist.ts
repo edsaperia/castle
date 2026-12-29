@@ -151,12 +151,13 @@ interface Seen { parts: string[]; said: string[]; clock: number[]; isOver: boole
 let changesSeen = 0;
 await page.evaluate(() => {
   const { scenes, heist } = (window as any).castleChecks;
-  const changes: { parts: string[]; said: string[]; clock: number[]; isOver: boolean[] }[] = (window as any).changes = [];
+  // Each with the beat that it goes on to: one that ends as it begins has its change right after the one before.
+  const changes: { beat: number; parts: string[]; said: string[]; clock: number[]; isOver: boolean[] }[] = (window as any).changes = [];
   let wasPlaying = false;
   const look = () => {
     requestAnimationFrame(look);
     const isPlaying = scenes.isPlaying;
-    if (isPlaying && !wasPlaying) changes.push({ parts: [], said: [], clock: [], isOver: [] });
+    if (isPlaying && !wasPlaying) changes.push({ beat: heist.clock.beat, parts: [], said: [], clock: [], isOver: [] });
     wasPlaying = isPlaying;
     if (!isPlaying) return;
     const seen = changes.at(-1)!;
@@ -499,8 +500,8 @@ for (let i = 0; i < count; i++) {
   if (!isChange && i < count - 1) {
     // The same one goes on: a thing taken is seen, or what is next is told over the plan (docs/heist/telling.md). Neither is counted.
     await page.waitForTimeout(500);
-    await page.waitForFunction(() => { const { scenes, heist } = (window as any).castleChecks; if (scenes.isPlaying) scenes.skip(); return !scenes.isPlaying && !heist.isChanging; }, null, { timeout: 30_000, polling: 300 });
-    changesSeen = await page.evaluate(() => (window as any).changes.length);
+    await page.waitForFunction((next: number) => { const { scenes, heist } = (window as any).castleChecks; if (heist.clock.beat > next) return true; if (scenes.isPlaying) scenes.skip(); return !scenes.isPlaying && !heist.isChanging; }, i + 1, { timeout: 30_000, polling: 300 });
+    changesSeen = await page.evaluate((next: number) => (window as any).changes.filter(({ beat }: { beat: number }) => beat <= next).length, i + 1);
   }
   if (isChange) {
     const goal = await heist<string | undefined>('heist.offer') === undefined;
