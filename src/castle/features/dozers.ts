@@ -1,4 +1,4 @@
-// The guards who have nodded off on the floor by the last round of a heist (src/heist/dozing.ts, docs/HEIST.md): drawn, and
+// The guards who have nodded off on the floor in a heist (src/heist/dozing.ts, docs/HEIST.md): drawn, and
 // disturbed by a crash, as whoever else sleeps in the house is (sleepers.ts). It draws nothing until there are some.
 import * as THREE from 'three';
 import { castleNamed } from '../../campaign/castles';
@@ -6,7 +6,8 @@ import { createGaoler, HOW_ASLEEP, loudnessOf, type Noise } from '../../guards/g
 import { dozingIn, setDozers, type AsleepIn, type Dozer } from '../../guards/live';
 import { GUARD_MODELS } from '../../guards/storybook/houses';
 import { createHouseGuard, type HouseGuard } from '../../guards/storybook/view';
-import { soundnessOf } from '../../heist/dozing';
+import { DOZING, isHouseOut, soundnessOf } from '../../heist/dozing';
+import { LEFT_BEHIND_SAYS } from '../../heist/lightSleeper';
 import { houseOf } from '../../houses';
 import { underMachines } from '../../machines/cover';
 import { feature } from '../feature';
@@ -43,8 +44,10 @@ export const dozers = feature({
         const now = dozingIn(dressed);
         if (now !== where) {
           where = now;
-          clear();
-          all = where.map(({ room, at }) => ({ room, at, own: createGaoler({ at, soundness: soundnessOf(isLight), how: HOW_ASLEEP.lying }) }));
+          // Whoever was there already sleeps on.
+          const were = all;
+          for (const { at, guard } of were) if (guard && !where.some((one) => one.at === at)) { object.remove(guard.object); guard.dispose(); }
+          all = where.map(({ room, at }) => were.find((one) => one.at === at) ?? ({ room, at, ears: DOZING.ears, ...(isHouseOut(dressed) && { says: LEFT_BEHIND_SAYS }), own: createGaoler({ at, soundness: soundnessOf(isLight), how: HOW_ASLEEP.lying }) }));
           setDozers(dressed, all.length ? all : undefined);
         }
         all.forEach((one, i) => {

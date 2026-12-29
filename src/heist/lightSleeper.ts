@@ -94,7 +94,12 @@ export interface LightSleeper {
   reset(): void;
 }
 
-export function createLightSleeper(): LightSleeper {
+/**
+ * `ears` is how sharp his are for a footstep, for a gaoler's 1. One with sharper ones hears how gently somebody goes, too: a
+ * player who had slowed down woke him, being heard as loud as at a walk and for twice as long. And nothing is said of him to
+ * one who can't see him.
+ */
+export function createLightSleeper(ears = 1): LightSleeper {
   let [was, seenFor, hasSeen] = ['asleep', 0, false];
   return {
     reset() { [was, seenFor, hasSeen] = ['asleep', 0, false]; },
@@ -102,14 +107,15 @@ export function createLightSleeper(): LightSleeper {
       const { x, y, z } = gaoler.body;
       const isOnHisFloor = Math.abs(player.y - y) < metres(1.5);
       const far = Math.hypot(player.x - x, player.z - z);
-      const loud = isOnHisFloor ? footsteps(player, far) * seconds : 0;
+      const gently = ears === 1 ? 1 : Math.min(1, Math.hypot(player.vx, player.vz) / WALK_SPEED) ** 2;
+      const loud = isOnHisFloor ? footsteps(player, far) * seconds * ears * gently : 0;
       // Not through a wall, for whoever is told that he stirs is to see who it is.
       if (loud > 0 && isClear()) gaoler.hears(loud);
       const { state } = gaoler;
       const [before] = [was];
       was = state;
       // Far from him nothing is said of it: nobody is there to have done it, or to see it.
-      const isNear = isInHisRoom || (isOnHisFloor && far < SLEEPER.run.heard);
+      const isNear = (isInHisRoom && ears === 1) || (isOnHisFloor && far < SLEEPER.run.heard && (ears === 1 || isClear()));
       if (state === 'stirring' && before !== 'stirring') return isNear ? 'stirs' : undefined;
       if (state !== 'awake') return void (hasSeen = false);
       if (before !== 'awake') {
@@ -137,6 +143,8 @@ export const SLEEPER_SAYS = {
   wakes: 'He’s awake! That wasn’t in the plan.',
   sees: 'He has seen us. A dream, he decides. It took a while.',
 } as const;
+/** And of a guard asleep on the floor of a house that is out (dozing.ts), the first time: he was left behind. */
+export const LEFT_BEHIND_SAYS = { ...SLEEPER_SAYS, near: 'Somebody had to stay and guard the place. He’s asleep, so nobody runs.' } as const satisfies SleeperSays;
 /** And of the goose who stayed when the rest went out on the lake. */
 export const GOOSE_SAYS = {
   near: 'One of them didn’t go. She sleeps lightly, so nobody runs.',

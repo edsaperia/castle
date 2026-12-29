@@ -32,13 +32,13 @@ import { spitWallsOf } from './machines/spitPlace';
 import { floorOf } from './floorOf';
 import { FLOOR, HALF_WALL, wayThrough } from './measures';
 import type { Place } from './meshData';
-import { comesInBy, isSeen, tracesOf, waysOf, waysWithout } from './winterSeen';
+import { comesInBy, huntTracesOf, isSeen, tracesOf, waysOf, waysWithout } from './winterSeen';
 import { isIndoors, isRoom, type Side, type Storeys } from './storeys';
 import { waysLooksOf, type Look } from './waysLooks';
 import type { Niche } from './dressCastle';
 import { metres } from '../scale';
 import { POT, POTS_IN_ROW, rowOfPots } from '../potsFitting';
-import { PAIRS, RACK, rackFor } from '../bootsFitting';
+import { LEFT, PAIRS, RACK, rackFor, versionOf } from '../bootsFitting';
 import { rowOfSlippers, SLIPPERS } from '../slippersFitting';
 import type { WorkRooms } from './workRooms';
 import { isBeforeSpit } from './machines/spitPlace';
@@ -835,10 +835,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     layBreakfast(GEESE.tall.length);
     standByDoor([{ kind: 'Slippers', width: rowOfSlippers(GEESE.tall.length), length: metres(SLIPPERS.longest), version: GEESE.tall.length }]);
   }
-  if (plan.recipe.household === 'out hunting') {
-    layBreakfast(PAIRS[0], { isLeft: true });
-    standByDoor(PAIRS.map((pairs) => ({ kind: 'Boot rack', width: rackFor(pairs), length: metres(RACK.high), version: pairs })), { from: 0, to: metres(RACK.wall + RACK.deep), height: metres(RACK.high) });
-  }
+  if (plan.recipe.household === 'out hunting') goHunting();
   if (plan.recipe.household === 'asleep until spring') putUpForWinter();
   if (plan.recipe.household === 'asleep by night') makeBedsSmall();
 
@@ -852,10 +849,12 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       .sort((a, b) => passed(b.room) - passed(a.room) || models[b.model].length - models[a.model].length);
     if (table) table.model = models.push({ ...models[table.model], breakfasts: count, ...how }) - 1;
   }
-  function standByDoor(rows: readonly Model[], solid?: Omit<Block, 'width'>): void {
+  function standByDoor(rows: readonly Model[], solid?: Omit<Block, 'width'>): boolean {
     const isOut = (cell: string) => plan.rooms.some((room) => room.floor === 1 && room.openToSky && room.cells.includes(cell));
     const doors = [...plan.gates.filter(({ floor }) => floor === 1), ...plan.openings.filter(({ floor, kind, between }) => floor === 1 && kind !== 'open' && between.some(isOut))].map(({ edge: [[ax, ay], [bx, by]] }) => [(ax + bx) / 2, (ay + by) / 2]);
-    rows.some((row) => standRow(row, (room, [x, y]) => {
+    return rows.some((row) => standRow(row, (room, [x, y], facing) => {
+      // What stands where a door's leaf swings is taken away as the doors are hung (doors.ts).
+      if (solid && leavesIn(room.id).some((leaf) => overlaps(leaf, blockAt([x, y], facing, { ...solid, width: row.width })))) return undefined;
       const far = Math.min(...doors.map(([u, v]) => Math.hypot(x - u, y - v)));
       // Where most of the crew's ways go by, and of those the nearest.
       return room.floor === 1 && far < BY_DOOR && !(solid && ON_THE_WAY.has(room.kind)) ? far - passed(room.id) * 100 : undefined;
@@ -895,6 +894,30 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     })).sort((a, b) => a.by - b.by);
     if (best) add(row, best.room, [best.wall.middle[0] + Math.cos(best.wall.facing) * out, best.wall.middle[1] + Math.sin(best.wall.facing) * out, baseOf(best.room.floor)], best.wall.facing, block);
     return best !== undefined;
+  }
+
+  /**
+   * A house that is out hunting (docs/HEIST.md, *Who is at home*): breakfast left half eaten, the weapon racks bare but for
+   * one, and a rack that its boots are gone from by a door out; and one more on each way of the heist's that goes by none of all that.
+   */
+  function goHunting(): void {
+    layBreakfast(PAIRS[0], { isLeft: true });
+    for (const piece of pieces) if (models[piece.model].kind === 'Weapon rack') piece.model = models.push({ ...models[piece.model], isEmpty: true }) - 1;
+    const solid: Omit<Block, 'width'> = { from: 0, to: metres(RACK.wall + RACK.deep), height: metres(RACK.high) };
+    const racks = (nth: number): Model[] => PAIRS.map((pairs) => ({ kind: 'Boot rack', width: rackFor(pairs), length: metres(RACK.high), version: versionOf(pairs, LEFT[nth % LEFT.length]) }));
+    let nth = standByDoor(racks(0), solid) ? 1 : 0;
+    const used = () => new Set(pieces.filter(({ model }) => models[model].kind === 'Boot rack').map(({ room }) => room));
+    for (const rooms of waysOf(plan)) {
+      if (!waysWithout(storeys, huntTracesOf({ models, pieces })).includes(rooms)) continue;
+      const comesIn = comesInBy(storeys, rooms);
+      const isPut = racks(nth).some((row) => standRow(row, (room, at, facing) => {
+        const block = { ...solid, width: row.width };
+        if (used().has(room.id) || room.purpose === 'strongroom' || ON_THE_WAY.has(room.kind) || leavesIn(room.id).some((leaf) => overlaps(leaf, blockAt(at, facing, block)))) return undefined;
+        const seen = comesIn.filter((one) => one.room === room.id && isSeen(one, at));
+        return seen.length ? Math.min(...seen.map(({ at: [u, v] }) => Math.hypot(at[0] - u, at[1] - v))) : undefined;
+      }, { ...solid, width: row.width }));
+      if (isPut) nth++;
+    }
   }
 
   /** Every bed in the castle, as it stands with its head to the wall, only very small. */

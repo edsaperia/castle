@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { untilBegunHere } from '../helpers/sentOn.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const limit = { timeout: 180_000 };
@@ -25,6 +26,8 @@ for (const isOff of [true, false]) {
     return { state: heist.clock.state, scramble: heist.scramble, isRiding: minigames.isPlaying, isOff: minigames.playing?.run?.isOff, at: minigames.playing?.run?.s, part: scenes.part, word: document.querySelector('#heist-blown')!.textContent };
   }) as Promise<{ state: string; scramble?: number; isRiding: boolean; isOff?: boolean; at?: number; part?: string; word: string }>;
   await page.goto('http://localhost:4407/castle/?heist&try=tray&seed=3');
+  // Castle 3 has the waiter's dinner, or this fails at once, naming the castle the page was sent on to (helpers/sentOn.ts).
+  await untilBegunHere(page, limit.timeout);
   await page.waitForFunction(() => (window as any).castleChecks?.minigames.playing?.run?.course, null, limit);
   if (isOff) {
     // Wound up, and off.

@@ -236,7 +236,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       if (run.time - where.at > SAID_ANEW) where = { words: wayOutOf(watch, run.player), at: run.time };
       const task = taskOf(watch, to, where.words, by);
       // Nobody is left to see them, once the only one of them is asleep.
-      return { task: run.guards.every(({ state }) => state === 'stunned') ? task.replace(', unseen,', '') : task, ...(now && { now }) };
+      return { task: run.guards.every(({ state }) => state === 'stunned') ? task.replace(', unseen,', ',') : task, ...(now && { now }) };
     },
     button: '',
     isSteered: true,

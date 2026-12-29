@@ -109,6 +109,6 @@ export function resultWords({ grade, mistakes, clean }: MinigameResult, wentRoun
   if (wentRound) return 'Another way, then.';
   if (mistakes > 1) return 'Past them, in the end. That scarf will never be the same.';
   if (mistakes === 1) return 'Past, by a scarf’s breadth.';
-  if (clean) return grade === 'badly' ? 'Past, and nobody saw a thing. We’d nearly given you up.' : 'Past, and nobody saw a thing.';
+  if (clean) return grade === 'badly' ? 'Past, and nobody saw a thing. We’d nearly given up.' : 'Past, and nobody saw a thing.';
   return 'Past. He’ll say it was the draught.';
 }

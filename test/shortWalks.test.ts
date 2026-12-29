@@ -10,6 +10,7 @@ import type { FloorPlan } from '../src/floorplan/floorPlan';
 import { onFoot } from '../src/floorplan/onFoot';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { middlesOf } from '../src/heist/between';
+import { isKeptClear } from '../src/heist/games';
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { withLinks } from '../src/heist/links';
@@ -40,11 +41,12 @@ describe.each([1037, 1481, 2369])('a heist at Mousehold, seed %i', (seed) => {
 
   const purposeOf = (id: string) => dressed.storeys.plan.rooms.find((room) => room.id === id)!.purpose;
 
-  it('goes to the hall, the jail, the kitchen and the cheese, and can be carried out', () => {
+  it('goes to the jail, and then the hall, the kitchen and the cheese, and can be carried out', () => {
     const things = plan.beats.filter(({ kind }) => kind !== 'walk');
-    expect(things.map(({ kind, item }) => (item ? LOOT[item.kind]!.of : kind))).toEqual(['mousehold', 'spring', 'mousehold', 'mousehold']);
+    // Our mouse is freed first, and that is all of the first round (#161, X241).
+    expect(things.map(({ kind, item }) => (item ? LOOT[item.kind]!.of : kind))).toEqual(['spring', 'mousehold', 'mousehold', 'mousehold']);
     expect(things.at(-1)!.item!.kind).toBe('Golden cheese');
-    expect(purposeOf(things[1].where.room)).toBe('dungeon');
+    expect(purposeOf(things[0].where.room)).toBe('dungeon');
     expect(purposeOf(things[2].where.room)).toBe('kitchen');
     expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
   });
@@ -53,7 +55,8 @@ describe.each([1037, 1481, 2369])('a heist at Mousehold, seed %i', (seed) => {
     for (const beat of plan.beats) {
       const at = beat.game && middlesOf(beat, graph).find(({ room }) => room === beat.game!.room)!.at * 2;
       const long = beat.route.length * 2;
-      if (long >= 50) expect(beat.game, beat.words).toBeDefined();
+      // But the way to the jail, where our mouse is freed first: that round is only the jail (#161, X241).
+      if (long >= 50 && !isKeptClear(dressed, beat)) expect(beat.game, beat.words).toBeDefined();
       for (const empty of at === undefined ? [long] : [at, long - at]) expect(empty, beat.words).toBeLessThanOrEqual(75);
     }
   });

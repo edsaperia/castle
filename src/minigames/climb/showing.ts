@@ -10,8 +10,10 @@ const KEY = 'castle clean spring';
 const [LOOKS, LETS_GO] = [0.9, 0.35];
 /** In the air it goes at this pace, and the button is lit for so long, in the picture's own time. */
 const [SLOWED, LIT] = [0.4, 0.45];
-/** *Now you* is said until they leap, or for this long. */
+/** *Now you* is said until they leap, or for this long after they have begun. */
 const YOURS = 5;
+/** So far over the stick is something done. */
+const STIRS = 0.3;
 /** It never goes on for longer than this. */
 const MOST = 9;
 
@@ -43,6 +45,8 @@ export function createShowing(run: ClimbRun, isShown: boolean): Showing {
   let [time, since, lit] = [0, 0, -Infinity];
   let [leaps, clean] = [0, 0];
   let isLearnt = false;
+  /** When the player first did something once it was theirs: until then it waits for them, with the paws as they were (#161: the paws tired and the ivy gave while a new player was still reading). */
+  let begun: number | undefined;
   const press = { ...NOTHING_ASKED, press: true };
   const goOn = (to: typeof part) => { [part, since] = [to, time]; if (to === 'yours') [leaps, clean] = [run.leaps, run.clean]; };
   const doing = () => run.doing.kind;
@@ -78,10 +82,14 @@ export function createShowing(run: ClimbRun, isShown: boolean): Showing {
           // Caught, and it is theirs.
           if (doing() !== 'leaps') goOn('yours');
           return;
-        case 'yours':
-          run.tick(seconds, time - since < LETS_GO ? { ...asked, press: false } : asked);
-          if (run.leaps > leaps || time - since > YOURS) goOn('over');
+        case 'yours': {
+          const isTheirs = time - since >= LETS_GO && (asked.press || asked.isHeld || Math.hypot(asked.right, asked.up) > STIRS);
+          if (begun === undefined && !isTheirs) return;
+          begun ??= time;
+          run.tick(seconds, asked);
+          if (run.leaps > leaps || time - begun > YOURS) goOn('over');
           break;
+        }
         default: run.tick(seconds, asked);
       }
       if (!isLearnt && run.clean > clean) {

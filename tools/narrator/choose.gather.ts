@@ -6,14 +6,14 @@ import { recordingsFor } from '../../src/narrator/pack';
 import { everyOwnLine, ownKey } from '../../src/narrator/crew';
 import { forTheEar } from '../../src/heist/spoken';
 import { choosePhrases, filesOf } from './choose';
-import { ALWAYS, SELDOM, SOON } from './always';
+import { ALWAYS, ENDINGS, SELDOM, SOON } from './always';
 
 /** Gathered before Ed took the crew's names out of what is said (2026-12-28): who does what is in `always.ts`, in every way it can be said. */
 const NAMED = /\b(?:Fox|Mouse|Bat|Dog)\b/;
 
 it('chooses the phrases', () => {
   const castles = readdirSync('narrator-lines').filter((file) => file.endsWith('.json')).sort((a, b) => parseInt(a) - parseInt(b)).map((file) => JSON.parse(readFileSync(`narrator-lines/${file}`, 'utf8')) as string[]).map((lines) => [...new Set(lines.flatMap((line) => [line, forTheEar(line)]).filter((line) => !NAMED.test(line)))]);
-  const phrases = choosePhrases(castles, ALWAYS, SELDOM);
+  const phrases = choosePhrases(castles, [...ALWAYS, ...ENDINGS], SELDOM);
   writeFileSync('tools/narrator/own.json', `${JSON.stringify(everyOwnLine().map(ownKey), undefined, 1)}\n`);
   writeFileSync('tools/narrator/phrases.json', `${JSON.stringify(phrases, undefined, 1)}\n`);
   const files = filesOf(phrases, castles, SOON, ALWAYS);
@@ -22,7 +22,7 @@ it('chooses the phrases', () => {
   console.log(`${phrases.length} phrases, about ${Math.round(phrases.join('').length / 15 / 60)} minutes, from ${castles.length} castles`);
   // How well phrases chosen from all but the last few castles say those: how many of their lines would go unsaid.
   const last = Math.max(1, Math.floor(castles.length / 5));
-  const from = new Set(choosePhrases(castles.slice(0, -last), ALWAYS, SELDOM));
+  const from = new Set(choosePhrases(castles.slice(0, -last), [...ALWAYS, ...ENDINGS], SELDOM));
   const lines = castles.slice(-last).flat();
   const unsaid = lines.filter((line) => !recordingsFor(line, from));
   console.log(`Of ${lines.length} lines in ${last} castles that were not looked at, ${unsaid.length} would go unsaid:`, unsaid.slice(0, 20));

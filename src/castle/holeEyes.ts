@@ -1,6 +1,8 @@
 // Whoever lives in the mouseholes: come near one, and a pair of eyes opens in the dark of it, looks at you and blinks. They
 // are gone if somebody large comes close or runs by; but Mouse can stoop to one, and has a good look, and is looked at.
-// Once for each hole. Plain data; the `mouseholes` feature draws the eyes that are open.
+// Once for each hole. And whichever hole Mouse tries, by standing before it or by pushing at it, she stoops to it at once and
+// is said to have tried it, so that none is ever without an answer (#429: a player stood 35 seconds at one that nobody lives in).
+// Plain data; the `mouseholes` feature draws the eyes that are open.
 import type { Player } from '../player/movement';
 import type { Level } from '../player/level';
 import { EYE_HEIGHT, FAST_SPEED, WALK_SPEED } from '../player/measures';
@@ -11,23 +13,25 @@ import type { Mousehole } from './mouseholes';
 import type { Aside } from './rideShot';
 
 /** Between the eyes, on the face of the wall, in the drawing's coordinates, and the way out into the room there. */
-export interface HoleSpot { readonly room: string; readonly x: number; readonly y: number; readonly z: number; readonly out: readonly [x: number, z: number] }
+export interface HoleSpot { readonly room: string; readonly x: number; readonly y: number; readonly z: number; readonly out: readonly [x: number, z: number]; /** Whether somebody lives there. */ readonly isHome: boolean }
 export interface HoleNow { readonly spot: HoleSpot; /** How far open they are, 0 to 1. */ readonly open: number }
 
 export const HOLE_EYES = {
   /** They open for one who is this near, and are gone from this near, or from one who runs. */
   near: metres(2.6), shy: metres(0.8),
-  /** Mouse stoops this near to it, standing still and facing it (the cosine), for so many seconds first. */
+  /** Mouse stoops this near to it, getting no further (a pace, and she may be pushing at the wall) and facing it (the cosine), for so many seconds first. */
   stoops: metres(0.95), still: metres(0.15), faces: 0.8, stands: 0.4,
   up: metres(0.2),
   /** Seconds: before they open, from shut to open, between blinks, a blink, and how long Mouse has with them. */
   waits: 0.35, opens: 0.18, blinks: 2.3, blink: 0.13, looks: 3.4,
+  /** And how long she looks into one where nobody is, or is any more. */
+  empty: 1.3,
 } as const;
 const PEEP = { outs: [metres(1.1), metres(0.8)], aside: metres(1.1), high: metres(0.5), clear: metres(0.2), looks: metres(0.2) } as const;
 const RUNS = (WALK_SPEED + FAST_SPEED) / 2;
 
-export const holeSpots = (holes: readonly Mousehole[]): HoleSpot[] => holes.filter(({ isHome }) => isHome).map(({ room, floor, at: [x, y], out: [ox, oy] }) => ({
-  room, x: x + ox * HALF_WALL, y: (floor - 1) * FLOOR, z: -(y + oy * HALF_WALL), out: [ox, -oy],
+export const holeSpots = (holes: readonly Mousehole[]): HoleSpot[] => holes.map(({ room, floor, at: [x, y], out: [ox, oy], isHome }) => ({
+  room, x: x + ox * HALF_WALL, y: (floor - 1) * FLOOR, z: -(y + oy * HALF_WALL), out: [ox, -oy], isHome,
 }));
 
 export interface HoleEyes {
@@ -35,35 +39,53 @@ export interface HoleEyes {
   readonly open: readonly HoleNow[];
   /** The one that Mouse is stooping to. */
   readonly stoopsTo: HoleSpot | undefined;
-  /** Lets time pass, with the player there as one of the crew, and says what is to be heard. */
-  advance(seconds: number, player: Pick<Player, 'x' | 'y' | 'z' | 'vx' | 'vz' | 'yaw'>, who: string): readonly HeardAt[];
+  /** The one that Mouse has just tried, once each time that she comes to it. */
+  takeTried(): HoleSpot | undefined;
+  /** Lets time pass, with the player there as one of the crew, and says what is to be heard. `isTheWay`: that hole is what she is there for, and is left to that. */
+  advance(seconds: number, player: Pick<Player, 'x' | 'y' | 'z' | 'vx' | 'vz' | 'yaw'>, who: string, isTheWay?: (spot: HoleSpot) => boolean): readonly HeardAt[];
 }
 
 export function createHoleEyes(spots: readonly HoleSpot[]): HoleEyes {
-  const all = spots.map((spot) => ({ spot, open: 0, since: 0, stood: 0, looked: 0, isGone: false }));
-  let stoopsTo: HoleSpot | undefined;
+  const all = spots.map((spot) => ({ spot, open: 0, since: 0, stood: 0, looked: 0, isGone: !spot.isHome, isTried: false }));
+  let [stoopsTo, tried]: (HoleSpot | undefined)[] = [];
+  let before: { x: number; z: number } | undefined;
   return {
     get open() { return all.filter(({ open }) => open > 0); },
     get stoopsTo() { return stoopsTo; },
-    advance(seconds, { x, y, z, vx, vz, yaw }, who) {
+    takeTried() {
+      const one = tried;
+      tried = undefined;
+      return one;
+    },
+    advance(seconds, { x, y, z, vx, vz, yaw }, who, isTheWay = () => false) {
       const heard: HeardAt[] = [];
       const pace = Math.hypot(vx, vz);
+      // Pushing at a wall, one has a pace and gets nowhere.
+      const gets = before && seconds > 0 ? Math.min(pace, Math.hypot(x - before.x, z - before.z) / seconds) : pace;
+      if (seconds > 0) before = { x, z };
       stoopsTo = undefined;
       for (const own of all) {
         const { spot } = own;
         const [dx, dz] = [x - spot.x, z - spot.z];
         const far = Math.hypot(dx, dz);
         // In its room, and not behind its wall.
-        const isNear = !own.isGone && far < HOLE_EYES.near && Math.abs(y - spot.y) < 0.5 && dx * spot.out[0] + dz * spot.out[1] > 0;
+        const isBy = far < HOLE_EYES.near && Math.abs(y - spot.y) < 0.5 && dx * spot.out[0] + dz * spot.out[1] > 0;
+        const isNear = !own.isGone && isBy;
         own.since = isNear ? own.since + seconds : 0;
         const isAwake = own.since > HOLE_EYES.waits;
-        const isBefore = isNear && who === 'mouse' && far < HOLE_EYES.stoops && pace < HOLE_EYES.still && (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / far > HOLE_EYES.faces;
+        // By the way she looks, or by the way she pushes: at it, or at the wall that it is in, for one a step aside of it is at it too.
+        const [ox, oz] = spot.out;
+        const isAt = (x: number, z: number) => Math.max(-(dx * x + dz * z) / far, -(ox * x + oz * z)) > HOLE_EYES.faces;
+        const isFacing = isAt(-Math.sin(yaw), -Math.cos(yaw)) || (pace > 0 && isAt(vx / pace, vz / pace));
+        const isBefore = isBy && who === 'mouse' && far < HOLE_EYES.stoops && gets < HOLE_EYES.still && isFacing && !isTheWay(spot);
         own.stood = isBefore ? own.stood + seconds : 0;
-        if (isAwake && (pace > RUNS || (who !== 'mouse' && far < HOLE_EYES.shy))) own.isGone = true;
+        if (!isBy || far > HOLE_EYES.stoops) own.isTried = false;
+        if (isAwake && (gets > RUNS || (who !== 'mouse' && (pace > RUNS || far < HOLE_EYES.shy)))) own.isGone = true;
         else if (own.stood > HOLE_EYES.stands) {
-          stoopsTo = spot;
+          if (!own.isTried) [own.isTried, own.looked, tried] = [true, 0, spot];
           own.looked += seconds;
-          own.isGone = own.looked > HOLE_EYES.looks;
+          if (own.looked <= (own.isGone ? HOLE_EYES.empty : HOLE_EYES.looks)) stoopsTo = spot;
+          else if (!own.isGone) [own.isGone, own.looked] = [true, HOLE_EYES.empty];
         }
         if (own.isGone && isNear) heard.push({ name: 'claws', loud: 0.5, pitch: 1.6, at: { x: spot.x, y: spot.y + HOLE_EYES.up, z: spot.z }, near: 2, room: spot.room });
         const isBlinking = own.since % HOLE_EYES.blinks > HOLE_EYES.blinks - HOLE_EYES.blink;
