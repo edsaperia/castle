@@ -21,7 +21,7 @@ import type { PrototypeMode } from '../prototypes/mode';
 import { playStage } from '../play/stage';
 import { kindOf } from './beats';
 import { atTheGate, startClock, tick, type Clock } from './clock';
-import { beginScene, loseTime, runDown, sceneSeconds, startCountdown, shareBetween, warningBetween, type Countdown } from './countdown';
+import { beginScene, givenMore, loseTime, runDown, sceneSeconds, startCountdown, shareBetween, warningBetween, type Countdown } from './countdown';
 import { createHeistHud } from './hud';
 import { chestBy, type ChestAt } from './chestBy';
 import { isInJump } from './climbOut';
@@ -1226,7 +1226,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     // And to the plan that the heist is paced from again, by another hardness or as it starts again: else those are lost.
     if (heist.made) heist.made = { ...heist.made, beats: heist.made.beats.map((beat, i) => (toGive.includes(i) ? made.beats[i] : beat)) };
     standThings();
-    if (scene !== undefined) heist.countdown = { ...heist.countdown, left: heist.countdown.left + sceneSeconds(heist.plan, scene) - given };
+    if (scene !== undefined) heist.countdown = givenMore(heist.countdown, sceneSeconds(heist.plan, scene) - given);
   }
 
   /** Minigames are placed while the heist goes on, for it takes a phone a while; a beat already begun is left as it is. */
@@ -1271,7 +1271,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     }
     standThings();
     // A scene that has had its time already is given that of a minigame placed in it since.
-    if (scene !== undefined) heist.countdown = { ...heist.countdown, left: heist.countdown.left + sceneSeconds(heist.plan, scene) - given };
+    if (scene !== undefined) heist.countdown = givenMore(heist.countdown, sceneSeconds(heist.plan, scene) - given);
   }
 
   /** What the plan's minigames are played with stands in the castle from now on, as it was laid; but not round somebody who is there already. */
