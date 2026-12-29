@@ -100,6 +100,9 @@ export const ALWAYS: readonly string[] = [
   CLOCK_LINE,
   // In the air, of a castle whose wall is climbed.
   OVER_THE_WALL_FIRST,
+  // Of Bearbridge's and Owlscar's plans, and in no castle that was gathered.
+  'Then the dog will go down to the study.', 'She will open a window for our bat.',
+  'Then the dog will go along to the study.', 'Then the dog will go up to the first floor.', 'Our dog friend will nip up to the bath room,', 'There’s a guard asleep in a corridor with tapestries.',
   // Of a dinner sent up to a guard, and of whoever is in the kitchen for it.
   LEVER_LINE, ...Object.values(DINNER), ...Object.values(SOMEBODY), ...Object.values(AFTER_A_CRASH), ...Object.values(DRAUGHT), TO_HIS_CUP,
   // Of the briefing, and home: what is said depends on how hard it is, and on how it went.
