@@ -83,10 +83,10 @@ The second use of [the wheel that stopped](#the-wheel-that-stopped): a guard goe
 
 - **The button** hauls the hand wheel in, and lets it go. While it is let go the sluice is down and the mill stands; hauled in, the river turns it all. Either takes the machine's own two seconds to reach the hoist.
 - **What he does** (`hoist.ts`, plain data): he wonders, comes, and looks up, looks round or steps up to it, in an order that is never the same. Then his lantern and halberd go down on the floor and he hangs on the rope with all his weight (`hauls`), always longer than the river takes to come (`HAULS_FOR`).
-- **Up he goes** (`dangles`) if it goes while he has hold of it; what counts is the machine, not the button, so she can haul a little before. **Let go while he is high** (`HIGH`), and it leaves him there. The river takes its two seconds to stop, too, and the hoist turns faster each round.
+- **Up he goes** (`dangles`) if it goes while he has hold of it; what counts is the machine, not the button, so she can haul a little before. **Let go while he is high** (`HIGH`), and it leaves him there. When is read from him alone: he holds tight, his knees round the rope, and he kicks for just as long as letting go would leave him up there (`isKicking`). The river takes its two seconds to stop, too, and the hoist turns faster each round.
 - **Otherwise:** hauled too soon, it only goes again, he thinks. Let go too low, he drops off and sits there. Never let go, it lets him down again. Nobody is caught.
 - **After it** he hangs there for as long as the mill stands, which it does: the fact is the sluice's, `mill stopped`.
-- **Where** (`place.ts`): where the sluice has a place for her, he has floor by the rope, and somewhere sees them both, him from the floor to the top. 15 of Bearbridge's heists 1 to 22 have it, the rest the sluice.
+- **Where** (`place.ts`): where the sluice has a place for her, he has floor by the rope, and somewhere sees them both, him from the floor to the top. 19 of Bearbridge's heists 1 to 22 have it, the rest the sluice.
 - **To play:** `?minigame=hoist&castle=bearbridge&seed=1&heist&tavern=no`.
 
 ## The treadwheel (`treadwheel`)

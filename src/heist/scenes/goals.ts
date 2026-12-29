@@ -13,6 +13,7 @@ import { CLOCK_DOES, liftDoes, ridesLift } from '../liftWords';
 import { darkDoes, doorDoes, everyWindowDoes, keyDoes, passDoes, windowDoes } from '../links';
 import { GREAT_PRIZES, isGreatPrize, type ThingKind } from '../../play/carry';
 import { CREW_NAMES, type CrewName } from '../ask';
+import { isPrizes, type Table } from '../../minigames/paw/place';
 import { doneTo, everyForm, spokenOf, willDo } from '../crewNames';
 import { thingName } from '../beats/pickUp';
 import { SET_KINDS } from '../loot';
@@ -39,6 +40,8 @@ const GOES: Readonly<Record<CrewName, readonly string[]>> = {
 const springing = (who: CrewName) => `springs ${doneTo(who)} from the dungeon`;
 /** Its first scene, which begins with a flight in at a window. */
 const BY_AIR: readonly string[] = ['glides down to a window', 'drops in at a window', 'comes in by the sky'];
+/** The same where one of the others has opened his window for him (links.ts, the window): it is told where it is used too. */
+const AT_THE_WINDOW: readonly string[] = ['comes in at the open window', 'comes in at the window left open'];
 /** The same over the roofs; and where Fox goes by the rope that is left. */
 const OVER_THE_ROOFS: readonly string[] = ['goes over the roofs', 'takes a rope over the roofs'];
 const WITH_A_ROPE: readonly string[] = ['leaves a rope for old fox', 'takes a rope over the roofs, for old fox'];
@@ -60,9 +63,9 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
     const does = [
       ...TAKES[who].flatMap((one) => things.map((thing) => one.replace('*', `the ${thing}`))),
       ...GOES[who].flatMap((one) => places.map((place) => one.replace('*', place))),
-      ...WITH_A_SHOT, ...PAST_THE_GUARDS, ...PAST_A_GUARD, ...CREW_NAMES.filter((other) => other !== who).map(springing), ...(who === 'bat' ? [...BY_AIR, ...OVER_THE_ROOFS, ...WITH_A_ROPE] : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
+      ...WITH_A_SHOT, ...PAST_THE_GUARDS, ...PAST_A_GUARD, ...CREW_NAMES.filter((other) => other !== who).map(springing), ...(who === 'bat' ? [...BY_AIR, ...AT_THE_WINDOW, ...OVER_THE_ROOFS, ...WITH_A_ROPE] : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
       // A door unbarred for another, a key taken and brought, the lamps shot out (links.ts).
-      ...CREW_NAMES.filter((other) => other !== who).flatMap((other) => [doorDoes(other), keyDoes(other), passDoes(other), darkDoes(other)]), ...(who === 'bat' ? [] : everyWindowDoes()),
+      ...CREW_NAMES.filter((other) => other !== who).flatMap((other) => [doorDoes(other), keyDoes(other), keyDoes(other, true), passDoes(other), darkDoes(other)]), ...(who === 'bat' ? [] : everyWindowDoes()),
       // A way broken open for another, which is Dog's to do (dogBreaks.ts).
       ...(who === 'dachshund' ? CREW_NAMES.filter((other) => other !== who).flatMap((other) => (['stones', 'door'] as const).map((shut) => breakDoes(other, shut))) : []),
       // What is in another's way shifted out of it (dogsPlace.ts).
@@ -123,6 +126,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, '
   const link = beat.kind === 'unbar' ? beat.links?.find(({ kind }) => kind === 'door') : undefined;
   // A scene that takes a key on its way says so, or it seems to come to nothing (#366: Dog's walk to the guard room).
   const key = beat.kind === 'key' || beat.kind === 'pass' || (beat.hand !== undefined && !beat.item && !beat.friend) ? beat.links?.find(({ kind }) => kind === 'key') : undefined;
+  const hadKeys = plan.beats.slice(0, i).some(({ game }) => game?.name === 'paw' && !isPrizes(game.laid as Table | undefined));
   const dark = beat.links?.find(({ kind }) => kind === 'dark');
   const window = beat.kind === 'unlatch' ? beat.links?.find(({ kind }) => kind === 'window') : undefined;
   const lift = beat.kind === 'mend' ? beat.links?.find(({ kind }) => kind === 'lift') : undefined;
@@ -132,7 +136,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, '
   const shifted = beat.game?.name === 'push' && !isPrize(beat) && !beat.friend ? beat.links?.find(({ kind }) => kind === 'door') : undefined;
   const does = broken && beat.game ? breakDoes(broken.for, (beat.game.laid as LaidRam).shut)
     : link ? doorDoes(link.for)
-    : key ? (beat.kind === 'pass' ? passDoes : keyDoes)(key.for)
+    : key ? (beat.kind === 'pass' ? passDoes(key.for) : keyDoes(key.for, hadKeys))
     : window ? windowDoes(window.for, plan.windows?.find(({ by }) => by === endsWith(plan, i))?.told)
     : dark ? darkDoes(dark.for)
     : shifted ? shiftDoes(shifted.for)
@@ -146,6 +150,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, '
     : beat.water ? waterDoes(beat.water.for)
     : beat.kind === 'out' ? 'gets out'
     : beat.friend ? springing(beat.friend.who)
+    : beat.comesIn && plan.windows?.some(({ for: need }) => need === endsWith(plan, i)) ? any(AT_THE_WINDOW)
     : beat.comesIn?.name === 'glide' ? any(BY_AIR)
     : beat.comesIn?.name === 'over' ? any(beat.links?.some(({ kind }) => kind === 'rope') ? WITH_A_ROPE : OVER_THE_ROOFS)
     : item && isGreatPrize(item.kind) ? any(FOR_THE_PRIZE).replace('*', thingName(item.kind))

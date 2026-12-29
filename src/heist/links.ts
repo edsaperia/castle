@@ -18,6 +18,7 @@ import type { DressedCastle } from '../castle/dressCastle';
 import type { Level } from '../player/level';
 import { doer, doing, doneTo, everyForm, our, spokenOf } from './crewNames';
 import { CREW_NAMES } from './ask';
+import { everyUsedLine } from './usedWords';
 import { BREAK, breakWords, everyBreakLine, findBreak, gameOf, parOf, type Break } from './dogBreaks';
 import { kindOf } from './beats';
 import { everyShiftLine, mayHaveDogsWork } from './dogsPlace';
@@ -118,8 +119,8 @@ export function doorOf(graph: NavGraph, { way, from, to, opening }: Omit<Crossin
 // What each of these does is told with the crew marked in it, for `spokenOf` to say how each is spoken of (crewNames.ts).
 /** What the one who unbars it does, for a goal: "unbars a door, so that our dog can come through". The plan shows where. */
 export const doorDoes = (forWho: Beat['who']): string => `unbars a door, so that ${doer(forWho)} can come through`;
-/** What the one who takes a key does: "takes a key, so that our dog can open a door". */
-export const keyDoes = (forWho: Beat['who']): string => `takes a key, so that ${doer(forWho)} can open a door`;
+/** What the one who takes a key does: "takes a key, so that our dog can open a door"; or another door, where they have just had a sleeper's keys "for the door ahead" (#408). */
+export const keyDoes = (forWho: Beat['who'], isAnother = false): string => `takes a key, so that ${doer(forWho)} can open ${isAnother ? 'another' : 'a'} door`;
 /** What the one who brings it does: "brings our dog the key", "brings me the key". */
 export const passDoes = (forWho: Beat['who']): string => `brings ${doneTo(forWho)} the key`;
 /** What the one who shoots out a room's lamps does: "shoots out the lamps, so that our bat can cross unseen". */
@@ -166,7 +167,7 @@ export const KEY_LINES = { near: 'We take the key.', /** Before it is seen, in i
 export function everyLinkLine(): string[] {
   const crew = CREW_NAMES;
   const each = (does: (other: Beat['who']) => string) => crew.flatMap((by) => crew.filter((other) => other !== by).flatMap((other) => everyForm(`${doing(by, does(other))}.`)));
-  return [...each(doorDoes), ...each(keyDoes), ...each(passDoes), ...each(darkDoes), ...everyWindowDoes().flatMap((does) => crew.filter((by) => by !== 'bat').flatMap((by) => everyForm(`${doing(by, does)}.`))), DOOR_LINES.near, DOOR_LINES.mouses, KEY_LINES.near, ...crew.map(KEY_LINES.give), KEY_LINES.open, WINDOW_LINES.near, ...everySide().map(KEY_LINES.hangs), ...everyShiftLine(), ...everyBreakLine()];
+  return [...each(doorDoes), ...each((other) => keyDoes(other)), ...each(passDoes), ...each(darkDoes), ...everyWindowDoes().flatMap((does) => crew.filter((by) => by !== 'bat').flatMap((by) => everyForm(`${doing(by, does)}.`))), DOOR_LINES.near, DOOR_LINES.mouses, KEY_LINES.near, ...crew.map(KEY_LINES.give), KEY_LINES.open, WINDOW_LINES.near, ...everySide().map(KEY_LINES.hangs), ...everyUsedLine(), ...everyShiftLine(), ...everyBreakLine()];
 }
 
 /** The fact a door leaves once open, for the beat that needs it. */

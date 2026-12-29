@@ -34,3 +34,11 @@ it('says of a clock that was left as it stood nothing that it does', () => {
   expect(doneWords(plan, 0, new Map(), true)).toBe(ANOTHER_WAY);
   expect(doneWords(plan, 0, new Map())).toBe('The mouse sets the lift going.');
 });
+
+it('says of a key, after the keys off a sleeper’s hook for the door ahead, that it is for another door (#408)', () => {
+  const key = { who: 'mouse', kind: 'key', round: 1, hour: 2, where: { room: 'guard room', floor: 1 }, links: [{ kind: 'key', for: 'fox', beat: 2, words: 'The mouse takes a key.' }] };
+  const after = (game?: object) => goalOf(planOf([{ ...walks, round: 1, hour: 1, ...(game && { game }) }, key]), 1, new Map());
+  expect(after({ name: 'paw' }).words).toMatch(/ will take a key, so that I can open another door\.$/);
+  expect(everyGoal([], [])).toContain(after({ name: 'paw' }).words);
+  for (const other of [undefined, { name: 'fit' }, { name: 'paw', laid: { takes: 'bell' } }]) expect(after(other).does).toBe('takes a key, so that I can open a door');
+});
