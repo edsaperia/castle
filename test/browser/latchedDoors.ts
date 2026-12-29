@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -44,8 +45,9 @@ const stand = (off: number) => page.evaluate((off: number) => {
 const share = (): Promise<number> => page.evaluate(() => (window as any).castleChecks.heist.latched.at(-1).share);
 const line = (): Promise<string> => page.evaluate(() => document.querySelector('#heist .heist-line')?.textContent ?? '');
 const lost = (): Promise<unknown> => page.evaluate(() => { const own = (window as any).castleChecks.heist.countdown.lost; return own && own.ago < 5; });
-async function button(): Promise<Spot & { long: number; way: number }> {
-  await page.waitForSelector('.deed.is-there.has-line[aria-label="Open"]', limit);
+/** Its button: with its line to be drawn along, or, for a tap, in whichever form it is there (the handle of one that is ajar may be out of sight). */
+async function button(form = '.has-line'): Promise<Spot & { long: number; way: number }> {
+  await page.waitForSelector(`.deed.is-there${form}[aria-label="Open"]`, limit);
   await page.waitForTimeout(500);
   return page.evaluate(() => {
     const own = document.querySelector<HTMLElement>('.deed.is-there[aria-label="Open"]')!;
@@ -55,9 +57,39 @@ async function button(): Promise<Spot & { long: number; way: number }> {
 }
 /** Down on it and up again at once, whatever the pictures take. */
 async function tap() {
-  const at = await button();
+  const at = await button('');
   await Promise.all([touch('touchStart', at), touch('touchEnd')]);
   await nextPicture();
+}
+/** Goes on to the scene after the one that lets our mouse out: she is let out, as a player does it, and what is told is skipped. From then on nobody presses for them (pressDeeds.ts). */
+async function toHers() {
+  await page.evaluate(() => { const checks = (window as any).castleChecks; checks.deeds ??= (window as any).keptDeeds; });
+  await page.waitForFunction(() => {
+    const { heist, scenes, minigames, player, placePlayer } = (window as any).castleChecks;
+    const { beat } = heist.clock;
+    // What is played on the way to the door is not what is looked at here.
+    delete heist.plan.beats[beat].game;
+    if (beat > heist.plan.beats.findIndex(({ friend }: any) => friend)) { if (scenes.isAsking) scenes.answer('deeper'); else if (scenes.isPlaying) scenes.skip(); return !scenes.isPlaying && !heist.isChanging; }
+    if (scenes.isPlaying) scenes.skip();
+    else if (!minigames.isPlaying && !heist.isChanging) {
+      const own = heist.plan.beats[beat];
+      if (own.friend) own.friend.by = 'keys';
+      const [at, to] = [player(), heist.endOf(beat)];
+      if (to && Math.hypot(at.x - to.x, at.y - to.y, at.z - to.z) > 0.6) placePlayer(to.x, to.y + 0.02, to.z);
+    }
+    return false;
+  }, null, { timeout: 120_000, polling: 150 });
+  await page.evaluate(() => { const checks = (window as any).castleChecks; [(window as any).keptDeeds, checks.deeds] = [checks.deeds, undefined]; });
+  // Whoever goes on stands where the last scene ended, which may be by the door: it is asked for, as below.
+  const has = await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.shutNow(); return { many: heist.latched.length, beat: heist.clock.beat, kinds: heist.plan.beats.map(({ kind }: any) => kind) }; });
+  assert.ok(has.many > 0, `no door of her first scene can be shut: ${JSON.stringify(has)}; give this check another castle`);
+  // Nobody of this house sleeps by it: one of them is laid three metres behind it, to be heard by.
+  await page.evaluate(() => {
+    const { heist, sleepers } = (window as any).castleChecks;
+    const { at: [x, y, z], out: [ox, oy] } = heist.latched.at(-1).door;
+    const [{ own }] = sleepers();
+    Object.defineProperty(own, 'body', { configurable: true, value: { ...own.body, x: x + ox * 1.5, y: z, z: -(y + oy * 1.5) } });
+  });
 }
 const setsOut = async () => {
   await stand(0.8);
@@ -65,8 +97,9 @@ const setsOut = async () => {
 };
 
 if (!isAtGuard) {
+  await pressDeeds(page);
   await open('castle=mousehold&seed=3');
-  await page.waitForFunction(() => (window as any).castleChecks.heist.latched.length > 0, null, limit);
+  await toHers();
   await stand(1.4);
   await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, limit);
   await page.keyboard.down('KeyW');
@@ -105,6 +138,7 @@ if (!isAtGuard) {
   step('a tap shoves it open, and the bang costs seconds, for somebody sleeps near by');
 
   await page.evaluate(() => (window as any).castleChecks.heist.reset());
+  await toHers();
   await page.waitForFunction(() => (window as any).castleChecks.heist.latched.at(-1)?.share === 0, null, limit);
   await setsOut();
   await button();
