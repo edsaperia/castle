@@ -128,7 +128,7 @@ export function goesOnFrom(from: { x: number; y: number; z: number }, way: reado
 export const GREETS: Readonly<Record<CrewName, 'hug' | 'bow'>> = { fox: 'bow', mouse: 'hug', bat: 'bow', dachshund: 'hug' };
 
 /** Told once, as Bat first comes to an edge that he is to go over (play/gliding.ts): told on any walk, it misled (#414). */
-export const WINGS = { says: 'Hold the leap, and our bat opens his wings.' } as const;
+export const WINGS = { says: 'Off the edge, and our bat opens his wings.' } as const;
 /** What they say when they first see who has come, and once they are out. */
 /** And by one who says where they are, to whoever is not over them but on their own floor (#553). */
 export const ON_A_LEVEL: Readonly<Partial<Record<CrewName, string>>> = { bat: '“Finally. In here,” whispers the bat.' };
