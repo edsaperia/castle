@@ -7,7 +7,7 @@ import { atStake } from './scenes/lootWords';
 import { putTogether, trainIn } from '../castle/machines/clockTrain';
 import { isFountainOff, pipesIn, turnBack } from '../castle/machines/pipeWall';
 import { openAgain } from '../machines/live';
-import { buildNavGraph, clearJoins, findPath, type NavGraph } from '../guards/navigation';
+import { buildNavGraph, clearJoins, findPath } from '../guards/navigation';
 import { toldOf, wantsOf } from '../castle/shutPush';
 import { isOnRoute, SHUT_SAID } from './shutInPlay';
 import { metres } from '../scale';
@@ -41,7 +41,7 @@ import { TO_HIS_CUP } from './draughtWords';
 import { outWords } from './carryOut';
 import { isPrizes, type Table } from '../minigames/paw/place';
 import { withDarkLink } from './links';
-import { keysHeld, LINK_KINDS, type LinksNow, type LinkScene } from './linksInPlay';
+import { keysHeld, LINK_KINDS, type LinkScene } from './linksInPlay';
 import { isInReach } from './inReach';
 import { createCaught } from './caughtInPlay';
 import { createLeaving } from './leavingInPlay';
@@ -61,7 +61,6 @@ import { gliding } from '../minigames/glide/onPage';
 import { overRoofs } from '../minigames/roofs/overPage';
 import { findOpeningClimb, OPENING_ROUND, startsOver } from './openingClimb';
 import { minigameNamed } from '../minigames/minigames';
-import { setStanding } from '../minigames/standing';
 import { HARDNESS, paced, type HardnessChoice } from './hardness';
 import { HEIST, planningShare } from './measures';
 import { called, marksOf, nameRooms } from './places';
@@ -72,7 +71,6 @@ import type { CrewName } from './ask';
 import { atTheBars, gamesIn, goesOnFrom, WINGS } from './friend';
 import type { Beat, Plan, PlanRoute, Start } from './plan';
 import { crewDeeds, endingHeadline, endOf, isRoundEnd, OFFER_RISK, offerTaken, outAct, offerWay, roundOf, won } from './rounds';
-import { roundShut } from './walledUp';
 import { withoutEmpty } from './leftOut';
 import { shortOf } from './goingOn';
 import { lastTouches } from './cutShort';
@@ -91,6 +89,7 @@ import { createAsleep } from './play/asleep';
 import { ARRIVED, createPrize } from './play/prize';
 import { createJail } from './play/jail';
 import { createMachines } from './play/machines';
+import { createStandings } from './play/standing';
 import { heistNow, type Cut, type HeistMinigames, type HeistNow, type Spot } from './play/now';
 import type { HeistPlay } from './play/heistPlay';
 
@@ -147,6 +146,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   const heist = heistNow();
   /** Who stands where, and which way they face (`play/where.ts`). */
   const { placeOf, whereEach, roomOf, spotAt, wayFrom, faceTheWay, hasSetOut, stepAside, isAt, isOnTheWay, goOnAs, gather, toTheStart } = createWhere(heist, { playAs, hardness });
+  /** What stands in the castle to be played with, what it shuts, and what the links have there (`play/standing.ts`). */
+  const { dark, linksNow, showInPlay, standThings, comeUp, shutThings, waysFor } = createStandings(heist, { roomOf });
 
   heist.choice = cutFromAddress(globalThis.location?.search ?? '') ?? (CUT_CHOICES.find((one) => one === store?.getItem('castle heist cuts')) ?? 'moment');
   const cuts = document.createElement('label');
@@ -166,8 +167,6 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     tryCut();
   });
 
-  /** The rooms the links have left dark so far: their lamps shot out. */
-  const dark = new Set<string>();
   /** The beats done whose minigame was never met, or was gone round. */
   const missed = new Set<number>();
   const slips = createSlips();
@@ -316,14 +315,6 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     hud.countdown(isShown ? { left: heist.countdown.left, added: heist.countdown.added, lost: heist.countdown.lost, isFirst: heist.countdown.scenes.length === 1 } : undefined);
   }
 
-  /** Tells the castle all of the heist's that it draws. There is one place for it, for what is left out is not drawn. */
-  /** What the links are played with, just now (`linksInPlay.ts`). */
-  const linksNow = (): LinksNow => ({ plan: heist.plan, castle: heist.castle, graph: heist.graph, doors: heist.doors, keys: heist.keys, windows: heist.windows, dark, clock: heist.clock, playing: heist.playing, spots: heist.spots });
-
-  function showInPlay() {
-    if (heist.castle && heist.plan) setHeistInPlay({ dressed: heist.castle.dressed, things: heist.things, signs: heist.plan.signs ?? [], chest: heist.chest, doors: heist.doors, keys: heist.keys, windows: heist.windows });
-  }
-
   /** A scene begun at a link (linksInPlay.ts): the beat's clock stands while it is played, and goes on by what it took. */
   function playAt({ make, notBegun, isAside }: LinkScene): boolean {
     const before = heist.game;
@@ -423,45 +414,6 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     standThings();
     // A scene that has had its time already is given that of a minigame placed in it since.
     if (scene !== undefined) heist.countdown = givenMore(heist.countdown, sceneSeconds(heist.plan, scene) - given);
-  }
-
-  /** What the plan's minigames are played with stands in the castle from now on, as it was laid; but not round somebody who is there already. */
-  function standThings() {
-    heist.standing = new Map();
-    const here = heist.seen && heist.isCounting ? roomOf(heist.seen) : undefined;
-    heist.plan?.beats.forEach(({ game: asked }, i) => {
-      if (!asked?.laid || (heist.clock.state !== 'waiting' && i < heist.clock.beat) || asked.room === here) return;
-      const own = minigameNamed(asked.name)?.stand?.(asked.laid, heist.castle!);
-      if (own) heist.standing.set(i, own);
-    });
-    if (heist.castle) setStanding(heist.castle.dressed, [...heist.standing.values()]);
-    shutThings();
-  }
-
-  /** What is only there from its own round on comes as that begins: once they have gone deeper, and not while it is still offered. */
-  function comeUp() {
-    const beat = heist.plan?.beats[heist.clock.beat];
-    if (!heist.plan || !beat || heist.leaving || heist.offer || heist.changing) return;
-    for (const [i, own] of heist.standing) if (roundOf(heist.plan.beats[i]) <= roundOf(beat)) own.comes?.();
-  }
-
-  /** Nobody walks through what stands to be played with, unless it is being played. */
-  function shutThings() {
-    const now = [...heist.standing.values()].flatMap((own) => (own.isPlayed ? [] : own.shut()));
-    if (!heist.castle || (now.length === heist.shutNow.length && now.every((way, i) => way === heist.shutNow[i]))) return;
-    for (const way of heist.shutNow) heist.castle.shut.delete(way);
-    for (const way of now) heist.castle.shut.add(way);
-    heist.shutNow = now;
-  }
-
-  /** The ways as they are for whoever plays a beat: not through what another's minigame still shuts. That beat's own is come to. */
-  function waysFor(beat: number): NavGraph {
-    const of = heist.graph!;
-    if (heist.openWays?.of !== of || heist.openWays.beat !== beat || heist.openWays.shut !== heist.shutNow) {
-      const own = heist.standing.get(beat)?.shut() ?? [];
-      heist.openWays = { of, beat, shut: heist.shutNow, ways: roundShut(of, heist.shutNow.filter((way) => !own.includes(way))) };
-    }
-    return heist.openWays.ways;
   }
 
   /** The beat's minigame, begun as the player comes into its room. The clock stands meanwhile, and then goes on by what it took. */
