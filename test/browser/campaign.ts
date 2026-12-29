@@ -98,6 +98,9 @@ try {
   await page.waitForSelector('#map svg', limit);
   assert.equal(new URL(page.url()).pathname, '/heist/map.html');
   assert.deepEqual([await castles(), await record()], [['mousehold'], null]);
+  assert.deepEqual(await page.locator('.castle').evaluateAll((all: Element[]) => [all.length, all.filter((one) => one.querySelector('.unknown')).length]), [7, 6], 'every castle is drawn, and all but the first with a ? for its arms');
+  await page.locator('[data-far=foxhall] .press').evaluate((one: Element) => one.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  assert.equal(await page.textContent('#told'), 'Not yet. Mousehold first.');
   await picture('map-start');
   step('the bare address opens on the map, with Mousehold alone to press');
 
@@ -169,8 +172,20 @@ try {
   const after = await foxAt();
   assert.ok(after[0] > before[0] + 40, `the fox went from ${before} to ${after}`);
   assert.equal(new URL(page.url()).search, '');
+  const inPlain = () => page.locator('[data-at].is-plain').count() as Promise<number>;
+  assert.equal(await inPlain(), 0, 'Belfry Crag and its land have their colours');
   await picture('map-second');
-  step('back on the map Mouse joins, the pawns walk on, and Belfry Crag is open');
+  // Once more, and pressed on the way: they are there at once, and the press does nothing else.
+  await page.goto('http://localhost:4402/heist/map.html?from=mousehold&had=0');
+  await page.waitForSelector('[data-at].is-plain', { ...limit, state: 'attached' });
+  await page.locator('a[data-castle=mousehold] .press').evaluate((one: Element) => one.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })));
+  assert.deepEqual([await inPlain(), await page.isVisible('#card'), await foxAt()], [0, false, after]);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('http://localhost:4402/heist/map.html?from=mousehold&had=0');
+  await page.waitForSelector('#map svg', limit);
+  assert.deepEqual([await inPlain(), await foxAt()], [0, after], 'nothing walks for whoever wants less motion');
+  await page.emulateMedia({ reducedMotion: null });
+  step('back on the map Mouse joins, the pawns walk on with the colour, a press has them there, and Belfry Crag is open');
 
   await page.tap('a[data-castle=belfry-crag]');
   await page.waitForSelector('.tavern-go', limit);

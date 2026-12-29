@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { beastPath } from '../src/campaign/arms';
-import { CASTLES, castleNamed, crewOf, isCalled, learningTimes } from '../src/campaign/castles';
+import { ANIMALS, CASTLES, castleNamed, crewOf, isCalled, learningTimes } from '../src/campaign/castles';
 import { seedOf, triesKept } from '../src/campaign/onCastlePage';
 import { createHardness } from '../src/heist/hardness';
 import { drawMap, pawnSpots, roadPoints, roadTo, SHEET, spotOf, tavernSpot, farWords } from '../src/campaign/drawMap';
@@ -229,6 +229,38 @@ describe('the map', () => {
     for (const { name } of CASTLES.slice(3)) expect(map).not.toContain(name);
   });
 
+  it('has all the land, the road, and every castle and tavern from the first visit', () => {
+    const [first, last] = [draw({}), draw(Object.fromEntries(CASTLES.map(({ id }) => [id, 1])))];
+    const many = (map: string, what: RegExp) => map.match(what)!.length;
+    for (const what of [/class="walls"/g, /class="tavern"/g, /class="wood"/g, /class="(?:rock|snow)"/g, /class="grass"/g, /class="road(?: is-far)?"/g, /class="road is-lane"/g, /class="stone"/g]) expect(many(first, what), String(what)).toBe(many(last, what));
+    expect(first).not.toContain('data-at');
+  });
+
+  it('gives a castle that is not open a “?” for its arms, and nothing of whose it is', () => {
+    const map = draw({ mousehold: 1 });
+    const far = [...map.matchAll(/<g class="castle is-plain" data-far="([^"]+)"[^>]*aria-label="([^"]*)"[\s\S]*?<g class="unknown"[^>]*>.*?<text[^>]*>(.)<\/text>/g)];
+    expect(far.map(([, id, , sign]) => [id, sign])).toEqual(CASTLES.slice(2).map(({ id }) => [id, '?']));
+    for (const [all, id, said] of far) {
+      const { name, recipe } = castleNamed(id)!;
+      expect(said).not.toMatch(new RegExp(`${name}|${ANIMALS[recipe.house]}|fox`, 'i'));
+      expect(all, id).not.toContain('class="arms"');
+      expect(all, id).not.toContain('class="star');
+    }
+    // The land's names come with the road too.
+    expect([{}, { mousehold: 1 }].map((stars) => draw(stars).includes('The Flapping Heights'))).toEqual([false, true]);
+  });
+
+  it('has the next castle’s colours come along the road as the crew walk there', () => {
+    const record = createRecord(kept({ mousehold: 1 }));
+    const map = drawMap({ record, link: () => '#', isArriving: true });
+    const at = [...map.matchAll(/data-at="([^"]+)"/g)].map(([, share]) => Number(share));
+    expect(at.length).toBeGreaterThan(20);
+    expect(at.every((share) => share >= 0 && share <= 1)).toBe(true);
+    expect(new Set(at).size).toBeGreaterThan(10);
+    expect(map).toMatch(/<a class="castle is-next is-plain" data-at="0.98" data-castle="belfry-crag"/);
+    expect(map).toContain('mask="url(#walked)"');
+  });
+
   it('has as many of the crew on the road as go to the furthest castle open', () => {
     expect(draw({}).match(/class="pawn"/g)).toHaveLength(1);
     expect(draw({ mousehold: 1, 'belfry-crag': 1, houndsmoor: 1 }).match(/class="pawn"/g)).toHaveLength(4);
@@ -264,13 +296,14 @@ describe('the campaign’s addresses', () => {
   });
 });
 
-it('a castle that is not known yet can be pressed on the map, and says who is in it and which comes first', () => {
+it('a castle that is not open yet can be pressed on the map, and says who is in it and which comes first', () => {
   const [first, second] = CASTLES;
   const map = drawMap({ record: { starsOf: () => 0, isOpen: (castle) => castle === first, furthest: first }, link: () => '#' });
   for (const { id } of CASTLES.slice(1)) expect(map).toMatch(new RegExp(`data-far="${id}"[\\s\\S]*?class="press"`));
   expect(map).not.toContain(`data-far="${first.id}"`);
   expect(farWords(second, first)).toBe('Our bat is in there somewhere. Mousehold first.');
-  expect(farWords(CASTLES.at(-1)!, second)).toBe('Nobody we know has been that far. Belfry Crag first.');
+  expect(farWords(CASTLES.at(-1)!, second)).toBe('Not yet. Belfry Crag first.');
+  for (const castle of CASTLES.slice(1)) expect(farWords(castle, first)).not.toMatch(new RegExp(`${castle.name}|${ANIMALS[castle.recipe.house]}|fox`, 'i'));
 });
 
 describe('where the game is learnt (#161)', () => {
