@@ -37,6 +37,10 @@ describe('why a castle is empty', () => {
     expect(whoDoesWhat(PLAN).at(-1)).toEqual({ words: 'If the time runs out, the plan is blown.' });
   });
 
+  it('is seen coming in Houndsmoor too, for whoever plays without the sound', () => {
+    expect(AT_HOME.houndsmoor.soon).toBe('That’s their horn.');
+  });
+
   it('is heard on its way in every castle, nearer each time', () => {
     const louds = (['half', 'quarter', 30, 10] as const).map((when) => FAR_OFF[when]);
     expect(louds).toEqual([...louds].sort((a, b) => a - b));
