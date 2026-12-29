@@ -117,7 +117,7 @@ export function roaming(level: Level, start: Spot, ropes: Ropes = createRopes(),
     const [{ downAt, acrossTo }, { next, top }] = [kit, comers];
     const isStringing = kit.next === 'pull' || kit.doing === 'aims across';
     return [
-      ...(next && top ? [{ name: 'come', label: `${next} up`, key: 'KeyF', at: top, isBeside: true as const }] : []),
+      ...(next && top ? [{ name: 'come', label: 'Come up', key: 'KeyF', at: top, isBeside: true as const }] : []),
       ...(isStringing ? [{ name: 'across', label: 'Leave it', key: 'KeyX', at: kit.at, isBeside: true as const }] : acrossTo ? [{ name: 'across', label: 'Rope across', key: 'KeyX', at: acrossTo }] : []),
       ...(downAt ? [{ name: 'rope', label: 'Rope down', key: 'KeyC', at: downAt }] : []),
     ];
