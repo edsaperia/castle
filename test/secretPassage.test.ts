@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { bothLevels, buildLand, buildStone, planFor, terrainFor, type Outdoors, type Planned, type Stone } from '../src/castle/createCastle';
+import { dressCastle } from '../src/castle/dressCastle';
 import { passageLand } from '../src/castle/features/secretPassage';
 import { floorOf, insideOf, passagePits, type SecretPassage } from '../src/castle/secretPassage';
 import { isInPit, PITS_MAP } from '../src/castle/pits';
@@ -17,6 +18,7 @@ import { BODY_HEIGHT, BODY_RADIUS, EYE_HEIGHT, STEP_HEIGHT } from '../src/player
 import type { Level } from '../src/player/level';
 import { openMeshLevel } from '../src/player/meshLevel';
 import { placePlayer } from '../src/player/movement';
+import { planInHooks } from './helpers/castleInHooks';
 import { walkTo, type Waypoint } from './helpers/walkRoutes';
 
 /** The page's own castles, whose passages end in each way there is. */
@@ -30,7 +32,9 @@ describe.each([
   let land: Outdoors;
   let passage: SecretPassage;
   let level: Level;
-  beforeAll(() => { planned = planFor(recipe, seed); });
+  // Planned, dressed and built each in its own time: a slow machine took over a hook's ten seconds for the last two together.
+  planInHooks(recipe, seed, false, (own) => { planned = own; });
+  beforeAll(() => { planned = { ...planned, dressed: planned.dressed ?? dressCastle(planned.plan) }; });
   beforeAll(() => { stone = buildStone(recipe, seed, planned); });
   beforeAll(() => { land = buildLand(recipe, seed, planned); });
   beforeAll(() => {
