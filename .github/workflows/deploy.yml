@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  checks: read
   pages: write
   id-token: write
 
@@ -17,7 +18,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Whether these very files have passed every check already, as a pull request's head: the same tree to the byte, with a green
+  # `checks`. Then they are not tested a second time. Anything else, or any doubt, is.
+  tested:
+    runs-on: ubuntu-latest
+    outputs:
+      already: ${{ steps.look.outputs.already }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          already=no
+          if head=$(git rev-parse --verify --quiet HEAD^2) && [ "$(git rev-parse "HEAD^{tree}")" = "$(git rev-parse "$head^{tree}")" ]; then
+            green=$(gh api "repos/$GITHUB_REPOSITORY/commits/$head/check-runs?check_name=checks&filter=latest" --jq '.check_runs | sort_by(.started_at) | last | .conclusion') || green=
+            [ "$green" = success ] && already=yes
+          fi
+          echo "already=$already" | tee -a "$GITHUB_OUTPUT"
+
   test:
+    needs: tested
+    if: needs.tested.outputs.already != 'yes'
     uses: ./.github/workflows/tests.yml
   build:
     runs-on: ubuntu-latest
@@ -36,7 +60,9 @@ jobs:
         with:
           path: dist
   deploy:
-    needs: [test, build]
+    needs: [tested, test, build]
+    # `always()`, for the tests are skipped where they have passed already; and never after one that failed.
+    if: ${{ always() && needs.build.result == 'success' && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.tested.outputs.already == 'yes')) }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages

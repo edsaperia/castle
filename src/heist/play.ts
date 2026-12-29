@@ -24,6 +24,8 @@ import { atTheGate, startClock, tick, type Clock } from './clock';
 import { beginScene, loseTime, runDown, sceneSeconds, startCountdown, warningBetween, type Countdown } from './countdown';
 import { createHeistHud } from './hud';
 import { chestBy, type ChestAt } from './chestBy';
+import { holeFor, HOLE_SAYS } from './holeWords';
+import type { HoleSpot } from '../castle/holeEyes';
 import { heistInPlay, setHeistInPlay, type DoorInPlay, type KeyInPlay, type Carried, type ThingToTake, type WindowInPlay } from './live';
 import type { ShutWay } from '../castle/shutWays';
 import { planFromAnswer, startsOf } from './fromAnswer';
@@ -123,6 +125,9 @@ export interface HeistPlay {
   open(castle: OpenCastle): void;
   /** Lets time pass, with the player where they are. While `before` is given, it is what is said, and the clock waits: they are still on their way in. `looksAside` is how far to the left of the way they face the picture looks. `isSpare`: nothing can be played (the tavern, the flight), and the plan has more of the picture. */
   advance(seconds: number, player: Player, before?: string, looksAside?: number, isSpare?: boolean): void;
+  /** Whether a mousehole is what Mouse is there for now; and she tries one that is not, and says so. */
+  isHoleTheWay(spot: HoleSpot): boolean;
+  triesHole(spot: HoleSpot): void;
   /** Where one of the crew starts, inside, or has been left since. */
   spotOf(who: CrewName): Spot | undefined;
   /** The climb that the heist opens with, once it has been looked for: undefined for a castle with none. */
@@ -1850,6 +1855,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const isTheirs = cell !== undefined && Math.hypot(way.at[0] - cell.x, way.at[1] + cell.z) < metres(0.8);
       if (isTheirs && heist.castle!.dungeon!.keys.isTaken) return;
       heist.shutSaid = { words: SHUT_WORDS[toldOf(wantsOf(way, from), !beat || isTheirs || isOnRoute(heist.graph, beat.route.path, way), heist.playing)], left: SHUT_SAID, way };
+    },
+    isHoleTheWay: (spot) => heist.plan !== undefined && holeFor(heist.plan, heist.clock.beat, spot) === 'now',
+    triesHole(spot) {
+      const is = heist.plan && !heist.changing && !heist.offer ? holeFor(heist.plan, heist.clock.beat, spot) : 'now';
+      if (is !== 'now') speak('mouse', HOLE_SAYS[is], true);
     },
     takeLine() {
       if (heist.lineLeft > 0) return undefined;

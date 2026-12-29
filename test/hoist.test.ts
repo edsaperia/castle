@@ -91,6 +91,12 @@ for (const seed of [1, 4]) describe(`the guard and the hoist of Bearbridge, seed
     }
   });
 
+  it('has him on the rope within some five seconds the first time, and later in the later rounds', () => {
+    const hangsAt = (round: Round, own: number) => { const machine = mill(); const game = startHoist(machine, round, own); while (game.phase !== 'takes hold' && game.seconds < 30) { game.tick(STEP, { isHeld: false }); machine.tick(STEP); } return game.seconds; };
+    for (let own = 1; own <= 12; own++) expect(hangsAt(1, own)).toBeLessThan(5.6);
+    expect(Math.max(...[1, 2, 3, 4, 5, 6].map((own) => hangsAt(2, own)))).toBeGreaterThan(6);
+  });
+
   it('gives the river time to come while he hangs there, in every round, and to somebody slow', () => {
     for (const round of ROUNDS) for (const long of HAULS_FOR[round]) expect(long).toBeGreaterThan(2.6);
   });
