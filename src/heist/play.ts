@@ -103,6 +103,7 @@ import { begunFrom, isGathered, shortOf, standsBeside } from './goingOn';
 import type { Gaoler, Noise } from '../guards/gaoler';
 import { asleepIn, gaolerOf, setDozing } from '../guards/live';
 import { minuteByMinute } from './cutShort';
+import { DOZING } from './dozing';
 import { createLightSleeper, SLEEPER, SLEEPER_SAYS, stirCurtains, type LightSleeper, type SleeperSays } from './lightSleeper';
 import { createScramble } from './blown';
 import { createOfferChoice, type Answer } from './offering';
@@ -746,7 +747,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   function nodOff(room: string | undefined) {
     const { plan, castle, clock } = heist;
     const round = plan?.beats[clock.beat]?.round ?? 1;
-    if (!plan?.dozers || !castle || heist.placing || dozedIn === round) return;
+    if (!plan?.dozers?.length || !castle || heist.placing || dozedIn === round) return;
     dozedIn = round;
     setDozing(castle.dressed, plan.dozers.filter((one) => one.round <= round && one.room !== room));
   }
@@ -797,11 +798,6 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     globalThis.dispatchEvent?.(new CustomEvent('heist-noise', { detail: { at, carries: JINGLE[does].carries, reaches } satisfies Noise }));
   }
   function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number, says: SleeperSays = SLEEPER_SAYS, isInBedroom = false, isInSun = false, isInLight = false, ears?: number) {
-    if (!heist.warnedOf.has(asleep) && room === theirs) {
-      heist.warnedOf.add(asleep);
-      // Of those who have nodded off, the first two: by then it is known.
-      if (ears === undefined || ++heist.warnedOfDozers <= 2) speak(heist.playing!, isInSun ? SLEEPER_SAYS.nearSun : says.near);
-    }
     const { x, y, z } = asleep.body;
     const isClear = () => {
       // In a sleeper's own room only one who crouches has anything to be hidden by: what stands there is counted as high as its highest.
@@ -810,6 +806,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const far = Math.hypot(dx, dy, dz);
       return heist.castle!.level.cast?.(x, y + 0.65, z, dx / far, dy / far, dz / far, far - 0.1) === undefined;
     };
+    if (!heist.warnedOf.has(asleep) && (room === theirs || (ears !== undefined && Math.abs(player.y - y) < 1 && Math.hypot(player.x - x, player.z - z) < DOZING.warns && isClear()))) {
+      // One who has nodded off is told of as soon as he is in plain sight, in time to slow down.
+      heist.warnedOf.add(asleep);
+      // Of those who have nodded off, why the first of them is there.
+      speak(heist.playing!, isInSun ? SLEEPER_SAYS.nearSun : ears !== undefined && ++heist.warnedOfDozers > 1 ? SLEEPER_SAYS.near : says.near);
+    }
     if (!sleepers.has(asleep)) sleepers.set(asleep, createLightSleeper(ears));
     const tells = sleepers.get(asleep)!.tick(seconds, asleep, player, isClear, room === theirs, isInLight ? SLEEPER.seesInLight : SLEEPER.sees);
     if (!tells) return;
