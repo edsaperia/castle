@@ -16,7 +16,7 @@ import type { PrototypeMode } from '../prototypes/mode';
 import { playStage } from '../play/stage';
 import { kindOf } from './beats';
 import { atTheGate, startClock, tick } from './clock';
-import { beginScene, givenMore, loseTime, runDown, sceneSeconds, startCountdown, shareBetween, warningBetween } from './countdown';
+import { givenMore, runDown, sceneSeconds, startCountdown } from './countdown';
 import { createHeistHud } from './hud';
 import { chestBy } from './chestBy';
 import { isInJump } from './climbOut';
@@ -55,7 +55,7 @@ import { findBatsWayIn } from './batRope';
 import { findOpeningClimb, OPENING_ROUND, startsOver } from './openingClimb';
 import { minigameNamed } from '../minigames/minigames';
 import { HARDNESS, paced, type HardnessChoice } from './hardness';
-import { HEIST, planningShare } from './measures';
+import { planningShare } from './measures';
 import { called, marksOf, nameRooms } from './places';
 import { bearing, cue, guideOn, sideFrom } from './guide';
 import { chooseCut, CUT_CHOICES, CUT_KINDS, CUT_NAMES, cutFromAddress, HURRIED, wipeFrom, type CutChoice, type CutKind } from './cuts';
@@ -84,6 +84,7 @@ import { createJail } from './play/jail';
 import { createMachines } from './play/machines';
 import { createStandings } from './play/standing';
 import { createBegins } from './play/begins';
+import { createCounting } from './play/counting';
 import { heistNow, type Cut, type HeistMinigames, type Spot } from './play/now';
 import type { HeistPlay } from './play/heistPlay';
 
@@ -253,58 +254,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     heist.cut = { kind: chosen, to, from: heist.playing, side, isPlaying: false, isTry: false };
   }
 
-  /** Says that the time left has come down from `was` to a warning, or before those to a half or a quarter of what the scene began with. */
-  function warnOf(was: number) {
-    const { left } = heist.countdown;
-    const [warning, share] = [warningBetween(was, left), shareBetween(was, heist.countdown)];
-    if (warning || share) globalThis.dispatchEvent?.(new CustomEvent('heist-countdown', { detail: { warning, share: warning ? undefined : share, left } }));
-  }
-
-  /**
-   * The countdown, in a picture of play: a scene just begun adds its time, then the time passes. At zero the plan is blown,
-   * and the scramble out begins; leaving already, the leaving becomes the scramble. Once blown, it stops.
-   */
-  function count(seconds: number) {
-    if (!heist.plan || heist.clock.state !== 'running' || heist.leaving?.isBlown) return;
-    comeUp();
-    const before = heist.countdown.scenes.length;
-    heist.countdown = beginScene(heist.countdown, heist.plan, heist.clock.beat, keptNow(), heist.jingling !== undefined);
-    // For the music: the moment of each addition, and what is left then.
-    if (heist.countdown.scenes.length > before && heist.countdown.added) globalThis.dispatchEvent?.(new CustomEvent('heist-countdown', { detail: { added: heist.countdown.added.seconds, left: heist.countdown.left } }));
-    const was = heist.countdown.left;
-    heist.countdown = runDown(heist.countdown, seconds);
-    heist.isCounting = true;
-    // The warnings, for the music and the sounds: half a minute left, and ten seconds.
-    warnOf(was);
-    if (heist.countdown.left > 0) return;
-    // Dog's ride down is her run for it, and goes on.
-    if (heist.game && !heist.game.isOver && !isRiding()) {
-      minigames.stop();
-      heist.game = undefined;
-    }
-    // Whoever a guard has gets loose in the uproar.
-    if (heist.taken?.phase === 'locked up') {
-      heist.prisoners.delete(heist.taken.caught);
-      for (const { friend } of heist.plan.beats) if (friend?.who === heist.taken.caught) heist.castle?.dungeon?.cells[friend.cell].door.open(1);
-    }
-    if (heist.taken?.phase === 'led off' || heist.taken?.phase === 'locked up') setPhase(heist.taken, 'got loose');
-    // Of those who are getting out already, too, only this one runs for it.
-    if (heist.leaving) {
-      heist.leaving.isBlown = true;
-      heist.plan = { ...heist.plan, beats: heist.plan.beats.slice(0, heist.clock.beat + 1) };
-      scramble.begin();
-    }
-    else leave(true);
-  }
-
   /** The most that is taken on from scene to scene; for a playtest that was given more to begin with, all of it. */
   const keptNow = () => (SLACK ? Infinity : HARDNESS[hardness.now].kept);
-
-  /** The countdown on the screen: while the clock runs, but not at the offer, which says it itself, nor once it is out. */
-  function showCountdown() {
-    const isShown = heist.clock.state === 'running' && !heist.offer && !heist.leaving?.isBlown;
-    hud.countdown(isShown ? { left: heist.countdown.left, added: heist.countdown.added, lost: heist.countdown.lost, isFirst: heist.countdown.scenes.length === 1 } : undefined);
-  }
 
   function tryCut() {
     if (!heist.playing || heist.cut || !mode.isOn()) return;
@@ -538,6 +489,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   /** The offer after a round, leaving, and the end (`play/leaving.ts`). */
   const { offerAfter, leave, goDeeper, getAway, ranOut, ending, isRiding, scrambleOn, placeRide } = createLeaving(heist, { minigames, tried, scramble, held, sprung, keptNow, placeOf, whereEach, roomOf });
+  /** The countdown, as it runs (`play/counting.ts`). */
+  const { count, showCountdown, noise } = createCounting(heist, { comeUp, keptNow, isRiding, minigames, setPhase, scramble, leave, hud });
   /** What is said in a picture of play, and when (`play/said.ts`). */
   const { tell } = createSaid(heist, { hud, showCountdown, doorFrom, isGameToCome, isToGoUp, waysFor, linksNow, ending });
 
@@ -547,15 +500,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get graph() { return heist.graph; },
     get attempt() { return heist.attempt; },
     tellAtHome(more) { heist.toldToo = more; },
-    noise() {
-      if (heist.clock.state !== 'running') return;
-      heist.clock = { ...heist.clock, elapsed: heist.clock.elapsed + HEIST.hush };
-      // Once the plan is blown there is no countdown to take it off.
-      if (!heist.isCounting) return;
-      const was = heist.countdown.left;
-      heist.countdown = loseTime(heist.countdown, HEIST.hush);
-      warnOf(was);
-    },
+    noise,
     get clock() { return heist.clock; },
     get countdown() { return heist.countdown; },
     get isCounting() { return heist.isCounting; },
