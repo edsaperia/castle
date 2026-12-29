@@ -134,7 +134,7 @@ const IN_SIGHT = 5;
 const EDGE_ON = 0.45;
 /** How far from a spiral stair's middle its first steps are walked, in grid units; and how far up or down them the player is on them. */
 const FIRST_STEPS = 0.8;
-const ON_STEPS = 0.25;
+const ON_STEPS = 0.12;
 /** Faster than this, in grid units a second, the player is walking: the walking pace is about 0.7. */
 const MOVING = 0.15;
 /** So much of a floor away from one, they are on the next. */

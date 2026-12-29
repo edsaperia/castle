@@ -40,7 +40,7 @@ import { toPitsMap } from './pits';
 import { passageCover } from './secretPassage';
 import { createStoneView, type StoneView } from './stoneView';
 import { coverWithLid } from './lid';
-import { facingOf, looksOut, Sightlines, sightlinesOf, type OuterDoor, type Sight, standsAt } from './sight';
+import { facingOf, looksOut, sightBy, Sightlines, sightlinesOf, sightOfAll, type OuterDoor, type Sight } from './sight';
 
 /** Nearer than the player's side ever is to a wall. */
 const NEAREST = 0.04;
@@ -290,19 +290,13 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   new ResizeObserver(resize).observe(canvas);
 
   let sight: Sight | undefined;
-  /** What any of several places sees. */
-  const sightOfAll = (all: readonly Sight[]): Sight => ({
-    rooms: new Set(all.flatMap(({ rooms }) => [...rooms])),
-    outside: all.some(({ outside }) => outside),
-    waysOut: all.some(({ waysOut }) => waysOut === null) ? null : all.flatMap(({ waysOut }) => waysOut ?? []),
-    seesInRoom: (...asked) => all.some((one) => one.seesInRoom(...asked)),
-  });
-
   /** What the camera sees and a little more, for the turn the player may make before it is worked out again. */
   const wide = new THREE.PerspectiveCamera();
   const inFront = new THREE.Frustum();
   const lookedAlong = { yaw: 0, pitch: 0 };
   let lookedFromInside: View['sightFrom'];
+  /** And what whoever is played was in then. */
+  let lookedIn: ReturnType<Storeys['under']>;
   let lookedFromToo: View['alsoFrom'];
 
   /** Shows what is in sight and in front of the player: stone, land, pieces and lamps. */
@@ -530,7 +524,8 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       // All of a narrower picture's usual width, and of a wider one's own.
       const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(Math.max(FIELD_OF_VIEW, fov) / 2)) * camera.aspect);
       const turned = Math.max(Math.abs(Math.atan2(Math.sin(view.yaw - lookedAlong.yaw), Math.cos(view.yaw - lookedAlong.yaw))), Math.abs(view.pitch - lookedAlong.pitch));
-      const isOld = stoodAt === '' || isResized || view.sightFrom !== lookedFromInside || view.alsoFrom !== lookedFromToo || turned > TURN_AGAIN / 2 || Math.hypot(view.x - lookedFrom.x, view.y - lookedFrom.y, view.z - lookedFrom.z) > LOOK_AGAIN;
+      const playedIn = shown.storeys.under(carrier.x, carrier.y - EYE_HEIGHT, carrier.z);
+      const isOld = stoodAt === '' || playedIn !== lookedIn || isResized || view.sightFrom !== lookedFromInside || view.alsoFrom !== lookedFromToo || turned > TURN_AGAIN / 2 || Math.hypot(view.x - lookedFrom.x, view.y - lookedFrom.y, view.z - lookedFrom.z) > LOOK_AGAIN;
       if (isOld) {
         lookedFrom.set(view.x, view.y, view.z);
         Object.assign(lookedAlong, { yaw: view.yaw, pitch: view.pitch });
@@ -538,9 +533,8 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
         const { sightFrom: from } = view;
         lookedFromInside = from;
         lookedFromToo = view.alsoFrom;
-        sight = from ? shown.sightlines.from(from.x, -from.z, from.y - EYE_HEIGHT, from.y) : shown.sightlines.from(view.x, -view.z, standsAt(view), view.y, facingOf(view, half + TURN_AGAIN));
-        // Never nothing: if the camera is somewhere that sees no room, as in the stone, what whoever is played sees from where they stand is drawn as well.
-        if (!sight.rooms.size && isIndoors(shown.storeys.under(carrier.x, carrier.y - EYE_HEIGHT, carrier.z))) sight = sightOfAll([sight, shown.sightlines.from(carrier.x, -carrier.z, carrier.y - EYE_HEIGHT, carrier.y)]);
+        lookedIn = playedIn;
+        sight = from ? shown.sightlines.from(from.x, -from.z, from.y - EYE_HEIGHT, from.y) : sightBy(shown.sightlines, shown.storeys, view, carrier, facingOf(view, half + TURN_AGAIN));
         // From several rooms at once, what any of them sees.
         const { sightlines } = shown;
         if (from && view.alsoFrom?.length) sight = sightOfAll([sight, ...view.alsoFrom.map((one) => sightlines.from(one.x, -one.z, one.y - EYE_HEIGHT, one.y))]);
@@ -561,9 +555,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       materials.light.flicker(time);
       materials.light.carry(carrier, camera);
       // Into the shade of a roof over a few steps, as eyes would take it.
-      const feet = carrier.y - 0.8;
-      const isUnderRoof = isIndoors(shown.storeys.under(carrier.x, feet, carrier.z));
-      figureShade += ((isUnderRoof ? FIGURE_INDOORS : 1) - figureShade) * (1 - Math.exp(-4 * Math.min(seconds, PAUSE)));
+      figureShade += ((isIndoors(playedIn) ? FIGURE_INDOORS : 1) - figureShade) * (1 - Math.exp(-4 * Math.min(seconds, PAUSE)));
       for (const material of figures) material.color.setScalar(figureShade);
       for (const one of shown.features) one.move?.(time);
       grassWind.blow(time);

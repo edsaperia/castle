@@ -94,6 +94,14 @@ export function clearLeaves(level: Pick<Level, 'pieces' | 'cast' | 'pastLeaves'>
   }
 }
 
+/** Leaves out of a picture as much of a thing as it is gone, by dots. */
+const DISSOLVES = `if (vGone > 0.0) {
+          // Sixteen steps, spread so that no two that follow are side by side.
+          ivec2 goneAt = ivec2(gl_FragCoord.xy) & 3;
+          int goneBit = ((goneAt.x ^ goneAt.y) & 1) * 8 + (goneAt.y & 1) * 4 + (((goneAt.x ^ goneAt.y) >> 1) & 1) * 2 + (goneAt.y >> 1);
+          if ((float(goneBit) + 0.5) / 16.0 < vGone) discard;
+        }`;
+
 /** Has a material of door leaves, each a copy of one shape, leave out those that are gone. */
 export function goingLeaf<T extends THREE.Material>(material: T): T {
   const [before, key] = [material.onBeforeCompile, material.customProgramCacheKey()];
@@ -111,13 +119,43 @@ export function goingLeaf<T extends THREE.Material>(material: T): T {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vGone;')
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        if (vGone > 0.0) {
-          // Sixteen steps, spread so that no two that follow are side by side.
-          ivec2 goneAt = ivec2(gl_FragCoord.xy) & 3;
-          int goneBit = ((goneAt.x ^ goneAt.y) & 1) * 8 + (goneAt.y & 1) * 4 + (((goneAt.x ^ goneAt.y) >> 1) & 1) * 2 + (goneAt.y >> 1);
-          if ((float(goneBit) + 0.5) / 16.0 < vGone) discard;
-        }`);
+${DISSOLVES}`);
   };
   material.customProgramCacheKey = () => `${key}, leaves that go`;
+  return material;
+}
+
+/** A thing that stands in a room, not in the `Level`, such as a vase that can be knocked over: its foot, how thick, and how high it stands now. */
+export interface Standing extends At { readonly radius: number; readonly top: number }
+
+/** One is in the way that comes so near, past its own side, to the line from the camera to the player's chest, which is so far under their eye: a vase is no higher than that, and hid all of Mouse. */
+const THING = { near: metres(0.12), chest: metres(0.55) };
+
+/** Whether it stands between the camera and the player, or so close before the camera that it fills the picture. */
+export function isBetween({ x, y, z, radius, top }: Standing, camera: At, player: At): boolean {
+  const [dx, dz] = [player.x - camera.x, player.z - camera.z];
+  const size = dx * dx + dz * dz;
+  const along = size < 1e-9 ? 0 : Math.min(1, Math.max(0, ((x - camera.x) * dx + (z - camera.z) * dz) / size));
+  const over = camera.y + (player.y - THING.chest - camera.y) * along;
+  return over > y && over < top + THING.near && Math.hypot(camera.x + dx * along - x, camera.z + dz * along - z) < radius + THING.near;
+}
+
+/** How far gone one is after so long, 0 to 1, from how far it was: as the door leaves, in a moment and as a whole. */
+export const goneNext = (before: number, isInTheWay: boolean, seconds: number): number =>
+  Math.min(1, Math.max(0, before + ((isInTheWay ? 1 : -1) * seconds) / LEAF.goes));
+
+/** Has a material of things drawn many at once leave out each by how far gone it is, its own `gone` from 0 to 1. */
+export function goingThings<T extends THREE.Material>(material: T): T {
+  const [before, key] = [material.onBeforeCompile, material.customProgramCacheKey()];
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float gone;\nvarying float vGone;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGone = gone;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vGone;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${DISSOLVES}`);
+  };
+  material.customProgramCacheKey = () => `${key}, things that go`;
   return material;
 }

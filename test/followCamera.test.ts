@@ -208,6 +208,21 @@ describe('the camera behind the fox', () => {
   });
 });
 
+describe('a corner', () => {
+  // The camera buried in a wall (#161): 30 cm from the wall ahead with a pier at one's back and a wall to one side, the picture was nothing but stone.
+  it('has whoever faces its wall in the picture, from the side that has the room, and not their eye with the wall before it', () => {
+    const stone = [box(-5, 0, -0.5, 5, 3, -0.35), box(-0.3, 0, 0.3, 5, 3, 0.6), box(0.2, 0, -1, 0.5, 3, 1), box(-8, 3, -8, 8, 3.1, 8)];
+    // Turned to the wall from either side: with the turn, or else against it.
+    for (const from of [1.2, -1.2]) {
+      const camera = createFollowCamera(createMeshLevel([floor, ...stone]));
+      let seen = camera.follow(eyeOf(-0.1, 0, 0, from), 0);
+      for (let i = 0; i < 180; i++) seen = camera.follow(eyeOf(-0.1, 0, 0, from * Math.max(0, 1 - i / 30)), 1 / 60);
+      expect(seen.isFirstPerson, `turned from ${from}`).toBe(false);
+      expect(seen.body, `turned from ${from}`).toBeGreaterThan(0.5);
+    }
+  });
+});
+
 describe('aiming down the sights', () => {
   // Aiming, it wants to be 1.2 m (0.6) behind, 0.5 m (0.25) to the right and 0.2 m (0.1) above, so 0.6576 from the
   // pivot, and it looks exactly where the player does, so that the crosshair is true.

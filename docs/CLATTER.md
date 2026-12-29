@@ -19,7 +19,7 @@ One that goes over comes apart, each piece in its own time (the armour's helmet 
 - "Crash! Everyone freezes: 3 seconds lost."
 - At home: "The fox knocked over a vase and two suits of armour.", a line for each who did, or "Nobody knocked anything over."
 
-**The camera** leans further over the shoulder, by 45 cm, and a little up, while one stands within 4 m straight before the player, so that their own back doesn't hide it (`FOLLOW.peek` in `src/player/followCamera.ts`).
+**The camera** leans further over the shoulder, by 45 cm, and a little up, while one stands within 4 m straight before the player, so that their own back doesn't hide it (`FOLLOW.peek` in `src/player/followCamera.ts`). One that stands between the camera and the player is not drawn meanwhile ([FOX.md](FOX.md), *What can be knocked over goes too*).
 
 ## Where they stand
 
