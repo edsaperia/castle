@@ -85,10 +85,12 @@ export function wrongIn(telling: Telling, plan: Plan, names: ReadonlyMap<string,
   if (!telling.words.startsWith('In by the window') && whoIn(telling.phrases[0].words.split(' will ')[0]) !== plan.beats[telling.beats[0]].who && !/^(?:Then|Last of all,) on /.test(telling.words)) say('it is somebody else’s');
   // To where: up or down, and a room that they come to, by its name; or a floor.
   const firstOf = telling.beats.filter((k) => telling.phrases[0].beat === k || k < telling.phrases[0].beat);
-  const { words } = telling.phrases[0];
+  // Of one who comes in by the air that is told first, and then on to where.
+  const first = telling.phrases[0].shown.some((one) => one.is === 'page' && one.floor === 'roofs') ? telling.phrases.slice(0, 2) : telling.phrases.slice(0, 1);
+  const words = first.map((one) => one.words).join(' ');
   const [from, end] = [plan.beats[firstOf[0]].route.path[0], plan.beats[telling.phrases[0].beat]];
-  const page = telling.phrases[0].shown.find((one) => one.is === 'page');
-  if (page?.is === 'page') {
+  const page = first.at(-1)!.shown.find((one) => one.is === 'page');
+  if (page?.is === 'page' && page.floor !== 'roofs') {
     const up = page.floor - graph.floor[from];
     const told = /star clock/.test(words) ? up : / (?:up|down) /.test(words) ? (/ up /.test(words) ? 1 : -1) : 0;
     if (Math.sign(up) !== Math.sign(told)) say(`it goes ${up} floors`);
@@ -96,7 +98,7 @@ export function wrongIn(telling: Telling, plan: Plan, names: ReadonlyMap<string,
     const [, to] = words.match(/ to (?:the|an?) ([^,.]+)/) ?? [];
     const reached = [...new Set(end.route.path.map((node) => graph.room[node])), end.where.room].flatMap((room) => names.get(room) ?? []);
     if (to && !/star clock|door of the vault/.test(to) && !reached.some(({ short }) => short === to) && !/floor/.test(to)) say(`they do not come to ${to}`);
-    if (to && /^\w+ floor$/.test(to) && to !== floorName(page.floor)) say('it is another floor');
+    if (to && /^\w+ floor$/.test(to) && to !== floorName(page.floor as number)) say('it is another floor');
   }
   // Of a walk in two parts, either.
   for (const parts of scenesFrom(plan, telling.beats[0])) {

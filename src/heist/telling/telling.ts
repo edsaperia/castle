@@ -25,7 +25,9 @@ export interface Spot { readonly x: number; readonly y: number; readonly z: numb
 export type Shown =
   | { readonly is: 'pawn'; readonly who: CrewName; readonly at: Spot }
   | { readonly is: 'line'; readonly who: CrewName; readonly beat: number; readonly from: number; readonly to: number }
-  | { readonly is: 'page'; readonly floor: number }
+  /** Through the air, to where they come in; and from above, over the roofs. */
+  | { readonly is: 'air'; readonly who: CrewName; readonly to: Spot }
+  | { readonly is: 'page'; readonly floor: number | 'roofs'; /** The room that they are on their way to. */ readonly room?: string }
   | { readonly is: 'token'; readonly token: Token; readonly id: string; readonly at: Spot; readonly room?: string; readonly state: 'there' | 'set up' | 'used' }
   | { readonly is: 'ring'; readonly at: Spot };
 
@@ -157,7 +159,7 @@ export function tellingOf(plan: ToldPlan, i: number, names: ReadonlyMap<string, 
     const withRope = rope ? `, leaving a rope for ${doneTo(rope.for)}` : '';
     const sets = isOn && !first.comesIn ? `And in ${who === 'fox' ? 'I go' : `goes ${marked(who)}`}`
       : isOn ? `And in comes ${marked(who)}${withRope}, ${andOn(up)} ${to}`
-      : first.comesIn ? `${setsOff(joins, who, first.comesIn.name === 'over' ? 'goes over the roofs' : window ? 'comes in at the open window' : 'glides in at a window')}${withRope}, ${andOn(up)} ${to}`
+      : first.comesIn ? `${setsOff(joins, who, first.comesIn.name === 'over' ? 'goes over the roofs' : window ? 'comes in at the open window' : 'glides in at a window')}${withRope}`
       : last.kind === 'mend' ? setsOff(joins, who, 'goes up to the star clock')
       : hasIt ? `${setsOff(joins, who, 'takes a key')}, and ${plain(either(moves(up)))} ${to}`
       : parts[0] === 0 && who === 'fox' && plan.starts?.some((one) => one.who === who && one.by === 'by a window') ? `In by the window, ${andOn(up)} ${to}`
@@ -166,13 +168,18 @@ export function tellingOf(plan: ToldPlan, i: number, names: ReadonlyMap<string, 
       : setsOff(joins, who, isAlong ? `goes along ${to.slice(3)}` : `${either(moves(up))} ${to}`);
     const lineEnd = room === last.where.room ? last.route.path.length - 1 : nodeIn(last, room);
     const byIt = opened && `by the ${opened.lock === 'ram' ? 'way' : 'door'} that ${hasDone(beats[opened.by].who, 'opened')}`;
+    const lines = parts.flatMap((k) => lineTo(k, k === end ? lineEnd : beats[k].route.path.length - 1));
+    const page: Shown = { is: 'page', floor, room };
+    const air: Shown = { is: 'air', who, to: window?.at ?? spot(from) };
+    // Through the air first, seen from over the roofs, and then on through the castle.
+    const isFlown = first.comesIn !== undefined && !isOn;
     const said: Draft[] = [{
       beat: end, words: `${sets}${byIt && !first.comesIn ? `, ${byIt}` : ''}.`,
-      shown: [{ is: 'pawn', who, at: spot(from) }, ...parts.flatMap((k) => lineTo(k, k === end ? lineEnd : beats[k].route.path.length - 1)), { is: 'page', floor },
+      shown: [{ is: 'pawn', who, at: spot(from) }, ...(isFlown ? [air, { is: 'page', floor: 'roofs' } as const] : [...(isOn && first.comesIn ? [air] : []), ...lines, page]),
         ...(opened && !first.comesIn ? [doorToken(opened, 'used')] : []), ...(window ? [token('window', `window ${window.for}`, window.at, 'used', window.room)] : []), ...(rope ? [token('rope', `rope ${rope.beat}`, rope.at, 'set up')] : []), ...(hasIt ? [token('key', `key ${takes.door}`, takes.at, 'set up', takes.room)] : [])],
     }];
 
-    // After the air there is enough in that already.
+    if (isFlown) said.push({ beat: end, words: `${capital(andOn(up))} ${to}.`, shown: [...lines, page] });
     if (opened && byIt && first.comesIn) said.push({ beat: end, words: `${capital(byIt)}.`, shown: [doorToken(opened, 'used')] });
 
     /* What is in the way, and what they do about it, in the order that they come to it. */
@@ -195,7 +202,7 @@ export function tellingOf(plan: ToldPlan, i: number, names: ReadonlyMap<string, 
         const has = (kind: PlanLink['kind']) => beat.links?.find((one) => one.kind === kind)?.for;
         const isUsed = (kind: 'dinner' | 'water' | 'draught') => game.fed !== undefined && (isMade(kind, k) || isSeenTo(kind, k));
         for (const [nth, { words, short, isPaired, token: one, state = 'there' }] of atGame({ game, beat, who, place: names.get(game.room), isThere: game.room === room, either: (some) => either(some, k), isUsed, forWhom: (kind) => (kind === 'water' || kind === 'draught' ? beat[kind]?.for : has(kind)) }).entries()) {
-          meets(k, node + nth / 10, words, one ? [token(one, `${one} ${game.room}`, game.watch?.guards[0].posts[0] ?? spot(beat.route.path[node]), state, game.room)] : [], short, isPaired);
+          meets(k, node + nth / 10, words, one ? [token(one, one === 'dinner' || one === 'water' || one === 'draught' ? one : one === 'rope' ? `rope ${k}` : `${one} ${game.room}`, game.watch?.guards[0].posts[0] ?? spot(beat.route.path[node]), state, game.room)] : [], short, isPaired);
         }
       }
     }
