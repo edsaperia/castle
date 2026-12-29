@@ -126,6 +126,8 @@ export interface HeistPlay {
   open(castle: OpenCastle): void;
   /** Lets time pass, with the player where they are. While `before` is given, it is what is said, and the clock waits: they are still on their way in. `looksAside` is how far to the left of the way they face the picture looks. `isSpare`: nothing can be played (the tavern, the flight), and the plan has more of the picture. */
   advance(seconds: number, player: Player, before?: string, looksAside?: number, isSpare?: boolean): void;
+  /** Another try, after one that was blown, begins inside with none of its opening: nor does Mouse climb out of her chest again. */
+  beginsInside(): void;
   /** Whether a mousehole is what Mouse is there for now; and she tries one that is not, and says so. */
   isHoleTheWay(spot: HoleSpot): boolean;
   triesHole(spot: HoleSpot): void;
@@ -361,6 +363,8 @@ export interface HeistNow {
   shutSaid: { words: string; left: number; /** What it is said of, if that is something that can open. */ way?: ShutWay } | undefined;
   metFor: number | undefined;
   starts: Start[];
+  /** This try's opening is short, for the last was blown: until Mouse has been seen. */
+  isShort: boolean;
   spots: Map<CrewName, Spot>;
   playing: CrewName | undefined;
   seen: Player | undefined;
@@ -515,6 +519,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   heist.metFor = undefined;
   /** For a castle built round its heist: where each of the crew starts, where each is now, and whose beat it is. */
   heist.starts = [];
+  heist.isShort = false;
   heist.spots = new Map<CrewName, Spot>();
   heist.playing = undefined;
   heist.seen = undefined;
@@ -1670,8 +1675,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const tower = !heist.leaving && heist.plan.beats.findIndex(({ where }) => where.room === heist.castle!.dressed.bells?.room) === beat + 1 ? towerOf(heist.castle!.dressed.bells!, heist.plan.beats[beat + 1], heist.graph) : undefined;
       return {
         ...(tower && { tower }),
-        // Out of the chest that she came in, the first time that she is seen, if she is there still.
-        ...(heist.chest && to === 'mouse' && !heist.leaving && !heist.met.has(to) && at && isInJump(heist.chest, at) && { climbsOutOf: heist.chest }),
+        // Out of the chest that she came in, the first time that she is seen, if she is there still; and not on another try, whose opening is short.
+        ...(heist.chest && to === 'mouse' && !heist.leaving && !heist.met.has(to) && !heist.isShort && at && isInJump(heist.chest, at) && { climbsOutOf: heist.chest }),
         from: heist.playing, to, side: at ? wipeFrom(wayFrom(to, beat + 1) - at.yaw) : 'right', isLate: heist.countdown.left < HURRIED, before: heist.changes,
         // Leaving, straight on to the next who is still inside.
         kind: heist.choice !== 'moment' ? heist.choice : heist.leaving ? 'straight' : chooseCut({ to, isFirstMeeting: !heist.met.has(to), left: heist.countdown.left, isSudden: false }),
@@ -1731,6 +1736,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // Nor in the way that the next is to go: beside it, and turned to whoever comes.
       else if (before && before !== who && isOnTheWay(heist.spots.get(before)!, heist.changing.beat + 1)) heist.spots.set(before, stepAside(heist.spots.get(before)!, heist.spots.get(before)!));
       heist.met.add(who);
+      if (who === 'mouse') heist.isShort = false;
       heist.guiding = undefined;
     },
     changed() {
@@ -1859,6 +1865,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (isTheirs && heist.castle!.dungeon!.keys.isTaken) return;
       heist.shutSaid = { words: SHUT_WORDS[toldOf(wantsOf(way, from), !beat || isTheirs || isOnRoute(heist.graph, beat.route.path, way), heist.playing)], left: SHUT_SAID, way };
     },
+    beginsInside() { heist.isShort = true; },
     isHoleTheWay: (spot) => heist.plan !== undefined && holeFor(heist.plan, heist.clock.beat, spot) === 'now',
     triesHole(spot) {
       const is = heist.plan && !heist.changing && !heist.offer ? holeFor(heist.plan, heist.clock.beat, spot) : 'now';
@@ -1871,7 +1878,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       return said;
     },
     open(next) {
-      heist.castle = next;
+      [heist.castle, heist.isShort] = [next, false];
       start();
     },
     spotOf: (who) => heist.spots.get(who),
