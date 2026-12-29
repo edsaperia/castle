@@ -56,6 +56,9 @@ const CLEAR = 0.36;
 const FROM_ARMS = 0.9;
 /** And this far from the middle of what stands loose before a wall. */
 const BEHIND_LOOSE = 0.5;
+/** So wide to each side is what stands loose. */
+const LOOSE_WIDE = 0.15;
+type Loose = { readonly x: number; readonly y: number; readonly z: number };
 const WITH_SHIELDS: ReadonlySet<string> = new Set(['Shield', 'Trophy', 'Crossed weapons']);
 /** Places along a wall are tried this far apart, and so many more once there is one, for one that can be seen on coming in. */
 const STEP = 0.06;
@@ -83,7 +86,7 @@ type Rays = Required<Pick<Level, 'cast'>>;
 interface Hung { x: number; y: number; z: number; clear: number }
 
 /** Where a sign can hang by a way out so that the player sees it, coming in or before the way out itself. */
-function placeBy(guide: Guide, rays: Rays, hung: readonly Hung[], signs: readonly Sign[], room: string, floor: number, exit: Exit, others: readonly Exit[], from: Spot, within: { furthest: number; nearer: number; off?: number }, share: number): Pick<Sign, 'at' | 'turn'> | undefined {
+function placeBy(guide: Guide, rays: Rays, hung: readonly Hung[], signs: readonly Sign[], room: string, floor: number, exit: Exit, others: readonly Exit[], loose: readonly Loose[], from: Spot, within: { furthest: number; nearer: number; off?: number }, share: number): Pick<Sign, 'at' | 'turn'> | undefined {
   const size = { width: SIGN.width * share, height: SIGN.height * share };
   const { storeys } = guide;
   const ground = (floor - 1) * 2;
@@ -149,7 +152,14 @@ function placeBy(guide: Guide, rays: Rays, hung: readonly Hung[], signs: readonl
     });
     if (!isByDoor) continue;
     // Seen whole, past the pillars, and not only edge on.
-    const isSeen = (eye: Sign['at']) => CORNERS.every(([across, up]) => {
+    // Nor past a suit of armour or a tall vase, which is not in the stone: a white one stood half behind one (#429).
+    const isPastLoose = (eye: Sign['at']) => loose.every((thing) => {
+      if (thing.y < ground - 0.5 || thing.y > ground + 1) return true;
+      const [dx, dz] = [place.at.x - eye.x, place.at.z - eye.z];
+      const along = ((thing.x - eye.x) * dx + (thing.z - eye.z) * dz) / (dx * dx + dz * dz || 1);
+      return along < 0.1 || along > 1 || Math.hypot(eye.x + dx * along - thing.x, eye.z + dz * along - thing.z) > LOOSE_WIDE + size.width * 0.4 * along;
+    });
+    const isSeen = (eye: Sign['at']) => isPastLoose(eye) && CORNERS.every(([across, up]) => {
       const [side, lift] = [across * size.width * 0.42, up * size.height * 0.42];
       const [dx, dy, dz] = [place.at.x + nx * 0.08 + nz * side - eye.x, at.y + lift - eye.y, place.at.z + nz * 0.08 - nx * side - eye.z];
       const away = Math.hypot(dx, dy, dz) || 1;
@@ -178,6 +188,7 @@ export function signsAt(dressed: DressedCastle, guide: Guide, level: Partial<Ray
     ...had.map(({ at }) => ({ ...at, clear: CLEAR })),
     ...dressed.lamps.filter(({ kind }) => kind === 'Wall torch').map(({ at: [x, y, z] }) => ({ x, y: z, z: -y, clear: CLEAR })),
   ];
+  const loose: Loose[] = propsOf(dressed).flatMap(({ props: { pieces } }) => pieces.filter(({ isLoose }) => isLoose).map(({ at: [x, y, z] }) => ({ x, y: z, z: -y })));
   const forks = turnings.filter(({ room }) => isRoom(guide.storeys.plan.rooms.find(({ id }) => id === room)));
   const isSame = (a: Pick<Exit, 'x' | 'y' | 'to'>, b: Exit) => a.to === b.to && Math.hypot(a.x - b.x, a.y - b.y) < 0.1;
   /** Near a lamp of the room's own. A black shield in the dark was named to a stranger who never saw it (#414), so it hangs in the light or not at all, by whichever way out. */
@@ -187,11 +198,14 @@ export function signsAt(dressed: DressedCastle, guide: Guide, level: Partial<Ray
     if (!isElsewhere && here.some(({ to, door }) => isSame({ to, ...door }, exit))) return;
     const rng = createRng([...`${seed} ${room} ${floor}`].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) | 0, 7));
     const others = exitsOf(guide.storeys, room, floor, guide.graph).filter((other) => !isSame(other, exit));
-    const by = (share: number) => placeBy(guide, rays, hung, here, room, floor, exit, others, spot, isElsewhere ? ELSEWHERE : isNamed ? NAMED : UNNAMED, share);
+    const by = (share: number) => placeBy(guide, rays, hung, here, room, floor, exit, others, loose, spot, isElsewhere ? ELSEWHERE : isNamed ? NAMED : UNNAMED, share);
     const large = by(1);
     const place = large ?? by(SMALL);
-    const colour = place && signColoursFor(houseOf(dressed.plan.seed)).map((one) => ({ one, by: rng() })).sort((a, b) => a.by - b.by).map(({ one }) => one)
-      .find((one) => (one !== 'black' || isLit(room, place.at)) && here.every((sign) => areUnlike(sign.colour, one)));
+    const colours = place && signColoursFor(houseOf(dressed.plan.seed)).map((one) => ({ one, by: rng() })).sort((a, b) => a.by - b.by).map(({ one }) => one);
+    // Not one that hangs in a room next door either, if there is another: two of one colour in one picture left a player to guess (#429).
+    const can = colours && colours.filter((one) => (one !== 'black' || isLit(room, place.at)) && here.every((sign) => areUnlike(sign.colour, one)));
+    const nextDoor = new Set(exitsOf(guide.storeys, room, floor, guide.graph).map(({ to }) => to));
+    const colour = can && (can.find((one) => !signs.some((sign) => sign.colour === one && sign.floor === floor && nextDoor.has(sign.room))) ?? can[0]);
     if (!place || !colour) return;
     hung.push({ ...place.at, clear: CLEAR });
     // By nothing: no way out is told by it.

@@ -129,7 +129,9 @@ describe('walls', () => {
     // It goes on past its end, or one would walk round that.
     const level = createMeshLevel([floor, geometry.rotateX(-Math.PI / 2), box(-4, 0, -0.12, 0, 2, 0)]);
     expect(walkFor(level, placePlayer(0.5, 0, 1), 4, FORWARD).z).toBeLessThan(-1);
-    expect(walkFor(level, placePlayer(0.05, 0, 1), 4, FORWARD).z).toBeCloseTo(0.125, 2);
+    // Its side is at x = 0.2. One whose middle is 36 cm past that is drawn in, and one 50 cm past it is not.
+    expect(walkFor(level, placePlayer(0.02, 0, 1), 4, FORWARD).z).toBeLessThan(-1);
+    expect(walkFor(level, placePlayer(-0.05, 0, 1), 4, FORWARD).z).toBeCloseTo(0.125, 2);
   });
 
   describe('beside an opening', () => {

@@ -8,6 +8,7 @@ import { kindOf } from './beats';
 import { cooksNow, isDinnerUp } from './dinner';
 import { LEVER_LINE } from './dinnerWords';
 import { onwardFrom } from './goingOn';
+import { DOOR_LINES } from './links';
 import { cue, guideOn, type Guiding } from './guide';
 import { isShutStill } from './shutInPlay';
 import type { HeistHud } from './hud';
@@ -104,7 +105,7 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
     const words = heist.guiding && (near ?? after(read(heist.guiding, seconds)));
     const shown = setting ?? (heist.clock.state === 'running' ? heist.guiding : undefined);
     if (shown) heist.toSay = guided(shown, near ?? after(shown.words), player.y);
-    hud.show(heist.plan, heist.clock, (setting && { words: setting.way ?? setting.words, mood: setting.mood, side: setting.side }) ?? (heist.guiding && { words: words!, mood: heist.guiding.mood, ...(near === undefined && { side: heist.guiding.side }), ticked: heist.guiding.ticked?.words, arrived: heist.arrived?.words, pieces: heist.arrived?.pieces, isThere: heist.clock.state === 'running' && heist.here === heist.plan.beats[heist.clock.beat].where.room }), before, ending());
+    hud.show(heist.plan, heist.clock, (setting && { words: setting.way ?? setting.words, mood: setting.mood, side: setting.side }) ?? (heist.guiding && { words: words!, mood: heist.guiding.mood, ...((near === undefined || near === DOOR_LINES.mouses) && { side: heist.guiding.side }), ticked: heist.guiding.ticked?.words, arrived: heist.arrived?.words, pieces: heist.arrived?.pieces, isThere: heist.clock.state === 'running' && heist.here === heist.plan.beats[heist.clock.beat].where.room }), before, ending());
   }
 
   return { tell };

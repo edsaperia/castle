@@ -123,9 +123,10 @@ const ROUND = {
   heldUp: 0.7,
   /**
    * How far off an opening may be: to the side it slides to already, a little more the more it heads that way, and back the
-   * other way. The first is for one who walks square on: up to 23 cm past the opening's side.
+   * other way. The first is for one who walks square on: up to 38 cm past the opening's side. It was 23 cm,
+   * and a player pushed on at the pier beside an arch that the picture, from beside the shoulder, showed straight ahead (#536).
    */
-  onwards: 0.24, more: 0.16, back: 0.16,
+  onwards: 0.32, more: 0.16, back: 0.2,
   /** It feels its way in steps of this. */
   step: 0.08,
   /** An opening is clear if the body can go on for this far: further than any recess in a wall is deep. */
