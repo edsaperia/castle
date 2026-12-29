@@ -42,11 +42,9 @@ describe('the climb that test/browser/minigames.ts plays', () => {
 
 describe('the climber of the browser checks', () => {
   // A hold beside the way can be the one that the ring goes to, over and over, on three walls in a thousand.
-  it('gets up without help in every round, on 99 walls of 100 or more', () => {
-    for (const round of ROUNDS) {
-      const all = Array.from({ length: 100 }, (_, i) => layHolds(flatWall(), round, i + 1)).filter((climb) => climb !== undefined);
-      expect(all.length).toBeGreaterThan(90);
-      expect(all.filter((climb) => !played(climb)).length / all.length, `round ${round}`).toBeLessThanOrEqual(0.01);
-    }
+  it.each(ROUNDS)('gets up without help in round %i, on 99 walls of 100 or more', (round) => {
+    const all = Array.from({ length: 100 }, (_, i) => layHolds(flatWall(), round, i + 1)).filter((climb) => climb !== undefined);
+    expect(all.length).toBeGreaterThan(90);
+    expect(all.filter((climb) => !played(climb)).length / all.length).toBeLessThanOrEqual(0.01);
   });
 });
