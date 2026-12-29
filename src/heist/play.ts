@@ -52,6 +52,7 @@ import { createBeatPlay } from './play/beat';
 import { createStory } from './play/story';
 import { createSwitches } from './play/switches';
 import { heistNow, type HeistMinigames, type Spot } from './play/now';
+import type { Deeds } from '../deeds/deed';
 import type { HeistPlay } from './play/heistPlay';
 
 /** For the playtests (test/browser/heistPlaytest.ts): `?slack=600` puts that many seconds on the countdown to begin with. */
@@ -67,11 +68,12 @@ export const secondsToRead = (words: string): number => Math.max(LINE_SHOWN, wor
  * `mode` is the heist's own switch, which this puts in the cog's panel `panel`, before `before`. `again` puts the player
  * back at the start, as the cog's *Start again* does. `playAs` makes the player one of the crew, at a spot in the drawing's
  * coordinates if there is one; with nobody named, the one they chose for themselves. `minigames` plays the beats that are
- * minigames.
+ * minigames, and `deeds` has the buttons of what can be done on a walk.
  */
-export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before: Element | null, again: () => void, playAs: (who?: CrewName, spot?: Spot) => void, hardness: HardnessChoice, minigames: HeistMinigames, page: HTMLElement = document.body, tried: Tried = triedOn(globalThis.location?.search ?? '')): HeistPlay {
+export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before: Element | null, again: () => void, playAs: (who?: CrewName, spot?: Spot) => void, hardness: HardnessChoice, minigames: HeistMinigames, deeds: Deeds, page: HTMLElement = document.body, tried: Tried = triedOn(globalThis.location?.search ?? '')): HeistPlay {
   /** What the heist has now (play/now.ts). */
   const heist = heistNow();
+  heist.deeds = deeds;
   const { toggle, answering } = createSwitches(heist, mode, panel, before, () => tryCut());
   /** Who stands where, and which way they face (`play/where.ts`). */
   const { placeOf, whereEach, roomOf, spotAt, wayFrom, faceTheWay, hasSetOut, stepAside, isAt, isOnTheWay, goOnAs, gather, toTheStart } = createWhere(heist, { playAs, hardness });
@@ -265,7 +267,6 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get isCarryingOut() { return heist.jingling && !heist.leaving && (heist.clock.state === 'running' ? !heist.changing : heist.changing?.end && !heist.changing.end.isOver) ? heist.jingling.thing.kind : undefined; },
     carries,
     get isGliding() { return gliding.isFlying; },
-    isAtEdge: gliding.isAtEdge,
     glides: gliding.wish,
     jingled,
     get isBlown() { return heist.leaving?.isBlown === true; },

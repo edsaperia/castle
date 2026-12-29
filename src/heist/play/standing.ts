@@ -18,7 +18,7 @@ export function createStandings(heist: HeistNow, { roomOf }: StandingsTools) {
   const dark = new Set<string>();
 
   /** What the links are played with, just now (`play/links.ts`). */
-  const linksNow = (): LinksNow => ({ plan: heist.plan, castle: heist.castle, graph: heist.graph, doors: heist.doors, keys: heist.keys, windows: heist.windows, dark, clock: heist.clock, playing: heist.playing, spots: heist.spots });
+  const linksNow = (): LinksNow => ({ plan: heist.plan, castle: heist.castle, graph: heist.graph, doors: heist.doors, keys: heist.keys, windows: heist.windows, dark, clock: heist.clock, playing: heist.playing, spots: heist.spots, deeds: heist.deeds });
 
   /** Tells the castle all of the heist's that it draws. There is one place for it, for what is left out is not drawn. */
   function showInPlay() {

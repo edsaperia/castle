@@ -1,5 +1,6 @@
 // What a heist has, from one moment to the next, while it is played (`HeistNow`): the one object that every part of its
 // play (the other files here) is given, reads and writes. `createHeistPlay` (../play.ts) makes it, and keeps the parts' order.
+import { NO_DEEDS, type Deeds } from '../../deeds/deed';
 import type { OpenCastle } from '../../castle/createCastle';
 import type { NavGraph } from '../../guards/navigation';
 import type { Player } from '../../player/movement';
@@ -43,6 +44,8 @@ export type HeistMinigames = Pick<MinigamePlay, 'begin' | 'stop' | 'hold' | 'isH
 
 /** What a heist has, from one moment to the next: the one object that every part of its play is given, reads and writes. What a field is, is said here or where it is first set, in `heistNow`. */
 export interface HeistNow {
+  /** The buttons of what can be done on a walk (../walkDeeds.ts): each is offered in every picture in which it can be. */
+  deeds: Deeds;
   choice: CutChoice;
   castle: OpenCastle | undefined;
   graph: NavGraph | undefined;
@@ -150,6 +153,7 @@ export interface HeistNow {
 /** A heist before anything of it is known: each field as it begins. */
 export function heistNow(): HeistNow {
   const heist = {} as HeistNow;
+  heist.deeds = NO_DEEDS;
   heist.castle = undefined;
   heist.graph = undefined;
   heist.attempt = 0;

@@ -7,7 +7,9 @@ import type { ThingToTake, Carried } from '../live';
 import { doesJingle, withCarriedOut } from '../carryOut';
 import { createJingling, JINGLE } from '../jingle';
 import { setSays, setTakenWords } from '../sets';
-import { isInReach } from '../inReach';
+import { reachOf } from '../inReach';
+import { SLACK } from '../../deeds/deed';
+import { takeDeed } from '../walkDeeds';
 import { cue } from '../guide';
 import type { CrewName } from '../ask';
 import type { Noise } from '../../guards/gaoler';
@@ -96,7 +98,7 @@ export function createPrize(heist: HeistNow, { speak, placeOf }: PrizeTools) {
   }
 
   /**
-   * A set's pieces are taken by whoever passes one, in any scene, as a thing is by walking up to it; and it is said how many
+   * A set's pieces are taken by whoever passes one, in any scene, as a thing is, each by its button; and it is said how many
    * of how many are had: "Two of six amber necklaces" (sets.ts).
    */
   function takeSet(player: Player) {
@@ -104,7 +106,9 @@ export function createPrize(heist: HeistNow, { speak, placeOf }: PrizeTools) {
     if (!set) return;
     const pieces = heist.things.filter(({ kind, at }) => kind === set.kind && set.pieces.some((piece) => piece.at === at));
     for (const piece of pieces) {
-      if (piece.isTaken || !heist.castle || !isInReach(player, piece.at, heist.castle.level)) continue;
+      if (piece.isTaken || !heist.castle) continue;
+      const far = reachOf(player, piece.at, heist.castle.level);
+      if (far > SLACK || !heist.deeds.offer(takeDeed(`piece ${pieces.indexOf(piece)}`, piece.at, far)).isDone) continue;
       piece.isTaken = true;
       cue('right');
       const had = pieces.filter(({ isTaken }) => isTaken).length;

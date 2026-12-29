@@ -35,6 +35,8 @@ import { stoneOf } from './materials/houseStone';
 import { keptPictures, type Pictures } from './castle/keptPictures';
 import { BUILT_OF, createMaterialLibrary } from './materials/library';
 import { rememberPageVersion } from './offline/keptVersions';
+import { createDeedsOnPage } from './deeds/onPage';
+import { createWalkDeeds } from './page/walkDeeds';
 import { setUpControls } from './player/controlsOnPage';
 import { createFollowCamera, type FollowCamera, type FollowView } from './player/followCamera';
 import { animalNamed, fetchCrew, wearOutfit } from './crew/crew';
@@ -123,8 +125,11 @@ const abilities = setUpPrototypes(canvas, prototypes, element('#controls'), elem
   paws: () => (fox.object.visible ? fox.pawsAt() : undefined),
   head: () => (fox.object.visible ? fox.attach('head') : undefined),
 });
+/** The buttons of what can be done, at the things themselves (src/deeds/); and a jump and a crouch, on a heist's walk. */
+const deeds = createDeedsOnPage(canvas, page, controls);
+const walkDeeds = createWalkDeeds({ deeds, isCrouching: () => controls.isCrouching, toggleCrouch: () => controls.toggleCrouch() });
 /** The minigames (src/minigames/): one is under way only if the address or the heist begins it. */
-const minigames = createMinigamePlay(canvas, page);
+const minigames = createMinigamePlay(canvas, page, deeds);
 const atRest = createHallsAtRest();
 // The jump button is also the grab while the prototypes are on (Ed: "jump is also climb").
 controls.gateJump(() => minigames.isPlaying || abilities.jump());
@@ -151,8 +156,8 @@ const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#cop
   if (next.name !== fox.animal.name) controls.stand();
   fox.become(next);
   if (spot && !opening.hasPlayer) startWalk(placePlayer(spot.x, spot.y + 0.02, spot.z, spot.yaw));
-}, hardness, minigames);
-/** What the jump button is called while somebody walks: *Glide* only where it opens Bat's wings, at an edge that he is to go over and in the air. */
+}, hardness, minigames, deeds);
+/** What the jump button in the corner is called while somebody walks with no heist: *Glide* only where it opens Bat's wings, in the air. */
 const jumpButton = element('#jump');
 function nameJump(words: string) {
   if (jumpButton.dataset.walks === words) return;
@@ -714,6 +719,7 @@ function frame(now: number) {
   requestAnimationFrame(frame);
   try {
     walkAndDraw(now);
+    deeds.after();
   } catch (error) {
     const words = `The castle cannot be drawn. ${(error as Error).message}`;
     if (words === lastFailure) return;
@@ -722,6 +728,16 @@ function frame(now: number) {
     tell(words);
   }
 }
+/** What is on a wall or in one, a key or a lock, has it so near behind it: 70 cm, for a table's edge may be before a thing too. */
+const NEAR_STONE = metres(0.7);
+/** Whether nothing of the castle is between an eye and a place, but for what is right at it. */
+const isInSight = (from: { readonly x: number; readonly y: number; readonly z: number }) => ({ x, y, z }: { readonly x: number; readonly y: number; readonly z: number }): boolean => {
+  const [dx, dy, dz] = [x - from.x, y - from.y, z - from.z];
+  const far = Math.hypot(dx, dy, dz) - NEAR_STONE;
+  if (far <= 0 || !castle?.level.cast) return true;
+  const long = far + NEAR_STONE;
+  return castle.level.cast(from.x, from.y, from.z, dx / long, dy / long, dz / long, far) === undefined;
+};
 function walkAndDraw(now: number) {
   // Held, the fox still turns to where it faces and the camera comes round behind it: only the walk and the clocks stop.
   // A phone that was locked, or a page out of sight, comes back with one picture long after the last: only a second of that is played.
@@ -750,8 +766,13 @@ function walkAndDraw(now: number) {
     if (!isCutting) walk.look(left, up);
     const hasWings = fox.animal.name === 'bat';
     const isHigh = !walk.player.standing && castle?.level.surfaceBelow(walk.player.x, walk.player.z, walk.player.y, walk.player.y - metres(1.5)) === undefined;
-    nameJump(hasWings && (isHigh || heistPlay.isGliding || heistPlay.isAtEdge(walk.player)) ? 'Glide' : 'Jump');
-    const asked = { ...controls.wish(), jump: controls.takeJump(), ...(hasWings && controls.isJumpHeld && { wings: true }) };
+    nameJump(hasWings && isHigh ? 'Glide' : 'Jump');
+    const pushed = controls.wish();
+    // In a heist nothing stands in the corner: a jump and a crouch come up where they are of use.
+    document.body.classList.toggle('walks-by-deeds', heistPlay.isOn);
+    const isOnWalk = heistPlay.isOn && !minigames.isPlaying && !scenes.isPlaying && !opening.hasPlayer && !isCutting && !isPause;
+    const jumps = isOnWalk && castle ? walkDeeds.offer(castle, walk.player, walk.player.yaw - (Math.hypot(pushed.right, pushed.forward) > 0.2 ? Math.atan2(pushed.right, pushed.forward) : 0), hasWings && isHigh && !heistPlay.isGliding, seconds) : undefined;
+    const asked = { ...pushed, jump: controls.takeJump() || jumps?.jump === true, ...(hasWings && (controls.isJumpHeld || jumps?.isHeld) && { wings: true }) };
     const [{ x: fromX, z: fromZ }, wish] = [walk.player, isCutting || isPause ? { ...asked, right: 0, forward: 0, jump: false } : asked];
     // The opening's climb, a minigame or the walk: one of them has the player.
     const isClimbing = opening.climb(walk, seconds, wish);
@@ -878,6 +899,7 @@ function walkAndDraw(now: number) {
     if (castle) clearSleepers(castle.dressed, eye ?? seen);
     clearLeaves(castle?.level, eye ?? seen, !eye && fox.object.visible && !scenes.isPlaying ? own : undefined, shown, ourDoor());
     view.draw(eye ?? seen, seconds, isThird && !eye ? bodyEye : undefined, zoom);
+    if (!isPause) deeds.picture({ view: eye ?? seen, zoom, isClear: isInSight(eye ?? seen) }, shown);
     if (cut && !cut.isPlaying) {
       cutCopied = cutView.capture(canvas);
       endSceneCut();
@@ -985,6 +1007,8 @@ Object.assign(window, {
     /** The castle's machines as they go, for a check to stop one. */
     machines: () => (castle ? machinesInPlay(castle.dressed) : []),
     clatter,
+    /** What can be done now, and where its button is on the page. */
+    deeds: () => deeds.offered,
     heist: heistPlay,
     opening,
     /** The last cut's copy of the picture: whether it had anything in it, and the copy itself. */

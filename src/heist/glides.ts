@@ -162,11 +162,13 @@ export function wishInFlight(glide: Over, player: Player, wish: Wish): Wish {
   return player.y < at.y + UP && player.vy > 0 ? STAND_STILL : { ...towards(player, ox, oz), fast: true, wings: true };
 }
 
-/** Whether he can go over from where he stands, and is turned to it. */
-export function isToGoOver({ at, out }: Pick<GlideDown, 'at' | 'out'>, { x, y, z, yaw, standing }: Player): boolean {
-  if (!standing || Math.abs(y - at.y) > 0.2 || Math.hypot(x - at.x, z - at.z) > GLIDE.within) return false;
-  return -Math.sin(yaw) * out[0] - Math.cos(yaw) * out[1] > Math.cos(GLIDE.turned);
+/** How far he is from going over, by where he stands and how he is turned, as a share of what may be: up to 1 he can. */
+export function farFromOver({ at, out }: Pick<GlideDown, 'at' | 'out'>, { x, y, z, yaw, standing }: Player): number {
+  if (!standing || Math.abs(y - at.y) > 0.2) return Infinity;
+  const turned = Math.acos(Math.min(1, Math.max(-1, -Math.sin(yaw) * out[0] - Math.cos(yaw) * out[1])));
+  return Math.max(Math.hypot(x - at.x, z - at.z) / GLIDE.within, turned / GLIDE.turned);
 }
+export const isToGoOver = (glide: Pick<GlideDown, 'at' | 'out'>, player: Player): boolean => farFromOver(glide, player) <= 1;
 
 /** Nobody is in the air longer than this, in seconds. */
 const LONGEST = 25;

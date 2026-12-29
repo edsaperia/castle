@@ -1,5 +1,6 @@
 // Bat's ways down on his wings (docs/WAYS.md, *Over the edge*): found in the castle, flown, told and played.
 import * as THREE from 'three';
+import { NO_DEEDS } from '../src/deeds/deed';
 import { describe, expect, it } from 'vitest';
 import { isRoom } from '../src/castle/storeys';
 import { findPathToAny } from '../src/guards/navigation';
@@ -148,7 +149,7 @@ describe('played', () => {
   function playing() {
     const said: string[] = [];
     let put: { x: number; y: number; z: number } | undefined;
-    const heist = { castle: { dressed: own.dressed, level: own.level }, graph: own.graph, plan: own.plan, playing: 'bat', clock: { state: 'running', beat: own.i }, isWingsTold: false } as unknown as HeistNow;
+    const heist = { castle: { dressed: own.dressed, level: own.level }, graph: own.graph, plan: own.plan, playing: 'bat', clock: { state: 'running', beat: own.i }, isWingsTold: false, deeds: NO_DEEDS } as unknown as HeistNow;
     const gliding = createGliding(heist, { speak: (_, words) => { said.push(words); }, playAs: (_, spot) => { put = spot; } });
     const { at, out } = own.glide;
     let player = standing(at.x, at.y, at.z, Math.atan2(-out[0], -out[1]));
