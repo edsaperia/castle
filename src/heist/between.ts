@@ -5,7 +5,7 @@ import type { NavGraph } from '../guards/navigation';
 import type { Level } from '../player/level';
 import { createRng } from '../rng';
 import { metres } from '../scale';
-import { isUsedBefore, roomsOf, roundsFor, withGame } from './games';
+import { isKeptClear, isUsedBefore, roomsOf, roundsFor, withGame } from './games';
 import type { HeistGame } from './games/game';
 import { gamesIn } from './friend';
 import { HEIST_GAMES } from './games/list';
@@ -74,7 +74,7 @@ export function* placeBetween(plan: Plan, dressed: DressedCastle, level: Level, 
   const order = games.map((game) => ({ game, times: game.isRough ? 1 + (seen[game.name] ?? 0) : 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
   // The settled ones have their places before any other: each in the scene where it is most in the middle. The longest
   // first, for every long walk to have one, though on a slow phone a short one played first then has its own later (#267).
-  const longest = beats.map((beat, i) => ({ beat, i })).filter(({ beat }) => beat.round !== undefined && beat.kind !== 'out' && !beat.game).sort((a, b) => b.beat.route.length - a.beat.route.length);
+  const longest = beats.map((beat, i) => ({ beat, i })).filter(({ beat }) => beat.round !== undefined && beat.kind !== 'out' && !beat.game && !isKeptClear(dressed, beat)).sort((a, b) => b.beat.route.length - a.beat.route.length);
   // And at last a long way that is still without one is looked over again, from other places in its rooms.
   const passes = [{ own: order.filter(({ isRough }) => !isRough), least: 0, looks: 0 }, { own: order, least: SHORT, looks: 0 }, ...Array.from({ length: LOOKS }, (_, k) => ({ own: order, least: LONG, looks: k + 1 }))];
   for (const { own, least, looks } of passes) for (const { beat, i } of longest) {

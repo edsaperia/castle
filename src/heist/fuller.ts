@@ -30,6 +30,8 @@ export function withSomething(plan: Plan, guide: Guide, level: Solid): Plan {
   for (let i = 0; i < now.beats.length; i++) {
     const own = now.beats[i];
     const place = names.get(own.where.room);
+    // The first round is the jail's alone, where the friend is freed first (games.ts).
+    if (own.round === 1 && guide.storeys.plan.recipe.freesFirst > 0) continue;
     if (!isNothing(own) || !place?.source || isGreatPrize(place.source.kind) || now.beats.some(({ item }) => item?.kind === place.source!.kind)) continue;
     const end = own.route.path.at(-1)!;
     // On from where the way ends now, and not out of the room again.
