@@ -2,13 +2,15 @@
 //   node test/browser/tried.ts [name, or shot] [seed, or 3] [folder for a picture, or -]
 // `?heist&try=<name>` is without the table, begins at the beat that has it, just before its room, and it begins as the
 // player walks in. A rough one that goes wrong is over and the heist goes on; one that is stuck can be left after half a
-// minute, by its own small button. GitHub runs it (docs/CHECKS.md).
+// minute, by its own small button. A castle with no place for it sends the page on to another, which fails at once and
+// names that castle (helpers/sentOn.ts). GitHub runs it (docs/CHECKS.md).
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { untilBegunHere } from '../helpers/sentOn.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [name = 'shot', seed = '3', pictures = '-'] = process.argv.slice(2);
@@ -24,7 +26,8 @@ page.on('pageerror', (error: Error) => errors.push(error.message));
 const checks = <T>(read: string) => page.evaluate((read: string) => new Function('checks', `return ${read}`)((window as any).castleChecks), read) as Promise<T>;
 
 await page.goto(`http://localhost:4398/castle/?heist&try=${name}&seed=${seed}&time=night&weather=clear`);
-await page.waitForFunction(() => (window as any).castleChecks?.heist.clock.state === 'running', null, limit);
+// Castle `seed` has the game, or this fails at once, naming the castle the page was sent on to.
+await untilBegunHere(page, limit.timeout);
 assert.equal(await page.locator('#tavern').count(), 0);
 const beat = await checks<{ who: string; game?: { name: string; room: string } }>('(({ who, game }) => ({ who, game }))(checks.heist.plan.beats[checks.heist.clock.beat])');
 assert.equal(beat.game?.name, name);
