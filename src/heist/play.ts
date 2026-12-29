@@ -90,11 +90,9 @@ import { crewDeeds, endingHeadline, endOf, isRoundEnd, OFFER_RISK, offerTaken, o
 import { roundShut } from './walledUp';
 import { withoutEmpty } from './leftOut';
 import { shortOf } from './goingOn';
-import type { Gaoler, Noise } from '../guards/gaoler';
-import { asleepIn, gaolerOf, setDozing } from '../guards/live';
+import type { Noise } from '../guards/gaoler';
+import { asleepIn } from '../guards/live';
 import { lastTouches } from './cutShort';
-import { DOZING } from './dozing';
-import { createLightSleeper, SLEEPER, SLEEPER_SAYS, stirCurtains, type LightSleeper, type SleeperSays } from './lightSleeper';
 import { createScramble } from './blown';
 import { createOfferChoice } from './offering';
 import { guided, meanwhile, offered } from './spoken';
@@ -107,6 +105,7 @@ import { our, the } from './crewNames';
 import { towerOf } from './scenes/bellTower';
 import { awayWords, caughtWords, doneWords, homeWords, laterWords, oursWords, OVER_THE_WALL } from './scenes/words';
 import { createWhere } from './play/where';
+import { createAsleep } from './play/asleep';
 import { heistNow, type Cut, type HeistMinigames, type HeistNow, type Spot } from './play/now';
 import type { HeistPlay } from './play/heistPlay';
 
@@ -214,12 +213,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** The beats done whose minigame was never met, or was gone round. */
   const missed = new Set<number>();
   const slips = createSlips();
-  /** Of each who can be woken, what they have heard and seen. */
-  const sleepers = new Map<Gaoler, LightSleeper>();
   const scramble = createScramble();
-  /** The round for which those who nod off have done so. */
-  let dozedIn: number | undefined;
   const speak = (who: CrewName, words: string, isUrgent = false) => { [heist.lines, heist.lineLeft] = isUrgent ? [[{ who, words }], 0] : [[...heist.lines, { who, words }], heist.lineLeft]; };
+  /** Whoever is asleep by the way (`play/asleep.ts`). */
+  const { asleepAgain, settleHouse, nodOff, pastSleepers } = createAsleep(heist, { speak });
   const whispered = new Set<CrewName>();
   const hud = createHeistHud(page, () => heist.names, () => {
     again();
@@ -244,10 +241,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     heist.hasBrewed = false;
     slips.clear();
     [heist.hasSeenPrize, heist.cameFrom, heist.isCurtainTold, heist.isSunTold, heist.batFor] = [false, undefined, false, false, 0];
-    heist.warnedOf.clear();
-    heist.warnedOfDozers = 0;
-    heist.litAt.clear();
-    sleepers.clear();
+    asleepAgain();
     scramble.stop();
     heist.tolls = 0;
     forgetCapture();
@@ -261,10 +255,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     heist.jingling = undefined;
     heist.castle?.dungeon?.reset();
     heist.castle?.snuffed.clear();
-    // The rest of the house too: some were woken, and one who sleeps soundly slept lightly by the end.
-    if (heist.castle) for (const { own } of asleepIn(heist.castle.dressed)) own.reset();
-    if (heist.castle) setDozing(heist.castle.dressed, undefined);
-    dozedIn = undefined;
+    settleHouse();
     if (heist.castle) {
       openAgain(heist.castle.dressed);
       const train = trainIn(heist.castle.dressed.machines);
@@ -356,34 +347,6 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     speak(heist.playing, laterWords(prize.kind));
   }
 
-  /** Who has nodded off by now (dozing.ts): those of each round as it begins, but never in the room that somebody is played in. */
-  function nodOff(room: string | undefined) {
-    const { plan, castle, clock } = heist;
-    const round = plan?.beats[clock.beat]?.round ?? 1;
-    if (!plan?.dozers?.length || !castle || heist.placing || dozedIn === round) return;
-    dozedIn = round;
-    setDozing(castle.dressed, plan.dozers.filter((one) => one.round <= round && one.room !== room));
-  }
-  /** By the gaoler's table, and by whoever else is asleep in the castle (docs/ASLEEP.md): whoever runs there rouses them, and whoever they see then is had up, for so many seconds. */
-  function pastSleepers(player: Player, room: string | undefined, seconds: number) {
-    if (!heist.playing || !heist.castle) return;
-    const { dressed, dungeon } = heist.castle;
-    const gaoler = dungeon && gaolerOf(dressed);
-    for (const { room: theirs, own, says, curtains, isInLight, ears } of [...(gaoler ? [{ room: dungeon.room, own: gaoler, says: undefined, curtains: undefined, isInLight: false, ears: undefined }] : []), ...asleepIn(dressed)]) if (own.canWake || says) {
-      if (curtains) {
-        const { light, isBrushed, isLit } = stirCurtains(curtains, player, seconds);
-        if (light > 0) {
-          own.hears(light);
-          heist.litAt.set(own, heist.clock.elapsed);
-        }
-        if (isBrushed && !heist.isCurtainTold) speak(heist.playing, SLEEPER_SAYS.curtain, true);
-        else if (isLit && !heist.isSunTold) speak(heist.playing, SLEEPER_SAYS.sun, true);
-        heist.isCurtainTold ||= isBrushed;
-        heist.isSunTold ||= isLit;
-      }
-      pastOne(own, theirs, player, room, seconds, says, curtains !== undefined, curtains?.some(({ sun }) => sun), isInLight, ears);
-    }
-  }
   /** Whether whoever walks the great prize out has got to where the way ends, or been long enough in its room. */
   function isWellIn(player: Player, isInRoom: boolean, seconds: number) {
     const end = heist.graph && heist.plan?.beats[heist.clock.beat].route.path.at(-1);
@@ -409,32 +372,6 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     heist.jingling.heard.push({ name: isBell ? 'bell rings' : 'armour clinks', at, ...JINGLES[does][isBell ? 'bell' : 'crown'] });
     heist.jingling.last = { x: player.x, y: player.y, z: player.z, reach: JINGLE[does].carries, since: 0 };
     globalThis.dispatchEvent?.(new CustomEvent('heist-noise', { detail: { at, carries: JINGLE[does].carries, reaches } satisfies Noise }));
-  }
-  function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number, says: SleeperSays = SLEEPER_SAYS, isInBedroom = false, isInSun = false, isInLight = false, ears?: number) {
-    const { x, y, z } = asleep.body;
-    const isClear = () => {
-      // In a sleeper's own room only one who crouches has anything to be hidden by: what stands there is counted as high as its highest.
-      if (isInBedroom && room === theirs && !player.crouching) return true;
-      const [dx, dy, dz] = [player.x - x, player.y + (player.crouching ? 0.3 : 0.55) - (y + 0.65), player.z - z];
-      const far = Math.hypot(dx, dy, dz);
-      return heist.castle!.level.cast?.(x, y + 0.65, z, dx / far, dy / far, dz / far, far - 0.1) === undefined;
-    };
-    if (!heist.warnedOf.has(asleep) && (room === theirs || (ears !== undefined && Math.abs(player.y - y) < 1 && Math.hypot(player.x - x, player.z - z) < DOZING.warns && isClear()))) {
-      // One who has nodded off is told of as soon as he is in plain sight, in time to slow down.
-      heist.warnedOf.add(asleep);
-      // Of those who have nodded off, why the first of them is there.
-      speak(heist.playing!, isInSun ? SLEEPER_SAYS.nearSun : ears !== undefined && ++heist.warnedOfDozers > 1 ? SLEEPER_SAYS.near : says.near);
-    }
-    if (!sleepers.has(asleep)) sleepers.set(asleep, createLightSleeper(ears));
-    const tells = sleepers.get(asleep)!.tick(seconds, asleep, player, isClear, room === theirs, isInLight ? SLEEPER.seesInLight : SLEEPER.sees);
-    if (!tells) return;
-    const isByDay = tells === 'stirs' && heist.clock.elapsed - (heist.litAt.get(asleep) ?? -Infinity) < 1;
-    speak(heist.playing!, isByDay ? SLEEPER_SAYS.stirsByDay : says[tells], true);
-    if (tells !== 'sees') return;
-    heist.clock = { ...heist.clock, elapsed: heist.clock.elapsed + SLEEPER.costs };
-    heist.countdown = loseTime(heist.countdown, SLEEPER.costs);
-    // Out with the great prize, it is a dream to him, and he is seen to think so.
-    if (heist.jingling) asleep.settles();
   }
 
   /** Whether a beat's minigame is still to be met: not once it is over, nor once they are in its room by some other way, but for one that begins at a place in it. */
