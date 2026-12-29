@@ -3,8 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ShutWay } from '../src/castle/shutWays';
 import type { KeyInPlay } from '../src/heist/live';
-import { keyLine, type LinksNow } from '../src/heist/linksInPlay';
-import { isShutStill } from '../src/heist/shutInPlay';
+import { keyLine, type LinksNow } from '../src/heist/play/links';
+import { isShutStill } from '../src/heist/play/shut';
 import type { Level } from '../src/player/level';
 import type { Player } from '../src/player/movement';
 

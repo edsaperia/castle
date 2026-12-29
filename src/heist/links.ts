@@ -737,7 +737,7 @@ function withKeyLink(plan: Plan, guide: Guide, isClear?: IsClear, doors?: OwnDoo
 /** The scenes that only a link puts in. */
 export const LINK_KINDS: ReadonlySet<string> = new Set(['unbar', 'break', 'key', 'pass', 'unlatch', 'mend', 'lock', 'haul']);
 
-/** With its walks to be short (docs/HEIST.md, *Short walks*), no link may make a scene a longer walk than this, 150 m, that was not one before. */
+/** With its walks to be short (docs/heist/short-walks.md), no link may make a scene a longer walk than this, 150 m, that was not one before. */
 const SHORT = { longest: metres(150) } as const;
 function isTooFar(linked: Plan, plan: Plan, { storeys }: Guide): boolean {
   const before = new Set(plan.beats.map(({ route }) => route));

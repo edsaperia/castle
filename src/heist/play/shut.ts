@@ -1,8 +1,8 @@
 // Where something shut that is pushed at stands against the heist's way (castle/shutPush.ts, shutWords.ts).
-import { shutWaysIn, type ShutWay } from '../castle/shutWays';
-import { placeAt, type NavGraph } from '../guards/navigation';
-import type { Level } from '../player/level';
-import type { DoorInPlay } from './live';
+import { shutWaysIn, type ShutWay } from '../../castle/shutWays';
+import { placeAt, type NavGraph } from '../../guards/navigation';
+import type { Level } from '../../player/level';
+import type { DoorInPlay } from '../live';
 
 /** How long it stays said, in seconds. */
 export const SHUT_SAID = 2.5;

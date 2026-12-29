@@ -11,7 +11,7 @@ import { everyShiftLine, SHIFT, withDogsWork } from '../src/heist/dogsPlace';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { withLinks } from '../src/heist/links';
 import type { Clock } from '../src/heist/clock';
-import { beenHere, type LinksNow } from '../src/heist/linksInPlay';
+import { beenHere, type LinksNow } from '../src/heist/play/links';
 import type { Beat, Plan } from '../src/heist/plan';
 import { clearOf, marksOf, nameRooms } from '../src/heist/places';
 import { goalOf } from '../src/heist/scenes/goals';

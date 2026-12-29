@@ -61,7 +61,7 @@ export interface PlanRoute {
 /** A stretch of a way: walked, or by one of the castle's passages. Each begins at the place where the one before it ends. */
 export interface Stretch { kind: WayKind; from: number; to: number; passage?: string }
 
-/** What a beat makes so for a later one, as the plan on the table and the narrator tell it (docs/HEIST.md, *Links*). */
+/** What a beat makes so for a later one, as the plan on the table and the narrator tell it (docs/heist/links.md). */
 export interface PlanLink {
   /** One short sentence: "Mouse has the key to the store room, for Dog." */
   words: string;
@@ -85,7 +85,7 @@ export interface Beat {
   where: PlanPlace;
   /** The hour of the night it is set at, as a decimal hour: 23.5 is half past eleven. */
   hour: number;
-  /** The first part of a long walk (docs/HEIST.md, *Short walks*): it ends in a room about in its middle where there is nothing to do, and they go on at once to where their next beat ends. It is neither told nor counted as a stop. */
+  /** The first part of a long walk (docs/heist/short-walks.md): it ends in a room about in its middle where there is nothing to do, and they go on at once to where their next beat ends. It is neither told nor counted as a stop. */
   isHalfway?: true;
   /** Its way begins further on than where that one of the crew last was: the long walk there is cut, and the picture goes to where it begins (`endOfWay` in liftLink.ts). */
   isCut?: true;

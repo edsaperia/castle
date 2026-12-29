@@ -1,4 +1,4 @@
-// An instrument for playtests by fresh eyes (docs/MINIGAMES.md): it keeps the built page open with a minigame in it, and
+// An instrument for playtests by fresh eyes (docs/minigames/shared.md): it keeps the built page open with a minigame in it, and
 // time held still between one move and the next, so that somebody who sees only pictures and words can play it.
 //   node test/browser/playtest.ts serve [port] [folder of the build]     keeps the page
 //   curl -s "localhost:4390/new?minigame=climb&round=1&seed=6&out=/tmp/a"     begins, and gives a picture

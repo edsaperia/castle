@@ -1,4 +1,4 @@
-// Where the minigames draw their holds, ropes and targets (docs/MINIGAMES.md): it makes nothing, and draws nothing of its own
+// Where the minigames draw their holds, ropes and targets (docs/minigames/shared.md): it makes nothing, and draws nothing of its own
 // until one is played. And what a heist has standing in the castle to be played with (src/minigames/standing.ts), drawn
 // whenever it is in sight.
 import * as THREE from 'three';

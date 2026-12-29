@@ -56,7 +56,7 @@ A quarter turn could keep its stairwells, four of them, but then half the seeds 
 | `ruins.ts`, `plantPictures.ts` | Its age: broken wall-tops and towers, fallen stones, and the plants on its ledges |
 | `furnish.ts` | Which furnishings stand and hang in which room, as plain data |
 | `workRooms.ts` | Which rooms are the kitchen, the stable and the store rooms ([FURNITURE.md](FURNITURE.md)) |
-| `floorOf.ts`, `slabs.ts` | What each room's floor is of. Half the destination rooms, and many chambers, mostly the larger, have **slab floors**: square flagstones 67 cm across with dark joints, all in one lattice through the castle, turned an eighth as its long walls are, and never under a carpet. A trap floor is played on them ([MINIGAMES.md](MINIGAMES.md)) |
+| `floorOf.ts`, `slabs.ts` | What each room's floor is of. Half the destination rooms, and many chambers, mostly the larger, have **slab floors**: square flagstones 67 cm across with dark joints, all in one lattice through the castle, turned an eighth as its long walls are, and never under a carpet. A trap floor is played on them ([minigames/trap.md](minigames/trap.md)) |
 | `chambers.ts`, `footprint.ts` | What each chamber is for, and where its furniture stands, measured on its floor ([FURNITURE.md](FURNITURE.md)) |
 | `lanes.ts` | The floor of each room that is kept clear to walk on: before its doorways, between them, and through its necks ([FURNITURE.md](FURNITURE.md)) |
 | `doors.ts` | Its doors, gates and portcullises, open and closed, as plain data ([DOORS.md](DOORS.md)) |

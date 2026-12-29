@@ -1,4 +1,4 @@
-// The scenes past the guards in a heist's plan (docs/HEIST.md, *Minigames*): at most one in each round, in a room that one
+// The scenes past the guards in a heist's plan (docs/heist/games.md): at most one in each round, in a room that one
 // of its beats goes through, and never in the first beat. Whoever's beat it is gets past them on their own way, which the
 // guards' rounds cross. Only where a way past has been found, and never where there is another minigame.
 import { placeMillStop } from './millStop';

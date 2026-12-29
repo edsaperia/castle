@@ -1,4 +1,4 @@
-// The steady paw itself (docs/MINIGAMES.md), tick by tick, as plain numbers, so that a script can play it: a ring of keys
+// The steady paw itself (docs/minigames/paw.md), tick by tick, as plain numbers, so that a script can play it: a ring of keys
 // to be brought off a bent hook, past every bend and off its end, without touching it. Holding the button lifts the ring
 // off the wire, and the stick moves it; let go, it hangs on the wire again, and slides back to a dip if it is on a slope.
 // The hook heaves with each of the sleeper's breaths: a ring that hangs on it goes with it, and one held up does not.

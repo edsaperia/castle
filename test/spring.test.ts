@@ -1,4 +1,4 @@
-// Springing a friend from the jail (docs/HEIST.md): in the first three castles of the campaign that ends round 1, it can be
+// Springing a friend from the jail (docs/heist/jail.md): in the first three castles of the campaign that ends round 1, it can be
 // done by the player's own movement, and whoever is let out goes home with the rest, whatever becomes of round 2.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CASTLES } from '../src/campaign/castles';
@@ -68,7 +68,7 @@ describe('the ask', () => {
   });
 });
 
-// 240 seeds were tried when it was made, 80 of each, and all of them could be won (docs/HEIST.md).
+// 240 seeds were tried when it was made, 80 of each, and all of them could be won.
 describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as const)('campaign castle %i, seed %i', (which, seed) => {
   const { frees, recipe: wish } = FIRST_THREE[which];
   const recipe = settle(wish, seed);

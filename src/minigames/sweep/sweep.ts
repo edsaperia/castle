@@ -1,4 +1,4 @@
-// The sweep itself (docs/MINIGAMES.md), tick by tick, as plain numbers, so that a script can play it. The stick points a
+// The sweep itself (docs/minigames/sweep.md), tick by tick, as plain numbers, so that a script can play it. The stick points a
 // dash to the next dark place, to which side of it, and pushed up, to the one after; holding the button crouches for it,
 // and letting go goes. In the light too long, Fox is seen,
 // and is back in the last dark place. Past the edge of a light by a whisker, time slows and a second comes back.

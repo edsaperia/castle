@@ -144,7 +144,7 @@ export interface CastleRecipe {
   highBridges: number;
   /** Whether the mill's water stands in a cellar beside it for as long as the mill goes (docs/MACHINES.md, *The wet cellar*): 1, in a heist's castle with a mill that has space for one. */
   wetCellar: number;
-  /** Whether a heist is to have short walks between the things that happen in it (docs/HEIST.md, *Short walks*), and the best of how many castles it is had in: each takes as long to plan as one. 0 for whatever its castle gives. */
+  /** Whether a heist is to have short walks between the things that happen in it (docs/heist/short-walks.md), and the best of how many castles it is had in: each takes as long to plan as one. 0 for whatever its castle gives. */
   shortWalks: number;
   /** `everyRound`: a heist always has something to take in each round. `chance`: its first may have nothing. Without a heist it makes no difference. */
   loot: LootChoice;
@@ -156,7 +156,7 @@ export interface CastleRecipe {
   grandFeature: GrandFeature;
   /** Which working machine it has (docs/MACHINES.md), where it has space for it. The plan is the same whatever it is. */
   machine: MachineChoice;
-  /** Where those whose castle it is are for the length of a heist (docs/HEIST.md, *Who is at home*). The plan is the same whatever it is, but that a heist where they are asleep by day has the best bedchamber in its last round. */
+  /** Where those whose castle it is are for the length of a heist (docs/heist/at-home.md). The plan is the same whatever it is, but that a heist where they are asleep by day has the best bedchamber in its last round. */
   household: HouseholdChoice;
   /** Whether it has a strongroom (#407), a vault on its lowest floor that nobody opens alone, and what opens its door: the star clock as it strikes, the mill stopped, whose water stands before it (docs/MACHINES.md, *The wet cellar*), or all four of the crew, where it is the fox's own family's. Without a heist it makes no difference, and the rest of the plan is the same whatever it is. */
   strongroom: StrongroomChoice;

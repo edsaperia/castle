@@ -1,4 +1,4 @@
-import { shutByLinks } from '../src/heist/linksInPlay';
+import { shutByLinks } from '../src/heist/play/links';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { pathLength } from '../src/guards/navigation';
 import type { CrewName } from '../src/heist/ask';

@@ -1,4 +1,4 @@
-// The geese of the house, out on the lake in a line until breakfast (src/castle/geese.ts, docs/HEIST.md, *Who is at home*):
+// The geese of the house, out on the lake in a line until breakfast (src/castle/geese.ts, docs/heist/at-home.md):
 // put on the water with the land, and drawn all together in a few draws, on the water and on their way home.
 import * as THREE from 'three';
 import { gooseWake, gooseWing, SHOULDER, whiteGoose } from '../../props/goose';

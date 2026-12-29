@@ -1,4 +1,4 @@
-// The pipes (docs/MINIGAMES.md, *The pipes*): where water goes, that every round can be turned to the goose, and the run.
+// The pipes (docs/minigames/pipes.md): where water goes, that every round can be turned to the goose, and the run.
 import { describe, expect, it } from 'vitest';
 import { ROUNDS, NOTHING_ASKED, type Asked } from '../src/minigames/frame';
 import { flowOf, layCourse, openTo, tapsBetween, turnsOf, type Course } from '../src/minigames/pipes/course';

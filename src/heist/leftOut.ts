@@ -1,4 +1,4 @@
-// A scene that came to nothing (docs/HEIST.md, *Short walks*): a walk to a room with nothing to take, nobody to spring, no
+// A scene that came to nothing (docs/heist/short-walks.md): a walk to a room with nothing to take, nobody to spring, no
 // link, and no place for a minigame, which is known only once they have all been placed. It is left out of the plan, and
 // whoever's it was goes straight on to where their next scene is, by its minigame. Plain data.
 import { begunFrom, isGathered } from './goingOn';

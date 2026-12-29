@@ -1,4 +1,4 @@
-// The climb itself (docs/MINIGAMES.md): what the stick and the button do, tick by tick, on a wall laid out flat. Plain
+// The climb itself (docs/minigames/climb.md): what the stick and the button do, tick by tick, on a wall laid out flat. Plain
 // numbers, with no drawing and no browser, so that a script can play it.
 //
 // The stick points, the button leaps to the hold it points at. A leap pressed just as the paws land is a clean spring: it

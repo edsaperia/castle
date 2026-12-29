@@ -1,4 +1,4 @@
-// The words of the way, as playtesters stumbled on them (docs/HEIST.md, *Playtests*): each held to what the castle itself
+// The words of the way, as playtesters stumbled on them (docs/heist/told.md): each held to what the castle itself
 // has there, its steps, its walls and its furniture, and not to the code that says it.
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

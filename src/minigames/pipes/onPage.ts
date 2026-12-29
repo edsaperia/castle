@@ -1,4 +1,4 @@
-// The pipes as the page plays them (docs/MINIGAMES.md, *The pipes*): the run on the castle's own wall, whose pieces turn there
+// The pipes as the page plays them (docs/minigames/pipes.md): the run on the castle's own wall, whose pieces turn there
 // and whose water is the castle's; an eye that goes from behind Mouse to straight before it, and then out to the fountain.
 import type { OpenCastle } from '../../castle/createCastle';
 import { layPipes, turnBack, type PipeWall } from '../../castle/machines/pipeWall';

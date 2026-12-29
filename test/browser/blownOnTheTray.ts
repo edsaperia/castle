@@ -1,4 +1,4 @@
-// The plan blown while Dog is on her tray (docs/HEIST.md, *Rounds*; docs/TRAY.md), in a real Chromium:
+// The plan blown while Dog is on her tray (docs/heist/rounds.md; docs/TRAY.md), in a real Chromium:
 //   node test/browser/blownOnTheTray.ts [folder for pictures]
 // On her way down she rides on to the end, with the word and the bell over it, and is out as she gets off, however long that
 // is; and one who has not set off yet has as long as anybody. GitHub runs it (docs/CHECKS.md). It needs a global Playwright, as `offline.ts`.

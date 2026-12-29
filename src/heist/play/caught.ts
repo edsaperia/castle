@@ -1,23 +1,23 @@
 // Being caught in a heist, in play: who would come for one of the crew if a guard caught them, the guard leading them off,
 // the one who comes up behind him (the bonk), and, if nobody comes or comes too late, the cell and the plan's second way
-// to whoever springs them (#386: moved out of play.ts as it was). `createHeistPlay` gives it the heist as it is now.
-import { setGuardsInPlay } from '../guards/live';
-import type { GuardBody } from '../guards/guards';
-import { pathLength } from '../guards/navigation';
-import { bonking } from '../minigames/bonk/onPage';
-import type { MinigamePlay } from '../minigames/play';
-import type { CrewName } from './ask';
-import { placesToTake, RESCUE, rescuedSeconds, rescueSeconds, seekRescue, shareOf, type CaptureView, type Rescue } from './capture';
-import { HEIST } from './measures';
-import { goesOnWith, loseTime, sceneStart } from './countdown';
-import type { HardnessChoice } from './hardness';
-import type { HeistHud } from './hud';
-import { barredNow, LINK_KINDS, type LinksNow } from './linksInPlay';
-import { leastFor, seekLockedUp, springSeconds, withBackup, type LockedUp } from './lockedUp';
-import type { Beat, PlanRoute } from './plan';
-import type { HeistNow, Spot } from './play';
-import { gatePlace, routeTo } from './route';
-import type { Slips } from './slips';
+// to whoever springs them. `createHeistPlay` gives it the heist as it is now.
+import { setGuardsInPlay } from '../../guards/live';
+import type { GuardBody } from '../../guards/guards';
+import { pathLength } from '../../guards/navigation';
+import { bonking } from '../../minigames/bonk/onPage';
+import type { MinigamePlay } from '../../minigames/play';
+import type { CrewName } from '../ask';
+import { placesToTake, RESCUE, rescuedSeconds, rescueSeconds, seekRescue, shareOf, type CaptureView, type Rescue } from '../capture';
+import { HEIST } from '../measures';
+import { goesOnWith, loseTime, sceneStart } from '../countdown';
+import type { HardnessChoice } from '../hardness';
+import type { HeistHud } from '../hud';
+import { barredNow, LINK_KINDS, type LinksNow } from './links';
+import { leastFor, seekLockedUp, springSeconds, withBackup, type LockedUp } from '../lockedUp';
+import type { Beat, PlanRoute } from '../plan';
+import type { HeistNow, Spot } from './now';
+import { gatePlace, routeTo } from '../route';
+import type { Slips } from '../slips';
 
 /** How lit a guard who sleeps on the floor is: his lantern is by him. */
 export const SLEEPS_IN = 0.8;
@@ -224,3 +224,5 @@ export function createCaught(heist: HeistNow, { hardness, minigames, hud, slips,
 
   return { lookForRescue, forgetCapture, setPhase, captureView, lockUp, ledAway, goOnWith, comeUpBehind };
 }
+
+export type Caught = ReturnType<typeof createCaught>;

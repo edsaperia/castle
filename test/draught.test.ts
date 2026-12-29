@@ -1,4 +1,4 @@
-// The sleeping draught that Mouse brews is drunk (docs/HEIST.md, *The draught in his cup*): which guard has it, that he drinks
+// The sleeping draught that Mouse brews is drunk (docs/heist/guards.md, *The draught in his cup*): which guard has it, that he drinks
 // it and drops, and that nothing is brewed for nobody.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids } from '../src/castle/createCastle';

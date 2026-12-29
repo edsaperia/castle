@@ -1,4 +1,4 @@
-// The run of a scene past the guards (docs/MINIGAMES.md): the player walks as they always do, the guards walk their rounds,
+// The run of a scene past the guards (docs/minigames/evade.md): the player walks as they always do, the guards walk their rounds,
 // and see and hear by the guards' own rules (src/guards/). Seen for too long, they are caught by the scarf, which costs
 // time, and are put back where they last hid. It ends at the way out, or by another way round. Plain data, no drawing.
 import { CALM, think, type Mind } from '../../guards/brain';

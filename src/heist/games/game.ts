@@ -1,4 +1,4 @@
-// What a minigame gives a heist, for the heist to place it on somebody's way (docs/HEIST.md, *Minigames*). Each has a file
+// What a minigame gives a heist, for the heist to place it on somebody's way (docs/heist/games.md). Each has a file
 // of its own here and a line in `list.ts`; nothing else has to know of a new one. Plain data.
 import type { DressedCastle } from '../../castle/dressCastle';
 import type { Passage } from '../../floorplan/floorPlan';

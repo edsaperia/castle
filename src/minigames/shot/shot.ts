@@ -1,4 +1,4 @@
-// The shot itself (docs/MINIGAMES.md), tick by tick, as plain numbers, so that a script can play it. The stick, a swipe or
+// The shot itself (docs/minigames/shot.md), tick by tick, as plain numbers, so that a script can play it. The stick, a swipe or
 // the mouse turns the bow, which sways. Holding the button holds the breath and steadies it for a moment; letting go looses
 // the bolt. It falls as it flies, and what hangs swings, so far shots are aimed over and ahead.
 import { castIn, createQuarrels, flyBolts, loose, type Quarrels } from '../../play/bolts';

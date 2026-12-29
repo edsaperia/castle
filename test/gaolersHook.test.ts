@@ -1,4 +1,4 @@
-// The keys of the jail on the gaoler's own hook (docs/HEIST.md, *Springing a friend*): where Fox comes alone, as at Mousehold,
+// The keys of the jail on the gaoler's own hook (docs/heist/jail.md): where Fox comes alone, as at Mousehold,
 // the steady paw is played for them at his table, and they open the cell.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';

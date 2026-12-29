@@ -1,4 +1,4 @@
-// Dog stops the mill (docs/MINIGAMES.md, *The sluice*): where in a castle, how it goes, and what it leaves.
+// Dog stops the mill (docs/minigames/sluice.md): where in a castle, how it goes, and what it leaves.
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CASTLES } from '../src/campaign/castles';

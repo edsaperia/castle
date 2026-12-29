@@ -1,4 +1,4 @@
-// What a minigame is to the page that plays it (docs/MINIGAMES.md): it finds a place in a castle, begins there at once,
+// What a minigame is to the page that plays it (docs/minigames/shared.md): it finds a place in a castle, begins there at once,
 // and then says, picture by picture, where the body is, what its paws do, where it is seen from and what is said.
 import type { OpenCastle } from '../castle/createCastle';
 import type { ShutWay } from '../castle/shutWays';

@@ -1,4 +1,4 @@
-// The sleeping draught that Mouse brews (src/minigames/brew/) has a guard to drink it (docs/HEIST.md, *The plan's parts, linked*):
+// The sleeping draught that Mouse brews (src/minigames/brew/) has a guard to drink it (docs/heist/links.md):
 // the next one that anybody has to get past after it. He stands at one end of his round with his mug on his belt; once he is
 // thirsty he drinks, goes round and round, and drops, and whoever waited for that walks by. Where there are two, the other is
 // still awake. If nothing was brewed he walks his round as any guard. The dinner's story, over again. Plain data.

@@ -10,7 +10,7 @@ import { settle } from '../src/castle/wish';
 import type { NavGraph } from '../src/guards/navigation';
 import { HEIST } from '../src/heist/measures';
 import type { Beat, Plan } from '../src/heist/plan';
-import type { HeistNow } from '../src/heist/play';
+import type { HeistNow } from '../src/heist/play/now';
 import { isRoundEnd, nextRoundThings, offerWords, roundOf, vaultNext } from '../src/heist/rounds';
 import { aloud } from '../src/heist/spoken';
 import { STRIKES, VAULT, vaultOf } from '../src/heist/vault';

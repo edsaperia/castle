@@ -40,7 +40,7 @@ export function checkTriedSeeds(tried: readonly (readonly [name: string, seed: n
     };
     for (let i = 0; i < 9; i++) beforeAll(step);
 
-    // Where the page looks for it (`goToTried` in src/heist/play.ts): a beat that has it, or begins with it.
+    // Where the page looks for it (`goToTried` in src/heist/play/goToTried.ts): a beat that has it, or begins with it.
     it('has a place for it, so the page begins there and is not sent on to another', () => {
       expect(isDone).toBe(true);
       expect(plan?.beats.some((beat) => gamesIn(beat).includes(name) || beat.comesIn?.name === name), `castle ${seed} has no ${name}`).toBe(true);

@@ -1,4 +1,4 @@
-// When it goes wrong (src/heist/scenes/, docs/HEIST.md): what counts as a slip and what Fox says of each, the line that is
+// When it goes wrong (src/heist/scenes/, docs/heist/scenes.md): what counts as a slip and what Fox says of each, the line that is
 // rubbed out on the plan and the one drawn in its place, and the stop at the end of a plan that is blown.
 import { describe, expect, it } from 'vitest';
 import type { Beat, Plan } from '../src/heist/plan';

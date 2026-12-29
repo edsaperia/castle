@@ -1,4 +1,4 @@
-// Every number of Mouse's fitting (docs/MINIGAMES.md, *The lock*): how hard each round is, how the thumbs are read, and
+// Every number of Mouse's fitting (docs/minigames/lock.md): how hard each round is, how the thumbs are read, and
 // how the picture is laid out. Lengths in the picture are in **hands**: half the picture's height on a phone is one.
 import type { Round } from '../frame';
 import { metres } from '../../scale';

@@ -1,4 +1,4 @@
-// The bank shot itself (docs/MINIGAMES.md), tick by tick, as plain numbers, so that a script can play it. The stick, a
+// The bank shot itself (docs/minigames/bank.md), tick by tick, as plain numbers, so that a script can play it. The stick, a
 // swipe or the mouse turns the bow. Holding the button makes the turning fine; letting go looses the bolt, which goes off
 // the shields as a ball does off a cushion. The picture rides with it, and time slows as it passes something by a whisker.
 import { castIn } from '../../play/bolts';
