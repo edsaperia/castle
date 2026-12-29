@@ -328,6 +328,9 @@ export function withBroken(linked: Plan, { graph, storeys }: Pick<Guide, 'graph'
  * it. Where the crew's ways share no door from its two sides, a beat to unbar one is put in (`findUnbarLink`), and the next
  * beat of whoever unbars it walks on from the door.
  */
+/** Where the friend is freed first, the first round is only the jail: no link is done in it, nor needed (#161, X241; games.ts `isKeptClear`). */
+const isKeptClearOf = ({ storeys }: Pick<Guide, 'storeys'>, ...beats: (Pick<Beat, 'round'> | undefined)[]): boolean => storeys.plan.recipe.freesFirst > 0 && beats.some((beat) => beat?.round === 1);
+
 function withDoorLink(plan: Plan, guide: Guide, doors?: OwnDoors, castle?: RamCastle): Plan {
   const { names } = guide;
   const opener = openerOf(plan, guide, doors, castle);
@@ -344,7 +347,7 @@ function withDoorLink(plan: Plan, guide: Guide, doors?: OwnDoors, castle?: RamCa
     linked = walkOn(insertBeats(plan, sent.at, [unbar]), guide, sent.at, new Set());
     door = sent.door;
   }
-  if (isTooFar(linked, plan, guide)) return plan;
+  if (isTooFar(linked, plan, guide) || isKeptClearOf(guide, linked.beats[door.by], linked.beats[door.for])) return plan;
   const fact = doorFact(door);
   const link: PlanLink = { words: doorWords(linked.beats[door.by].who, linked.beats[door.for].who, plan.seed + door.for), for: linked.beats[door.for].who, kind: 'door', beat: door.for, at: { x: door.at[0], y: door.at[2], z: -door.at[1] } };
   const beats = linked.beats.map((beat, i): Beat => {
@@ -708,7 +711,7 @@ function withKeyLink(plan: Plan, guide: Guide, isClear?: IsClear, doors?: OwnDoo
       ];
       if (taken) linked.beats[taken.at] = { ...linked.beats[taken.at], hand: 1 };
       for (let k = 0; k < added.length; k++) linked = walkOn(linked, guide, need + k, avoid);
-      if (isTooFar(linked, plan, guide)) continue;
+      if (isTooFar(linked, plan, guide) || isKeptClearOf(guide, ...hands.map(({ beat }) => linked.beats[beat]), linked.beats[needAt])) continue;
       // The door, locked, opened from the side the one it is for comes from, towards them.
       const bare: LinkDoor = { ...doorOf(graph, { ...crossing, from: crossing.to, to: crossing.from }, needAt, needAt), lock: 'key' };
       // The castle's own leaf there is the door, as for a barred one (`leavesFor`).
@@ -837,6 +840,7 @@ function withWindowLink(plan: Plan, guide: Guide, window: WayInWindow | undefine
   const opener = linkBeat(guide, 'unlatch', best.who, window.room, best.route, { round, hour: flier.hour }, 'open the window', `On to ${there}: open the window for ${our(flier.who)}.`);
   let linked = insertBeats(plan, need, [opener]);
   linked = walkOn(linked, guide, need, avoid);
+  if (isKeptClearOf(guide, linked.beats[need], linked.beats[need + 1])) return plan;
   const own: LinkWindow = { at: { ...window.at }, out: window.out, width: window.width, foot: window.foot, top: window.top, room: window.room, inside: { x: window.inside.x, y: window.inside.y, z: window.inside.z }, by: need, for: need + 1, told: (plan.seed + need + plan.beats.length) % WINDOW_TELLINGS.length };
   const fact = windowFact(own);
   const link: PlanLink = { words: windowWords(best.who, flier.who, own.told, plan.seed + need), for: flier.who, kind: 'window', beat: need + 1, at: own.at };
