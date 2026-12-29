@@ -24,7 +24,11 @@ export type RoomKind =
   | 'corridor' | 'bridge' | 'wallWalk' | 'stairTower' | 'straightStair' | 'stairwell' | 'courtyard' | 'cloister' | 'crypt' | 'cellar' | 'storeRoom';
 
 /** What a room is asked to be: a stop's, or a cell of the dungeon, which is no stop of anybody's. */
-export type RoomPurpose = StopPurpose | 'dungeon cell';
+export type RoomPurpose = StopPurpose | 'dungeon cell' | 'nursery' | 'own room';
+/** The room before the door of whoever is locked up: a gaoler's; or, where they are shut in their own room, the nursery. */
+export const isJail = ({ purpose }: Pick<Room, 'purpose'>): boolean => purpose === 'dungeon' || purpose === 'nursery';
+/** Where they are themselves. */
+export const isCell = ({ purpose }: Pick<Room, 'purpose'>): boolean => purpose === 'dungeon cell' || purpose === 'own room';
 
 export interface Room {
   id: string;
@@ -294,6 +298,8 @@ export interface Dungeon {
   cells: { room: string; cell: string; from: string; edge: [Point, Point] }[];
   /** A wall between a cell and another room, which can be broken through from there: that room and its cell, the dungeon's, and the edge. */
   breach: { room: string; from: string; cell: string; edge: [Point, Point] } | null;
+  /** It is no dungeon, but the captive's own bedchamber, the one cell, and the room before its door. */
+  isOwnRoom?: true;
 }
 
 /**

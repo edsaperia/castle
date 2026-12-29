@@ -10,7 +10,7 @@ import type { NamedRoom } from '../src/heist/places';
 import { crewAfter, type Plan } from '../src/heist/plan';
 import { crewDeeds, endOf } from '../src/heist/rounds';
 import { routeTo } from '../src/heist/route';
-import { everyGoal, goalOf } from '../src/heist/scenes/goals';
+import { toldOf } from './helpers/told';
 import { progressOf } from '../src/heist/scenes/progress';
 import { createSlips } from '../src/heist/slips';
 import { caughtWords, doneWords } from '../src/heist/scenes/words';
@@ -118,19 +118,16 @@ describe.each([103, 104, 111])('somebody locked up in castle %i', (seed) => {
 
   it('is told on the plan: the pawn that is fetched to its cell, and then that they are back', () => {
     const { graph, names } = castle;
-    const extent = { left: -9, right: 9, low: -9, top: 9 };
     const spot = () => ({ x: 0, y: 0, z: 0 });
-    const told = progressOf(plan, at, graph, spot, extent, undefined, { isSeen: true, caught: { who: locked.caught, at: { x: 1, z: 1 }, to: { x: 2, z: 2 }, isNew: true } });
+    const told = progressOf(plan, at, spot, 0, undefined, { isSeen: true, caught: { who: locked.caught, at: { x: 1, y: 0, z: 1 }, to: { x: 2, y: 0, z: 2 }, isNew: true } });
     expect(told.caught).toMatchObject({ who: locked.caught, isNew: true });
     expect(told.next?.who).toBe(locked.springer);
-    expect(progressOf(plan, at + 1, graph, spot, extent).sprung).toBe(locked.caught);
+    expect(progressOf(plan, at + 1, spot, 0).sprung).toBe(locked.caught);
     expect(doneWords(plan, at, names)).toMatch(/ (is|am) with (us|you again)\.$/);
     // What whoever comes is there for; of himself Fox says "me".
-    const errand = (caught: CrewName) => goalOf({ ...plan, beats: plan.beats.map((beat, i) => (i === at ? { ...beat, who: 'bat', friend: { ...beat.friend!, who: caught } } : beat)) }, at, names).words;
-    expect(errand('mouse')).toMatch(/ (?:the|our) bat(?: friend)? will spring (?:the|our) mouse from the dungeon\.$/);
-    expect(errand('fox')).toMatch(/ (?:the|our) bat(?: friend)? will spring me from the dungeon\.$/);
-    expect(everyGoal([], [])).toEqual(expect.arrayContaining([errand('mouse'), errand('fox')]));
-    expect(everyGoal([], []).filter((line) => /springs? old fox/.test(line))).toEqual([]);
+    const errand = (caught: CrewName) => toldOf({ ...plan, beats: plan.beats.map((beat, i) => (i === at ? { ...beat, who: 'bat', friend: { ...beat.friend!, who: caught } } : beat)) }, at, names, graph).words;
+    expect(errand('mouse')).toMatch(/ to the dungeon\..*, and out comes (?:the|our) mouse(?: friend)?\.$/);
+    expect(errand('fox')).toMatch(/ to the dungeon\..*, and out I come\.$/);
   });
 });
 
@@ -147,7 +144,7 @@ it('the words of it speak of the crew, as a plan does, and Fox of himself', () =
 
 it('what is kept of the slips by a beat’s number still belongs to that beat once one is put in before it', () => {
   const slips = createSlips();
-  for (const [beat, x] of [[0, 1], [1, 2], [2, 3]]) slips.walk(beat, { x, z: 0 });
+  for (const [beat, x] of [[0, 1], [1, 2], [2, 3]]) slips.walk(beat, { x, y: 0, z: 0 });
   slips.note(0, 'missed');
   slips.note(2, 'loud');
   slips.putIn(1);

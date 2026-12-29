@@ -62,7 +62,21 @@ const MAKINGS = {
   'Hay heap': { designs: ['With a fork'], widths: [1.7, 1.2], depth: 1, height: 1.5, front: 0.45 },
   'Water trough': { designs: ['Stone'], widths: [1.7, 1.2], depth: 0.6, height: 0.6, front: 0.5 },
   Cart: { designs: ['With hay', 'Empty'], widths: [1.45], depth: 2.9, height: 1.5, lower: { Empty: 1.2 }, front: 0.35, isFree: true },
-  Straw: { designs: ['Strewn'], widths: [2.4, 1.7], depth: 2.4, height: 0.03, front: 0, isFlat: true },
+  Straw: { designs: ['Strewn', 'Rushes'], widths: [2.4, 1.7], depth: 2.4, height: 0.03, front: 0, isFlat: true },
+  // A poor house's (docs/FURNISHINGS.md, *A house's means*).
+  'Straw bed': { designs: ['Patched'], widths: [1, 0.85], depth: 1.85, height: 0.52, front: 0.4, sides: 0.5, isOneSided: true },
+  Bench: { designs: ['With a blanket', 'With a basket'], widths: [1.6, 1.1], depth: 0.42, height: 0.72, front: 0.45 },
+  'Plain table': { designs: ['Laid for supper', 'Scratched for a game'], widths: [1.75], depth: 0.8, height: 0.85, front: 0.36, isFree: true },
+  'Spinning wheel': { designs: ['With a stool'], widths: [1.35], depth: 0.5, height: 1.2, front: 0.4 },
+  'Chained book': { designs: ['Open'], widths: [0.8], depth: 0.58, height: 1.32, front: 0.5 },
+  Churns: { designs: ['Milk', 'Crocks'], widths: [1.4, 0.8], depth: 0.52, height: 1, front: 0.4 },
+  // These hang on its walls.
+  Brooms: { designs: ['On pegs'], widths: [1.2, 0.7], depth: 0.24, height: 1.9, front: 0.36, foot: 0.4 },
+  Herbs: { designs: ['Onions and herbs'], widths: [1.3, 0.75], depth: 0.19, height: 2, front: 0.36, foot: 1.28 },
+  Cloaks: { designs: ['On pegs'], widths: [1.3, 0.8], depth: 0.15, height: 1.9, front: 0.36, foot: 0.7 },
+  Drawings: { designs: ['The house', 'The family'], widths: [1.1, 0.55], depth: 0.03, height: 1.8, front: 0.36, foot: 1.22 },
+  // Whose own room it is (docs/UNDERGROUND.md, *A room of one's own*).
+  'Lock shelf': { designs: ['Locks and a candle'], widths: [0.8, 0.6], depth: 0.2, height: 1.245, front: 0.4, foot: 0.75 },
   // A dungeon's.
   'Cell bench': { designs: ['On chains'], widths: [1.7, 1.25], depth: 0.6, height: 1, front: 0.4, foot: 0.275 },
   'Wall chain': { designs: ['With a tally', 'With a drawing'], widths: [0.8], depth: 0.07, height: 1.75, front: 0.4, foot: 0.78 },
@@ -82,7 +96,7 @@ export const footOf = (kind: FurnitureKind): number => metres((MAKINGS[kind] as 
 export const isFreeStanding = (kind: FurnitureKind): boolean => !!(MAKINGS[kind] as Making).isFree;
 
 /** Whether candles burn on it. */
-export const hasCandles = (kind: FurnitureKind, design: string): boolean => kind === 'Desk' || kind === 'Card table' || (kind === 'Console table' && design === 'Candlesticks') || kind === 'Reading table' || kind === 'Gaoler table';
+export const hasCandles = (kind: FurnitureKind, design: string): boolean => kind === 'Desk' || kind === 'Card table' || (kind === 'Console table' && design === 'Candlesticks') || kind === 'Reading table' || kind === 'Gaoler table' || kind === 'Plain table' || kind === 'Chained book' || kind === 'Lock shelf';
 /** Whether a fire burns in it. */
 export const hasFire = (kind: FurnitureKind): boolean => kind === 'Kitchen hearth';
 

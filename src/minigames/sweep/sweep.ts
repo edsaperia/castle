@@ -1,13 +1,11 @@
-// The sweep itself (docs/minigames/sweep.md), tick by tick, as plain numbers, so that a script can play it. The stick points a
-// dash to the next dark place, to which side of it, and pushed up, to the one after; holding the button crouches for it,
-// and letting go goes. In the light too long, Fox is seen,
+// The sweep itself (docs/minigames/sweep.md), tick by tick, as plain numbers, so that a script can play it. There is an arrow
+// at each dark place that a dash goes to (docs/DEEDS.md): a press on one goes, at once. In the light too long, Fox is seen,
 // and is back in the last dark place. Past the edge of a light by a whisker, time slows and a second comes back.
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
-import { darkness, type Lanes, type On } from './floor';
-import { ASKS, BACK, DASH, FOX, HELPS, LINGERS, REST, SEEN, SWEEP, WHISKER } from './measures';
-import { clamp } from '../../sums';
+import { darkness, reachFrom, type Lanes, type On, type Reach } from './floor';
+import { BACK, DASH, HELPS, LINGERS, REST, SEEN, SWEEP, WHISKER } from './measures';
 
-export type SweepKind = 'crouched' | 'dashed' | 'landed' | 'whisker' | 'seen' | 'across';
+export type SweepKind = 'dashed' | 'landed' | 'whisker' | 'seen' | 'across';
 export interface SweepRun {
   readonly lanes: Lanes;
   readonly time: number;
@@ -16,9 +14,8 @@ export interface SweepRun {
   readonly fox: On;
   /** The way of the dash under way, and how far through it is. */
   readonly dash: { readonly from: On; readonly to: On; readonly k: number } | undefined;
-  /** Where a dash would land now. */
-  readonly aims: On;
-  readonly isHeld: boolean;
+  /** Where a dash can go now, each by the name of its arrow; none under way, nor while Fox is held back. */
+  readonly reach: readonly Reach[];
   /** How far seen, 0 to 1; how large the pools are; and how far out of the light Fox is. */
   readonly seen: number;
   readonly size: number;
@@ -43,15 +40,16 @@ export const parOf = ({ round }: Lanes): number => {
 const LONGEST = 4;
 
 export function startSweep(lanes: Lanes): SweepRun {
-  const { lights, half, long, strips } = lanes;
+  const { lights, long } = lanes;
   const par = parOf(lanes);
   const happenings: Happening<SweepKind>[] = [];
   let [time, clock, given] = [0, 0, 0];
   let fox: On = { far: 0, side: 0 };
   let safe: On = fox;
   let dash: { from: On; to: On; k: number; long: number; nearest: number; wasLit: boolean; isTold: boolean } | undefined;
-  let aims: On = { far: strips[1], side: 0 };
-  let [isHeld, rested, seen, size, slow] = [false, 0, 0, 1, 0];
+  /** An arrow pressed, and not gone to yet. */
+  let pressed: On | undefined;
+  let [rested, seen, size, slow] = [0, 0, 1, 0];
   let caught: number | undefined;
   let [whiskers, times] = [0, 0];
   let overAt: number | undefined;
@@ -63,12 +61,7 @@ export function startSweep(lanes: Lanes): SweepRun {
   };
   const dark = () => darkness(lights, fox, time, size);
 
-  function aim({ right, up }: Asked) {
-    const here = strips.findIndex((far) => Math.abs(far - fox.far) < 0.05);
-    const on = up < ASKS.near ? 0 : up > ASKS.far ? 2 : 1;
-    const to = strips[Math.min(strips.length - 1, Math.max(0, here) + on)];
-    aims = { far: to, side: Math.abs(right) < 0.12 ? fox.side : clamp(right / 0.92, -1, 1) * (half - FOX) };
-  }
+  const reach = () => (dash || caught !== undefined || overAt !== undefined ? [] : reachFrom(lanes, fox));
 
   function step(seconds: number, asked: Asked) {
     slow = Math.max(0, slow - seconds);
@@ -81,7 +74,6 @@ export function startSweep(lanes: Lanes): SweepRun {
     clock += seconds;
     if (caught !== undefined) {
       caught += seconds;
-      isHeld = false;
       // Nothing sees Fox while they look the wrong way.
       if (caught < BACK) return;
       caught = undefined;
@@ -115,17 +107,13 @@ export function startSweep(lanes: Lanes): SweepRun {
       }
     } else {
       rested += seconds;
-      aim(asked);
-      const holds = asked.isHeld;
-      if (holds && !isHeld) tell('crouched');
-      if (isHeld && !holds && rested >= REST) {
-        const far = Math.hypot(aims.far - fox.far, aims.side - fox.side);
-        if (far > 0.1) {
-          dash = { from: fox, to: aims, k: 0, long: far, nearest: dark(), wasLit: dark() < 0, isTold: false };
-          tell('dashed');
-        }
+      for (const { id, to } of reach()) if (asked.deeds?.get(id)?.isPressed) pressed = to;
+      if (pressed && rested >= REST) {
+        const long = Math.hypot(pressed.far - fox.far, pressed.side - fox.side);
+        dash = { from: fox, to: pressed, k: 0, long, nearest: dark(), wasLit: dark() < 0, isTold: false };
+        pressed = undefined;
+        tell('dashed');
       }
-      isHeld = holds;
     }
     const now = dark();
     if (now < 0) seen += seconds / SEEN.after;
@@ -140,8 +128,7 @@ export function startSweep(lanes: Lanes): SweepRun {
       seen = 1;
       size = Math.max(HELPS.least, size * HELPS.by);
       dash = undefined;
-      fox = safe;
-      isHeld = false;
+      [fox, pressed] = [safe, undefined];
       tell('seen');
     }
     if (clock > par * LONGEST) overAt = time;
@@ -153,8 +140,7 @@ export function startSweep(lanes: Lanes): SweepRun {
     get took() { return Math.max(0, clock - given); },
     get fox() { return fox; },
     get dash() { return dash; },
-    get aims() { return aims; },
-    get isHeld() { return isHeld; },
+    get reach() { return reach(); },
     get seen() { return Math.min(1, seen); },
     get size() { return size; },
     get dark() { return dark(); },

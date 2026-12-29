@@ -54,18 +54,30 @@ export function lanesFor(round: Round, seed: number, half: number): Lanes | unde
   return undefined;
 }
 
+/** Where a dash goes from a dark place: to the next, on its left or its right; on to the one after that; or across, to the other side of the same. */
+export interface Reach { readonly id: 'left' | 'right' | 'two ahead' | 'across'; readonly to: On }
+export function reachFrom({ strips, half }: Pick<Lanes, 'strips' | 'half'>, { far, side }: On): Reach[] {
+  const here = strips.findIndex((one) => Math.abs(one - far) < 0.05);
+  const [next, after] = [strips[here + 1], strips[here + 2]];
+  const wide = half - FOX;
+  return [
+    ...(next === undefined ? [] : [{ id: 'left' as const, to: { far: next, side: -wide } }, { id: 'right' as const, to: { far: next, side: wide } }]),
+    ...(after === undefined ? [] : [{ id: 'two ahead' as const, to: { far: after, side } }]),
+    // From the middle, where Fox begins, either side is as good as the next strip's.
+    ...(next === undefined || Math.abs(side) < 0.05 ? [] : [{ id: 'across' as const, to: { far, side: -Math.sign(side) * wide } }]),
+  ];
+}
+
 export interface Step extends On { readonly leaves: number; readonly lands: number }
 const MOMENT = 0.1;
 const LONGEST = 14;
-const SIDES = [-1, -0.5, 0, 0.5, 1];
 /** A way through that stays dark by a paw's breadth all along: dashes from strip to strip, each at its moment. */
-export function wayThrough({ lights, strips, half }: Lanes, from: number, start: On = { far: 0, side: 0 }, spare = metres(0.08)): Step[] | undefined {
-  const wide = half - FOX;
-  const spots: On[] = [start, ...strips.flatMap((far) => (far > start.far - 1e-6 ? SIDES.map((k) => ({ far, side: k * wide })) : []))];
+export function wayThrough(lanes: Lanes, from: number, start: On = { far: 0, side: 0 }, spare = metres(0.08)): Step[] | undefined {
+  const { lights, strips } = lanes;
   const last = strips[strips.length - 1];
   const isDark = (at: On, time: number) => darkness(lights, at, time) > spare;
-  interface Node { spot: number; at: number; before: Node | undefined; leaves: number }
-  let front: Node[] = [{ spot: 0, at: from, before: undefined, leaves: from }];
+  interface Node { on: On; at: number; before: Node | undefined; leaves: number }
+  let front: Node[] = [{ on: start, at: from, before: undefined, leaves: from }];
   const seen = new Set<string>();
   for (let tick = 0; tick * MOMENT < LONGEST && front.length; tick++) {
     const now = from + tick * MOMENT;
@@ -73,28 +85,23 @@ export function wayThrough({ lights, strips, half }: Lanes, from: number, start:
     for (const node of front) {
       // Not landed yet.
       if (node.at > now + 1e-6) { next.push(node); continue; }
-      if (!isDark(spots[node.spot], now)) continue;
-      if (spots[node.spot].far >= last - 1e-6) {
+      const here = node.on;
+      if (!isDark(here, now)) continue;
+      if (here.far >= last - 1e-6) {
         const steps: Step[] = [];
-        for (let one: Node | undefined = node; one?.before; one = one.before) steps.unshift({ ...spots[one.spot], leaves: one.leaves, lands: one.at });
+        for (let one: Node | undefined = node; one?.before; one = one.before) steps.unshift({ ...one.on, leaves: one.leaves, lands: one.at });
         return steps;
       }
-      const key = `${node.spot} ${tick}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
+      const key = `${here.far.toFixed(3)} ${here.side.toFixed(3)}`;
+      if (seen.has(`${key} ${tick}`)) continue;
+      seen.add(`${key} ${tick}`);
       next.push(node);
-      const here = spots[node.spot];
-      spots.forEach((there, i) => {
-        const long = Math.hypot(there.far - here.far, there.side - here.side);
-        // To another side of the same dark place, to the next, or over two rows at once.
-        if (there.far < here.far - 1e-6 || long < 1e-6 || there.far - here.far > ROWS.apart * 2 + 1e-6) return;
-        const takes = long / DASH.pace;
-        for (let k = 1; k <= 6; k++) {
-          const t = k / 6;
-          if (!isDark({ far: here.far + (there.far - here.far) * t, side: here.side + (there.side - here.side) * t }, now + takes * t)) return;
-        }
-        next.push({ spot: i, at: Math.ceil((now + takes + REST - from) / MOMENT) * MOMENT + from, before: node, leaves: now });
-      });
+      for (const { to: there } of reachFrom(lanes, here)) {
+        const takes = Math.hypot(there.far - here.far, there.side - here.side) / DASH.pace;
+        const isDarkAt = (t: number) => isDark({ far: here.far + (there.far - here.far) * t, side: here.side + (there.side - here.side) * t }, now + takes * t);
+        if (![1, 2, 3, 4, 5, 6].every((k) => isDarkAt(k / 6))) continue;
+        next.push({ on: there, at: Math.ceil((now + takes + REST - from) / MOMENT) * MOMENT + from, before: node, leaves: now });
+      }
     }
     front = next;
   }

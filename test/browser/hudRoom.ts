@@ -27,7 +27,7 @@ const STARTS = ['shot', 'box', 'cogs', 'brew'];
 const OWN: Readonly<Record<string, string>> = { pipes: 'castle=goosemere&seed=15', sluice: 'castle=bearbridge&seed=2', hoist: 'castle=bearbridge&seed=2', wheel: 'castle=houndsmoor&seed=3', stopped: 'castle=houndsmoor&seed=3', haul: 'castle=foxhall&seed=4' };
 const SIZES = [{ name: 'sideways', width: 844, height: 390 }, { name: 'small sideways', width: 667, height: 375 }, { name: 'upright', width: 390, height: 844 }];
 /** Everything that stands on the screen in a minigame: the heist's words and clock, the cog, the minigame's own, and the thumbs'. */
-const BOXES = ['#heist', '#heist-countdown', '#cog', '#minigame', '#minigame-now', '#minigame-meter', '#minigame-actions', '#move-stick', '#jump'];
+const BOXES = ['#heist', '#heist-countdown', '#cog', '#minigame', '#minigame-now', '#minigame-meter', '#minigame-actions', '#move-stick', '#jump', '.deed.is-there'];
 /** The longest line that any minigame says, and a little more. */
 const LONG = 'Dig in before the river pulls: watch the red spots, and let go of the chain the moment that it turns.';
 
@@ -65,7 +65,8 @@ const boxesNow = (selectors: readonly string[], isWorst: boolean) => page.evalua
   for (const selector of selectors) {
     const element = document.querySelector<HTMLElement>(selector);
     if (!element || !shown(element)) continue;
-    const rects = [element, ...element.querySelectorAll<HTMLElement>('*')].filter((one) => shown(one)).map((one) => one.getBoundingClientRect()).filter(({ width, height }) => width > 0 && height > 0);
+    // The ring that closes on a timed button is a line that passes, under the words (minigames.css), and no box: the button is.
+    const rects = [element, ...element.querySelectorAll<HTMLElement>('*')].filter((one) => shown(one) && !one.matches('.deed-closes')).map((one) => one.getBoundingClientRect()).filter(({ width, height }) => width > 0 && height > 0);
     if (!rects.length) continue;
     found.push({ name: selector, left: Math.min(...rects.map(({ left }) => left)), top: Math.min(...rects.map(({ top }) => top)), right: Math.max(...rects.map(({ right }) => right)), bottom: Math.max(...rects.map(({ bottom }) => bottom)) });
   }

@@ -1,6 +1,7 @@
 // What the furniture is built from: timber, cloth, seats and small things, each showing its part of the one sheet of
 // furniture. Everything here is in metres; `finish` brings it to the castle's scale.
 import * as THREE from 'three';
+import type { Ware } from '../castle/means';
 import type { FurnitureFit, FurnitureKind } from '../furnitureFitting';
 import { furnitureBox, furnitureSheet, type FurnitureStuff } from '../materials/furniture';
 import { surfaceMaterial, type MaterialLibrary } from '../materials/library';
@@ -14,8 +15,30 @@ export type Timber = 'oak' | 'walnut';
 export type Dye = 'red' | 'blue' | 'green';
 export const dyeOf = (design: string): Dye => (design === 'Blue' ? 'blue' : design === 'Green' ? 'green' : 'red');
 
+/**
+ * What a house that can't afford it has in place of each stuff (#213): so that every piece there is has a poor one's look,
+ * and no piece is made twice.
+ */
+const PLAIN_WARE: Partial<Record<FurnitureStuff, FurnitureStuff>> = {
+  gilding: 'iron', china: 'clay', mirror: 'pewter', 'red velvet': 'homespun', 'blue velvet': 'homespun', 'green velvet': 'homespun', 'red quilt': 'patched quilt', 'blue quilt': 'patched quilt', 'green quilt': 'patched quilt',
+};
+const IN_WARE: Readonly<Record<Ware, Partial<Record<FurnitureStuff, FurnitureStuff>>>> = {
+  plain: PLAIN_WARE,
+  humble: { ...PLAIN_WARE, oak: 'pine', walnut: 'pine', carved: 'pine', pewter: 'turned wood', copper: 'iron', ivory: 'turned wood', mirror: 'pine', felt: 'homespun' },
+};
+/** The ware that the piece now being made is of. */
+let making: Ware | undefined;
+/** Makes a piece in a ware: whatever it shows of the sheet is that ware's. */
+export function inWare<T>(ware: Ware | undefined, make: () => T): T {
+  making = ware;
+  try { return make(); } finally { making = undefined; }
+}
+const boxOf = (stuff: FurnitureStuff) => furnitureBox((making && IN_WARE[making][stuff]) ?? stuff);
+
 export interface FurnitureOptions {
   design?: string;
+  /** What it is made of, in a house that can't afford better. */
+  ware?: Ware;
   timber?: Timber;
   /** Whether its candles bring a lamp of their own. A hall already lit needs none. */
   isLamp?: boolean;
@@ -68,11 +91,11 @@ function reversed(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
 export class Joinery extends Work<FurnitureStuff> {
   readonly flames: { at: THREE.Vector3; high: number }[] = [];
 
-  constructor() { super(furnitureBox); }
+  constructor() { super(boxOf); }
 
   /** A shape with its own shares of a picture, moved to where the picture is on the sheet. `part` is the share of the picture that it shows. */
   shown(stuff: FurnitureStuff, geometry: THREE.BufferGeometry, part: readonly [number, number] = [1, 1]): THREE.BufferGeometry {
-    const [left, bottom, width, height] = furnitureBox(stuff);
+    const [left, bottom, width, height] = boxOf(stuff);
     const loose = geometry.index ? geometry.toNonIndexed() : geometry;
     const uv = loose.getAttribute('uv');
     for (let i = 0; i < uv.count; i++) uv.setXY(i, left + uv.getX(i) * part[0] * width, bottom + uv.getY(i) * part[1] * height);
@@ -93,7 +116,7 @@ export class Joinery extends Work<FurnitureStuff> {
 
   /** A pillow lying level, its middle at a place. */
   pillow(x: number, y: number, z: number, width: number, depth: number, stuff: FurnitureStuff = 'linen', turn = 0): this {
-    return this.lay(cover(new THREE.SphereGeometry(0.5, 10, 6).scale(width, 0.15, depth).rotateX(turn).translate(x, y, z), furnitureBox(stuff)));
+    return this.lay(cover(new THREE.SphereGeometry(0.5, 10, 6).scale(width, 0.15, depth).rotateX(turn).translate(x, y, z), boxOf(stuff)));
   }
 
   /** A mattress in linen, and a quilt that lies over it and hangs down its sides and foot. The bed's head is at the back. */

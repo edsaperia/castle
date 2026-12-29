@@ -4,8 +4,9 @@ import type { Point } from '../grid/grid';
 import type { HOW_ASLEEP } from '../guards/gaoler';
 import type { HouseName } from '../houses';
 import { SMALL_BED } from '../furnitureFitting';
+import { livingOf } from './means';
 import { metres } from '../scale';
-import type { Room } from '../floorplan/floorPlan';
+import { isCell, isJail, type Room } from '../floorplan/floorPlan';
 import type { CastleWindow } from './dressCastle';
 import type { Furnishing, Furnishings, FurnishingKind, RoomFurnishings } from './furnish';
 import type { Footprint } from './footprint';
@@ -41,7 +42,7 @@ export const inTheDark = <T extends Pick<Sleeper, 'isInLight'>>(asleep: readonly
 export interface Sleepers extends Furnishings { readonly asleep: readonly Sleeper[] }
 
 /** Proper beds, for a day bed is in any parlour, and how high the covers of each are (src/props/beds.ts). */
-const COVERS: Partial<Record<FurnishingKind, number>> = { 'Four-poster bed': metres(0.62), 'Canopy bed': metres(0.54), 'Single bed': metres(0.5) };
+const COVERS: Partial<Record<FurnishingKind, number>> = { 'Four-poster bed': metres(0.62), 'Canopy bed': metres(0.54), 'Single bed': metres(0.5), 'Straw bed': metres(0.32) };
 /** The houses that sleep by day, and how: the bats from a bar, the owls sitting up in bed. */
 export const SLEEPS: Partial<Record<HouseName, 'hanging' | 'lying'>> = { dangle: 'hanging', hoot: 'lying' };
 
@@ -128,6 +129,8 @@ export function sleepersIn(own: Within): Sleeper[] {
   const beds = new Set(furnishings.pieces.flatMap((piece) => (furnishings.models[piece.model].kind in COVERS ? [piece.room] : [])));
   return storeys.plan.rooms
     // A room without a window is dark as it is.
+    // Nor does anybody of the house sleep in the bed of whoever is locked up, nor where their door is kept.
+    .filter((room) => !isCell(room) && !isJail(room))
     .filter(({ id }) => beds.has(id) && windows.every(({ room, isOpen, storeys: high }) => room !== id || (!isOpen && high === 1)))
     // A way straight into the open lets the day in, whatever is drawn: only where a heist is sent, or where there are too few without.
     .map((room) => ({ room, isOpen: room.id !== bedside && storeys.plan.openings.some((way) => way.floor === room.floor && way.between.some((cell, k) => room.cells.includes(cell) && !isBuilt(storeys.at(room.floor, way.between[1 - k])))) }))
@@ -142,6 +145,7 @@ export function sleepersIn(own: Within): Sleeper[] {
 export function curtainsOver(windows: readonly CastleWindow[], storeys: Storeys): Furnishings {
   const { side: past, top: above, foot: below } = ASLEEP.over;
   const all: Furnishings = { models: [], pieces: [] };
+  const { ware } = livingOf(storeys.plan.recipe.means);
   const numbers = new Map<string, number>();
   for (const { room, cell, side: i, width, foot, top } of windows) {
     const side = storeys.cells.get(cell)!.sides[i];
@@ -150,7 +154,7 @@ export function curtainsOver(windows: readonly CastleWindow[], storeys: Storeys)
     // Not into the corners of the room.
     const [wide, high] = [Math.min(width + 2 * past, length - 0.08), top - foot + above + below];
     const key = `${wide.toFixed(3)} ${high.toFixed(3)}`;
-    if (!numbers.has(key)) numbers.set(key, all.models.push({ kind: 'Drawn curtains', width: wide, length: high, version: 0 }) - 1);
+    if (!numbers.has(key)) numbers.set(key, all.models.push({ kind: 'Drawn curtains', width: wide, length: high, version: 0, ...(ware && { ware }) }) - 1);
     all.pieces.push({ model: numbers.get(key)!, room, at: [x, y, foot - below], facing: Math.atan2(iy - y, ix - x), block: null });
   }
   return all;

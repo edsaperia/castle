@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { letBatIn } from '../helpers/playGlide.ts';
 import { playOut } from '../helpers/playOut.ts';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -26,6 +27,7 @@ const server = await preview({ logLevel: 'silent', build: { outDir }, preview: {
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=user-gesture-required'] });
 const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
 const page = await context.newPage();
+await pressDeeds(page);
 const errors: string[] = [];
 page.on('pageerror', (error: Error) => errors.push(error.message));
 await page.addInitScript(() => {

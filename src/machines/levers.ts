@@ -5,7 +5,7 @@ import { metres } from '../scale';
 import type { Part } from './machine';
 import type { MachineRun } from './run';
 
-/** A lever is thrown by coming within this of it, on its own floor: for whoever is there for it; and for anybody else, who has to go right up to it. */
+/** A lever is in reach within this of it, on its own floor: for whoever is there for it; and for anybody else, who has to go right up to it. */
 export const LEVER_REACH = metres(1.4);
 export const LEVER_PASSED = metres(0.95);
 const FLOOR_APART = metres(3);
@@ -19,15 +19,15 @@ export function knobOf({ at, yaw, size }: Part, moved: number): Vec {
   return { x: at.x + Math.sin(yaw) * out, y: at.y + Math.cos(leans) * size, z: at.z + Math.cos(yaw) * out };
 }
 
-/** A lever that somebody has come up to: `throws` has it over, and what it opens is open. */
-export interface AtLever { readonly run: MachineRun; readonly lever: Part; throws(): void }
+/** A lever that somebody has come up to, and how far off it is, as a share of the reach: `throws` has it over, and what it opens is open. */
+export interface AtLever { readonly run: MachineRun; readonly lever: Part; readonly far: number; throws(): void }
 
 /** Seconds in which a machine has come to rest, part by part: less than a waiter takes to go up. */
 const SETTLES = 5;
 
 export interface Levers {
-  /** Shuts whatever is new here, and gives the lever that somebody has come up to, if it is still to be thrown. */
-  come(runs: readonly MachineRun[], at: Vec, isSent: boolean): AtLever | undefined;
+  /** Shuts whatever is new here, and gives the lever that somebody has come up to, if it is still to be thrown; from so many times its reach. */
+  come(runs: readonly MachineRun[], at: Vec, isSent: boolean, within?: number): AtLever | undefined;
   /** All of them shut again, for another go. */
   reset(): void;
   /** Everything open, as one finds a castle without a heist. */
@@ -39,7 +39,9 @@ export function createLevers(): Levers {
   const levers = (run: MachineRun) => run.machine.parts.filter(({ kind }) => kind === 'lever');
   const thrown = (run: MachineRun, set: (id: string) => void) => levers(run).forEach(({ by = [] }) => by.forEach(set));
   return {
-    come(runs, at, isSent) {
+    come(runs, at, isSent, within = 1) {
+      const reach = isSent ? LEVER_REACH : LEVER_PASSED;
+      const farOf = (lever: Part) => Math.hypot(lever.at.x - at.x, lever.at.z - at.z) / reach;
       for (const run of runs) {
         if (shut.has(run) || !levers(run).length) continue;
         shut.add(run);
@@ -54,10 +56,10 @@ export function createLevers(): Levers {
       }
       for (const run of runs) {
         // One that is stuck is of no use to anybody.
-        const near = levers(run).find((lever) => !run.faultOf(lever.id) && Math.hypot(lever.at.x - at.x, lever.at.z - at.z) < (isSent ? LEVER_REACH : LEVER_PASSED) && Math.abs(lever.at.y - at.y) < FLOOR_APART / 2 + metres(0.5));
+        const near = levers(run).find((lever) => !run.faultOf(lever.id) && farOf(lever) < within && Math.abs(lever.at.y - at.y) < FLOOR_APART / 2 + metres(0.5));
         const opens = near?.by?.filter((id) => run.faultOf(id) === 'shut') ?? [];
         if (!near || !opens.length) continue;
-        return { run, lever: near, throws() { run.put(near.id, 1); opens.forEach((id) => run.mend(id)); } };
+        return { run, lever: near, far: farOf(near), throws() { run.put(near.id, 1); opens.forEach((id) => run.mend(id)); } };
       }
       return undefined;
     },

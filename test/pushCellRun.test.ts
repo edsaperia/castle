@@ -3,6 +3,7 @@ import { blockedWay, SIZE, type CellBoard, type CellState } from '../src/minigam
 import { startCellRun, type CellRun } from '../src/minigames/push/cellRun';
 import { PROUD } from '../src/minigames/push/run';
 import type { Asked } from '../src/minigames/frame';
+import { HELD, pressed } from '../src/minigames/pressed';
 import { squareYaws, wordsOf } from '../src/minigames/push/cellsOnPage';
 
 // Boards drawn by hand, a cell a unit apart. Seen from above with right along x and away along -z.
@@ -28,12 +29,18 @@ function row(n: number, { plates = [] as number[], clear = [] as number[], round
 }
 const at = (dog: number, crates: number[] = [], sacks: number[] = []): CellState => ({ dog, crates, sacks });
 const WAYS = { right: { x: 1, z: 0 }, away: { x: 0, z: -1 } };
-const stick = (right: number, up: number, press = false): Asked => ({ right, up, press, isHeld: false });
+const stick = (right: number, up: number): Asked => ({ right, up, press: false, isHeld: false });
 const still = stick(0, 0);
 /** Ticks with the stick held until no step is under way and none began, or so many seconds. */
 function hold(run: CellRun, asked: Asked, seconds: number) {
-  for (let t = 0; t < seconds; t += 1 / 60) run.tick(1 / 60, t === 0 ? asked : { ...asked, press: false });
+  for (let t = 0; t < seconds; t += 1 / 60) run.tick(1 / 60, asked);
   while (run.moving) run.tick(1 / 60, still);
+}
+/** The one arrow there is pressed, with the stick so, and held for so long. */
+function press(run: CellRun, seconds = 0.02, asked = still) {
+  const [{ id }] = run.arrows;
+  for (let t = 0; t < seconds; t += 1 / 60) run.tick(1 / 60, { ...asked, ...(run.arrows.some((one) => one.id === id) && { deeds: pressed(run.arrows, id, t === 0 ? undefined : HELD) }) });
+  for (let i = 0; i < 2 || run.moving; i++) run.tick(1 / 60, still);
 }
 
 describe('Dog’s push on cells, played', () => {
@@ -53,7 +60,7 @@ describe('Dog’s push on cells, played', () => {
     expect(run.result?.mistakes).toBe(0);
   });
 
-  it('takes hold of a sack with the button and drags it after, round the corner, and never pushes it', () => {
+  it('pulls a sack after by its arrow, round the corner, and never pushes it', () => {
     // A sack in cell 1, which is to be cleared; the dog at 2, with the cell away from the row beside it.
     const board = row(4, { clear: [1], round: [2, 2] });
     const run = startCellRun(board, at(2, [], [1]), WAYS, 1);
@@ -62,11 +69,10 @@ describe('Dog’s push on cells, played', () => {
     expect(run.state).toEqual(at(2, [], [1]));
     // And says so, as a sack and not as something beyond it, which a stranger took it for (#350).
     expect(run.happenings.at(-1)?.kind).toBe('sack');
-    expect(run.wouldTake).toBe(1);
-    hold(run, stick(-1, 0, true), 0.02);
-    expect(run.holding).toBe(1);
-    // Away from the row, up the stick: the sack comes into the cell the dog leaves, and is still held there.
-    hold(run, stick(0, 1), 0.02);
+    // Its only arrow is the one in.
+    expect(run.arrows).toEqual([{ id: 'pull 1', kind: 'pull', cell: 1 }]);
+    // Held, and the stick away from the row: the sack comes into the cell the dog leaves.
+    press(run, 0.02, stick(0, 1));
     expect(run.state).toEqual(at(4, [], [2]));
     run.tick(0.5, still);
     expect(run.took).toBeLessThan(run.time);
@@ -104,16 +110,37 @@ describe('Dog’s push on cells, played', () => {
   });
 });
 
-describe('Dog’s push on cells, a sack held', () => {
-  it('stays held after it is dragged, so that walking on drags it again', () => {
-    // Cells 1 and 2 to be cleared; the dog at 2 holding the sack at 1 drags it to 2, and on to 3.
-    const run = startCellRun(row(6, { clear: [1, 2] }), at(2, [], [1]), WAYS, 1);
-    hold(run, stick(-1, 0, true), 0.02);
-    hold(run, stick(1, 0), 0.02);
-    expect(run.state).toEqual(at(3, [], [2]));
-    expect(run.holding).toBe(2);
-    hold(run, stick(1, 0), 0.02);
+describe('Dog’s push on cells, the arrows', () => {
+  // Cells 1 to 3 to be cleared; the dog at 2, with the sack at 1.
+  const drags = () => startCellRun(row(7, { clear: [1, 2, 3] }), at(2, [], [1]), WAYS, 1);
+  it('comes straight back a cell for a press, with the stick at rest or still pointed at it', () => {
+    for (const asked of [still, stick(-1, 0)]) {
+      const run = drags();
+      press(run, 0.02, asked);
+      expect(run.state).toEqual(at(3, [], [2]));
+      expect(run.holding).toBeUndefined();
+    }
+  });
+  it('comes on for as long as its arrow is held, which is the same one all the while', () => {
+    const run = drags();
+    const [{ id }] = run.arrows;
+    // 0.22 s for the stick to point, 0.58 for a pull and 0.3 before the next.
+    press(run, 0.22 + 0.58 + 0.3 + 0.1);
     expect(run.state).toEqual(at(4, [], [3]));
+    expect(id).toBe('pull 1');
+    expect(run.arrows.map((one) => one.id)).toEqual(['pull 3']);
+  });
+  it('goes the way the stick points, at once', () => {
+    const run = drags();
+    run.tick(1 / 60, { ...stick(1, 0), deeds: pressed(run.arrows, 'pull 1') });
+    expect(run.moving?.what).toBe('pull');
+  });
+  it('has an arrow out on a crate, which pushes it, and none where it would not go', () => {
+    const run = startCellRun(row(5, { plates: [3] }), at(0, [1]), WAYS, 1);
+    expect(run.arrows).toEqual([{ id: 'push 1', kind: 'push', cell: 1 }]);
+    press(run);
+    expect(run.state).toEqual(at(1, [2]));
+    expect(startCellRun(row(3), at(1, [2]), WAYS, 1).arrows).toEqual([]);
   });
 });
 

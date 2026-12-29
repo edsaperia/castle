@@ -8,6 +8,7 @@ import type { HoleSpot } from '../../castle/holeEyes';
 import type { DoorInPlay, KeyInPlay, Carried, ThingToTake, WindowInPlay } from '../live';
 import type { ShutWay } from '../../castle/shutWays';
 import type { HeardAt } from '../../sounds/ears';
+import type { LatchedInPlay } from '../latched';
 import type { keysHeld } from './links';
 import type { GuardBody } from '../../guards/guards';
 import type { CaptureView } from '../capture';
@@ -23,7 +24,6 @@ import type { Answer } from '../offering';
 import type { ToSay } from '../../narrator/turns';
 import type { ThingKind } from '../../play/carry';
 import type { Change } from '../scenes/scenes';
-import type { Blueprint } from '../../castle/blueprint';
 import type { Cut, Spot } from './now';
 
 export interface HeistPlay {
@@ -71,6 +71,19 @@ export interface HeistPlay {
   readonly things: readonly ThingToTake[];
   /** The links' doors (links.ts), and how far each is open, for the checks. */
   readonly doors: readonly DoorInPlay[];
+  /** The doors that are only shut (latched.ts), and how far each is open. */
+  readonly latched: readonly LatchedInPlay[];
+  /** For the browser checks: the door of this beat is found shut, though they stand by it already. */
+  shutNow(): void;
+  /** Something looked for in the castle with all of those open. */
+  asOpen<T>(work: () => T): T;
+  /** Whether whoever is played stands at one: the camera leans to show it past them. */
+  isAtDoor(player: Player): boolean;
+  /** The guards of a scene that this walk has yet to come to, for whoever peeks at them; and that somebody does. */
+  guardsAhead(): readonly GuardBody[];
+  peeks(is: boolean): void;
+  /** What is to be heard of them since last asked. */
+  heardOfDoors(): readonly HeardAt[];
   /** The links' keys (links.ts), and how many hands each has reached, for the checks. */
   readonly keys: readonly KeyInPlay[];
   /** Those of them that somebody has, and who. */
@@ -88,22 +101,25 @@ export interface HeistPlay {
   readonly stage: string | undefined;
   /** What the narrator has to say now, if anything. */
   readonly toSay: ToSay | undefined;
+  /** A line of the heist as it is told just now: as it is written, or, while Fox is the only one in it, as he says it by himself (../alone.ts). */
+  tells(line: string): string;
   /** Where the guide has the player, for the checks. */
   readonly guiding: Guiding | undefined;
   /** For the browser checks: whether the castle's own great prize is drawn on its stand. */
   readonly isPrizeOnStand: boolean | undefined;
-  /** Bat's way down on his wings (docs/WAYS.md, *Over the edge*): whether he is in the air, whether the jump button takes him over from where he stands, and what the player wishes, as it is at the edge and in the air. */
+  /** Bat's way down on his wings (docs/WAYS.md, *Over the edge*): whether he is in the air, and what the player wishes, as it is at the edge and in the air. */
   readonly isGliding: boolean;
-  isAtEdge(player: Player): boolean;
   glides(player: Player, wish: Wish): Wish;
+  /** Whether a jump from here is his going over the edge, which has its own button, on the same key. */
+  isAtEdge(player: Player): boolean;
   /** Where the player was at the last picture. */
   readonly player: Player | undefined;
   /** For the browser checks: where a player stands to end a beat; where there are keys to fetch first, by them until they are taken; and for a beat in which a link's key comes to somebody, where it is to be had next. */
   endOf(beat: number): { x: number; y: number; z: number } | undefined;
   /** A cut to another of the crew, waiting for the page to copy its picture, or playing: what kind, and to whom. */
   readonly cut: Cut | undefined;
-  /** A scene is done and the next is somebody else's: the change to it, for the page to play (scenes/scenes.ts), and until then the clock waits. `extent` is the blueprint's. */
-  changeWith(extent: Blueprint['extent']): Change | undefined;
+  /** A scene is done and the next is somebody else's: the change to it, for the page to play (scenes/scenes.ts), and until then the clock waits.  */
+  changeWith(): Change | undefined;
   /** A change waits to be played, or is. */
   readonly isChanging: boolean;
   /** The player becomes the next of the crew, facing the way they are to go; and the change is over. */

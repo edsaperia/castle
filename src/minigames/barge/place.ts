@@ -75,7 +75,7 @@ const INSIDE = metres(1.5);
 const WALLS = metres(1.2);
 
 /** Whether a room is a hall that has the chequered tiles. */
-export const isChequered = ({ storeys: { plan }, workRooms }: Castle, room: Room): boolean => isIndoors(room) && floorOf(room, workRooms, chanceOf(plan.seed)) === 'Chequered tile floor';
+export const isChequered = ({ storeys: { plan }, workRooms }: Castle, room: Room): boolean => isIndoors(room) && floorOf(room, workRooms, chanceOf(plan.seed), plan) === 'Chequered tile floor';
 
 /**
  * The floor of a hall, for one of its doorways. It stops now and then, for a page with pictures to draw. The barge and the

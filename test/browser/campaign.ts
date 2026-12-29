@@ -15,6 +15,7 @@ import { letBatIn } from '../helpers/playGlide.ts';
 import { playOut } from '../helpers/playOut.ts';
 import { playBeat, skipChange } from '../helpers/skipChange.ts';
 import { skipTalk } from '../helpers/skipTalk.ts';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = !process.argv[2] || process.argv[2] === '-' ? undefined : process.argv[2];
@@ -25,6 +26,18 @@ const server = await preview({ logLevel: 'silent', build: { outDir }, preview: {
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
 const page = await context.newPage();
+await pressDeeds(page);
+// Every line that is shown at the table, in the heist and in its minigames, with whether Fox is alone in it then (src/heist/alone.ts).
+await page.addInitScript(() => {
+  const read: { words: string; isAlone: boolean }[] = (window as any).linesRead = [];
+  const look = () => {
+    const heist = (window as any).castleChecks?.heist;
+    if (!heist?.plan) return;
+    const isAlone = heist.tells('we') === 'I';
+    for (const { innerText } of document.querySelectorAll<HTMLElement>('.tavern-line, #heist, #minigame, #heist-says')) if (innerText && !read.some(({ words }) => words === innerText)) read.push({ words: innerText, isAlone });
+  };
+  setInterval(look, 50);
+});
 const limit = { timeout: 90_000 };
 const step = (text: string) => console.log(`ok  ${text}`);
 const errors: string[] = [];
@@ -98,6 +111,9 @@ try {
   await page.waitForSelector('#map svg', limit);
   assert.equal(new URL(page.url()).pathname, '/heist/map.html');
   assert.deepEqual([await castles(), await record()], [['mousehold'], null]);
+  assert.deepEqual(await page.locator('.castle').evaluateAll((all: Element[]) => [all.length, all.filter((one) => one.querySelector('.unknown')).length]), [7, 6], 'every castle is drawn, and all but the first with a ? for its arms');
+  await page.locator('[data-far=foxhall] .press').evaluate((one: Element) => one.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  assert.equal(await page.textContent('#told'), 'Not yet. Mousehold first.');
   await picture('map-start');
   step('the bare address opens on the map, with Mousehold alone to press');
 
@@ -157,6 +173,17 @@ try {
   assert.equal(await seated(), 'A fox and a mouse', 'the friend who was freed sits down at home');
   step('Mouse is let out of the jail, and leaving after that first round wins the castle, with one star, which is kept');
 
+  // Alone until she is out, he is "I", and from then on it is "we".
+  const read = await page.evaluate(() => (window as any).linesRead) as { words: string; isAlone: boolean }[];
+  const alone = read.filter(({ isAlone }) => isAlone).map(({ words }) => words);
+  if (pictures) console.log(alone.map((words) => `      ${words.replace(/\n/g, ' / ')}`).join('\n'));
+  assert.ok(alone.length > 5 && read.length > alone.length, `${alone.length} of ${read.length} lines were read while he was alone`);
+  assert.deepEqual(alone.filter((words) => /\b(?:we|us|ours)\b|\bour\b(?! (?:mouse|bat|dog)\b)/i.test(words.replace(/“[^”]*”/g, ''))), []);
+  // The guard with the keys may sleep so near to her door that it is open before anybody could read that he has them.
+  assert.ok(alone.some((words) => /I have the keys|the keys first/.test(words)), `the keys are told of while he is alone: ${JSON.stringify(alone.slice(-6))}`);
+  assert.ok(alone.some((words) => /\bI\b/.test(words)), 'and he is I');
+  step('till then Fox was by himself, and said so');
+
   await page.tap('.tavern-outcome button:has-text("On to Belfry Crag")');
   await page.waitForSelector('#map svg', limit);
   assert.equal(await page.textContent('#told'), 'Our mouse joins the crew. The road goes on to Belfry Crag.');
@@ -169,8 +196,20 @@ try {
   const after = await foxAt();
   assert.ok(after[0] > before[0] + 40, `the fox went from ${before} to ${after}`);
   assert.equal(new URL(page.url()).search, '');
+  const inPlain = () => page.locator('[data-at].is-plain').count() as Promise<number>;
+  assert.equal(await inPlain(), 0, 'Belfry Crag and its land have their colours');
   await picture('map-second');
-  step('back on the map Mouse joins, the pawns walk on, and Belfry Crag is open');
+  // Once more, and pressed on the way: they are there at once, and the press does nothing else.
+  await page.goto('http://localhost:4402/heist/map.html?from=mousehold&had=0');
+  await page.waitForSelector('[data-at].is-plain', { ...limit, state: 'attached' });
+  await page.locator('a[data-castle=mousehold] .press').evaluate((one: Element) => one.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })));
+  assert.deepEqual([await inPlain(), await page.isVisible('#card'), await foxAt()], [0, false, after]);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('http://localhost:4402/heist/map.html?from=mousehold&had=0');
+  await page.waitForSelector('#map svg', limit);
+  assert.deepEqual([await inPlain(), await foxAt()], [0, after], 'nothing walks for whoever wants less motion');
+  await page.emulateMedia({ reducedMotion: null });
+  step('back on the map Mouse joins, the pawns walk on with the colour, a press has them there, and Belfry Crag is open');
 
   await page.tap('a[data-castle=belfry-crag]');
   await page.waitForSelector('.tavern-go', limit);
@@ -269,7 +308,14 @@ try {
           assert.ok(Date.now() < end && state === 'running', `${id}, seed ${await tried()}: beat ${i} never comes to its guards; ${JSON.stringify(await page.evaluate(() => { const { heist, player } = (window as any).castleChecks; return { beat: heist.clock.beat, state: heist.clock.state, isLeaving: heist.isLeaving, story: heist.story?.ending, room: heist.room, line: heist.stage, at: player() }; }))}`);
           if (isInMinigame && !await letBatIn(page)) break;
           if (isOffered) await goDeeper(page);
-          else if (beat === i) await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.plan.beats[i].game.watch.start; placePlayer(x, y + 0.02, z); }, i);
+          else if (beat === i) await page.evaluate((i: number) => {
+            const { heist, placePlayer, player } = (window as any).castleChecks;
+            // A door into the guards' room that is still shut, as one is that somebody was put past, is opened first, as a player opens it (helpers/pressDeeds.ts): put before it once, or it is never taken hold of.
+            const shut = heist.latched.find(({ door, share }: any) => door.room === heist.plan.beats[i].game.room && share < 1)?.door;
+            const [x, y, z] = shut ? [shut.at[0] - shut.out[0] * 0.8, shut.at[2], -(shut.at[1] - shut.out[1] * 0.8)] : (({ x, y, z }) => [x, y, z])(heist.plan.beats[i].game.watch.start);
+            const at = player();
+            if (!shut || Math.hypot(at.x - x, at.y - y, at.z - z) > 0.4) placePlayer(x, y + 0.02, z, shut ? Math.atan2(-shut.out[0], shut.out[1]) : undefined);
+          }, i);
           await page.waitForTimeout(200);
         }
       }

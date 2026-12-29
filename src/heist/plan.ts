@@ -98,6 +98,8 @@ export interface Beat {
   isBackup?: true;
   /** A minigame on the way: it begins as the player comes into its room, which the way goes through or ends in. How hard it is, and the seed it is laid out from. */
   game?: { name: Name; round: GameRound; seed: number; room: string;
+    /** What there is to do at it, in a sentence, as it was placed. */
+    task?: string;
     /** For a scene past the guards, the whole of it, as it was found: it begins a little before its room. */
     watch?: Watch;
     /** The same with the guard at his dinner, his back to them, for when that has been sent up to him (dinner.ts); or at his fountain, once it has stopped (fountain.ts); or with a sleeping draught in his cup, once that is brewed (draught.ts). */

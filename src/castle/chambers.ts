@@ -9,7 +9,8 @@ import { squaresToClear, walksOf } from './askedRooms';
 import { direction, leftOf } from '../architecture/plan';
 import { fitBookshelf } from '../fitting';
 import { designsOf, isFreeStanding, sizesOf, type FurnitureKind } from '../furnitureFitting';
-import { isWayThrough, type Room } from '../floorplan/floorPlan';
+import { metres } from '../scale';
+import { isJail, isWayThrough, type Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { BODY_RADIUS } from '../player/measures';
 import type { Timber } from '../props/furnitureWork';
@@ -20,8 +21,9 @@ import { handWorksIn, millWorksIn } from './machines/millPlace';
 import { spitBodiesIn } from './machines/spitPlace';
 import { COLUMN, HALF_WALL, PIER } from './measures';
 import type { Side, Storeys } from './storeys';
+import { MOST_IN_ROOM, type Living } from './means';
 
-export const PURPOSES = ['bedchamber', 'dressing room', 'study', 'bath room', 'games room', 'parlour', 'store room', 'kitchen', 'library', 'stable', 'dungeon', 'dungeon cell', 'bell tower', 'cloister', 'mill', 'strongroom'] as const;
+export const PURPOSES = ['bedchamber', 'dressing room', 'study', 'bath room', 'games room', 'parlour', 'store room', 'kitchen', 'library', 'stable', 'dungeon', 'dungeon cell', 'nursery', 'own room', 'bell tower', 'cloister', 'mill', 'strongroom'] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
 /** A plain wall that furniture may stand against. */
@@ -143,8 +145,8 @@ export class RoomFloor {
     }
     this.area = area;
     // In a jail that somebody is to be sprung from, whoever comes goes to its keys, too, wherever those hang.
-    const isJail = room.purpose === 'dungeon' && storeys.plan.recipe.frees !== null;
-    if (isWhole || isJail) this.ways.push(...level.map((id): Point => [...storeys.cells.get(id)!.centre]));
+    const isSprungFrom = isJail(room) && storeys.plan.recipe.frees !== null;
+    if (isWhole || isSprungFrom) this.ways.push(...level.map((id): Point => [...storeys.cells.get(id)!.centre]));
     const { doorways, necks, between } = lanesOf(storeys, room);
     this.kept.push(...doorways, ...necks, ...between);
     this.posts = [...posts.values()];
@@ -191,7 +193,7 @@ export class RoomFloor {
       });
     }
     // And along every way into a jail and across it.
-    if (isJail) {
+    if (isSprungFrom) {
       for (const { floor: on, between, edge: [from, to] } of storeys.plan.openings) {
         if (on === floor) for (const id of between) if (cells.has(id)) this.kept.push(strip([...storeys.cells.get(id)!.centre], [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2], ROUTE));
       }
@@ -485,6 +487,9 @@ function wantsOf(purpose: Purpose, area: number, chance: (name: string) => numbe
       ...Array.from({ length: Math.round(area * 0.8) }, () => 'Tall bookcase' as const)];
     case 'dungeon': return ['Gaoler table', 'Key board', 'Turned portrait', 'Barrels', 'Sacks'];
     case 'dungeon cell': return [['Cell bench', 'Wall chain'], 'Wall chain'];
+    // Whoever sits up by the door there has the gaoler's table.
+    case 'nursery': return ['Gaoler table', 'Chest', 'Spinning wheel', 'Bench', 'Chest'];
+    case 'own room': return ['Straw bed', 'Lock shelf', 'Chest'];
     // What has been put by, round the stand in the middle.
     case 'strongroom': return ['Chest', 'Console table', 'Chest', 'Globe', 'Chest', 'Console table', 'Chest'];
     case 'stable': return ['Stalls', 'Stalls', ...(isLarge ? ['Cart'] as const : []), 'Tack rail', 'Hay heap', 'Stalls', 'Water trough', ...(isLarge ? ['Stalls', 'Tack rail', 'Sacks', 'Stalls', 'Barrels'] as const : [])];
@@ -520,21 +525,47 @@ export interface RoomOrder {
   as?: { isAsked?: boolean; hasNoFourPoster?: boolean; /** The castle's clock is to stand in it. */ hasClock?: boolean };
   /** For the room of a grand feature: the door that one of the heist's crew comes in by, which its first piece stands across the floor from. */
   door?: Point;
-  /** For a jail that Bat springs somebody from: the middles of the doors with the most air before them. Its keys hang in sight of one, for him to have both on the wing (src/minigames/snatch/). */
+  /** For the room before somebody's own, the middle of its door. For a jail that Bat springs somebody from: the middles of the doors with the most air before them. Its keys hang in sight of one, for him to have both on the wing (src/minigames/snatch/). */
   cellDoors?: readonly Point[];
   /** For the kitchen of a great spit: where its hearth stands, which has been kept clear for it. */
   greatHearth?: { at: Point; facing: number; wall: string };
+  /** What the house can afford (`means.ts`), and which of its few good things this room has: the one real bed, the one book. */
+  living?: Living;
+  good?: { readonly bed?: boolean; readonly book?: boolean };
   /** The room's own choices. */
   chance(name: string): number;
 }
 
+/** What a room would have, as the house can afford it: each piece, or what it has in its place. */
+function afforded(wants: readonly Want[], { purpose, living, good, as }: Pick<RoomOrder, 'purpose' | 'living' | 'good' | 'as'>): Want[] {
+  // What a heist's plan asked for is what it is asked to be, and work is done with what it is done with.
+  if (!living || (as?.isAsked && !WORKED_IN.has(purpose))) return [...wants];
+  const isDone = (kind: PlacedFurniture['kind']) => purpose === 'kitchen' && kind === 'Dresser';
+  const mapped = wants.flatMap((want, i): Want[] => {
+    const kinds = (typeof want === 'string' ? [want] : want).flatMap((kind): FurnitureKind[] => {
+      if (i === 0 && good?.bed && living.instead['Single bed'] && purpose === 'bedchamber') return ['Single bed', 'Straw bed'];
+      if (i === 0 && good?.book && kind === 'Desk') return ['Chained book', 'Plain table'];
+      const own = isDone(kind) ? kind : living.instead[kind];
+      return own === null ? [] : [(own ?? kind) as FurnitureKind];
+    });
+    return kinds.length > 1 ? [[...new Set(kinds)]] : kinds;
+  });
+  // Many to a room.
+  return living.ware === 'humble' && purpose === 'bedchamber' ? [mapped[0], 'Straw bed', 'Straw bed', ...mapped.slice(1), 'Straw bed'] : mapped;
+}
+const WORKED_IN: ReadonlySet<Purpose> = new Set<Purpose>(['kitchen', 'stable', 'store room', 'dungeon', 'dungeon cell', 'nursery', 'own room', 'mill']);
+
 /** So far from a wall there is nothing but air, for one who flies along it. */
 const OFF_WALL = 0.4;
+/** So much of a bed's floor is kept for one that is to be made small: more than it takes in the end (`SMALL_BED`). */
+const LESS = 0.8;
+/** Fox stands so far out from a table to have the keys of whoever is asleep at it (`OUT.feet` in src/minigames/paw/measures.ts), and his body behind that. */
+const BEHIND_STOOL = metres(2.9 - 1);
 /** And the keys are no further than this from the door. */
 const SHORT_FLIGHT = 2.4;
 
 /** Furnishes a room for its purpose: each piece where it fits, the first in the middle of a wall and the rest by its corners. */
-export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, room, sorts, isLit, as, door, cellDoors, greatHearth, chance }: RoomOrder): PlacedFurniture[] {
+export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, room, sorts, isLit, as, door, cellDoors, greatHearth, living, good, chance }: RoomOrder): PlacedFurniture[] {
   const placed: PlacedFurniture[] = [];
   const ordered = [...walls].sort((a, b) => chance(`wall ${a.name}`) - chance(`wall ${b.name}`));
   const farFrom = ([x, y]: Point) => ({ side: { from, to } }: OpenWall) => Math.hypot((from[0] + to[0]) / 2 - x, (from[1] + to[1]) / 2 - y);
@@ -545,6 +576,8 @@ export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, 
     const [out, middle] = [leftOf(direction(from, to)), [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]];
     return cellDoors.some((door) => Math.hypot(door[0] - middle[0], door[1] - middle[1]) < SHORT_FLIGHT && floor.isAllOf([middle[0] + out[0] * OFF_WALL, middle[1] + out[1] * OFF_WALL], door, OFF_WALL));
   }).sort((a, b) => nearDoors(a) - nearDoors(b) || (a.name < b.name ? -1 : 1)) : ordered;
+  // Whoever is by the door of somebody's own room is beside it.
+  const nearCell = purpose === 'nursery' && cellDoors?.length ? [...walls].sort((a, b) => nearDoors(a) - nearDoors(b) || (a.name < b.name ? -1 : 1)) : undefined;
   const facings = [...new Set(walls.map(({ side }) => leftOf(direction(side.from, side.to))).map(([x, y]) => +Math.atan2(y, x).toFixed(4)))];
   const most = 2 + Math.round(floor.area * 0.9);
 
@@ -569,8 +602,13 @@ export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, 
       const [{ width, depth, height }] = sizesOf(kind, 'Great spit');
       return !!placed.push({ kind, design: 'Great spit', width, depth, height, ...greatHearth });
     }
-    const design = kind === 'Kitchen hearth' ? 'Spit and cauldron' : kind === 'Console table' && !isLit ? 'Candlesticks' : kind === 'Dresser' && purpose === 'kitchen' ? 'With plates' : kind === 'Chest' && purpose === 'mill' ? 'Carved' : taste.designOf(kind, room, index);
-    for (const size of sizesOf(kind, design)) {
+    const design = kind === 'Kitchen hearth' ? 'Spit and cauldron' : kind === 'Console table' && !isLit ? 'Candlesticks' : kind === 'Dresser' && purpose === 'kitchen' ? 'With plates' : kind === 'Chest' && purpose === 'mill' ? 'Carved' : living?.designs?.[kind] ?? taste.designOf(kind, room, index);
+    // Beside a door, the smaller table before the larger; and with floor behind the stool for whoever comes for the keys, if there is any.
+    // In somebody's own small room their bed needs less floor than it is made for: it is made small after (`makeBedsSmall`), and is got into over its foot where it can't be got round.
+    const known = sizesOf(kind, design);
+    const isOwnBed = index === 0 && purpose === 'own room';
+    const ownSizes = isOwnBed ? known.flatMap((one) => { const less = { ...one, width: one.width * LESS, depth: one.depth * LESS }; return [less, { ...less, front: 0, sides: 0 }]; }) : known;
+    for (const size of index === 0 && nearCell ? [...ownSizes.map((one) => ({ ...one, front: BEHIND_STOOL })), ...ownSizes].reverse().sort((a, b) => b.front - a.front) : ownSizes) {
       const { width, depth, height } = size;
       if (height > tallest) continue;
       if (isFreeStanding(kind)) {
@@ -578,22 +616,25 @@ export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, 
         if (found) return !!placed.push({ kind, design, width, depth, height, ...found, wall: null });
         continue;
       }
-      for (const wall of index === 0 ? forFirst : kind === 'Key board' ? forKeys : ordered) {
+      for (const wall of index === 0 && nearCell ? nearCell : index === 0 ? forFirst : kind === 'Key board' ? forKeys : ordered) {
         const found = floor.against(wall, size, index === 0);
-        if (found) return !!placed.push({ kind, design, width, depth, height, ...found, wall: wall.name });
+        if (found) return !!placed.push({ kind, design, width: isOwnBed ? width / LESS : width, depth: isOwnBed ? depth / LESS : depth, height, ...found, wall: wall.name });
       }
     }
     return false;
   }
 
   const second = floor.area > VAST ? BESIDES[purpose] : undefined;
-  const first = wantsOf(purpose, floor.area, chance, isByCourt, as, sorts);
+  const order = { purpose, living, good, as };
+  const first = afforded(wantsOf(purpose, floor.area, chance, isByCourt, as, sorts), order);
+  /** Of what stands in for several things, no more than a room would have. */
+  const isEnough = (kind: PlacedFurniture['kind']) => living !== undefined && !WORKED_IN.has(purpose) && Object.values(living.instead).includes(kind as FurnitureKind) && placed.filter((one) => one.kind === kind).length >= (MOST_IN_ROOM[kind] ?? 1);
   const full = FULLER[purpose] ?? FULL;
-  [...first, ...(second ? wantsOf(second, floor.area, chance, isByCourt, { hasNoFourPoster: as?.hasNoFourPoster }) : [])].forEach((want, i) => {
+  [...first, ...(second ? afforded(wantsOf(second, floor.area, chance, isByCourt, { hasNoFourPoster: as?.hasNoFourPoster }), { purpose: second, living }) : [])].forEach((want, i) => {
     // Its second purpose brings only what is not there yet.
     if (i >= first.length && placed.some(({ kind }) => (typeof want === 'string' ? want === kind : want.some((one) => one === kind)))) return;
     if (i > 0 && (!placed.length || placed.length >= most || floor.fullness > full)) return;
-    for (const kind of typeof want === 'string' ? [want] : want) if (stand(kind, i)) return;
+    for (const kind of typeof want === 'string' ? [want] : want) if (!isEnough(kind) && stand(kind, i)) return;
   });
   return placed;
 }

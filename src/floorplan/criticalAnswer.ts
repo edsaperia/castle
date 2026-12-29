@@ -3,7 +3,7 @@ import { completeCells } from '../grid/grid';
 import type { Climb, CriticalPlace, CriticalRoute, CriticalStop, CriticalWay, PassageKind, StopPurpose, WayIn } from '../recipe/criticalRoute';
 import { floorsFor } from '../topology/criticalStops';
 import type { Topology } from '../topology/topology';
-import type { CriticalAnswer, FloorPlan, Fork, Given, Passage, PassageTaken, PlaceGiven, Room, WayOn } from './floorPlan';
+import { isCell, isJail, type CriticalAnswer, type FloorPlan, type Fork, type Given, type Passage, type PassageTaken, type PlaceGiven, type Room, type WayOn } from './floorPlan';
 
 /** Corridors one after another are passed as one. */
 const CORRIDORS: ReadonlySet<Room['kind']> = new Set(['corridor', 'bridge', 'wallWalk']);
@@ -123,7 +123,7 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const floors = floorsFor(own, asked.ways, topology.floors);
     return own.map(({ id }, i) => [id, floors[i]] as const);
   }));
-  const taken = new Set([...stopRooms.values(), ...plan.rooms.filter(({ purpose }) => purpose === 'dungeon' || purpose === 'dungeon cell' || purpose === 'strongroom')].map(({ id }) => id));
+  const taken = new Set([...stopRooms.values(), ...plan.rooms.filter((room) => isJail(room) || isCell(room) || room.purpose === 'strongroom')].map(({ id }) => id));
   const neighboursOf = (stop: CriticalStop) => {
     const own = asked.stops.filter(({ who }) => who === stop.who);
     const at = own.indexOf(stop);

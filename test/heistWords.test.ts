@@ -7,6 +7,7 @@ import { type DressedCastle } from '../src/castle/dressCastle';
 import { propsOf } from '../src/castle/features';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
+import { routeTo } from '../src/heist/route';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { bearing, bendTo, canSee, comingIn, exitsOf, guideOn, lineFor, linesAlong, segmentsOf, sideOfEdgeOn, wayOut, yawAlong, type Exit, type Guide, type Guiding, type Segment } from '../src/heist/guide';
 import { floorName, marksOf, nameRooms, whereIs } from '../src/heist/places';
@@ -345,6 +346,29 @@ describe.each([5, 103, 104, 108])('the words of the ways of castle %i', (seed) =
     }
     expect(back).toBeGreaterThan(3);
     expect(strayed).toBeGreaterThan(0);
+  });
+
+  it('send whoever steps back into the room that a key is to be brought to, before they have it, to the key again', () => {
+    let tried = 0;
+    const inRoom = (id: string, floor: number) => graph.room.findIndex((room, k) => room === id && graph.floor[k] === floor && graph.kind[k] === 'cell');
+    for (const { route } of plan.beats) for (const [i, segment] of segmentsOf(graph, route).entries()) {
+      const [between, last] = segmentsOf(graph, route).slice(i + 1);
+      if (!last || new Set([segment.room, between.room, last.room]).size < 3 || [segment, between, last].some((one) => one.floor !== one.out || one.by || one.within || /tair/.test(one.room))) continue;
+      const from = route.path.findIndex((id) => graph.room[id] === segment.room);
+      const there = route.path.slice(from, route.path.findIndex((id, k) => k > from && graph.room[id] === last.room) + 1);
+      const both = { ...route, path: [...there, ...there.slice(0, -1).reverse()] };
+      const walk = (first?: string) => [segment, between, segment].reduce<Guiding | undefined>((state, { room, floor }) => {
+        const k = inRoom(room, floor);
+        const onward = (at: number) => { const on = routeTo(graph, at, [there.at(-1)!]); return on && { ...on, path: [...on.path, ...there.slice(0, -1).reverse()] }; };
+        return guideOn({ ...guide, onward, ...(first && { first }) }, state, 0, both, 'take it', { room, floor, x: graph.x[k], y: graph.y[k], yaw: 0, height: (floor - 1) * 2 }, 1).state;
+      }, undefined)!;
+      if (walk().mood !== 'arrived') continue;
+      tried++;
+      const state = walk(last.room);
+      expect(state.mood, state.words).not.toBe('arrived');
+      expect(state.segments.slice(state.at).map(({ room }) => room)).toContain(last.room);
+    }
+    expect(tried).toBeGreaterThan(0);
   });
 
   it('send whoever begins on a stair, on another floor than the way leaves it on, up or down it first', () => {

@@ -41,7 +41,7 @@ describe('the levers of a castle', () => {
     expect(new Set(floorLevers.map(({ room }) => room)).size).toBe(floorLevers.length);
     for (const { room: id, at, yaw } of floorLevers) {
       const room = storeys.plan.rooms.find((one) => one.id === id)!;
-      expect(floorOf(room, workRooms, chanceOf(storeys.plan.seed))).toBe('Slab floor');
+      expect(floorOf(room, workRooms, chanceOf(storeys.plan.seed), storeys.plan)).toBe('Slab floor');
       expect(at.y).toBeCloseTo((room.floor - 1) * 2 + FLOOR_LEVER.up, 9);
       // Before it is the room, and behind it the wall.
       const beyond = (far: number) => storeys.cellAt(at.x + Math.sin(yaw) * far, -(at.z + Math.cos(yaw) * far));

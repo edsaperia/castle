@@ -74,3 +74,15 @@ A castle that is built round a heist has a dungeon (Ed, 2026-12-27: "If someone 
 - Light wells open in courts, not in the ground outside the walls, where the moat, the road and the gardens are.
 - There is no water gate. On the rivers here the water stands about 2 m under the castle's ground, and a cellar's floor is 4 m down, so a way to the water would be under it, or have no roof. The coasts are cliffs of some 30 m.
 - In about one castle in twenty with a secret passage it can come up nowhere, and has fallen in.
+
+### A room of one's own
+
+Our mouse lives at Mousehold, and has been sent to her room without supper, for picking the pantry's lock (Ed, 2026-12-29: "Mouse isn't locked in prison, just in her rooms"). So a recipe with `keptIn: 'own room'` (in an address `&kept=own%20room`; only Mousehold has it) has no dungeon. All that is said above of cells, the keys and the gaoler's table is true of it, but for this:
+
+- **The plan** (`ownRoom` in `src/floorplan/dungeon.ts`) parts a corner cell from a chamber upstairs, of three to eight cells, and as few rooms from the gate as it can. The corner is **her room** (purpose `own room`) and the rest is **the nursery** before it (purpose `nursery`). `plan.dungeon.isOwnRoom` says so. There is no wall to break through. `isJail` and `isCell` (`floorPlan.ts`) hold for these two and for a dungeon's.
+- **Nothing leads out of any cell but its door:** no mousehole, no passage inside the walls and no door that leads nowhere, and nobody of the house sleeps in its bed.
+- **Her door** is of boards, in a wall of boards that fills the arch, with a hatch of turned rails for her to look out of and hold on to (`roomBoards`, `roomDoor` in `src/props/dungeon.ts`).
+- **She has** a small straw bed, a shelf of locks that she has opened with her picks under it (*Lock shelf*), and a chest where there is space. The bed is always there; the shelf in nearly every castle.
+- **In the nursery** a guard is asleep on his stool at a small table, as near her door as there is space for that and for Fox behind him, with the keys on his hook: the steady paw, as with a gaoler. There are a spinning wheel, a bench, chests and a child's drawings.
+- **Whoever is caught** at Mousehold is shut in there too.
+- **The words** go by `friend.roomOf`: *"They've sent our mouse to her room without supper"*, *"There's a guard on a chair by her door"*, *"came out of her room"*.

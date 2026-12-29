@@ -9,11 +9,13 @@ import { metres } from '../../scale';
 import type { HeardAt } from '../../sounds/ears';
 import type { Round } from '../frame';
 import type { Body, Minigame, Playing, Spot } from '../minigame';
+import { buttonsOf, pressedOf } from './buttons';
 import { startClimb, timeOver, type ClimbRun } from './climb';
 import { layHolds, type Climb } from './holds';
 import { GUARD, PAWS_UP } from './measures';
-import { createShowing, isToBeShown } from './showing';
+import { seenAt } from './offers';
 import { createClimbEars } from './sounds';
+import { BEAM_OUT } from '../../props/climbingHolds';
 import { createClimbView, type ClimbView } from './view';
 import { cameraAt, clearanceAt, findWalls, leafKey, placeOn, wallUnder, type ClimbWall, type Cover, type Leaves } from './wall';
 import { resultWords, saysNow, TASK, taskToWindow } from './words';
@@ -28,8 +30,16 @@ const NEAR = { guard: metres(9), stone: metres(7) } as const;
 /** The camera: how far out from the climber, how far over them, and how far ahead of the way they go it looks. */
 const CAMERA = { out: metres(4.9), over: metres(0.15), ahead: metres(0.9), pitch: 0.02, eases: 3.2 } as const;
 
-/** High up, the camera is well over the climber at first, for the window that they climb to to be in the picture from the start, and less so as they near it. */
+/** High up, the camera is far out and well over the climber at first, for the window that they climb to to be in the picture from the start. */
 const HIGH_CAMERA = { over: [metres(2.5), metres(1.3)], pitch: [0.05, 0] } as const;
+/** Once they climb it comes this near, for the holds to be far enough apart for a thumb; and is this far over them. */
+const NEARS = { out: metres(5), over: metres(0.35), eases: 1.8 } as const;
+/** The first buttons come up once it is no more than so far from there. */
+const NEAR_ENOUGH = metres(0.8);
+/** In the first round nothing goes on until the first hold is pressed, but for so long at the most: the paws would tire while a new player still looks. Before that they come to the hold that they reach for. */
+const WAITS = { most: 20, from: 0.4 } as const;
+/** How far out from the wall a hold's button is: in the middle of the stone itself, or it would be seen beside it. */
+const BUTTON_OUT = metres(0.12);
 /** After a clean spring high up, the camera dips after the crumbs that fall: so far, for so long, and not again for a while, for a run of them would rock the picture. */
 const WATCHED = { dips: 0.24, seconds: 1.1, apart: 3.5 } as const;
 /** As the climber goes in at the window the camera comes in after them: this near, this far over the sill, and beside the curtain. */
@@ -201,9 +211,13 @@ function feelingOf({ doing, grip, guard, spot, streak }: ClimbRun): Feeling {
   return streak > 1 ? 'sly' : 'alert';
 }
 
-function play(castle: OpenCastle, climb: Climb, isUnhurried = false, isShown = false): Playing & { run: ClimbRun } {
+function play(castle: OpenCastle, climb: Climb, isUnhurried = false): Playing & { run: ClimbRun } {
   const run = startClimb(climb);
-  const showing = createShowing(run, isShown);
+  /** How long it has waited for the first press, and whether it still does. */
+  let waited = 0;
+  /** Whether the camera has come near enough for the first buttons. */
+  let isNear = false;
+  const isWaiting = () => climb.round === 1 && run.leaps === 0 && run.doing.kind === 'holds' && run.time > WAITS.from && waited < WAITS.most;
   const { wall } = climb;
   let view: ClimbView | undefined;
   let off: number = OUT.stands;
@@ -229,8 +243,13 @@ function play(castle: OpenCastle, climb: Climb, isUnhurried = false, isShown = f
 
   return {
     round: climb.round,
-    tick(seconds, asked) {
-      showing.tick(seconds, asked);
+    tick(seconds, { deeds }) {
+      const pressed = pressedOf(run, deeds);
+      if (pressed === undefined && isWaiting()) {
+        waited += seconds;
+        return;
+      }
+      run.tick(seconds, pressed);
       const { doing, spot } = run;
       const isOn = doing.kind === 'holds' && climb.holds[doing.hold].kind === 'ledge';
       const want = (doing.kind === 'swings' ? OUT.swings : isOn || doing.kind === 'lies' ? OUT.stands : ['leaps', 'flies', 'falls'].includes(doing.kind) ? OUT.flies : OUT.holds) + clearanceAt(wall, spot.u, spot.v);
@@ -244,9 +263,9 @@ function play(castle: OpenCastle, climb: Climb, isUnhurried = false, isShown = f
       return { ...body, doing: { ...body.doing, feels: feelingOf(run) } };
     },
     camera(seconds) {
-      const { doing, spot, aim } = run;
-      // It looks a little on, to where the button would go, and stays steady over a swing.
-      const to = aim ? climb.holds[aim.hold] : undefined;
+      const { doing, spot, offers } = run;
+      // It looks a little on, to the hold that leads on best. Over a swing it is steady, or the button to be pressed in time would slide away under the thumb.
+      const to = offers.length ? climb.holds[offers[0].hold] : undefined;
       const [u, v] = doing.kind === 'swings' ? [climb.holds[doing.beam].u, climb.holds[doing.beam].v - metres(1.7)] : [spot.u, spot.v];
       const lead = (from: number, on: number | undefined) => (on === undefined ? 0 : Math.max(-CAMERA.ahead, Math.min(CAMERA.ahead, (on - from) * 0.5)));
       const sprung = run.happenings.filter(({ kind }) => kind === 'spring').at(-1);
@@ -254,30 +273,41 @@ function play(castle: OpenCastle, climb: Climb, isUnhurried = false, isShown = f
       const watching = wall.seenFrom && run.time - watched < WATCHED.seconds ? Math.sin((Math.PI * (run.time - watched)) / WATCHED.seconds) ** 2 : 0;
       const isOver = doing.kind === 'goes over' || doing.kind === 'done';
       const usual = usualAt(climb, spot.v);
+      // Far out over a tall wall at first, and nearer, the same way, as soon as it is theirs.
+      const nearer = wall.seenFrom && run.time > WAITS.from && !isOver ? Math.max(0, wall.seenFrom.out - NEARS.out) : 0;
       const goesIn = isOver && wall.goal === 'window';
-      const over = goesIn ? GOES_IN.over : usual.over + (isOver ? metres(1.4) : 0);
+      const over = goesIn ? GOES_IN.over : nearer ? NEARS.over : usual.over + (isOver ? metres(1.4) : 0);
       const want = {
-        u: isOver ? doing.top.u + (goesIn ? GOES_IN.aside : 0) : u + lead(spot.u, to?.u),
+        u: isOver ? doing.top.u + (goesIn ? GOES_IN.aside : 0) : u + lead(u, to?.u),
         v: (goesIn ? doing.top.v : v) + over + (doing.kind === 'swings' ? 0 : lead(spot.v, to?.v)),
-        out: outOf(wall) + (wall.air > CAMERA.out ? clearanceAt(wall, u, v) * 0.5 : 0),
+        out: outOf(wall) - nearer + (wall.air > CAMERA.out ? clearanceAt(wall, u, v) * 0.5 : 0),
         share: goesIn ? GOES_IN.share : 1, pitch: isOver ? -0.12 : usual.pitch - WATCHED.dips * watching,
       };
       const share = seen ? 1 - Math.exp(-(goesIn ? GOES_IN.eases : CAMERA.eases) * seconds) : 1;
       seen ??= want;
-      const eased = (key: keyof typeof want) => seen![key] + (want[key] - seen![key]) * share;
-      seen = { u: eased('u'), v: eased('v'), out: eased('out'), share: eased('share'), pitch: isOver && !goesIn ? want.pitch : eased('pitch') };
+      const eased = (key: keyof typeof want, by = share) => seen![key] + (want[key] - seen![key]) * by;
+      const comes = goesIn ? share : 1 - Math.exp(-NEARS.eases * seconds);
+      seen = { u: eased('u'), v: eased('v'), out: eased('out', comes), share: eased('share'), pitch: isOver && !goesIn ? want.pitch : eased('pitch') };
+      isNear ||= Math.abs(seen.out - want.out) < NEAR_ENOUGH;
       return viewFrom(wall, goesIn ? seen.u : Math.max(metres(1), Math.min(wall.width - metres(1), seen.u)), seen.v, seen.out, seen.pitch, seen.share);
     },
     get says() {
-      const now = showing.words ?? saysNow(run, showing);
+      const now = saysNow(run, waited);
       return { task: wall.goal === 'window' ? taskToWindow((climb.top.v - run.spot.v) / metres(1)) : TASK, ...(now && { now }) };
     },
-    get button() {
-      if (run.doing.kind === 'swings') return 'Let go';
-      return run.aim && climb.holds[run.aim.hold].kind === 'beam' ? 'Hook' : 'Leap';
+    // Played on the holds themselves: no stick, no button in the corner, and the mouse is free.
+    isByTouch: true,
+    button: 'Leap',
+    seesThrough: true,
+    // Over the climber's head are the holds that they go on to.
+    saysLow: true,
+    get deeds() {
+      if (run.result || !isNear || (climb.round === 1 && run.leaps === 0 && run.time <= WAITS.from)) return [];
+      return buttonsOf(run, (hold) => {
+        const { u, v } = seenAt(climb.holds[hold]);
+        return placeOn(wall, u, v, climb.holds[hold].kind === 'beam' ? BEAM_OUT : BUTTON_OUT);
+      });
     },
-    /** Lit as it is to be pressed, while that is shown. */
-    get isReady() { return showing.isLit; },
     get meter() { return run.doing.kind === 'goes over' || run.doing.kind === 'done' ? undefined : run.grip; },
     meterName: 'Grip',
     get seconds() { return run.time; },
@@ -308,13 +338,13 @@ function play(castle: OpenCastle, climb: Climb, isUnhurried = false, isShown = f
 }
 
 /** A climb already laid, as the page plays it: the heist's opening. */
-export const climbing = (castle: OpenCastle, own: Climb): Playing => play(castle, own, true, isToBeShown());
+export const climbing = (castle: OpenCastle, own: Climb): Playing => play(castle, own, true);
 
 export const climb: Minigame = {
   name: 'climb',
   label: 'The climb',
   begin(castle, round, seed) {
     const own = climbIn(castle, round, seed);
-    return own && play(castle, own, false, round === 1 && isToBeShown());
+    return own && play(castle, own);
   },
 };

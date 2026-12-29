@@ -189,7 +189,7 @@ export function withGame(beat: Beat, { name }: HeistGame, room: string, round: R
   const last = beats.length - 1;
   const link = opens && { ...opens, kind: 'door' as const, for: beats[last].who, beat: last };
   return {
-    ...beat, ...(link && { links: [...(beat.links ?? []), link] }), game: { name, round, seed, room, ...(laid !== undefined && { laid }), ...(isRough && { isRough }) }, target: beat.target + par,
+    ...beat, ...(link && { links: [...(beat.links ?? []), link] }), game: { name, round, seed, room, task, ...(laid !== undefined && { laid }), ...(isRough && { isRough }) }, target: beat.target + par,
     words: `${beat.words} In ${where}: ${task[0].toLowerCase()}${task.slice(1)}`,
   };
 }

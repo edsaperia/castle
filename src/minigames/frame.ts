@@ -2,6 +2,8 @@
 // how it says how well it went. A minigame starts without a menu, in the castle as it stands, and always ends: a mistake
 // costs time, noise or loot, and never stops the heist. Plain data, with no drawing and no browser.
 
+import type { Done } from '../deeds/deed';
+
 /** How far into a heist it is played, and so how hard it is. */
 export type Round = 1 | 2 | 3 | 4 | 5;
 export const ROUNDS: readonly Round[] = [1, 2, 3, 4, 5];
@@ -25,6 +27,8 @@ export interface Asked {
   /** At the faster pace, or crouched, for one that is walked. */
   readonly fast?: boolean;
   readonly crouch?: boolean;
+  /** What has been done of the deeds that it offered (`Playing.deeds`), by their ids. A press, a letting go and an end are told in one tick alone. */
+  readonly deeds?: ReadonlyMap<string, Done>;
 }
 /** A finger, or the mouse, on the picture: x to the right and y up from its middle, in halves of the picture's height. */
 export interface Touch { readonly kind: 'down' | 'move' | 'up' | 'lost'; readonly id: number; readonly x: number; readonly y: number; readonly isFinger: boolean }

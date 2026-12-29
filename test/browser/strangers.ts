@@ -1,6 +1,7 @@
 // A whole castle played by a stranger: somebody who sees only pictures of a phone's screen, and
 // plays with two thumbs. The page's own clock stands still between turns, whatever is on it: the tavern, a cut, a minigame.
 //   node test/browser/strangers.ts <port> <folder> <castle> <seed> [upright|sideways] [more of the address, as &tavern=no&try=cogs, to begin at the scene that has Mouse's clockwork]
+//     with `&scene=3` among it, the scenes before the plan's third (counted from 0) are done by themselves, and it begins as that one is told
 //   node test/browser/strangers.ts <port> <folder> map <the castles won, as mousehold,belfry-crag> [upright|sideways], to begin at the map
 //   curl -sG localhost:<port>/play --data-urlencode "left=100,300>100,240" --data-urlencode "right=tap 700,300" -d for=1.5
 //     `left` is a thumb put down at a place and slid to another, and held for the whole turn, `for` seconds (0.1 to 5)
@@ -17,6 +18,9 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { letBatIn } from '../helpers/playGlide.ts';
+import { playOut } from '../helpers/playOut.ts';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [portText, folder, castle, seed, held, more = ''] = process.argv.slice(2);
@@ -40,6 +44,9 @@ await page.addInitScript(() => { window.requestAnimationFrame = (act) => setTime
 if (castle === 'map') {
   await page.addInitScript((entry: string) => { if (!localStorage.getItem('castle campaign')) localStorage.setItem('castle campaign', entry); }, JSON.stringify({ version: 1, stars: Object.fromEntries(seed.split(',').map((id) => [id, 1])) }));
 }
+/** The scene that it begins at, if one is asked for. */
+const scene = Number(new URLSearchParams(more).get('scene') ?? 0);
+if (scene) await pressDeeds(page);
 await page.goto(castle === 'map' ? `http://localhost:${port + 1}/heist/map.html${more.replace(/^&/, '?')}` : `http://localhost:${port + 1}/heist/?castle=${castle}&seed=${seed}${more}`);
 
 /**
@@ -61,12 +68,46 @@ async function settle() {
     await page.waitForTimeout(500);
   }
   await page.waitForTimeout(3000);
-  // On a busy machine that moment is past before the clock has heard of it: then one further off.
-  for (const ahead of [2000, 6000, 20_000]) {
+  await standStill(2000);
+}
+/** The page's clock stands still, so far from now. On a busy machine that moment is past before the clock has heard of it: then one further off. */
+async function standStill(first: number) {
+  for (const ahead of [first, 6000, 20_000]) {
     try { return await page.clock.pauseAt(await page.evaluate((ms: number) => Date.now() + ms, ahead)); } catch (error) { if (ahead === 20_000) throw error; }
   }
 }
+if (scene) await toScene(scene);
 await settle();
+
+/** Does all before a scene, with the clock running and the minigames on the way left out, until what came of the one before it is seen. */
+async function toScene(last: number) {
+  await page.waitForFunction(() => { const c = (window as any).castleChecks; return c?.heist.plan?.beats.length && !c.heist.isPlacing && !document.body.classList.contains('drawing'); }, null, { timeout: 200_000 });
+  for (const until = Date.now() + 400_000; Date.now() < until; await page.waitForTimeout(120)) {
+    const now = await page.evaluate((end: number) => {
+      const { heist, scenes, minigames, player, placePlayer } = (window as any).castleChecks;
+      const { beat } = heist.clock;
+      const isThere = beat >= end && (scenes.isPlaying || !heist.isChanging);
+      if (isThere) return { isThere };
+      if (scenes.isAsking) scenes.answer('deeper');
+      else if (scenes.isPlaying) scenes.skip();
+      else if (!minigames.isPlaying && !heist.isChanging) {
+        const own = heist.plan.beats[beat];
+        delete own.game; delete own.onStairs;
+        if (own.friend) own.friend.by = 'keys';
+        const [at, to] = [player(), heist.endOf(beat)];
+        if (to && Math.hypot(at.x - to.x, at.y - to.y, at.z - to.z) > 0.6) placePlayer(to.x, to.y + 0.02, to.z);
+      }
+      return { isThere, isGame: minigames.isPlaying };
+    }, last);
+    if (now.isThere) break;
+    // Bat's way in by the air is his own.
+    if (now.isGame && await letBatIn(page)) continue;
+    if (now.isGame) await playOut(page);
+  }
+  // From here on nobody presses for them (pressDeeds.ts).
+  await page.evaluate(() => { delete (window as any).castleChecks.deeds; });
+  await standStill(400);
+}
 
 const touch = await context.newCDPSession(page);
 interface Finger { id: number; x: number; y: number }

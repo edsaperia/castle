@@ -4,6 +4,7 @@ import type { ToSay } from '../narrator/turns';
 import type { CrewName } from './ask';
 import { the } from './crewNames';
 import type { Guiding } from './guide';
+import { DOOR_LINES } from './links';
 
 /** The step a guide's line is about: the room, how often it has been come into, and on a stair the floor passed. */
 export function stepOf({ beat, at, room, mood, visits }: Guiding, height: number): string {
@@ -66,6 +67,9 @@ export function forTheEye(line: string): string {
 /** The guide's line. In a doorway, where there is no room, the step is still the one before. */
 export const guided = (guiding: Guiding, words: string, height: number): ToSay => ({ words, brief: joined(forTheEar(words), guiding), step: stepOf(guiding, height), isWrong: guiding.mood === 'wrong', still: guiding.still });
 
+/** At a barred door Fox says only that, for the room behind it is there to be read, and is recorded with no door's name. */
+export const heardAt = (near: string): string => near.replace(/^We unbar the door to .+\.$/, DOOR_LINES.near);
+
 /** What Fox says at the countdown's warnings (countdown.ts). */
 export const WARNINGS = { 30: 'Thirty seconds.', 10: 'Ten seconds. We’re quick about it.' } as const;
 
@@ -77,13 +81,16 @@ export const offered = (ways: readonly string[], still: number): ToSay => ({ wor
 
 /**
  * A line of the plan or the table as Fox says it: without the sums, which are for the eye. "We leave now with nothing, or we go
- * deeper for the book and the astrolabe. 40 seconds, and more with each scene." is "We leave now, or we go deeper, for the book, and the
- * astrolabe."; and at home, "We have the crown. 1:05 to spare." is its first sentence.
+ * deeper for the book and the telescope. 40 seconds, and more with each scene." is "We leave now, or we go deeper, for the book, and the
+ * telescope."; and at home, "We have the crown. 1:05 to spare." is its first sentence.
  */
 export function aloud(line: string): string {
-  const offer = line.match(/^We leave now .*?, or we (go deeper|try the vault)(?: for (.*?))?\. (?=\d)/);
+  const offer = line.match(/^(We|I) leave now .*?, or (?:we|I) (go deeper|try the vault)(?: for (.*?))?\. (?=\d)/);
   if (!offer) return line.replace(/ \d+:\d\d to spare\.$/, '');
-  const things = offer[2]?.split(/, | and /) ?? [];
-  if (!things.length) return `We leave now, or we ${offer[1]}.`;
-  return `We leave now, or we ${offer[1]}, for ${things.map((thing, i) => (i && i === things.length - 1 ? `and ${thing}` : i ? `for ${thing}` : thing)).join(', ')}.`;
+  const [, who, further] = offer;
+  const begins = `${who} leave now, or ${who.replace('We', 'we')} ${further}`;
+  // One thing has an *and* of its own: the sun and planets.
+  const things = offer[3]?.split(/, (?:and )?| and (?=the |one |two |three |four |five |six )/) ?? [];
+  if (!things.length) return `${begins}.`;
+  return `${begins}, for ${things.map((thing, i) => (i && i === things.length - 1 ? `and ${thing}` : i ? `for ${thing}` : thing)).join(', ')}.`;
 }

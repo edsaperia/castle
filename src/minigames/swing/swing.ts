@@ -1,4 +1,4 @@
-// The swing itself, a tick at a time, as plain numbers. Held, he hangs on and swings; let go, he flies on and spins; held
+// The swing itself, a tick at a time, as plain numbers. A thing held (docs/DEEDS.md), he hangs on it and swings; let go, he flies on and spins; held
 // again near the next thing, he has it. He never falls: missed, his wings bring him to it, and only the flow is lost.
 // Along his way in metres, over its floor.
 import { judge, type Happening, type MinigameResult } from '../frame';
@@ -28,6 +28,8 @@ export interface SwingRun {
   /** How far round he has spun since he let go, and whether he reaches out. */
   readonly spin: number;
   readonly isReaching: boolean;
+  /** Which of the things is the one to hold now: the next, as he flies to it, and then that, for as long as he hangs on it. None once he has the bell rope. */
+  readonly grips: number | undefined;
   /** He hangs by himself, with nothing held. */
   readonly isAlone: boolean;
   /** If he let go now: where he would fly, and whether that brings him to the next; none where he does not hang. */
@@ -148,6 +150,10 @@ export function startSwing(course: Course): SwingRun {
     course, par, happenings, angles,
     get time() { return time; }, get doing() { return doing; }, get since() { return since; }, get s() { return s; }, get y() { return y; }, get on() { return on; },
     get held() { return held; }, get spin() { return spin; }, get isReaching() { return isReaching; }, get isAlone() { return doing === 'hangs' && isPassive; }, get ahead() { return look(); }, get isNear() { return doing === 'flies' && isNear(on + 1); },
+    get grips() {
+      if (result || doing === 'slides' || doing === 'bows') return undefined;
+      return doing === 'waits' || doing === 'leaps' ? 0 : doing === 'flies' ? Math.min(things.length - 1, on + 1) : doing === 'flaps' ? to : on;
+    },
     get isLate() {
       if (doing !== 'flies' || !isNear(on + 1)) return false;
       const next = holdOf(on + 1);

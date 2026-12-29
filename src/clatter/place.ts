@@ -2,6 +2,7 @@
 // near any way through the room that one who keeps to its middle has less than the round's free room. Each is found by
 // trying the castle's own stone and furniture. Plans' places are the graph's: x and y in plan, which are the drawing's x and -z.
 import type { DressedCastle } from '../castle/dressCastle';
+import { livingOf, type Living } from '../castle/means';
 import type { Storeys } from '../castle/storeys';
 import { heightOf as heightOfFloor, type NavGraph } from '../guards/navigation';
 import { isInStone } from '../houses';
@@ -43,7 +44,9 @@ const IN: Partial<Record<string, readonly FallKind[]>> = {
   // Under the sky, or open to it.
   wallWalk: ['flowers', 'flowers', 'statue'], courtyard: ['flowers', 'flowers', 'statue'], cloister: ['flowers', 'statue'],
 };
-const kindsIn = ({ kind, purpose }: { kind: string; purpose?: string }): readonly FallKind[] | undefined => (purpose === 'kitchen' ? ['pans', 'pans', 'candlestick'] : purpose === 'store room' ? ['vase', 'pans'] : IN[kind]);
+/** As the house can afford it (`falls` in src/castle/means.ts): no vases where they drink from clay. */
+const kindsIn = ({ kind, purpose }: { kind: string; purpose?: string }, falls: Living['falls']): readonly FallKind[] | undefined =>
+  (purpose === 'kitchen' ? (['pans', 'pans', 'candlestick'] as const) : purpose === 'store room' ? (['vase', 'pans'] as const) : IN[kind])?.map((one) => falls?.[one] ?? one);
 
 /** Where the kinds of the open stand. */
 const OUTSIDE_ROOMS: ReadonlySet<string> = new Set(['wallWalk', 'courtyard']);
@@ -78,6 +81,7 @@ function offLine(px: number, py: number, ax: number, ay: number, bx: number, by:
 /** It stops every few places tried, for a page that has pictures to draw. */
 export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, { ways, keepOff, signs = [], keepOffCells = [], starts, seed, harder = 0, suits = [] }: PlacingAsked): Generator<void, Placed[]> {
   const rooms = new Map(storeys.plan.rooms.map((room) => [room.id, room]));
+  const { falls } = livingOf(storeys.plan.recipe.means);
   const placed: Placed[] = [];
   // A beat begins where whoever's it is left off, which may be nobody's first place.
   const begins: Vec[] = [...starts, ...ways.map(({ path: [first] }) => ({ x: graph.x[first], y: Number.isNaN(graph.height[first]) ? heightOfFloor(graph.floor[first]) : graph.height[first], z: -graph.y[first] }))];
@@ -194,7 +198,7 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
         if (height !== undefined && placed.some(({ at: thing }) => Math.hypot(thing.x - on.x, thing.z + on.y) < WITH_IT && Math.abs(thing.y - height) < 1)) last = s;
         if (placed.length >= before + most && s - last < NONE_FOR) continue;
         const room = rooms.get(on.room);
-        const kinds = room && kindsIn(room);
+        const kinds = room && kindsIn(room, falls);
         if (!kinds || on.height === undefined || OPEN_ROOMS.has(room.kind) !== isOpen || (room.openToSky && !isOpen)) continue;
         const floor = on.height;
         // Where one who cuts the corner goes by: half way from a little before to a little after.

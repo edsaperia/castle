@@ -8,7 +8,7 @@ import { walksOf } from './askedRooms';
 import { distance, direction } from '../architecture/plan';
 import { DOOR, fitLeaves, fitMouseDoor, fitWicket, heightIn, LEAF, openLeaf, type ArchedWay } from '../doorFitting';
 import { BACK_FACE, entrancesOf, outOfFrame } from './entrances';
-import type { Opening, Room } from '../floorplan/floorPlan';
+import { isCell, type Opening, type Room } from '../floorplan/floorPlan';
 import { isWalledUp } from '../floorplan/walledUp';
 import type { Point } from '../grid/grid';
 import { openEdges, vaultOver } from './ceilings';
@@ -83,7 +83,7 @@ export function chooseBlindWays({ storeys, chance }: BlindOptions): Map<string, 
     // Over the floor of a sunken hall they would hang in the air.
     if (!isIndoors(room) || isStair(room) || storeys.dropOf(room) > 0) continue;
     // Nor beside a strongroom's door that the mill's water hides, nor in there: one that leads nowhere would be taken for it.
-    if (plan.wetCellar?.room === room.id || room.purpose === 'strongroom') continue;
+    if (plan.wetCellar?.room === room.id || room.purpose === 'strongroom' || isCell(room)) continue;
     const walls = room.cells.flatMap((cell) => plainWalls(room.floor, cell).map((wall) => ({ cell, ...wall })));
     if (room.kind === 'greatHall') {
       // Great doors at its far end, as far as can be from the ways that people come in by.

@@ -2,6 +2,7 @@
 // castle to join the crew, etc?"). What opens a cell is kept apart from who is in it, so that one of the crew who has
 // been caught can be sprung the same way. Plain rules over the castle's dungeon: play.ts goes by them.
 import type { Dungeon } from '../castle/dungeon';
+import { SLACK } from '../deeds/deed';
 import { BARS_AHEAD, HUG_APART } from '../crew/storybook/together';
 import type { Level } from '../player/level';
 import { metres } from '../scale';
@@ -14,6 +15,8 @@ export interface Friend {
   readonly who: CrewName;
   readonly cell: number;
   readonly by: 'keys' | 'lock' | 'snatch' | 'paw';
+  /** Whose own room it is that they are shut in, where it is no dungeon (docs/UNDERGROUND.md, *A room of one's own*): the words go by that. */
+  readonly roomOf?: CrewName;
   /** The place of the guards' graph before the door, where they are once they are out. */
   readonly node: number;
   /** How hard that is, for a minigame, and the seed it is laid out from. */
@@ -25,7 +28,7 @@ export interface Friend {
 /** What is played to let somebody out counts as the heist's own of that name, and is played nowhere else in it. */
 export const gamesIn = ({ game, friend }: { readonly game?: { readonly name: string }; readonly friend?: Pick<Friend, 'by'> }): string[] => [...(game ? [game.name] : []), ...(friend?.by === 'paw' ? ['paw'] : [])];
 
-/** The keys are taken, and the door opened, by walking up to each: within this of them, level, in grid units (1.1 m, 1.3 m). */
+/** The keys and the door are in reach within this of them, level, in grid units (1.1 m, 1.3 m). */
 export const REACH = { keys: 0.55, door: 0.65 } as const;
 /** How long the door takes to swing open, in seconds. */
 export const SWINGS = 1.1;
@@ -38,15 +41,20 @@ export function isAtDoor({ cells }: Pick<Dungeon, 'cells'>, { cell }: Pick<Frien
 
 /**
  * Lets time pass in the jail, with whoever has come for them at a place: the keys are taken from their board, and with
- * them in hand the door is opened. Whether it stands open. With `isHooked` they are not to be had by walking up to them.
+ * them in hand the door is opened, each as `does` says that its button was pressed: it is asked only where that is in reach,
+ * or a little over (`SLACK`), with how far off it is as a share of the reach. Whether the door stands open. With `isHooked`
+ * the keys are not to be had by walking up to them.
  */
-export function letOut(dungeon: Dungeon, { cell }: Pick<Friend, 'cell'>, at: { x: number; y: number; z: number }, seconds: number, isHooked = false): boolean {
+export function letOut(dungeon: Dungeon, { cell }: Pick<Friend, 'cell'>, at: { x: number; y: number; z: number }, seconds: number, does: (what: 'keys' | 'door', far: number) => boolean, isHooked = false): boolean {
   const { keys, cells } = dungeon;
   const { door } = cells[cell];
-  const isBy = (spot: { x: number; z: number }, reach: number) => Math.hypot(spot.x - at.x, spot.z - at.z) <= reach && Math.abs(door.y - at.y) < 0.5;
-  if (!keys.isTaken && !isHooked && isBy(keys, REACH.keys)) keys.take();
+  const isDone = (what: 'keys' | 'door', spot: { x: number; z: number }) => {
+    const far = Math.abs(door.y - at.y) < 0.5 ? Math.hypot(spot.x - at.x, spot.z - at.z) / REACH[what] : Infinity;
+    return far <= SLACK && does(what, far);
+  };
+  if (!keys.isTaken && !isHooked && isDone('keys', keys)) keys.take();
   // Begun, it swings open by itself.
-  if (door.share > 0 || (keys.isTaken && isBy(door, REACH.door))) door.open(door.share + seconds / SWINGS);
+  if (door.share > 0 || (keys.isTaken && isDone('door', door))) door.open(door.share + seconds / SWINGS);
   return door.share >= 1;
 }
 
@@ -120,7 +128,7 @@ export function goesOnFrom(from: { x: number; y: number; z: number }, way: reado
 export const GREETS: Readonly<Record<CrewName, 'hug' | 'bow'>> = { fox: 'bow', mouse: 'hug', bat: 'bow', dachshund: 'hug' };
 
 /** Told once, as Bat first comes to an edge that he is to go over (play/gliding.ts): told on any walk, it misled (#414). */
-export const WINGS = { says: 'Hold the leap, and our bat opens his wings.' } as const;
+export const WINGS = { says: 'Off the edge, and our bat opens his wings.' } as const;
 /** What they say when they first see who has come, and once they are out. */
 /** And by one who says where they are, to whoever is not over them but on their own floor (#553). */
 export const ON_A_LEVEL: Readonly<Partial<Record<CrewName, string>>> = { bat: '“Finally. In here,” whispers the bat.' };

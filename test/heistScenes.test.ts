@@ -1,25 +1,22 @@
 // What is shown between two scenes of a heist, and at its end (src/heist/scenes/): when each part is, what is on the plan,
 // what is said, and that no camera goes through the stone of a real castle.
-import { isGreatPrize } from '../src/play/carry';
 import { readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { blueprintOf } from '../src/castle/blueprint';
 import { buildLand, buildStone, openCastle, packLand, packStone, planFor, type OpenCastle } from '../src/castle/createCastle';
 import { CREW_NAMES } from '../src/heist/ask';
-import { LOOT } from '../src/heist/loot';
-import { writeAsk } from '../src/heist/writeAsk';
 import type { NamedRoom } from '../src/heist/places';
 import type { Beat, Plan } from '../src/heist/plan';
 import cells from '../src/heist/scenes/pieces.json';
 import { findEscapes, HOLDS, lookAt, type Escapes, type Outside } from '../src/heist/scenes/escapes';
-import { everyGoal, goalOf } from '../src/heist/scenes/goals';
 import { outsideOf } from '../src/heist/scenes/outside';
-import { marksShown, onSheet, partOf, progressOf, type Mark } from '../src/heist/scenes/progress';
+import { progressOf } from '../src/heist/scenes/progress';
+import { onSheet, partOf } from '../src/heist/telling/strokes';
 import { clearTo, closingShot, openingShot, roundOf, viewOf } from '../src/heist/scenes/shots';
 import { joined, pencilled, sketched, wandering } from '../src/heist/scenes/sketch';
 import { laid, PICTURES, PITCH, project } from '../src/heist/scenes/table';
-import { createTelling, timelineOf } from '../src/heist/scenes/timeline';
+import { createPlanClock, timelineOf, type PlanAsk } from '../src/heist/scenes/timeline';
 import { byTheCollar } from '../src/heist/scenes/collar';
 import { doneWords, homeWords } from '../src/heist/scenes/words';
 import type { Level } from '../src/player/level';
@@ -33,9 +30,9 @@ import { USUAL_RECIPE } from './helpers/usualRecipe';
 const PICTURES_AT = fileURLToPath(new URL('../src/heist/scenes/pictures', import.meta.url));
 
 describe('when each part of a change is', () => {
-  it('takes about 10 seconds, as Ed was told, and is quicker when late but still a breath', () => {
-    const [taken, walked, late] = [{ hasThing: true, isLate: false }, { hasThing: false, isLate: false }, { hasThing: true, isLate: true }].map(timelineOf);
-    // By hand: 3.1, or 2.1 for a walk, + 3.4 + 1.1 + 0.45 + 2.2.
+  it('takes about 7 seconds besides what Fox tells, and is quicker when late but still a breath', () => {
+    const [taken, walked, late] = [{ hasThing: true, isLate: false }, { hasThing: false, isLate: false }, { hasThing: true, isLate: true }].map((ask) => timelineOf({ ...ask, plan: 3.4 }));
+    // By hand: 3.1, or 2.1 for a walk, + the plan's own 3.4 + 1.1 + 0.45 + 2.2.
     expect(taken.total).toBeCloseTo(10.25, 6);
     expect(walked.total).toBeCloseTo(9.25, 6);
     expect(late.total).toBeGreaterThan(7);
@@ -45,8 +42,8 @@ describe('when each part of a change is', () => {
     expect(taken.at(10.3)).toBeUndefined();
   });
   it('is shorter each time, down to a breath, but for an offer and the end', () => {
-    const total = (before: number, more = {}) => timelineOf({ hasThing: true, isLate: false, before, ...more }).total;
-    expect([0, 1, 2, 5, 9].map((before) => Number(total(before).toFixed(2)))).toEqual([10.25, 9.74, 9.22, 7.69, 7.38]);
+    const total = (before: number, more = {}) => timelineOf({ hasThing: true, isLate: false, before, plan: 0, ...more }).total;
+    expect([0, 1, 2, 5, 9].map((before) => Number(total(before).toFixed(2)))).toEqual([6.85, 6.51, 6.17, 5.14, 4.93]);
     expect(total(5, { isOffer: true })).toBeCloseTo(total(0, { isOffer: true }), 6);
   });
   it('gives whoever climbs out of a chest 1.6 seconds more to be found in', () => {
@@ -60,7 +57,7 @@ describe('when each part of a change is', () => {
     expect(long.at(8.5)!.part).toBe('plan');
   });
   it('at an offer holds the plan, and once that is taken does not show the scene’s end again', () => {
-    expect(timelineOf({ hasThing: true, isLate: false, isOffer: true }).pieces[1]).toMatchObject({ part: 'plan', seconds: 5.5 });
+    expect(timelineOf({ hasThing: true, isLate: false, isOffer: true, plan: 5.8 }).pieces[1]).toMatchObject({ part: 'plan', seconds: 5.8 });
     expect(timelineOf({ hasThing: false, isLate: false, isSeen: true }).pieces.map(({ part }) => part)).toEqual(['plan', 'down', 'above', 'opening']);
   });
   it('stops over the castle for one who comes in by the air, whose own flight is next', () => {
@@ -92,31 +89,23 @@ describe('when each part of a change is', () => {
 });
 
 const beat = (who: Beat['who'], round: number, path: number[], more: Partial<Beat> = {}) => ({ kind: 'go to', who, round, where: { room: 'hall', floor: 1 }, route: { path, length: 1 }, ...more }) as unknown as Beat;
-const GRAPH = { x: [0, 1, 2, 3], y: [0, 0, 1, 1] };
 const PLAN = { beats: [
   beat('fox', 1, [0, 1], { item: { kind: 'Book', at: { x: 1.5, y: 0, z: -0.5 } } as Beat['item'] }), beat('mouse', 1, [1, 2]), beat('bat', 2, [2, 3], { item: { kind: 'Crown', at: { x: 3, y: 0, z: -1 } } as Beat['item'] }),
 ], crew: ['fox', 'mouse', 'bat'] } as unknown as Plan;
-const EXTENT = { left: -5, right: 5, low: -5, top: 5 };
 
 describe('what is on the plan', () => {
-  it('has the ways walked, what is done, who is next and where, and what is still to come, but never the way to it', () => {
-    const { ways, marks, next } = progressOf(PLAN, 1, GRAPH, () => ({ x: 1, y: 2, z: 0 }), EXTENT);
-    expect(ways).toHaveLength(1);
-    // The sheet has the gate at its foot: an eighth of a turn. The thing is where the line ends, by hand (1.5 - 0.5, 1.5 + 0.5) / √2.
-    expect(ways[0].line.at(-1)![0]).toBeCloseTo(0.7071, 4);
-    expect(ways[0].line.at(-1)![1]).toBeCloseTo(1.4142, 4);
-    expect(ways[0].thing).toBe('Book');
-    expect(marks.map(({ state }) => state)).toEqual(['now', 'next', 'to come']);
-    expect(marks.map(({ isCrown }) => isCrown)).toEqual([false, false, true]);
+  it('has who is next, and where, and a pawn for each who is in the castle', () => {
+    const { next, pawns, isGiving } = progressOf(PLAN, 1, () => ({ x: 1, y: 2, z: 0 }), 0);
     expect(next).toMatchObject({ who: 'mouse', floor: 2, at: onSheet(1, 0) });
+    expect(pawns.map(({ who, goes }) => [who, goes])).toEqual([['fox', undefined], ['mouse', undefined], ['bat', undefined]]);
+    expect(isGiving).toBe(false);
   });
-  it('at the end has nobody next, no mark for a walk out, and a beat it was blown on as not done', () => {
+  it('at the end has nobody next, and each off by the side they are nearest to', () => {
     const [first, second, third] = PLAN.beats;
     const beats = [first, second, beat('mouse', 2, [2, 0], { kind: 'out' }), third];
-    const { ways, marks, next } = progressOf({ ...PLAN, beats }, 3, GRAPH, () => ({ x: 1, y: 2, z: 0 }), EXTENT, { blownOn: 1 });
+    const { pawns, next } = progressOf({ ...PLAN, beats }, 3, (who) => ({ x: who === 'fox' ? -4 : 4, y: 2, z: 0 }), 0, { blownOn: 1 });
     expect(next).toBeUndefined();
-    expect(marks.map(({ who, state }) => `${who} ${state}`)).toEqual(['fox done', 'mouse to come', 'bat to come']);
-    expect(ways.map(({ who, line }) => `${who} ${line.length}`)).toEqual(['fox 3', 'mouse 2']);
+    expect(pawns.map(({ who, goes }) => `${who} ${goes}`)).toEqual(['fox left', 'mouse right', 'bat right']);
   });
   it('inks a line in by its length', () => {
     expect(partOf([[0, 0], [2, 0], [2, 2]], 0.75)).toEqual([[0, 0], [2, 0], [2, 1]]);
@@ -325,82 +314,6 @@ describe('a camera round somebody', () => {
   });
 });
 
-describe('the goal of a scene', () => {
-  const SEEDS = Array.from({ length: 48 }, (_, seed) => seed);
-  const KINDS = ['Silver ewer', 'Salt cellar', 'Reliquary', 'Jewelled book', 'Golden king', 'Astrolabe', 'Scent bottle', 'Jewel casket', 'Bracelet'] as const;
-  /** What rooms are called in these heists, the way they are said. */
-  const PLACES = [...new Set(SEEDS.flatMap((seed) => writeAsk(seed).stops.map(({ purpose }) => `the ${purpose === 'way' ? 'great hall' : purpose}`)))];
-  const room = (name: string) => ({ room: name, kind: 'hall', name, isOnly: true }) as unknown as NamedRoom;
-  /** A heist as they are written: its stops in order, one after the other. */
-  const heistOf = (seed: number) => {
-    const stops = writeAsk(seed).stops.filter(({ wayIn }) => !wayIn);
-    let hour = 23.5;
-    const beats = stops.map((stop, i) => {
-      const item = stop.thing ? { kind: stop.thing } : undefined;
-      const own = beat(stop.who, stop.round ?? 1, [0, 1], { kind: item ? 'pick up' : 'walk', where: { room: `r${i}`, floor: 1 }, hour, target: 60, ...(item && { item: item as Beat['item'] }) });
-      hour += 60 / 3600;
-      return own;
-    });
-    return { plan: { seed, beats } as unknown as Plan, names: new Map(stops.map(({ purpose }, i) => [`r${i}`, room(purpose === 'way' ? 'great hall' : purpose)])) };
-  };
-  it('is one short sentence for every scene of 48 heists, that says who and what, and promises only what is there', () => {
-    const said = new Set<string>();
-    const every = new Set(everyGoal(KINDS.map((kind) => LOOT[kind]!.name), PLACES));
-    for (const seed of SEEDS) {
-      const { plan, names } = heistOf(seed);
-      plan.beats.forEach((own, i) => {
-        const { joins, words, does } = goalOf(plan, i, names);
-        expect(words).toMatch(/^(Next,|Then|Here|Last of all,) (I’ll|(?:the|our) (?:mouse|bat|dog)(?: friend)? will) .+\.$/);
-        // With *will*, and "our mouse friend" at the longest, where it was a name (Ed, 2026-12-28): so three words more than before.
-        expect(words.split(' ').length, words).toBeLessThanOrEqual(13);
-        // *First* was the climb over the wall.
-        expect(joins).not.toBe('First,');
-        expect(joins === 'Last of all,').toBe(isGreatPrize(own.item?.kind ?? ''));
-        // The thing is named if and only if there is one, and no guard, rope or window is.
-        for (const kind of KINDS) expect(does.includes(LOOT[kind]!.name), words).toBe(own.item?.kind === kind);
-        expect(words).not.toMatch(/guard(?! room)|rope|window|climb|shot|paw\b/);
-        // Of the one who tells it, "I", and the verb goes with it.
-        expect(words.includes(' I’ll ')).toBe(own.who === 'fox');
-        expect(words).not.toMatch(/ (I’ll|will) \w+s /);
-        expect(every.has(words), words).toBe(true);
-        said.add(does.replace(/ the .*/, ''));
-      });
-      const joins = plan.beats.map((_, i) => goalOf(plan, i, names).joins);
-      joins.slice(1).forEach((one, i) => expect(one).not.toBe(joins[i]));
-    }
-    // Not the same few words each time.
-    expect(said.size).toBeGreaterThan(18);
-  });
-  it('says Meanwhile only where the plan has two things going on at once', () => {
-    const { plan, names } = heistOf(3);
-    const beats = plan.beats.map((one, i) => (i === 2 ? { ...one, hour: plan.beats[1].hour } : one));
-    // A longer beat before it does not make it so.
-    expect(goalOf({ ...plan, beats: plan.beats.map((one, i) => (i === 1 ? { ...one, target: 500 } : one)) }, 2, names).joins).not.toBe('Meanwhile,');
-    expect(goalOf(plan, 2, names).joins).not.toBe('Meanwhile,');
-    expect(goalOf({ ...plan, beats }, 2, names).words).toMatch(/^Meanwhile, /);
-  });
-  it('is of the way in by the air for the bat’s first scene, and of no other', () => {
-    const { plan, names } = heistOf(7);
-    const i = plan.beats.findIndex(({ who }) => who === 'bat');
-    const beats = plan.beats.map((one, k) => (k === i ? { ...one, comesIn: { name: 'glide' } as unknown as Beat['comesIn'] } : one));
-    expect(goalOf({ ...plan, beats }, i, names).words).toMatch(/ (?:the|our) bat(?: friend)? will (glide down to a window|drop in at a window|come in by the sky)\.$/);
-  });
-  it('is of the shot where a scene has one', () => {
-    const { plan, names } = heistOf(5);
-    const i = plan.beats.findIndex(({ item }) => !item);
-    const beats = plan.beats.map((one, k) => (k === i ? { ...one, game: { name: 'shot' } as unknown as Beat['game'] } : one));
-    expect(goalOf({ ...plan, beats }, i, names).does).toMatch(/shot|steady paw|takes aim/);
-  });
-  it('is of the guards where a scene has them, whatever else is done there, and of as many as there are', () => {
-    const { plan, names } = heistOf(5);
-    const i = plan.beats.findIndex(({ item }) => item && !isGreatPrize(item.kind));
-    const guarded = (count: number) => ({ ...plan, beats: plan.beats.map((one, k) => (k === i ? { ...one, game: { name: 'evade', watch: { guards: Array(count).fill({}) } } as unknown as Beat['game'] } : one)) });
-    expect(goalOf(guarded(2), i, names).does).toMatch(/ the guards( the slip)?$/);
-    expect(goalOf(guarded(1), i, names).does).toMatch(/ the guard( the slip)?$/);
-    expect(everyGoal([], [])).toContain('Here our mouse will evade the guards.');
-  });
-});
-
 describe('pencil lines', () => {
   const walls = [[[0, 0], [1, 0]], [[1, 0], [2, 0]], [[2, 0], [2, 1]], [[5, 5], [6, 5]]] as const;
   it('are one stroke for a wall that goes straight on, and stop at a corner', () => {
@@ -471,41 +384,60 @@ describe('the camera over the table', () => {
   });
 });
 
-describe('the telling over the plan', () => {
-  /** Runs a plan of `seconds` whose lines take so long to say, as the page does, and gives the lines and when each began. */
-  function tell(seconds: number, lines: readonly [number, number], isOffer = false) {
-    const telling = createTelling(isOffer);
-    const said: { line: number; at: number }[] = [];
-    let plan = seconds;
-    const shares: number[] = [];
-    for (let time = 0; time < plan && time < 60; time += 0.02) {
-      shares.push(telling.on(time / plan));
-      if (said.at(-1)?.line === telling.line) continue;
-      said.push({ line: telling.line, at: time });
-      plan = Math.max(plan, telling.least(time, lines[telling.line]));
+describe('the plan’s own clock', () => {
+  const ASK: PlanAsk = { told: 0, rubs: 0, isOffer: false, isAnswered: false, isBend: false, isEnd: false, pace: 1 };
+  /** Runs it as the page does, with a voice that takes so long over what was done, and so long over each phrase of what is to come. */
+  function run(ask: PlanAsk, done: number, phrases: readonly number[]) {
+    const clock = createPlanClock(ask);
+    const drawn = [];
+    let [heard, begun, nth, since, time] = [false, Infinity, -1, 0, 0];
+    const at: number[] = [];
+    if (phrases.length) clock.staysTill(clock.begins + phrases.length);
+    for (; time < clock.seconds && time < 90; time += 0.02) {
+      if (time < clock.begins) { if (!heard) { heard = true; clock.hears(done); } }
+      else {
+        begun = Math.min(begun, time);
+        if (nth < phrases.length - 1 && (nth < 0 || time >= since + phrases[nth])) { nth++; since = time; at.push(time); }
+        clock.staysTill(since + phrases.slice(Math.max(0, nth)).reduce((sum, one) => sum + one, 0));
+      }
+      drawn.push(clock.drawn(time));
     }
-    return { said, plan, shares };
+    return { begun, at, drawn, seconds: time };
   }
-  it('says each line once and hears it out, however long a narrator takes over it', () => {
-    for (const lines of [[1, 1], [2, 4], [5, 3], [6, 9]] as const) for (const isOffer of [false, true]) {
-      const { said, plan, shares } = tell(3, lines, isOffer);
-      expect(said.map(({ line }) => line), `${lines}`).toEqual([0, 1]);
-      expect(said[1].at - said[0].at).toBeGreaterThanOrEqual(lines[0] - 0.05);
-      expect(plan - said[1].at).toBeGreaterThanOrEqual(lines[1] - 0.05);
+  it('hears out what was done, and then each phrase, however long a voice takes', () => {
+    for (const done of [0.5, 2, 6]) for (const phrases of [[1, 1], [2, 4, 3], [6]]) {
+      const { begun, at, drawn, seconds } = run(ASK, done, phrases);
+      expect(begun).toBeGreaterThanOrEqual(done - 0.03);
+      expect(at).toHaveLength(phrases.length);
+      at.slice(1).forEach((one, i) => expect(one - at[i]).toBeGreaterThanOrEqual(phrases[i] - 0.03));
+      expect(seconds - at.at(-1)!).toBeGreaterThanOrEqual(phrases.at(-1)! - 0.05);
       // What is drawn never goes back.
-      expect(shares.every((share, i) => !i || share >= shares[i - 1])).toBe(true);
+      for (const what of ['tick', 'gives', 'rubs', 'draws'] as const) expect(drawn.every((one, i) => !i || one[what] >= drawn[i - 1][what] - 1e-9)).toBe(true);
+    }
+  });
+  it('has told what came of the last scene before it begins on the next', () => {
+    for (const told of [0, 1.7]) for (const rubs of [0, 1.4]) {
+      const clock = createPlanClock({ ...ASK, told, rubs });
+      // By hand: 1.9 s for the words, and what else there is after them.
+      expect(clock.begins).toBeCloseTo(1.9 + told + rubs, 6);
+      expect(clock.drawn(clock.begins - 1e-6).tick).toBeCloseTo(1, 4);
+      expect(clock.drawn(clock.begins - 1e-6).gives).toBeCloseTo(1, 4);
+    }
+  });
+  it('goes straight on from an answered offer, and to what is to come by a press', () => {
+    expect(createPlanClock({ ...ASK, isAnswered: true, told: 1.7 }).begins).toBe(0);
+    const clock = createPlanClock(ASK);
+    clock.staysTill(clock.begins + 8);
+    clock.hurries(0.6);
+    expect([clock.begins, clock.seconds]).toEqual([0.6, expect.closeTo(8.6, 6)]);
+  });
+  it('gives both ways of an offer time to be drawn, and has them drawn at its end', () => {
+    for (const told of [0, 1.7]) {
+      const clock = createPlanClock({ ...ASK, isOffer: true, told });
+      expect(clock.seconds - clock.begins).toBeGreaterThanOrEqual(3);
+      expect(clock.drawn(clock.begins).on).toBe(0);
+      expect(clock.drawn(clock.seconds - 1e-3).on).toBe(1);
     }
   });
 });
 
-it('the plan has the scenes of one round up its side, and what it is all for: at an offer, the round just done', () => {
-  const marks = (states: string) => [...states].map((state, i): Mark => ({ who: 'fox', round: i < 3 ? 1 : i < 6 ? 2 : 3, isPrize: i === 8, isCrown: false, state: ({ d: 'done', n: 'now', x: 'next' } as const)[state as 'd'] ?? 'to come' }));
-  const rounds = (states: string) => marksShown(marks(states)).map(({ round }) => round);
-  expect(rounds('nx.......')).toEqual([1, 1, 1, 3]);
-  expect(rounds('ddnx.....')).toEqual([1, 1, 1, 3]);
-  expect(rounds('dddnx....')).toEqual([2, 2, 2, 3]);
-  expect(rounds('ddddddddn')).toEqual([3, 3, 3]);
-  // Before the first, and blown.
-  expect(rounds('x........')).toEqual([1, 1, 1, 3]);
-  expect(rounds('dddd.....')).toEqual([2, 2, 2, 3]);
-});

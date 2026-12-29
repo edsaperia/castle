@@ -1,6 +1,7 @@
 // The castle's lamps: chandeliers, candelabra, torches and fires.
 import * as THREE from 'three';
 import { plantOf } from '../../materials/housePlants';
+import { livingOf } from '../means';
 import { feature } from '../feature';
 import { wallByGate } from '../housePlants';
 import { CANDELABRUM_RADIUS, FIREPLACE_BLOCK, placeLamps, type Lamp } from '../lamps';
@@ -36,7 +37,7 @@ export const lamps = feature({
   view({ materials: { library, light } }) {
     const shapes = createLampShapes(library, light);
     return ({ castle: { dressed, snuffed }, rooms }) => {
-      const { object, showFor, burn, dispose } = createLampsView([...dressed.lamps, ...dressed.candlelit], dressed.roomNumbers, shapes, library, light, rooms, dressed.dentils.mantels, snuffed);
+      const { object, showFor, burn, dispose } = createLampsView([...dressed.lamps, ...dressed.candlelit], dressed.roomNumbers, shapes, library, light, rooms, dressed.dentils.mantels, snuffed, livingOf(dressed.plan.recipe.means).ware);
       return { object, showFor, move: burn, dispose };
     };
   },

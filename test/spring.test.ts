@@ -19,8 +19,9 @@ import { kindOf } from '../src/heist/beats';
 import { sideFrom } from '../src/heist/guide';
 import { nameRooms, type NamedRoom } from '../src/heist/places';
 import { crewAfter, type Beat, type Plan } from '../src/heist/plan';
+import { springs } from '../src/heist/telling/words';
 import { crewDeeds, endingHeadline, endingWords, endOf, offerHeld, offerWords } from '../src/heist/rounds';
-import { everyGoal, goalOf } from '../src/heist/scenes/goals';
+import { toldOf } from './helpers/told';
 import { progressOf } from '../src/heist/scenes/progress';
 import { FACE, shotOfTwo } from '../src/heist/scenes/shots';
 import { FREED, timelineOf } from '../src/heist/scenes/timeline';
@@ -140,9 +141,11 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
     }
   });
 
-  it('is won by the player’s own movement: to the keys, then to the door, and not before', () => {
+  it('is won by the player’s own movement: to the keys, then to the door, and not before, nor by themselves', () => {
     dungeon.reset();
     const { friend, route } = beat;
+    /** Presses whatever there is to press. */
+    const presses = () => true;
     const at = (id: number): Waypoint => ({ at: [graph.x[id], graph.y[id]], height: NaN, name: `place ${id}` });
     const spot = ({ x, z, yaw }: { x: number; z: number; yaw: number }, out: number): Waypoint => ({ at: [x - Math.sin(yaw) * out, -(z - Math.cos(yaw) * out)], height: NaN, name: 'in the jail' });
     const goes = (from: Player, to: Waypoint[]) => walkTo(level, from, to).player;
@@ -151,7 +154,7 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
     const { door } = dungeon.cells[friend!.cell];
     // At the door with no keys, nothing happens.
     player = goes(player, wayOver(level, player, spot(door, 0.4).at));
-    expect(letOut(dungeon, friend!, player, 5)).toBe(dungeon.keys.isTaken && door.share >= 1);
+    expect(letOut(dungeon, friend!, player, 5, presses)).toBe(dungeon.keys.isTaken && door.share >= 1);
     dungeon.reset();
     if (friend!.by === 'lock') {
       // Mouse needs no keys: at the door the lock begins, and filled, it swings that very door open.
@@ -199,11 +202,15 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
       expect(near, 'a way to the keys').toBeDefined();
       player = goes(player, near);
       expect(Math.hypot(player.x - dungeon.keys.x, player.z - dungeon.keys.z)).toBeLessThan(REACH.keys);
-      expect(letOut(dungeon, friend!, player, 0.02)).toBe(false);
+      // In reach nothing goes by itself: it is taken at a press.
+      expect(letOut(dungeon, friend!, player, 0.02, () => false)).toBe(false);
+      expect(dungeon.keys.isTaken).toBe(false);
+      expect(letOut(dungeon, friend!, player, 0.02, (what) => what === 'keys')).toBe(false);
       expect(dungeon.keys.isTaken).toBe(true);
       player = goes(player, wayOver(level, player, spot(door, 0.4).at));
+      expect(letOut(dungeon, friend!, player, 5, () => false)).toBe(false);
       let took = 0;
-      while (!letOut(dungeon, friend!, player, 0.05) && took < 5) took += 0.05;
+      while (!letOut(dungeon, friend!, player, 0.05, presses) && took < 5) took += 0.05;
       expect(took).toBeLessThan(2);
     }
 
@@ -262,7 +269,7 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
 
   it('puts their pawn on the plan as they join, and not before', () => {
     const at = plan.beats.indexOf(beat);
-    const pawns = (done: number) => progressOf(plan, done, graph, () => ({ x: 0, y: 0, z: 0 }), { left: -9, right: 9, low: -9, top: 9 });
+    const pawns = (done: number) => progressOf(plan, done, () => ({ x: 0, y: 0, z: 0 }), 0);
     expect(pawns(at).pawns.map(({ who }) => who)).not.toContain(frees);
     expect(pawns(at).sprung).toBeUndefined();
     expect(pawns(at + 1).pawns.map(({ who }) => who)).toContain(frees);
@@ -271,10 +278,8 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
 
   it('is told by Fox', () => {
     const names = nameRooms(stone.dressed);
-    const goal = goalOf(plan, plan.beats.indexOf(beat), names);
     const name = the(frees!).slice(4);
-    expect(goal.words).toMatch(new RegExp(` ${beat.who === 'fox' ? 'I’ll' : 'will'} spring (?:the|our) ${name}(?: friend)? from the dungeon\\.$`));
-    expect(everyGoal([], [])).toContain(goal.words);
+    expect(toldOf(plan, plan.beats.indexOf(beat), names, graph).words).toMatch(new RegExp(`to the ${stone.dressed.plan.dungeon!.isOwnRoom ? 'nursery.*on a chair by her door, fast' : 'dungeon'}.*asleep.*, and out comes (?:the|our) ${name}(?: friend)?\\.$`));
     expect(doneWords(plan, plan.beats.indexOf(beat), names)).toBe(`Our ${name} is with us.`);
   });
 });
@@ -327,6 +332,13 @@ describe('the words of it', () => {
   it('say what each did, and who is still in the dungeon', () => {
     expect(crewDeeds(plan, 3, ['Crown'])).toEqual(['Old fox let our mouse out of the dungeon.', 'Our mouse came out of the dungeon, and took the crown.']);
     expect(crewDeeds(plan, 2, [], 1)).toEqual(['Old fox went on ahead.', 'Our mouse is still in the dungeon.']);
+  });
+  it('say it of her own room, where she is shut in that', () => {
+    const own = { ...plan, beats: beats.map((beat) => (beat.friend ? { ...beat, friend: { ...beat.friend, roomOf: 'mouse' } } : beat)) } as unknown as Plan;
+    expect(crewDeeds(own, 3, ['Crown'])).toEqual(['Old fox let our mouse out of her room.', 'Our mouse came out of her room, and took the crown.']);
+    expect(crewDeeds(own, 2, [], 1)).toEqual(['Old fox went on ahead.', 'Our mouse is still in her room.']);
+    expect(springs('fox', 'mouse', 'paw', 'without a clink', 'mouse')).toEqual(['There’s a guard on a chair by her door, fast asleep, with the keys on his hook.', 'Off they come, without a clink, and out comes {mouse}.']);
+    expect(kindOf('spring').act({} as NamedRoom, undefined, { who: 'mouse', cell: 0, by: 'paw', node: 0, roomOf: 'mouse' }, 'on the left')).toBe('we have the keys. Now the mouse’s door, the one with paws at the hatch');
   });
   it('count them as one of the crew from the beat that lets them out', () => {
     expect([0, 1, 2, 3].map((done) => crewAfter(plan, done).length)).toEqual([1, 1, 2, 2]);

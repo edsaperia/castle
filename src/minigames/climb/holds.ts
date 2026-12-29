@@ -63,6 +63,8 @@ export const THINKS = 0.4;
 const LAST_RISE = metres(1.95);
 /** The way goes to and fro across the wall in legs, one so far over the last that not even a clean spring goes from one to the next. */
 const LEGS_APART = (LEAP * SPRING.further * 1.04) / UPHILL;
+/** A hold laid for a choice is this far from any other: two thumbs apart, as it is seen. */
+const OTHERS_APART = metres(0.95);
 /** No leap of the way skips more than this much of it. */
 const MOST_SKIPPED = LEAP * 3;
 
@@ -190,23 +192,39 @@ export function layHolds(wall: ClimbWall, round: Round, seed: number): Climb | u
   // To a window, the climber is part of the way up already, on good stone.
   const starts = wall.goal === 'window' ? 1 : 0;
   if (starts) holds[1].kind = holds[1].kind === 'ledge' ? 'ledge' : 'stone';
-  // Other holds, each a leap from one of the way's. One of them may be a short cut; the rest lead nowhere much.
+  // Other holds. One of them may be a short cut; none of the rest skips much of the way.
   const steps = holds.length;
   const far = along(holds);
   let isCut = false;
-  for (let i = 0, added = 0; i < 120 && added < own.others; i++) {
-    const near = holds[Math.floor(rng() * steps)];
-    const [angle, off] = [rng() * 2 * Math.PI, LEAP * (0.6 + rng() * 0.4)];
-    const [u, v] = [near.u + Math.cos(angle) * off, near.v + Math.sin(angle) * off];
-    if (near.kind === 'beam' || v < holds[0].v || v > top.v - metres(0.5) || u < MARGIN || u > wall.width - MARGIN || !isBare(wall, u, v, metres(0.2))) continue;
-    if (holds.some((one) => Math.hypot(one.u - u, one.v - v) < metres(1))) continue;
+  /** Lays one there, if there is room for it on the wall, `apart` from every other. */
+  const lay = (u: number, v: number, apart: number, from = 0, to = Infinity): boolean => {
+    if (v < holds[0].v || v > top.v - metres(0.5) || u < MARGIN || u > wall.width - MARGIN || !isBare(wall, u, v, metres(0.2))) return false;
+    if (holds.some((one) => Math.hypot(one.u - u, one.v - v) < apart)) return false;
     const joins = holds.slice(0, steps).flatMap((one, k) => (one.kind !== 'beam' && effort(u - one.u, v - one.v) <= LEAP * SPRING.further ? [k] : []));
+    // One laid for a choice joins no others of the way by a plain leap, or it would be quicker than either.
+    if (holds.slice(0, steps).some((one, k) => one.kind !== 'beam' && ((k < from && effort(u - one.u, v - one.v) <= LEAP) || (k > to && effort(one.u - u, one.v - v) <= LEAP)))) return false;
     if (far[joins.at(-1)!] - far[joins[0]] > MOST_SKIPPED) {
-      if (isCut) continue;
+      if (isCut) return false;
       isCut = true;
     }
     holds.push({ kind: rng() < own.loose ? 'loose' : 'stone', u, v, isOnWay: false });
-    added++;
+    return true;
+  };
+  // A choice: beside a hold of the way, another that leads as far on, between the one before it and the one after.
+  for (let i = 1; i < steps - 1; i++) {
+    const [before, after] = [holds[i - 1], holds[i + 1]];
+    if ([before, holds[i], after].some(({ kind }) => kind === 'beam')) continue;
+    for (let k = 0; k < 40; k++) {
+      const [turn, off] = [rng() * 2 * Math.PI, LEAP * (0.45 + rng() * 0.5)];
+      const [u, v] = [before.u + Math.cos(turn) * off, before.v + Math.sin(turn) * off];
+      if (effort(u - before.u, v - before.v) <= LEAP * 0.97 && effort(after.u - u, after.v - v) <= LEAP * 0.97 && lay(u, v, OTHERS_APART, i - 1, i + 1)) break;
+    }
+  }
+  // And a few that lead nowhere much, each a leap from one of the way's.
+  for (let i = 0, added = 0; i < 120 && added < own.others; i++) {
+    const near = holds[Math.floor(rng() * steps)];
+    const [angle, off] = [rng() * 2 * Math.PI, LEAP * (0.6 + rng() * 0.4)];
+    if (near.kind !== 'beam' && lay(near.u + Math.cos(angle) * off, near.v + Math.sin(angle) * off, metres(1))) added++;
   }
   // Every low place in the battlements can be gone over, by whoever is near enough under it.
   for (const { u, v } of wall.tops) if (Math.abs(u - top.u) > metres(0.3)) holds.push({ kind: 'top', u, v, isOnWay: false });

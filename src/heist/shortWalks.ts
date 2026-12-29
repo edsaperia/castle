@@ -12,7 +12,7 @@ const WORTH = {
   missing: metres(60),
   /** No tower to climb, where one was asked for. */
   noTower: metres(200),
-  /** No way out underground from the jail: whoever leaves then goes back the way they came. */
+  /** No way out underground from the jail: whoever leaves then goes back the way they came. Of a room upstairs nobody asks that. */
   noPassage: metres(30),
   /** The last way doesn't come through the hall where a guard waits for his dinner. */
   noHall: metres(15),
@@ -32,7 +32,10 @@ export interface Walks {
 export function walksIn(plan: FloorPlan): Walks {
   const foot = onFoot(plan);
   const crown = new Set(plan.rooms.flatMap(({ id, kind }) => (kind === 'topRoom' ? foot.cellsOf(id) : [])));
-  const stops = plan.critical?.stops ?? [];
+  const given = plan.critical?.stops ?? [];
+  // In the order that they are played: where somebody is freed first, their jail is before all else.
+  const isJail = ({ asked }: (typeof given)[number]) => plan.recipe.frees !== null && plan.recipe.freesFirst > 0 && asked.purpose === 'dungeon';
+  const stops = [...given.filter(isJail), ...given.filter((stop) => !isJail(stop))];
   const known = new Set<string>();
   const legs: { to: string; long: number; again: number }[] = [];
   const entry = plan.climbingTower?.window ?? stops.flatMap((stop) => (stop.given && stop.asked.wayIn ? [stop.room] : []))[0];
@@ -41,7 +44,8 @@ export function walksIn(plan: FloorPlan): Walks {
   const hall = stops.flatMap((stop) => (stop.given && stop.asked.purpose === 'great hall' ? [stop.room] : []))[0];
   for (const stop of stops) {
     if (!stop.given || stop.asked.wayIn || !from.length) continue;
-    const to = new Set(foot.cellsOf(stop.room));
+    // Up to the very door of one who is shut in their own room: the nursery before it may be a long one.
+    const to = new Set(stop.asked.purpose === 'dungeon' && plan.dungeon?.isOwnRoom ? plan.dungeon.cells.map(({ from }) => `${plan.dungeon!.floor} ${from}`) : foot.cellsOf(stop.room));
     const isCrown = stop.asked.purpose === 'crown room' || stop.asked.purpose === 'strongroom';
     const way = foot.way(from, to, isCrown ? undefined : crown);
     if (!way) continue;
@@ -58,6 +62,6 @@ export function walksIn(plan: FloorPlan): Walks {
   const longest = Math.max(0, ...legs.map(({ long }) => long));
   const missing = stops.filter(({ asked }) => !asked.wayIn).length - legs.length;
   const cost = longest + AGAIN * legs.reduce((sum, { again }) => sum + again, 0) + missing * WORTH.missing + (plan.recipe.climbingTower !== 'none' && !plan.climbingTower ? WORTH.noTower : 0)
-    + (plan.recipe.frees !== null && !plan.critical?.waysOut.some(({ by }) => by === 'underneath') ? WORTH.noPassage : 0) + (plan.recipe.grandFeature === 'great kitchen' && !passesHall ? WORTH.noHall : 0);
+    + (plan.recipe.frees !== null && !plan.dungeon?.isOwnRoom && !plan.critical?.waysOut.some(({ by }) => by === 'underneath') ? WORTH.noPassage : 0) + (plan.recipe.grandFeature === 'great kitchen' && !passesHall ? WORTH.noHall : 0);
   return { legs, longest, cost };
 }

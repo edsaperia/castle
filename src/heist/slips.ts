@@ -1,6 +1,6 @@
 // Where a heist has not gone by the plan, and the way that was walked instead: for the plan on the table, which has the line
 // that was rubbed out and the other drawn (Ed, 2026-12-27: "if a bit of a plan is flubbed, then luckily fox made a backup plan").
-export interface Place { readonly x: number; readonly z: number }
+export interface Place { readonly x: number; readonly y: number; readonly z: number }
 
 /** A step of the way is kept for each so many grid units walked: 1 m. */
 const STEP = 0.5;
@@ -33,10 +33,10 @@ export function createSlips(): Slips {
   const [ways, noted, whys] = [new Map<number, Place[]>(), new Map<number, number>(), new Map<number, SlipWhy>()];
   let count = 0;
   return {
-    walk(beat, { x, z }) {
+    walk(beat, { x, y, z }) {
       const way = ways.get(beat) ?? ways.set(beat, []).get(beat)!;
       const last = way.at(-1);
-      if (!last || Math.hypot(last.x - x, last.z - z) >= STEP) way.push({ x, z });
+      if (!last || Math.hypot(last.x - x, last.z - z) >= STEP) way.push({ x, y, z });
     },
     note(beat, why) {
       if (noted.has(beat)) return;

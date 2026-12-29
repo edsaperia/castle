@@ -6,7 +6,7 @@ import { settle } from '../src/castle/wish';
 import { startClimb } from '../src/minigames/climb/climb';
 import { layHolds, type Climb } from '../src/minigames/climb/holds';
 import { climbIn } from '../src/minigames/climb/onPage';
-import { NOTHING_ASKED, ROUNDS, type MinigameResult } from '../src/minigames/frame';
+import { ROUNDS, type MinigameResult } from '../src/minigames/frame';
 import { castleInHooks } from './helpers/castleInHooks';
 import { TICK } from './helpers/climbers';
 import { flatWall } from './helpers/flatWall';
@@ -16,13 +16,11 @@ import { climber } from './helpers/playClimb';
 function played(climb: Climb, first = 0, takes = 0): MinigameResult | undefined {
   const run = startClimb(climb);
   const asks = climber(run);
-  const [a, b] = climb.holds;
-  const far = Math.hypot(b.u - a.u, b.v - a.v);
   let isTapped = first === takes;
   for (let i = 0; i < 180 / TICK && !run.result; i++) {
     const isTap = !isTapped && run.time >= first;
     isTapped ||= isTap;
-    run.tick(TICK, isTap ? { right: (b.u - a.u) / far, up: (b.v - a.v) / far, press: true, isHeld: true } : run.time < takes ? NOTHING_ASKED : asks());
+    run.tick(TICK, isTap ? run.offers[0]?.hold : run.time < takes ? undefined : asks());
   }
   return run.isHelped ? undefined : run.result;
 }
@@ -41,7 +39,6 @@ describe('the climb that test/browser/minigames.ts plays', () => {
 });
 
 describe('the climber of the browser checks', () => {
-  // A hold beside the way can be the one that the ring goes to, over and over, on three walls in a thousand.
   it.each(ROUNDS)('gets up without help in round %i, on 99 walls of 100 or more', (round) => {
     const all = Array.from({ length: 100 }, (_, i) => layHolds(flatWall(), round, i + 1)).filter((climb) => climb !== undefined);
     expect(all.length).toBeGreaterThan(90);

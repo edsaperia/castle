@@ -15,14 +15,15 @@ Ed, 2026-12-27: "I think the dog is about pushing and pulling; we can have sokob
   crate. The crates are lower than they are wide, so that from the camera it is plain which square each stands on, and a
   soft gold square on the floor shows the dog's.
 - **Walking into a crate pushes it** a square, if the square beyond is floor. Two crates in a row don't move.
-- **Take hold** (a tap on the right half of the screen, or Space) grips a crate: the one the stick points at, or the one
-  before the dog, or the only one beside it. The dog turns to face it, and nothing moves. **Backing straight away from it
-  pulls it** after the dog, if there is room behind. A pull, like a push, moves one crate one square. Any other step lets
-  go, and so does another tap. A tap with no crate beside the dog says *Nothing to hold here*. A gold frame on the floor round the crate shows that it is held. A tap made while a step
-  is under way is kept until the step ends, so none is lost.
+- **A crate beside the dog has arrows** on it ([DEEDS.md](DEEDS.md)): **out**, for a push, and **in**, for a pull, which
+  backs the dog away with the crate after it. Each is there only where the crate would go, so what can be done from here is
+  seen, and never where it should go. A press moves one crate one square; held, it goes on, 0.3 s after each. A press made
+  while a step is under way is kept until the step ends, so none is lost, and the arrows that there will be are there
+  already. With only one of them, a press anywhere on the right half is one on it. On a computer Space pushes and E pulls
+  what is before the dog.
 - **The stick** snaps to whichever of a row or a column is nearer, and the dog goes a square at a time for as long as it
   is held. No precise walking.
-- **Again** and **Undo** are small round buttons above *Take hold*, by the right thumb, on a phone; at the foot of the
+- **Again** and **Undo** are small round buttons by the right thumb, on a phone; at the foot of the
   picture on a computer (R and U). Undo takes back the last move of a crate, once, but the move still counts, so a run
   with undos is not *in the fewest pushes and pulls*. The clock runs throughout.
 - **After twice the par**, paw prints by a crate show the next move of the best solution, all the way to the end. That
@@ -174,14 +175,15 @@ and paw prints once it can no longer be done; 5 to 12 moves of things.
   board as its place (`LaidCells`), the push stands it (`standCells`) and begins on it (`beginLaid`), and the `minigames`
   feature draws it while it is not played. Once Dog is done the things stay where Dog left them.
 - **Played** (`cellRun.ts`, `cellsOnPage.ts`, `createCellView` in `view.ts`): the stick points the dog at the next cell
-  nearest its way on the picture, a cell for a short push; the button takes hold of a sack beside it, which then follows
-  wherever the dog walks, and lets go. A wall, or a way too narrow for a thing, is said in words.
+  nearest its way on the picture, a cell for a short push. What stands beside it has an arrow: a crate only the one out, and a
+  sack only the one in, so that the rule is seen and not told. A sack comes straight back a cell for a press, or as nearly
+  straight as there is room; while its arrow is held it goes on, and the stick says which way it is pulled, round a corner too (`cellRun.ts` waits 0.22 s for the stick to say so). A wall, or a way too narrow for a thing, is said in words.
 - **Seen**: the camera rises high over the board as the lid comes off, and comes as near as it can with the whole board
   under the words at the top of the picture, more than half its height (#466), and faces square to the grid or between, whichever has more of the board's links straight on the picture (`squareYaws`): in the first twenty boards of Bearbridge and Owlscar, 214 of their best ways' 306 steps were straight on it before, and all 306 after. What is in sight is worked out from inside every
   room the board reaches into (`View.alsoFrom`, read by `castleView.ts`), so all of them are drawn, floors and all, and the
   cells round them are darkened, those of the board's own rooms off the board too. Each cell's sides are outlined: gold where a thing goes through, orange where only the dog
   does; a wall is a low dark ridge, for a dark line read as a line on the floor; the plate's cell is ringed in gold, the other's way edged in blue, and the dog's own way on (the cell where it leaves the board, which must be left open) dashed in pale cream inside its cell, told from the blue by its dashes and its lightness by any eye; the task names all three. While something stands in that way, with every plate held, the cells of the dog's shortest way there are dashed too (`blockedWay` in `cells.ts`), so that what stands in it is seen. A sack walked into says that it is dragged, not pushed. With every plate held and still not done, it says what is left: something on the other's way, or on the dog's own way on.
-  The grille only stirs while the plate is held. Once all is done, Undo, *Again*, *Take hold* and the stick are gone (`Playing.isDone`);
+  The grille only stirs while the plate is held. Once all is done, Undo, *Again*, the arrows and the stick are gone (`Playing.isDone`);
   half a second on, the picture cuts to the grille from in the room at a head's height, with the lid on again, and it goes
   up over 1.4 s as far as a portcullis drawn up, its spikes under the arch (`grilleRise` in `run.ts`): it went up the whole
   height, into the wall, and with the lid off into walls that the lid had cut, and nobody saw it. Then *Cleared, and quick*,
@@ -194,6 +196,7 @@ and paw prints once it can no longer be done; 5 to 12 moves of things.
 | `src/minigames/push/measures.ts` | Every number |
 | `puzzle.ts` | The rules, the best solution, and puzzles made backwards from it, as plain numbers |
 | `greedy.ts` | The greedy player, and how often going greedily goes the long way |
+| `arrows.ts` | The arrows, as buttons in the picture |
 | `place.ts` | A floor in any castle, its camera high over it, where that rises from, and the grille |
 | `run.ts` | The push played, tick by tick |
 | `onPage.ts`, `view.ts`, `words.ts`, `sounds.ts`, `src/props/pushThings.ts` | The body, the camera and the words; the drawing (six draws); what is said and heard; the shapes |
@@ -214,7 +217,7 @@ both once, at the start.
 - `test/push.test.ts`: the rules by hand; the best solution of small boards drawn by hand, and one that has none; 348
   puzzles over every round on three kinds of floor, each solved in exactly the moves it says, within its band, and played
   to the end by the dog's own steps; the same seed, the same puzzle; and the run: the stick snapped, one square for a
-  short push, taking hold and pulling to the end, taking hold of what the stick points at without pushing it, undo,
+  short push, the arrows that there are and what each does pressed and held, undo,
   begin again, help, what stopped it, Dog's own movements, and the grille: its words, how far up it is, its sounds and
   what is left.
 - `test/pushCastle.test.ts`: on two real castles, one of them small, a floor for every round, indoors, level and clear;
@@ -229,7 +232,7 @@ both once, at the start.
   after what a material did before; not to the minigame's own stage, raw shaders, or one it cannot find its way into; off
   until it is taken off.
 - `test/pushCells.test.ts`, `test/pushCellRun.test.ts`: the rules on cells on boards drawn by hand (pushed straight,
-  dragged round a corner, never the other way, the dog's way on at the end); the run by the stick and the button, a position
+  dragged round a corner, never the other way, the dog's way on at the end); the run by the stick and the arrows, a position
   that can't be done and its prints, Undo as far back as one likes, and its own solution.
 - `test/dogsCrossing.test.ts`: Bearbridge 5 with crossings: the board on the crossing, on its clear squares, the plate on
   one off every way, in 5 to 12 moves.

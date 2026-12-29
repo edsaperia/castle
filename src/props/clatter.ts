@@ -13,6 +13,7 @@ import { carvedGuard, proud, weathered } from './carved';
 import { figureInTwo } from './garden';
 
 const m = metres;
+const PINE = 0xa67f50;
 const [STEEL, DARK_STEEL, IRON, GILT, BLUE, WHITE, WAX, WOOD, STONE, COPPER, LEATHER, RED, BRASS] = [0x8d949e, 0x50565e, 0x3b3b3e, 0xc4923a, 0x2f5fae, 0xf0ece0, 0xf3ead0, 0x6d4a2b, 0xd9d3c4, 0xb8693a, 0x54301f, 0x9e2b2b, 0xb98a3c];
 
 /** A geometry in one colour, kept in its corners, so that many can be joined into one draw. The puzzles use it too (#267). */
@@ -148,6 +149,12 @@ export const CLATTER_SHAPES: Readonly<Record<PieceShape, (look?: ClatterLook) =>
   earth: () => joined([ball(0, -0.005, 0, 0.165, 0.055, 0.165, EARTH), ball(0.05, 0.01, 0.03, 0.08, 0.05, 0.07, 0x4a3423), ball(-0.06, 0.005, -0.04, 0.07, 0.05, 0.08, 0x342317)]),
   plant: (look = PLAIN_LOOK) => potted(look),
   petal: (look = PLAIN_LOOK) => tinted(new THREE.SphereGeometry(m(0.03), 5, 3).scale(1, 0.3, 0.65), bloomsOf(look)?.blooms ?? POTTED[look.plant ?? 'any'].leaves[(['spring', 'summer', 'autumn'] as Season[]).indexOf(look.season)] ?? TWIG),
+  // Pine staves and iron hoops; its middle is half way up.
+  churn: () => joined([lathe([[0, -0.36], [0.185, -0.36], [0.14, 0.36], [0.125, 0.36], [0, 0.3]], PINE, 12), ...([[-0.29, 0.183], [0, 0.166], [0.3, 0.147]] as const).map(([y, r]) => ring(y, r, 0.009, IRON))]),
+  'churn lid': () => joined([lathe([[0, 0.018], [0.15, 0.014], [0.15, -0.014], [0, -0.014]], 0x8d6841, 12), ring(0.016, 0.03, 0.008, IRON)]),
+  dasher: () => joined([rod([0, -0.2, 0], [0, 0.22, 0], 0.014, PINE, 6), box(0, -0.2, 0, 0.1, 0.02, 0.03, PINE)]),
+  pail: () => joined([lathe([[0, -0.13], [0.115, -0.13], [0.15, 0.13], [0.138, 0.13], [0.105, -0.11], [0, -0.11]], PINE, 11), ring(-0.07, 0.126, 0.007, IRON), ring(0.07, 0.145, 0.007, IRON), tinted(new THREE.TorusGeometry(m(0.148), m(0.006), 4, 10, Math.PI).rotateX(-0.9).translate(0, m(0.12), 0), IRON)]),
+  broom: () => joined([rod([0, -0.52, 0], [0, 0.18, 0], 0.013, PINE, 6), lathe([[0, 0.4], [0.095, 0.38], [0.07, 0.24], [0.025, 0.14], [0, 0.14]], 0xb08a4a, 8), ring(0.22, 0.055, 0.008, 0x8a6a42)]),
   plinth: () => joined([box(0, -0.22, 0, 0.42, 0.08, 0.42, STONE), box(0, 0, 0, 0.33, 0.4, 0.33, STONE), box(0, 0.19, 0, 0.36, 0.03, 0.36, STONE), box(0, 0.232, 0, 0.4, 0.055, 0.4, STONE)]),
   statue: (look = PLAIN_LOOK) => figureOf(look, 'body'),
   'statue head': (look = PLAIN_LOOK) => figureOf(look, 'head'),

@@ -1,5 +1,5 @@
 // Plays Dog's push that is under way in the castle's page to its end, by its best solution, through what the stick and the
-// button ask for: for the browser checks. To pull, it points the stick at the crate and taps, then backs away.
+// arrows on its things ask for: for the browser checks. It walks with the stick, and pushes and pulls by the arrows there are.
 interface Page { evaluate(act: () => void): Promise<void> }
 
 export const playPushOut = (page: Page): Promise<void> => page.evaluate(() => {
@@ -14,12 +14,10 @@ export const playPushOut = (page: Page): Promise<void> => page.evaluate(() => {
     const next = steps[at];
     if (next && !run.moving && run.result === undefined) {
       const [right, up] = STICK[next.way];
-      if (next.holding && !run.holding) Object.assign(asked, { right: -right, up: -up, press: true, isHeld: true });
-      else if (!next.holding && run.holding) Object.assign(asked, { press: true, isHeld: true });
-      else {
-        Object.assign(asked, { right, up });
-        at++;
-      }
+      const arrow = run.arrows.find(({ kind, way }: any) => (next.holding ? kind === 'pull' && way === (next.way + 2) % 4 : kind === 'push' && way === next.way));
+      if (next.holding && !arrow) throw new Error('no arrow to pull it by');
+      Object.assign(asked, arrow ? { deeds: new Map([[arrow.id, { isPressed: true, isHeld: true }]]) } : { right, up });
+      at++;
     }
     tick.call(playing, seconds, asked);
     // A step that was blocked after all: the way is found again from where the dog is.
@@ -29,7 +27,7 @@ export const playPushOut = (page: Page): Promise<void> => page.evaluate(() => {
 
 /**
  * The same for Dog's push on the castle's own cells: its best way from where the dog is, through the stick pointed at each
- * next cell as the picture has it, and the button to take hold of a sack and let go.
+ * next cell as the picture has it, and the arrow of a sack held meanwhile, and of a crate pressed.
  */
 export const playCellsOut = (page: Page): Promise<void> => page.evaluate(() => {
   const { playing } = (window as any).castleChecks.minigames;
@@ -47,12 +45,12 @@ export const playCellsOut = (page: Page): Promise<void> => page.evaluate(() => {
     return { right: right / length, up: up / length };
   };
   playing.tick = (seconds: number) => {
-    let asked = { right: 0, up: 0, press: false, isHeld: false };
+    let asked: Record<string, unknown> = { right: 0, up: 0, press: false, isHeld: false };
     const next = steps[at];
     if (next && !run.moving && run.result === undefined && run.took >= run.time) {
-      if (next.holding !== undefined && run.holding !== next.holding) asked = { ...toward(next.holding), press: true, isHeld: true };
-      else if (next.holding === undefined && run.holding !== undefined) asked = { ...asked, press: true, isHeld: true };
-      else asked = { ...asked, ...toward(next.to) };
+      const arrow = run.arrows.find(({ kind, cell }: any) => (next.holding !== undefined ? kind === 'pull' && cell === next.holding : kind === 'push' && cell === next.to));
+      if (next.holding !== undefined && !arrow) throw new Error('no arrow to pull it by');
+      asked = { ...asked, ...(next.holding === undefined && arrow ? {} : toward(next.to)), ...(arrow && { deeds: new Map([[arrow.id, { isPressed: true, isHeld: true }]]) }) };
     }
     const wasMoving = run.moving;
     tick.call(playing, seconds, asked);

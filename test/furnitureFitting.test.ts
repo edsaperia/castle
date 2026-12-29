@@ -43,6 +43,6 @@ describe('the furniture of a chamber', () => {
 
   it('has candles on desks, tables for cards and for reading, and some consoles', () => {
     const lit = FURNITURE_KINDS.flatMap((kind) => designsOf(kind).filter((design) => hasCandles(kind, design)).map((design) => `${kind}: ${design}`));
-    expect(lit).toEqual(['Desk: Books and candles', 'Desk: Papers', 'Desk: A small globe', 'Console table: Candlesticks', 'Card table: Round', 'Card table: Square', 'Reading table: Open books', 'Reading table: Maps', 'Gaoler table: With supper']);
+    expect(lit).toEqual(['Desk: Books and candles', 'Desk: Papers', 'Desk: A small globe', 'Console table: Candlesticks', 'Card table: Round', 'Card table: Square', 'Reading table: Open books', 'Reading table: Maps', 'Plain table: Laid for supper', 'Plain table: Scratched for a game', 'Chained book: Open', 'Lock shelf: Locks and a candle', 'Gaoler table: With supper']);
   });
 });

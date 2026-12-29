@@ -2,10 +2,10 @@
 // for a tread now and then the house's beast small in the middle, upright to whoever comes up. Plain pixels.
 import type { HouseName } from '../houses';
 import { brushwork } from './brushwork';
-import { dyesOf } from './carpets';
 import { beastFigureOf } from './flags';
-import { liveryDyes } from './livery';
 import { createSurface, mix, setPixel, type Surface } from './surface';
+import type { Yarn } from '../castle/means';
+import { clothDyesOf, isLoose, looseStair } from './yarn';
 
 /** Pixels across the runner, and the share of it that each border takes, with the dark line inside it. */
 const ACROSS = 128;
@@ -17,8 +17,8 @@ const BEAST = { size: 0.26 } as const;
  * A square of the runner, as wide as it is and as long: it repeats along it. With `beast`, one with the beast in its
  * middle, its head towards the top of the picture, which lies up the stair.
  */
-export function stairRunnerSurface(seed: number, house: HouseName | undefined, beast: boolean): Surface {
-  const dyes = house ? liveryDyes(house) : dyesOf(seed);
+export function stairRunnerSurface(seed: number, house: HouseName | undefined, beast: boolean, yarn?: Yarn): Surface {
+  const dyes = clothDyesOf(seed, house, yarn);
   const surface = createSurface(ACROSS, ACROSS, 1, { tiles: !beast, roughness: 1 });
   const figure = house && beast ? beastFigureOf(house) : undefined;
   for (let y = 0; y < ACROSS; y++) {
@@ -33,6 +33,7 @@ export function stairRunnerSurface(seed: number, house: HouseName | undefined, b
         const [fx, fy] = [((across - 0.5) * 2) / BEAST.size, ((0.5 - (y + 0.5) / ACROSS) * 2) / BEAST.size];
         if (Math.abs(fx) <= 1 && Math.abs(fy) <= 1 && figure(fx, fy)) colour = mix(dyes.figure, dyes.ground, 0.1);
       }
+      if (isLoose(yarn)) colour = looseStair(across, (y + 0.5) / ACROSS);
       setPixel(surface.colour, y * ACROSS + x, colour);
       // The pile stands a little higher than the line between field and border.
       surface.relief[y * ACROSS + x] = edge < STAIR_BORDER.gold + STAIR_BORDER.line && edge >= STAIR_BORDER.gold ? -0.6 : 0;

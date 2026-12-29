@@ -31,9 +31,10 @@ body {
   height: 48px;
   padding: 8px;
   border: 0;
-  border-radius: 12px;
-  background: rgb(250 247 240 / 85%);
-  color: inherit;
+  border-radius: 8px;
+  background: var(--leather-sheet);
+  box-shadow: var(--box-rim);
+  color: var(--cream);
   cursor: pointer;
   pointer-events: auto;
   touch-action: manipulation;
@@ -61,12 +62,6 @@ body {
   margin: 4px 6px 0;
 }
 
-#controls .leave-ask button:first-of-type {
-  border-color: #4d463c;
-  background: #4d463c;
-  color: #fffdf8;
-}
-
 /* `body` makes this outrank the bar's own place in style.css and walkPage.css, whichever the build links last. */
 body #options #controls {
   position: static;
@@ -74,7 +69,12 @@ body #options #controls {
   flex-direction: column;
   align-items: stretch;
   padding: 8px;
-  background: #faf7f0;
+  border-radius: 8px;
+  background: linear-gradient(var(--leather), var(--leather-dark));
+  box-shadow: var(--box-rim);
+  color: var(--cream);
+  color-scheme: dark;
+  font: 16px/1.2 var(--upright);
   pointer-events: auto;
   /* A phone held sideways has little height, and Safari's own bars take some of it. */
   flex-wrap: nowrap;
@@ -85,6 +85,22 @@ body #options #controls {
 
 body #options #controls > * {
   flex: none;
+}
+
+/* `#options` makes these outrank style.css, whichever the build links last. */
+#options #controls button {
+  border: 1.5px solid var(--brass);
+  background: var(--leather-dark);
+  color: var(--cream);
+  font: 19px/1 var(--hand);
+}
+
+#options #controls button:active,
+#options #controls button[aria-pressed='true'],
+#options #controls .leave-ask button:first-of-type {
+  border-color: var(--gold);
+  background: var(--brass-sheet);
+  color: var(--ink);
 }
 
 body #options #controls[hidden] {
@@ -137,6 +153,7 @@ body.drawing #making {
   border: 1px solid #dbe9f5;
   border-radius: 0;
   background: #1d4a7a;
+  box-shadow: none;
   color: #dbe9f5;
 }
 
@@ -317,8 +334,11 @@ body:has(#diagnostic) #making {
   flex-direction: column;
   gap: 8px;
   padding: 12px;
-  border-radius: 12px;
-  background: #faf7f0;
+  border-radius: 8px;
+  background: var(--leather-dark);
+  box-shadow: var(--box-rim);
+  color: var(--cream);
+  color-scheme: dark;
 }
 
 #copy-by-hand[hidden] {
@@ -341,11 +361,11 @@ body:has(#diagnostic) #making {
   align-self: flex-end;
   min-height: 44px;
   padding: 0 14px;
-  border: 1px solid #8b8274;
+  border: 1.5px solid var(--brass);
   border-radius: 8px;
-  background: #fffdf8;
+  background: var(--leather);
   color: inherit;
-  font: inherit;
+  font: 19px/1 var(--hand);
 }
 
 /* Which version this is, and what came of looking for a newer one. */
@@ -375,9 +395,9 @@ body:has(#diagnostic) #making {
   min-width: 0;
   margin: 0;
   padding: 4px 8px 8px;
-  border: 1px solid #8b8274;
+  border: 1px solid var(--brass);
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 #view-kind label,
@@ -397,7 +417,7 @@ body:has(#diagnostic) #making {
   width: 100%;
   height: 36px;
   margin: 0;
-  accent-color: #4d463c;
+  accent-color: var(--brass-bright);
   /* Up and down still scrolls the panel. */
   touch-action: pan-y;
 }
@@ -431,7 +451,7 @@ body:has(#diagnostic) #making {
   width: 20px;
   height: 20px;
   margin: 0;
-  accent-color: #4d463c;
+  accent-color: var(--brass-bright);
 }
 
 #play-as-kind {
@@ -446,9 +466,9 @@ body:has(#diagnostic) #making {
 #play-as {
   min-height: 44px;
   padding: 0 6px;
-  border: 1px solid #8b8274;
+  border: 1px solid var(--brass);
   border-radius: 8px;
-  background: #fffdf8;
+  background: var(--leather-dark);
   color: inherit;
   /* At less than this an iPhone zooms the page in on it. */
   font: inherit;
@@ -480,12 +500,13 @@ body:has(#diagnostic) #making {
     width: 56px;
     height: 56px;
     padding: 0;
-    border: 2px solid rgb(250 247 240 / 75%);
+    border: 3px solid var(--brass-bright);
     border-radius: 50%;
-    background: rgb(47 43 38 / 35%);
-    color: #faf7f0;
-    font: inherit;
-    font-size: 12px;
+    background: var(--leather-round);
+    box-shadow: var(--round-rim);
+    color: var(--cream);
+    font: 17px/1 var(--hand);
+    text-shadow: var(--engraved);
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
@@ -506,7 +527,8 @@ body:has(#diagnostic) #making {
   }
 
   body:not(.making) #crouch.held {
-    background: rgb(232 201 122 / 70%);
-    color: #2f2b26;
+    background: var(--brass-face);
+    color: var(--ink);
+    text-shadow: none;
   }
 }

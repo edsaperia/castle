@@ -2,6 +2,8 @@
 // three small cells dug in the earth beside it, each shut off by bars. Where a cell lies against another room down there,
 // its wall can be broken through from that side. A castle with no room below the ground has a cell high up instead, in the
 // corner of a chamber. It is put on a plan that is finished and dug, and moves nothing of it.
+// And one who is at home there has no dungeon at all: the corner of a chamber upstairs is their own small bedchamber, and
+// the rest of it the room before its door.
 import { planCellsOf, type PlanCell } from '../architecture/planCells';
 import type { Point } from '../grid/grid';
 import { createRng } from '../rng';
@@ -15,16 +17,21 @@ const GAOLERS: readonly RoomKind[] = ['cellar', 'storeRoom'];
 const LEFT = 2;
 const LARGEST = 8;
 const LOWEST_UP = 3;
+/** Bedchambers begin on the first floor up. */
+const LOWEST_BED = 2;
 /** The least that an edge has to be for a way through it. */
 const WIDE = 0.99;
 /** What makes one worth more than another. A long side shows more of a cell, and has fixed bars beside its door. */
-const WORTH = { cell: 2, longSide: 1, breach: 4, fromPassage: 6, wayUnder: 8, wall: 3, chance: 1 };
+const WORTH = { cell: 2, longSide: 1, breach: 4, fromPassage: 6, wayUnder: 8, wall: 3, chance: 1, window: 3, near: 1, space: 4, square: 12, door: 3 };
 /** The gaoler keeps so many long walls, for a table, the keys and a lamp. */
 const WALLS = 3;
 
 interface Beside { id: string; edge: [Point, Point]; length: number }
 
-export function withDungeon(plan: FloorPlan): FloorPlan {
+/** `isOwnRoom` for a captive who lives there. Where no chamber can be parted so, it is a dungeon after all. */
+export function withDungeon(plan: FloorPlan, isOwnRoom = false): FloorPlan {
+  const own = isOwnRoom ? ownRoom(plan) : undefined;
+  if (own) return own;
   return below(plan) ?? upATower(plan) ?? plan;
 }
 
@@ -88,12 +95,37 @@ function below(plan: FloorPlan): FloorPlan | undefined {
 
 /** The corner of a chamber of the castle's own, as high as there is one, that nothing goes through. */
 function upATower(plan: FloorPlan): FloorPlan | undefined {
-  const cells = planCellsOf(plan.floors[0].cuts);
   const rng = createRng(plan.seed * 4591 + 29);
+  const found = cornersFrom(plan, LOWEST_UP).map((one) => ({ ...one, by: one.room.floor * 10 + (one.isLong ? WORTH.longSide : 0) + rng() })).sort((a, b) => b.by - a.by)[0];
+  return found && made(plan, found.room, found.left, [found.site], null);
+}
+
+/** The same, for whoever lives there: with a window, as few rooms from the gate as can be, and space before its door, in a chamber that is on the way to few others. */
+function ownRoom(plan: FloorPlan): FloorPlan | undefined {
+  const rng = createRng(plan.seed * 4591 + 31);
+  const cells = planCellsOf(plan.floors[0].cuts);
+  const reached = withoutTheCrown(plan);
+  const found = cornersFrom(plan, LOWEST_BED).map((one) => {
+    const owners = ownersOn(plan, one.room.floor);
+    const hasWindow = cells.get(one.site.cell)!.sides.some(({ beyond, length }) => length > WIDE && (beyond === undefined || !owners.has(beyond)));
+        const doors = plan.openings.filter(({ floor, kind, between }) => floor === one.room.floor && kind !== 'open' && between.some((cell) => one.room.cells.includes(cell))).length;
+    // A bed stands in a square cell or an octagon, and in no other.
+    const isSquare = ['tiltedSquare', 'octagon'].includes(cells.get(one.site.cell)!.cell.shape);
+    return { ...one, by: (isSquare ? WORTH.square : 0) - (cells.get(one.site.cell)!.cell.shape === 'octagon' ? WORTH.space : 0) + (hasWindow ? WORTH.window : 0) + (one.isLong ? WORTH.longSide : 0) + Math.min(2, one.left.length - LEFT) * WORTH.space - WORTH.door * doors - WORTH.near * reached.get(one.room.id)! + rng() * WORTH.chance };
+  }).sort((a, b) => b.by - a.by)[0];
+  if (!found) return undefined;
+  const own = made(plan, found.room, found.left, [found.site], null);
+  const rooms = own.rooms.map((room): Room => (room.purpose === 'dungeon' ? { ...room, purpose: 'nursery' } : room.purpose === 'dungeon cell' ? { ...room, purpose: 'own room' } : room));
+  return { ...own, rooms, dungeon: { ...own.dungeon!, isOwnRoom: true } };
+}
+
+/** Each corner of a chamber on some floor or above it that nothing goes through, and that leaves the rest of it in one piece. */
+function cornersFrom(plan: FloorPlan, lowest: number) {
+  const cells = planCellsOf(plan.floors[0].cuts);
   const listed = new Set([...plan.arches, ...(plan.channel?.bridges ?? [])].flatMap(({ rooms }) => rooms));
   const reached = withoutTheCrown(plan);
-  const rooms = plan.rooms.filter(({ id, kind, floor, floorsHigh, cells: own, place, connection, purpose }) => reached.has(id) && kind === 'chamber' && floor >= LOWEST_UP && floorsHigh === 1 && own.length > LEFT && own.length <= LARGEST && !place && !connection && !purpose && !listed.has(id));
-  const found = rooms.flatMap((room) => {
+  const rooms = plan.rooms.filter(({ id, kind, floor, floorsHigh, cells: own, place, connection, purpose }) => reached.has(id) && kind === 'chamber' && floor >= lowest && floorsHigh === 1 && own.length > LEFT && own.length <= LARGEST && !place && !connection && !purpose && !listed.has(id));
+  return rooms.flatMap((room) => {
     const own = new Set(room.cells);
     const used = new Set([
       ...plan.openings.filter(({ floor, kind }) => floor === room.floor && kind !== 'open').flatMap(({ between }) => between),
@@ -106,15 +138,14 @@ function upATower(plan: FloorPlan): FloorPlan | undefined {
       return besideOf(cells.get(cell)!).filter(({ id }) => own.has(id)).map(({ id }) => {
         // The bars face the gaoler, as below.
         const { edge, length } = besideOf(cells.get(id)!).find((one) => one.id === cell)!;
-        return { room, left, site: { from: id, cell, edge }, by: room.floor * 10 + (length > 1.5 ? WORTH.longSide : 0) + rng() };
+        return { room, left, site: { from: id, cell, edge }, isLong: length > 1.5 };
       });
     });
-  }).sort((a, b) => b.by - a.by)[0];
-  return found && made(plan, found.room, found.left, [found.site], null);
+  });
 }
 
-/** The rooms that can be come to from the gate without going through the crown's. */
-function withoutTheCrown(plan: FloorPlan): ReadonlySet<string> {
+/** The rooms that can be come to from the gate without going through the crown's, and after how many others. */
+function withoutTheCrown(plan: FloorPlan): ReadonlyMap<string, number> {
   const at = new Map(plan.rooms.flatMap((room) => Array.from({ length: room.floorsHigh }, (_, i) => room.cells.map((cell) => [`${room.floor + i} ${cell}`, room] as const)).flat()));
   const joined = [...plan.openings.map(({ floor, between }) => between.map((cell) => at.get(`${floor} ${cell}`))), ...plan.stairs.map(({ bottom, top }) => [bottom, top].map(({ floor, cell }) => at.get(`${floor} ${cell}`)))];
   const next = new Map<string, string[]>();
@@ -122,8 +153,8 @@ function withoutTheCrown(plan: FloorPlan): ReadonlySet<string> {
     if (!a || !b || a === b || a.kind === 'topRoom' || b.kind === 'topRoom') continue;
     next.set(a.id, [...(next.get(a.id) ?? []), b.id]).set(b.id, [...(next.get(b.id) ?? []), a.id]);
   }
-  const seen = new Set(plan.rooms.filter(({ kind }) => kind === 'gateHall').map(({ id }) => id));
-  for (const here of seen) for (const there of next.get(here) ?? []) seen.add(there);
+  const seen = new Map(plan.rooms.filter(({ kind }) => kind === 'gateHall').map(({ id }) => [id, 0]));
+  for (const [here, after] of seen) for (const there of next.get(here) ?? []) if (!seen.has(there)) seen.set(there, after + 1);
   return seen;
 }
 

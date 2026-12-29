@@ -50,13 +50,13 @@ describe.each([1, 5])('the gaoler of Mousehold %i', (seed) => {
     expect(plan.beats.flatMap(gamesIn).filter((name) => name === 'paw')).toHaveLength(1);
   });
 
-  it('gives them to nobody who only walks up, and opens the cell with them', () => {
+  it('gives them to nobody who only walks up, and opens the cell with them at a press', () => {
     const dungeon = openDungeon(dressed.dungeon!.places)!;
     const { keys, cells } = dungeon;
-    letOut(dungeon, { cell: 0 }, { ...keys, y: cells[0].door.y }, 1, true);
+    letOut(dungeon, { cell: 0 }, { ...keys, y: cells[0].door.y }, 1, () => true, true);
     expect(keys.isTaken).toBe(false);
     keys.take();
-    for (let i = 0; i < 20; i++) letOut(dungeon, { cell: 0 }, cells[0].door, 0.1);
+    for (let i = 0; i < 20; i++) letOut(dungeon, { cell: 0 }, cells[0].door, 0.1, () => true);
     expect(cells[0].door.share).toBe(1);
   });
 });

@@ -24,8 +24,11 @@ function gameAt(graph: NavGraph, { game, route: { path } }: Pick<Beat, 'game' | 
 }
 
 /** The way from a place to where a beat's own way ends, past where its minigame begins if that is still to come. */
-export function onwardFrom(graph: NavGraph, beat: Pick<Beat, 'game' | 'route'>, from: number, isGameToCome: boolean): PlanRoute | undefined {
+export function onwardFrom(graph: NavGraph, beat: Pick<Beat, 'game' | 'route'>, from: number, isGameToCome: boolean, via?: number): PlanRoute | undefined {
   const { path } = beat.route;
+  // To a key first, which is to be brought to its end: however much further that is.
+  const toIt = via === undefined ? undefined : routeTo(graph, from, [path[via]]);
+  if (toIt) return comeTo(graph, toIt.path, beat.route, via!);
   const straight = routeTo(graph, from, [path.at(-1)!]);
   const at = isGameToCome ? gameAt(graph, beat) : undefined;
   if (at === undefined) return straight;

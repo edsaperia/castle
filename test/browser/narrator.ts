@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { endBeat } from '../helpers/endBeat.ts';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2];
@@ -21,6 +22,7 @@ const server = await preview({ logLevel: 'silent', build: { outDir }, preview: {
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=user-gesture-required'] });
 const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
 const page = await context.newPage();
+await pressDeeds(page);
 const errors: string[] = [];
 page.on('pageerror', (error: Error) => errors.push(error.message));
 const fetched: { url: string; wasWalkable: boolean }[] = [];
@@ -42,7 +44,7 @@ try {
   await until('checks && checks.heist.plan && checks.heist.toSay', 240_000);
   await until('checks.narrator.voice.has("The door straight ahead.")');
   await until('checks.narrator.voice.has("The crown. That one is for last.")');
-  assert.deepEqual(fetched.map(({ url, wasWalkable }) => [url.match(/recordings|later|seldom/)?.[0], wasWalkable]), [['recordings', true], ['later', true], ['seldom', true]]);
+  assert.deepEqual(fetched.map(({ url, wasWalkable }) => [url.match(/recordings|later|seldom|rare/)?.[0], wasWalkable]), [['recordings', true], ['later', true], ['seldom', true], ['rare', true]]);
   step('his recordings are fetched once, when the castle can be walked in: what every heist needs, and then the rest');
   await page.waitForTimeout(1500);
   assert.equal(await checks('checks.narrator.voice.last'), undefined);

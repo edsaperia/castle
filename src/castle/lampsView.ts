@@ -2,13 +2,14 @@
 // The few nearest the player have the props' full detail; the rest have a far simpler shape.
 import * as THREE from 'three';
 import type { MaterialLibrary, MaterialName } from '../materials/library';
-import { chandelier, floorCandelabrum, lantern, lanternCage, wallTorch } from '../props/candles';
+import { chandelier, floorCandelabrum, lantern, lanternCage, tallowStand, wallTorch } from '../props/candles';
 import { fireplace } from '../props/fires';
 import { bar, box, Parts, post } from '../props/parts';
 import { createCopies, createFlames, flameMaterial, GLOW, type CornerLight, type Flame } from './copies';
 import { metres } from '../scale';
 import { lightByCorner, lightInRoom, type CastleLight } from './castleLight';
 import type { InSight } from './feature';
+import type { Ware } from './means';
 import { EMBERS, type Snuffed } from './snuffed';
 import { LANTERN, type Lamp, type LampKind } from './lamps';
 
@@ -121,14 +122,20 @@ export function createLampShapes(library: MaterialLibrary, light: CastleLight) {
     ['Lantern', shapeOf(lantern(library, LANTERN_SIZE), light, materials)],
   ]);
   const simple = new Map(KINDS.map((kind) => [kind, shapeOf(simpleShape(kind, library, full.get(kind)!), light, materials)] as const));
+  // Few faces as it is, so that there is no simpler one for further off.
+  const humble = shapeOf(tallowStand(library), light, materials);
   const chain = new THREE.CylinderGeometry(metres(0.014), metres(0.014), 1, 4, 1, true).translate(0, 0.5, 0);
   const iron = materials.get('Wrought iron')!;
-  return { full, simple, chain, iron, flames: flameMaterial() };
+  return { full, simple, humble, chain, iron, flames: flameMaterial() };
 }
 
 export type LampShapes = ReturnType<typeof createLampShapes>;
 
-export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap<string, number>, shapes: LampShapes, library: MaterialLibrary, light: CastleLight, roomObjects: ReadonlyMap<string, THREE.Object3D>, mantels: readonly string[] = [], snuffed?: Snuffed): LampsView {
+export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap<string, number>, shapes: LampShapes, library: MaterialLibrary, light: CastleLight, roomObjects: ReadonlyMap<string, THREE.Object3D>, mantels: readonly string[] = [], snuffed?: Snuffed, ware?: Ware): LampsView {
+  // A poor house's candles stand on wood (#213).
+  const isStand = (kind: SharedKind) => ware === 'humble' && kind === 'Floor candelabrum';
+  const shapeFor = (kind: SharedKind) => (isStand(kind) ? shapes.humble : shapes.full.get(kind)!);
+  const simpleFor = (kind: SharedKind) => (isStand(kind) ? shapes.humble : shapes.simple.get(kind)!);
   const object = new THREE.Group();
   object.name = 'Lamps';
   const shared = lamps.filter((lamp): lamp is Lamp & { kind: SharedKind } => lamp.kind !== 'Fireplace');
@@ -139,7 +146,7 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
 
   const drawn = new Map(KINDS.map((kind) => {
     const count = shared.filter((lamp) => lamp.kind === kind).length;
-    return [kind, { full: createCopies(object, shapes.full.get(kind)!.pieces, MOST_IN_FULL), simple: createCopies(object, shapes.simple.get(kind)!.pieces, count) }] as const;
+    return [kind, { full: createCopies(object, shapeFor(kind).pieces, MOST_IN_FULL), simple: createCopies(object, simpleFor(kind).pieces, count) }] as const;
   }));
   const hanging = shared.filter(({ chain }) => chain > 0);
   const chains = createCopies(object, [{ geometry: shapes.chain, material: shapes.iron }], hanging.length);
@@ -148,12 +155,12 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
   const balls = new Map(shared.map((lamp) => {
     const { full, simple } = drawn.get(lamp.kind)!;
     const ball = full.ball.clone().union(simple.ball);
-    for (const { at, height } of shapes.full.get(lamp.kind)!.flames) ball.union(new THREE.Sphere(at, height * GLOW));
+    for (const { at, height } of shapeFor(lamp.kind).flames) ball.union(new THREE.Sphere(at, height * GLOW));
     if (lamp.chain > 0) ball.union(new THREE.Sphere(new THREE.Vector3(0, lamp.chain / 2, 0), lamp.chain / 2));
     return [lamp, ball.applyMatrix4(matrices.get(lamp)!)] as const;
   }));
 
-  const flameCount = shared.reduce((sum, { kind }) => sum + shapes.full.get(kind)!.flames.length, 0);
+  const flameCount = shared.reduce((sum, { kind }) => sum + shapeFor(kind).flames.length, 0);
   const flames = createFlames(object, flameCount, shapes.flames);
 
   // A fireplace is one of a kind, and stands with its room.
@@ -206,7 +213,7 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
         drawn.get(kind)!.simple.show(own.slice(close.length).filter((lamp) => inView.has(lamp)).map(at));
         for (const lamp of own) {
           if (!inView.has(lamp)) continue;
-          for (const flame of shapes.full.get(kind)!.flames) {
+          for (const flame of shapeFor(kind).flames) {
             spot.copy(flame.at).applyMatrix4(matrices.get(lamp)!);
             burning.push({ lamp, flame: [spot.x, spot.y, spot.z, flame.height] });
           }

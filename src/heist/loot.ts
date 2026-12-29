@@ -31,28 +31,29 @@ export interface Loot {
 const HOARD: Readonly<Record<Exclude<Hoard, 'mixed'>, { things: readonly (readonly [ThingKind, Omit<Loot, 'of'>])[]; prize: readonly [GreatPrize, Omit<Loot, 'of'>]; set?: readonly [ThingKind, Omit<Loot, 'of'>] }>> = {
   mousehold: {
     things: [
-      ['Silver thimble', { name: 'silver thimble', weight: 0.05, rooms: ['best bedchamber'] }],
-      ['Bracelet', { name: 'jewelled bracelet', weight: 0.2, rooms: ['great hall'] }],
-      ['Golden teapot', { name: 'tiny gold teapot', weight: 0.4, rooms: ['kitchen'] }],
+      // All of it food (Ed, 2026-12-29: "everything they steal at Mousehold is just food"): he breaks into the poorest house for his supper.
+      ['Sausages', { name: 'string of sausages', weight: 0.9, rooms: ['kitchen'] }],
+      ['Honey cake', { name: 'honey cake', weight: 1.1, rooms: ['best bedchamber', 'kitchen'] }],
+      ['Game pie', { name: 'game pie', weight: 1.8, rooms: ['great hall'] }],
     ],
-    prize: ['Golden cheese', { name: 'golden cheese', weight: 1 }],
+    prize: ['Vintage cheese', { name: 'vintage cheese', weight: 2.5 }],
   },
   'belfry-crag': {
     things: [
-      ['Silver hand bell', { name: 'silver hand bell', weight: 0.4, rooms: ['bell tower'] }],
-      ['Reliquary', { name: 'reliquary', weight: 3, rooms: ['chapel'] }],
-      // The greatest of the three, for the last round, whose bedside they lie by (docs/ASLEEP.md).
-      ['Moonstone earrings', { name: 'moonstone earrings', weight: 0.05, rooms: ['best bedchamber'] }],
+      ['Brass hand bell', { name: 'brass hand bell', weight: 0.6, rooms: ['bell tower'] }],
+      ['Music box', { name: 'music box', weight: 1.2, rooms: ['games room', 'great hall', 'library'] }],
+      // The greatest of the three, for the last round, whose bedside it is by (docs/ASLEEP.md): he does not sleep in it.
+      ['Jewelled hat', { name: 'bishop’s hat', weight: 0.8, rooms: ['best bedchamber', 'chapel'] }],
     ],
     prize: ['Jewelled bell', { name: 'jewelled bell', weight: 3 }],
   },
   houndsmoor: {
     things: [
-      ['Hunting horn', { name: 'silver hunting horn', weight: 0.8, rooms: ['library'] }],
-      ['Salt cellar', { name: 'golden salt cellar', weight: 1, rooms: ['great hall'] }],
-      ['Ruby collar', { name: 'collar of rubies', weight: 0.5, rooms: ['chapel', 'games room'] }],
+      ['Silver dog bowl', { name: 'silver dog bowl', weight: 0.9, rooms: ['best bedchamber', 'great hall'] }],
+      ['Hunting horn', { name: 'hunting horn', weight: 0.8, rooms: ['library', 'study'] }],
+      ['Ruby collar', { name: 'ruby collar', weight: 0.5, rooms: ['chapel', 'games room'] }],
     ],
-    prize: ['Hunting cup', { name: 'golden hunting cup', weight: 5 }],
+    prize: ['Hunting cup', { name: 'duke’s hunting cup', weight: 5 }],
   },
   goosemere: {
     things: [
@@ -66,10 +67,10 @@ const HOARD: Readonly<Record<Exclude<Hoard, 'mixed'>, { things: readonly (readon
   },
   bearbridge: {
     things: [
-      ['Golden king', { name: 'carved chess king', weight: 0.8, rooms: ['games room', 'study'] }],
-      ['Silver trout', { name: 'silver trout', weight: 1.2, rooms: ['mill', 'kitchen'] }],
-      ['Golden beehive', { name: 'little golden beehive', weight: 2, rooms: ['chapel'] }],
-      ['Golden scales', { name: 'tollkeeper’s golden scales', weight: 2.5, rooms: ['mill', 'games room'] }],
+      ['Marble king', { name: 'big chess king', weight: 1.4, rooms: ['games room', 'study'] }],
+      ['Silver fish', { name: 'silver fish', weight: 1.2, rooms: ['mill', 'kitchen'] }],
+      ['Little beehive', { name: 'little beehive', weight: 0.8, rooms: ['chapel'] }],
+      ['Amber bear', { name: 'amber bear', weight: 1.5, rooms: ['mill', 'study'] }],
     ],
     prize: ['Honey pot', { name: 'golden honey pot', weight: 20 }],
     set: ['Amber necklace', { name: 'amber necklace', weight: 0.3 }],
@@ -78,11 +79,11 @@ const HOARD: Readonly<Record<Exclude<Hoard, 'mixed'>, { things: readonly (readon
     things: [
       ['Emerald spectacles', { name: 'emerald spectacles', weight: 0.1, rooms: ['library', 'study'] }],
       ['Jet owl', { name: 'jet owl', weight: 1.1, rooms: ['great hall', 'chapel', 'games room'] }],
-      ['Astrolabe', { name: 'astrolabe', weight: 1.5, rooms: ['study', 'library'] }],
+      ['Telescope', { name: 'telescope', weight: 1.5, rooms: ['study', 'library'] }],
       // By the bed of whoever is asleep there, for the last round (docs/ASLEEP.md).
       ['Diamond hourglass', { name: 'hourglass of diamond dust', weight: 0.9, rooms: ['bath room', 'best bedchamber'] }],
     ],
-    prize: ['Orrery', { name: 'orrery', weight: 30 }],
+    prize: ['Orrery', { name: 'sun and planets', weight: 30 }],
     set: ['Star globe', { name: 'silver star globe', weight: 3 }],
   },
   foxhall: {
@@ -90,7 +91,7 @@ const HOARD: Readonly<Record<Exclude<Hoard, 'mixed'>, { things: readonly (readon
       ['Fox cub portrait', { name: 'portrait of a fox cub', isKeepsake: true, weight: 0.6, says: 'That one’s not for selling.' }],
       ['Ruby goblet', { name: 'ruby goblet', weight: 0.8, rooms: ['kitchen', 'games room'] }],
       ['Golden hen', { name: 'golden hen', weight: 4, rooms: ['kitchen', 'library'] }],
-      ['Jewel casket', { name: 'jewel casket', weight: 4, rooms: ['best bedchamber', 'bath room'] }],
+      ['Jewel box', { name: 'jewel box', weight: 4, rooms: ['best bedchamber', 'bath room'] }],
     ],
     prize: ['Crown', { name: 'crown', weight: 12 }],
     set: ['Gold candlestick', { name: 'gold candlestick', weight: 2 }],
@@ -102,6 +103,9 @@ const OWNERS = Object.keys(HOARD) as Own[];
 
 export const LOOT: Readonly<Partial<Record<ThingKind, Loot>>> = Object.fromEntries(
   OWNERS.flatMap((of) => [...HOARD[of].things, HOARD[of].prize, ...(HOARD[of].set ? [HOARD[of].set] : [])].map(([kind, one]) => [kind, { ...one, of }])));
+
+/** Whether its name is of more than one, as spectacles are: *are* ours, and on *their* stand. */
+export const isPlural = (kind: ThingKind): boolean => /(spectacles|planets)$/.test(LOOT[kind]?.name ?? '');
 
 /** What a castle's heist is about: its own great prize, or in a castle that is nobody's any but the crown, by its seed. */
 export function greatPrizeOf(hoard: Hoard, seed: number): GreatPrize {

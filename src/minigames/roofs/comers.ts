@@ -18,6 +18,8 @@ interface Comer { readonly who: string; at: Vec; yaw: number; on: OnRope | undef
 export interface Comers {
   /** Who would come up the last rope that was left, if anybody. */
   readonly next: string | undefined;
+  /** The top of that rope, where they come to. */
+  readonly top: Vec | undefined;
   call(): void;
   tick(seconds: number): void;
   readonly friends: readonly Friend[];
@@ -40,6 +42,7 @@ export function createComers(level: Level, ropes: Pick<Ropes, 'all'>): Comers {
   }
   return {
     get next() { return last() && !isUsed() ? COMERS[come.length]?.called : undefined; },
+    get top() { return last()?.stands!.top; },
     call() {
       const rope = last();
       if (!rope || isUsed() || !COMERS[come.length]) return;

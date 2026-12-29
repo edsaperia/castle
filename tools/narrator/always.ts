@@ -3,10 +3,11 @@ import { CREW_NAMES } from '../../src/heist/ask';
 import { LEAVES_A_ROPE } from '../../src/heist/batRope';
 import { beforehand, doing, everyForm, our, the } from '../../src/heist/crewNames';
 import { ROPE_WORDS } from '../../src/heist/games/balance';
-import { overTheWall } from '../../src/tavern/opening';
+import { AGAIN, overTheWall } from '../../src/tavern/opening';
 import { EVERY_WORD } from '../../src/heist/places';
-import { everyGoal, NEXT_DAY } from '../../src/heist/scenes/goals';
-import { everyLootLine } from '../../src/heist/scenes/lootWords';
+import { NEXT_DAY, OVER_THE_WALL_FIRST } from '../../src/heist/scenes/inTheAir';
+import { everyTellingPiece } from '../../src/heist/telling/every';
+import { everyLineAlone, everyLootLine } from '../../src/heist/scenes/lootWords';
 import type { ThingKind } from '../../src/play/carry';
 import { outWords } from '../../src/heist/carryOut';
 import { thingName } from '../../src/heist/beats/pickUp';
@@ -14,7 +15,12 @@ import { everyLastLine, oursWords } from '../../src/heist/scenes/words';
 import { CASTLES } from '../../src/campaign/castles';
 import { WARNINGS } from '../../src/heist/spoken';
 import { AT_HOME } from '../../src/campaign/atHome';
-import { CLOCK_LINE, everyWayIn, HER_OWN_DOOR, NO_TIME_LEFT } from '../../src/tavern/briefing';
+import { byHimself } from '../../src/heist/alone';
+import { MOUSE_SAYS } from '../../src/heist/lightSleeper';
+import { everyLineWrong } from '../../src/heist/scenes/wentWrong';
+import { everyShutLine } from '../../src/heist/shutWords';
+import { INTRO } from '../../src/minigames/paw/words';
+import { CLOCK_LINE, everyWayIn, HER_OWN_DOOR, IN_ALONE, NO_TIME_LEFT, OPENS_ALONE } from '../../src/tavern/briefing';
 import { everyTask } from '../../src/minigames/bonk/words';
 import { draughtDoes, TO_HIS_CUP } from '../../src/heist/draughtWords';
 import { AFTER_A_CRASH, DINNER, DRAUGHT, IN_THE_DARK, SOMEBODY } from '../../src/minigames/evade/words';
@@ -24,23 +30,21 @@ import { FOR_US } from '../../src/minigames/wheel/words';
 import { everyLeverLine } from '../../src/heist/leverWords';
 import { everyLiftLine } from '../../src/heist/liftWords';
 import { everyVaultLine } from '../../src/heist/vaultWords';
+import { everyLatchedLine } from '../../src/heist/latchedWords';
 import { everyLinkLine } from '../../src/heist/links';
 import { everyOutAct } from '../../src/heist/rounds';
 import { everyLastWord } from './endings';
-import { everyEnding, everyIntro } from './intros';
+import { everyEnding, everyIntro, everyPawEnding } from './intros';
 import { LOOT, SET_KINDS } from '../../src/heist/loot';
 import { everySetSaying } from '../../src/heist/sets';
 
 const THINGS = Object.values(LOOT).map(({ name }) => name);
 
-/** Each verb of the lines over the plan (`goals.ts`), by itself, for the thing or the place to follow. */
-const VERBS = [...new Set(everyGoal(['*'], ['*']).filter((line) => line.includes('*')).map((line) => line.replace(/^(?:\S+,|Then|Here|Last of all,) /, '').replace(/ ?(?:the )?\*.*$/, ',')))];
-
-/** Every line of the plan between scenes: made of a joining word, who does what, and the thing or the place. */
+/** What is told of a scene before it is played, in its pieces (src/heist/telling/every.ts), and what else is made of a thing and a place. */
 export const SELDOM: readonly string[] = [
   // The way out, and which side of them it is: put together from the two.
   ...everyOutAct().map((act) => `The gate hall: ${act}.`),
-  ...everyGoal(THINGS, EVERY_WORD.rooms.flatMap(({ name }) => [`the ${name}`, `a ${name}`]).filter((name) => !/^a (stables|open|crown)/.test(name))),
+  ...everyTellingPiece(),
   // What there is to take, counted off (`lootWords.ts`): in the only room of its kind, and in one of several.
   ...everyLootLine(EVERY_WORD.rooms.map(({ name }) => `the ${name}`)),
   ...EVERY_WORD.rooms.filter(({ name }) => !/^(stables|open|crown)/.test(name)).map(({ name }) => `And, ${/bedchamber/.test(name) ? 'hidden in' : 'in'} a ${name}.`),
@@ -54,12 +58,25 @@ const FOR_ANOTHER: readonly string[] = [
   ...CREW_NAMES.flatMap((other) => [...(other === 'mouse' ? [] : [doing('mouse', ridesDoes(other))]), doing('mouse', waterDoes(other)), doing('mouse', draughtDoes(other)), ...CREW_NAMES.map((who) => doing(who, dinnerDoes(who, other)))]).map((words) => `${words}.`), LEAVES_A_ROPE,
 ].flatMap(everyForm).flatMap((line) => [line, beforehand(line)]);
 
+/**
+ * What Fox may say by himself, till whoever is locked up is out (src/heist/alone.ts): at the table, his directions, the keys off
+ * the gaoler's hook, whoever stirs or sees him, what is shut, and a plan that is blown. Only those that are not as they are for all of them.
+ */
+export const ALONE: readonly string[] = [...new Set([
+  ...OPENS_ALONE, IN_ALONE['by a window']!, ...everyLineAlone(['Sausages', 'Honey cake', 'Game pie'], 'mouse'),
+  ...[
+    AGAIN, HER_OWN_DOOR.replace('The rest of us wait', 'I wait'), INTRO, ...everyPawEnding(['the jail’s keys']), 'Nothing there. We have the keys. Now the mouse’s door, the one with paws at the hatch.',
+    'This is our floor.', 'The next landing is ours, by the door on the left as we come to it.', 'Not the one we tried: the door behind us.', 'The door by the red shield, behind us.',
+    ...Object.values(MOUSE_SAYS), ...everyShutLine(), ...everyLatchedLine(), ...everyLeverLine(), ...everyLineWrong(), ...Object.values(WARNINGS),
+  ].flatMap((line) => (byHimself(line) === line ? [] : [byHimself(line)])),
+])];
+
 export const ALWAYS: readonly string[] = [
+  ...ALONE,
   ...FOR_ANOTHER, NEXT_DAY,
-  // And of the great prizes, which the verbs above are not said of: put together from these, as each thing is.
-  ...VERBS, ...['take', 'swipe', 'lift'].flatMap((verb) => [`Will ${verb},`, `I’ll ${verb},`]), 'We take, for, and, then, here, last of all.',
+  'We take, for, and, then, here, last of all.',
   // The links between their scenes (#194).
-  ...everyLinkLine(), ...everyLiftLine(), ...everyLeverLine(), ...everyVaultLine(), ...everySetSaying(SET_KINDS), FOR_US, HER_OWN_DOOR,
+  ...everyLinkLine(), ...everyLatchedLine(), ...everyLiftLine(), ...everyLeverLine(), ...everyVaultLine(), ...everySetSaying(SET_KINDS), FOR_US, HER_OWN_DOOR,
   ...everyWayIn(), ...everyLastLine(),
   ...['down in its valley', 'up on its crag', 'on the edge of the sea', 'with a river running through it', 'astride its gorge'].map((stands) => `Tonight, this castle, ${stands}: six floors.`),
   ...['a square wall round it', 'an eight-sided wall round it', 'a crooked wall round it', 'one wall inside another'].map((wall) => `Six floors, and ${wall}.`),
@@ -81,6 +98,11 @@ export const ALWAYS: readonly string[] = [
   ...Object.values(WARNINGS),
   // Of a castle's machines, at the table.
   CLOCK_LINE,
+  // In the air, of a castle whose wall is climbed.
+  OVER_THE_WALL_FIRST,
+  // Of Bearbridge's and Owlscar's plans, and in no castle that was gathered.
+  'Then the dog will go down to the study.', 'She will open a window for our bat.',
+  'Then the dog will go along to the study.', 'Then the dog will go up to the first floor.', 'Our dog friend will nip up to the bath room,', 'There’s a guard asleep in a corridor with tapestries.',
   // Of a dinner sent up to a guard, and of whoever is in the kitchen for it.
   LEVER_LINE, ...Object.values(DINNER), ...Object.values(SOMEBODY), ...Object.values(AFTER_A_CRASH), ...Object.values(DRAUGHT), TO_HIS_CUP,
   // Of the briefing, and home: what is said depends on how hard it is, and on how it went.
@@ -93,8 +115,10 @@ export const ALWAYS: readonly string[] = [
 export const SOON: readonly string[] = [
   // In the air, of a castle by day.
   NEXT_DAY,
+  // And of Fox by himself, whose castle is the first that anybody plays.
+  ...ALONE,
   // Whoever is locked up here, and why we need them, told among the loot at the table.
-  ...everyLootLine([]).filter((line) => /in the dungeon/.test(line)),
+  ...everyLootLine([]).filter((line) => /in the dungeon|to her room/.test(line)),
   ...CASTLES.flatMap(({ jobs }) => jobs), ...Object.values(AT_HOME).map(({ why }) => why), NO_TIME_LEFT, ...CREW_NAMES.map((who) => `Meanwhile, ${the(who)}.`), ...everyWayIn(), 'First, I’ll scale the wall.', 'Over the wall. The clock starts at the top.',
   'And, the door on the left.', 'Then, the arch on the right.', ...Object.values(WARNINGS), 'We leave now, or we go deeper.', 'We leave now, or we go deeper, and so on.',
   'That’s not the plan.', 'Too far, for the plan.', 'The plan goes up this stair, not down.', 'The plan goes down this stair, not up.', 'Blown! Run!',

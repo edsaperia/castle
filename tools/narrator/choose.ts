@@ -35,7 +35,7 @@ const DIRECTIONS = [
 
 /** What a line may come to need that a few castles do not show: the sides, the colours, the floors and the numbers. */
 const ATOMS = [
-  ...['on the left', 'on the right', 'ahead on the left', 'ahead on the right', 'straight ahead', 'behind us', 'at the far end'].flatMap((side) => [`${side},`, `${side}.`]),
+  ...['on the left', 'on the right', 'ahead on the left', 'ahead on the right', 'straight ahead', 'behind us', 'behind me', 'at the far end'].flatMap((side) => [`${side},`, `${side}.`]),
   ...['door', 'arch', 'stair', 'spiral stair', 'way through'].flatMap((what) => ['', 'nearer ', 'farther ', 'nearest ', 'far ', 'left-hand ', 'right-hand ', 'second ', 'third '].map((which) => `the ${which}${what},`)),
   ...['red', 'blue', 'green', 'gold', 'white', 'black'].flatMap((colour) => ['door', 'arch', 'stair', 'spiral stair', 'way through'].map((what) => `the ${what} by the ${colour} shield,`)),
   ...NUMBERS.slice(1, 9).flatMap((n, i) => (i ? [`up ${n} floors,`, `down ${n} floors,`, `${n} floors,`, `${n} more floors,`] : [`up ${n} floor,`, `down ${n} floor,`, `${n} floor,`, `${n} more floor,`])),
@@ -116,12 +116,12 @@ export function choosePhrases(castles: readonly (readonly string[])[], always: r
 const OFTEN = 0.3;
 
 /**
- * Which file each phrase is in, of three that are fetched one after another (`src/castlePage.ts`): the first is what most
- * castles say, and `soon`, the lines that any heist may have at once. The rest are shared evenly between the other two, the
- * likeliest in the second: what the most of the castles gathered say, then `always`, the lines that no castle has to be looked at
+ * Which file each phrase is in, of four that are fetched one after another (`src/castlePage.ts`): the first is what most
+ * castles say, and `soon`, the lines that any heist may have at once. The rest are shared evenly between the other three, the
+ * likeliest first: what the most of the castles gathered say, then `always`, the lines that no castle has to be looked at
  * for, and then things and rooms few castles have together, and the last words of scenes. As long to say, a phrase is as large.
  */
-export function filesOf(phrases: readonly string[], castles: readonly (readonly string[])[], soon: readonly string[], always: readonly string[]): { later: string[]; seldom: string[] } {
+export function filesOf(phrases: readonly string[], castles: readonly (readonly string[])[], soon: readonly string[], always: readonly string[]): { later: string[]; seldom: string[]; rare: string[] } {
   const all = new Set(phrases);
   const used = (lines: readonly string[]) => new Set(lines.flatMap(phrasesOf).flatMap((phrase) => keysFor(phrase, all) ?? []));
   const often = new Map<string, number>();
@@ -130,8 +130,9 @@ export function filesOf(phrases: readonly string[], castles: readonly (readonly 
   const isFirst = (key: string) => first.has(key) || (often.get(key) ?? 0) >= OFTEN * castles.length;
   const likely = (key: string) => (often.get(key) ?? 0) + (second.has(key) ? 0.5 : 0);
   const rest = phrases.filter((key) => !isFirst(key)).sort((a, b) => likely(b) - likely(a) || (a < b ? -1 : 1));
-  const half = rest.join('').length / 2;
+  const third = rest.join('').length / 3;
   let letters = 0;
-  const later = new Set(rest.filter((key) => (letters += key.length) <= half));
-  return { later: phrases.filter((key) => later.has(key)), seldom: rest.filter((key) => !later.has(key)).sort() };
+  const thirds = rest.map((key) => Math.ceil((letters += key.length) / third));
+  const later = new Set(rest.filter((_, i) => thirds[i] <= 1));
+  return { later: phrases.filter((key) => later.has(key)), seldom: rest.filter((_, i) => thirds[i] === 2).sort(), rare: rest.filter((_, i) => thirds[i] >= 3).sort() };
 }

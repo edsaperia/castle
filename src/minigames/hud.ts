@@ -1,11 +1,13 @@
 // What the player sees of a minigame besides the castle: the task and one line about this moment, the grip that is left,
 // what the button does, and at the end how it went. Words only, in the heist's own box and manner.
+import { boxOf } from '../deeds/boxes';
+import type { Box } from '../deeds/settle';
 import type { MinigameResult, Round } from './frame';
 import type { Playing } from './minigame';
 import { onlyPlays } from './onlyPlays';
 import './minigames.css';
 
-export interface HudHandlers { again(): void; round(round: Round): void; another(): void; leave(): void; /** One of the minigame's own small buttons. */ act?(name: string): void }
+export interface HudHandlers { again(): void; round(round: Round): void; another(): void; leave(): void; /** One of the minigame's own small buttons. */ act?(name: string): void; /** How a line is told just now (src/heist/alone.ts). */ tells?(line: string): string }
 
 export interface MinigameHud {
   /** `isAlone` for one played by itself, which has its own clock: a heist's runs beside the cog. `intro` is said in place of what matters just now, and `buttons` are the small ones, if they are not only its own. */
@@ -29,31 +31,19 @@ export function tally({ seconds: took, par, clean, mistakes, noises }: MinigameR
     .filter(Boolean).join(' · ');
 }
 
-/** A box on the page in its own drawing, which an upright phone turns: left, top, right and bottom. */
-type Place = readonly [number, number, number, number];
 /** Between the line about this moment and the box above that it goes under; and how near it may come to any. */
 const [UNDER, APART] = [6, 4];
 /** How much further to the left and down the countdown reaches as it beats. */
 const BEATS = [14, 6] as const;
 
-/** Where an element is drawn on the page, by its layout and its own move (a translation), and not as the screen turns the page. */
-function placeOf(element: HTMLElement): Place | undefined {
-  if (!element.offsetWidth && !element.offsetHeight) return undefined;
-  let [left, top] = [0, 0];
-  for (let at: HTMLElement | null = element; at; at = at.offsetParent as HTMLElement | null) [left, top] = [left + at.offsetLeft, top + at.offsetTop];
-  const moved = new DOMMatrixReadOnly(getComputedStyle(element).transform === 'none' ? undefined : getComputedStyle(element).transform);
-  [left, top] = [left + moved.m41, top + moved.m42];
-  return [left, top, left + element.offsetWidth, top + element.offsetHeight];
-}
-
-const meets = (one: Place, other: Place) => one[0] < other[2] + APART && other[0] < one[2] + APART && one[1] < other[3] + APART && other[1] < one[3] + APART;
+const meets = (one: Box, other: Box) => one.left < other.right + APART && other.left < one.right + APART && one.top < other.bottom + APART && other.top < one.bottom + APART;
 
 /**
  * The heist's countdown at its largest, as it is in its last seconds with time just added and what it is said under it:
  * its own place, grown so far to the left and down. Looked at once for each size of the page, on a copy no one sees.
  */
-function largestCountdown(face: HTMLElement): Place | undefined {
-  const now = placeOf(face);
+function largestCountdown(face: HTMLElement): Box | undefined {
+  const now = boxOf(face);
   if (!now) return undefined;
   const copy = face.cloneNode(true) as HTMLElement;
   copy.removeAttribute('id');
@@ -68,13 +58,13 @@ function largestCountdown(face: HTMLElement): Place | undefined {
   const why = copy.querySelector<HTMLElement>('.heist-why');
   if (why) why.hidden = false;
   face.after(copy);
-  const whole = placeOf(copy);
-  const under = why && placeOf(why);
+  const whole = boxOf(copy);
+  const under = why && boxOf(why);
   copy.remove();
   face.id = 'heist-countdown';
   if (!whole) return now;
   // And a little more, for it beats, larger by a few hundredths, in its last seconds.
-  return [Math.min(now[0], whole[0], under?.[0] ?? Infinity) - BEATS[0], now[1], now[2], Math.max(now[3], whole[3], under?.[3] ?? 0) + BEATS[1]];
+  return { left: Math.min(now.left, whole.left, under?.left ?? Infinity) - BEATS[0], top: now.top, right: now.right, bottom: Math.max(now.bottom, whole.bottom, under?.bottom ?? 0) + BEATS[1] };
 }
 
 export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, handlers: HudHandlers): MinigameHud {
@@ -117,29 +107,36 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
     if (!now.classList.contains('shown')) put(now, '');
     if (!meter.classList.contains('shown')) put(meterName, '');
   }, FADES * 1000);
+  /** The line about this moment, or none: it fades, and has its place to itself till it is gone, for the buttons at the things keep clear of it for as long as it is `shown` (src/deeds/onPage.ts). */
+  const showNow = (isSaid: boolean) => {
+    if (isSaid) now.classList.add('shown');
+    now.classList.toggle('fades', !isSaid && now.classList.contains('shown'));
+    if (now.classList.contains('fades') && Number(getComputedStyle(now).opacity) < 0.05) now.classList.remove('shown', 'fades');
+  };
   const jumpWords = jump?.textContent ?? '';
+  const tells = (line: string) => handlers.tells?.(line) ?? line;
   const put = (element: HTMLElement, words: string) => { if (element.textContent !== words) element.textContent = words; };
   /** The countdown at its largest, for the page as large as it is now. */
-  let largest: { size: string; place: Place | undefined } | undefined;
+  let largest: { size: string; place: Box | undefined } | undefined;
   /**
    * Keeps the line about this moment clear of everything else at the top: the game's own box, its meter, the cog and the
    * heist's countdown at its largest. Where it would be over one, it goes down under it. Asked each picture, for each of
    * those can change its size. Fading out, it stays where it was read.
    */
   const keepClear = () => {
-    if (!now.classList.contains('shown')) return;
+    if (!now.classList.contains('shown') || now.classList.contains('fades')) return;
     now.style.top = '';
     const face = document.querySelector<HTMLElement>('#heist-countdown');
     const size = `${page.offsetWidth} ${page.offsetHeight}`;
     if (face && !face.hidden && largest?.size !== size) largest = { size, place: largestCountdown(face) };
-    const others = [placeOf(box), placeOf(meter), ...['#cog'].map((selector) => { const one = document.querySelector<HTMLElement>(selector); return one ? placeOf(one) : undefined; }), face && !face.hidden ? largest?.place : undefined]
-      .filter((one): one is Place => one !== undefined);
+    const others = [boxOf(box), boxOf(meter), ...['#cog'].map((selector) => { const one = document.querySelector<HTMLElement>(selector); return one ? boxOf(one) : undefined; }), face && !face.hidden ? largest?.place : undefined]
+      .filter((one): one is Box => one !== undefined);
     for (let tries = 0; tries < others.length; tries++) {
-      const own = placeOf(now);
+      const own = boxOf(now);
       if (!own) return;
       const over = others.filter((one) => meets(one, own));
       if (!over.length) return;
-      now.style.top = `${Math.max(...over.map((one) => one[3])) + UNDER - (own[1] - now.offsetTop)}px`;
+      now.style.top = `${Math.max(...over.map((one) => one.bottom)) + UNDER - (own.top - now.offsetTop)}px`;
     }
   };
 
@@ -159,15 +156,15 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       box.hidden = false;
       page.classList.add('minigame');
       const { says } = playing;
-      put(task, says.task);
+      put(task, tells(says.task));
       const counts = [says.left, isAlone && seconds(playing.seconds)].filter(Boolean).join(' · ');
       put(clock, counts);
       // One that has nothing more to ask, as it plays to its end, has no empty box.
       box.hidden = !says.task && !counts;
       clock.classList.toggle('is-behind', isAlone && !playing.isUnhurried && playing.seconds > playing.par);
       const words = intro ?? says.now;
-      if (words) put(now, words);
-      now.classList.toggle('shown', words !== undefined);
+      if (words) put(now, tells(words));
+      showNow(words !== undefined);
       keepClear();
       meter.classList.toggle('shown', playing.meter !== undefined && (playing.meterIs !== undefined || playing.meter < 0.995));
       meter.classList.toggle('low', playing.meterIs === 'a danger' ? (playing.meter ?? 0) > 0.66 : !playing.meterIs && (playing.meter ?? 1) < 0.3);
@@ -187,6 +184,8 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       page.classList.toggle('minigame-walks', playing.isSteered === true || playing.walksToo === true);
       page.classList.toggle('minigame-bare', playing.button === '');
       page.classList.toggle('minigame-plays', onlyPlays(playing));
+      page.classList.toggle('minigame-by-deeds', !playing.keepsButton && (playing.deeds?.length ?? 0) > 0);
+      page.classList.toggle('minigame-sees-through', playing.seesThrough === true);
       page.classList.toggle('minigame-all-button', playing.isAllButton === true);
       page.classList.toggle('minigame-ready', playing.isReady === true || playing.shows?.isHeld === true);
       page.classList.toggle('minigame-shows', playing.shows !== undefined);
@@ -231,7 +230,8 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       button('All minigames', handlers.leave);
     },
     tell(verdict) {
-      put(now, verdict);
+      put(now, tells(verdict));
+      now.classList.remove('fades');
       now.classList.add('shown', 'verdict');
       keepClear();
       telling = setTimeout(() => { now.classList.remove('shown'); empty(); }, 2600);
@@ -245,7 +245,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
     },
     hide() {
       clearTimeout(telling);
-      now.classList.remove('verdict');
+      now.classList.remove('verdict', 'fades');
       box.hidden = card.hidden = actions.hidden = true;
       now.classList.remove('shown');
       meter.classList.remove('shown');

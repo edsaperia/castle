@@ -23,24 +23,21 @@ export function leftOf(run: PushRun): string | undefined {
 }
 
 export function saysNow(run: PushRun, hasGrille = false): string | undefined {
-  const { happenings, time, holding, round, help } = run;
+  const { happenings, time, help } = run;
   const latest = happenings.at(-1);
   const just = (kind: string) => latest?.kind === kind && time - latest.at < SAID_FOR;
   if (just('done') || run.took < run.time) return hasGrille ? 'The grille goes up. Good dog.' : 'Held. Good dog.';
   if (just('plate')) return 'That one’s held.';
   if (just('again')) return 'From the start.';
   if (just('undo')) return 'Back one.';
-  if (just('nothing to hold')) return 'Nothing to hold here: stand beside a crate.';
   if (help) return 'Follow the paw prints: they show the next move.';
   if (just('blocked')) {
-    if (run.blocked === 'pull') return 'No room behind our dog to pull it.';
-    if (run.blocked === 'crate') return holding ? 'It won’t go: something is behind it.' : 'It won’t go: something is behind it. Tap to take hold, then back away to pull.';
+    if (run.blocked === 'crate') return 'It won’t go: something is behind it.';
     if (run.blocked === 'barrel') return 'Barrels: too heavy for our dog to shift. Find a way round.';
     return 'Stone: the dog can’t go that way.';
   }
-  if (holding) return 'Holding on: back away to pull, or push on.';
   const pushed = happenings.some(({ kind }) => kind === 'push' || kind === 'pull');
-  if (!pushed) return round <= 2 ? 'Walk into a crate to push it. Tap to take hold, then back away to pull.' : 'Walk into a crate to push it; tap to take hold and pull.';
+  if (!pushed) return 'Walk into a crate to push it, or move it by its arrows.';
   return undefined;
 }
 

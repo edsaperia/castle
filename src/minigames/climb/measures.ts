@@ -11,11 +11,14 @@ export const PAWS_UP = metres(1.7);
 export const LEAP = metres(1.65);
 export const UPHILL = 1.15;
 export const DOWNHILL = 0.8;
-/** How far a paw reaches from hold to hold with the stick alone, and how long that takes. */
+/** A near hold is within so much. */
 export const REACH = metres(0.9);
+/** One who begins part of the way up has a paw on its way to the next hold, which takes so long. */
 export const REACH_TIME = 0.62;
-/** The paws settle this long before they reach on by themselves: a leap in time comes first. */
-export const SETTLE = 0.42;
+/** So many holds have a button at a time, at the most, and none nearer to another than this, as they are seen: a button is a metre wide on the wall. */
+export const OFFERED = { most: 3, apart: metres(0.95) } as const;
+/** From ivy, which has slid down with them, the paws go so much further than a plain leap. */
+export const IVY_SLACK = 1.2;
 /** A leap's pace, and the shortest time it takes. */
 export const LEAP_PACE = metres(2.3);
 export const LEAST_FLIGHT = 0.3;
@@ -27,12 +30,8 @@ export const FUMBLE = 0.45;
 export const FUMBLE_TIRES = 0.09;
 /** Each in a row costs that much more than the last, up to so many times it. */
 export const FUMBLES_COUNTED = 4;
-/** A hold within so many leaps, the way the stick points, is told of as too far. */
-export const IN_SIGHT = 2;
-/** With no hold where the stick points, the paws feel about for this long. */
+/** A hold pressed that is out of reach by now has the paws feel about for this long. */
 export const FEEL_ABOUT = 0.35;
-/** The ring round the paws begins to close this long before they land. */
-export const RING_CLOSES = 0.42;
 /** Lying on the ledge after a fall. */
 export const WINDED = 0.7;
 /** What a leap takes of the grip. A clean spring takes none. */
@@ -48,10 +47,12 @@ export const IN_AT_WINDOW = 1.7;
 
 /** The hook: how far off a beam can be, how fast the hook flies, and how fast the grip goes on the rope, as a share. */
 export const HOOK = { range: metres(3), pace: metres(12), tires: 0.6 } as const;
-/** The stick pumps a swing that has grown small: radians it is kept at least. */
+/** A swing that has grown small is worked up again: radians it is kept at least. */
 export const LEAST_SWING = 0.75;
 /** Let go of the rope, one flies on for this long at most. */
 export const LONGEST_FLIGHT = 1.3;
+/** On the rope, the moment to let go is seen coming for this long. */
+export const FORESEEN = 1;
 
 /** The guard with a lantern who goes by below. */
 export const GUARD = {
@@ -93,20 +94,14 @@ export interface ClimbRound {
   /** A clean spring is pressed from this long before the paws land to this long after. */
   early: number;
   late: number;
-  /** How far off the stick may point from a hold, in radians. */
-  aim: number;
-  /** The same where nothing is in reach that way: then a leap goes to what is, further round. Only for the first round. */
-  finds?: number;
   /** How near a hold a flight off the rope has to pass. */
   catches: number;
 }
 
-const degrees = (angle: number) => (angle * Math.PI) / 180;
-
 export const CLIMB: Readonly<Record<Round, ClimbRound>> = {
-  1: { length: metres(17), gaps: [0.55, 0.75], near: 0.5, ledgeEvery: 4, loose: 0, ivy: 0.12, swings: 0, others: 3, guardEvery: 0, grip: 16, looseHolds: 2, ivyHolds: 4.5, early: 0.14, late: 0.28, aim: degrees(55), finds: degrees(100), catches: metres(0.6) },
-  2: { length: metres(29), gaps: [0.6, 0.82], near: 0.3, ledgeEvery: 4, loose: 0.15, ivy: 0.15, swings: 1, others: 4, guardEvery: 0, grip: 13, looseHolds: 1.7, ivyHolds: 2.6, early: 0.12, late: 0.24, aim: degrees(50), catches: metres(0.55) },
-  3: { length: metres(23), gaps: [0.65, 0.88], near: 0.15, ledgeEvery: 5, loose: 0.22, ivy: 0.18, swings: 1, others: 4, guardEvery: 13, grip: 11, looseHolds: 1.4, ivyHolds: 2.2, early: 0.11, late: 0.21, aim: degrees(45), catches: metres(0.5) },
-  4: { length: metres(26), gaps: [0.72, 0.93], near: 0, ledgeEvery: 6, loose: 0.3, ivy: 0.2, swings: 1, others: 5, guardEvery: 11, grip: 9, looseHolds: 1.15, ivyHolds: 1.8, early: 0.1, late: 0.18, aim: degrees(40), catches: metres(0.45) },
-  5: { length: metres(29), gaps: [0.78, 0.97], near: 0, ledgeEvery: 7, loose: 0.36, ivy: 0.22, swings: 2, others: 5, guardEvery: 9.5, grip: 7.5, looseHolds: 0.95, ivyHolds: 1.5, early: 0.09, late: 0.15, aim: degrees(36), catches: metres(0.4) },
+  1: { length: metres(17), gaps: [0.55, 0.75], near: 0.5, ledgeEvery: 4, loose: 0, ivy: 0.12, swings: 0, others: 3, guardEvery: 0, grip: 16, looseHolds: 2, ivyHolds: 4.5, early: 0.14, late: 0.28, catches: metres(0.6) },
+  2: { length: metres(29), gaps: [0.6, 0.82], near: 0.3, ledgeEvery: 4, loose: 0.15, ivy: 0.15, swings: 1, others: 4, guardEvery: 0, grip: 13, looseHolds: 1.7, ivyHolds: 2.1, early: 0.12, late: 0.24, catches: metres(0.55) },
+  3: { length: metres(23), gaps: [0.65, 0.88], near: 0.15, ledgeEvery: 5, loose: 0.22, ivy: 0.18, swings: 1, others: 4, guardEvery: 13, grip: 11, looseHolds: 1.3, ivyHolds: 1.8, early: 0.11, late: 0.21, catches: metres(0.5) },
+  4: { length: metres(26), gaps: [0.72, 0.93], near: 0, ledgeEvery: 6, loose: 0.3, ivy: 0.2, swings: 1, others: 5, guardEvery: 11, grip: 9, looseHolds: 1.15, ivyHolds: 1.8, early: 0.1, late: 0.18, catches: metres(0.45) },
+  5: { length: metres(29), gaps: [0.78, 0.97], near: 0, ledgeEvery: 7, loose: 0.36, ivy: 0.22, swings: 2, others: 5, guardEvery: 9.5, grip: 7.5, looseHolds: 0.95, ivyHolds: 1.5, early: 0.09, late: 0.15, catches: metres(0.4) },
 };

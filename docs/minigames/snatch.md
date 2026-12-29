@@ -4,7 +4,7 @@ One of [the minigames](../MINIGAMES.md).
 
 Bat's way with a cell: the keys off their hook on the wing, and then the lock. The drop needs a tall hall; this is the same kind of game for a jail one storey high. He goes round and round under the vault by himself, "languid and acrobatic; effortless movement, tricks and showing off" (Ed, 2026-12-27).
 
-**The skill:** one button, at the moment. A light hangs on his way where what he wants lies straight ahead. It turns from white to yellow as he comes to it, and green: a press then sends him down, he has the keys in passing, and comes back up with a roll. The second time round it is the lock, and the door swings open as he lands. Pressed too soon or too late, he only goes round again, and is told which it was: time, never a bump or a noise.
+**The skill:** one button, at the moment: ***Swoop***, on the keys and then on the lock ([DEEDS.md](../DEEDS.md)), there from 1.1 s before it is time, with a ring that closes till then, and gone soon after. A press anywhere on the right half is one on it. A light hangs on his way where what he wants lies straight ahead. It turns from white to yellow as he comes to it, and green: a press then sends him down, he has the keys in passing, and comes back up with a roll. The second time round it is the lock, and the door swings open as he lands. Pressed too soon or too late, he only goes round again, and is told which it was: time, never a bump or a noise.
 
 | Round | Pace | The light is green for |
 |---|---|---|

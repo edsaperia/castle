@@ -18,6 +18,7 @@ import { machinesStandOn } from './machines/wheelPlace';
 import { chapelRooms } from './chapel';
 import { chooseClimbWindow, isUnderIt, roundStops, type ClimbWindow } from './climbWindow';
 import { chanceOf } from './chance';
+import { livingOf } from './means';
 import { isAtLiftHead } from './machines/liftPlace';
 import { chooseClockFace, isBehindFace, type ClockFace } from './clockFace';
 import { cloisterArches } from './cloisters';
@@ -376,7 +377,9 @@ class Dresser {
    * chapel has the chapel's own.
    */
   private glassOf(room: Room, name: string, width: number, height: number): number {
-    const design = room.id === this.chapel ? CHAPEL_GLASS : Math.min(DESIGNS_IN_A_CASTLE - 1, GLASS_TIER[room.kind] ?? 2);
+    // By what the house can afford (#213).
+    const { glass: richest = 0 } = livingOf(this.plan.recipe.means);
+    const design = room.id === this.chapel ? CHAPEL_GLASS : Math.max(richest, Math.min(DESIGNS_IN_A_CASTLE - 1, GLASS_TIER[room.kind] ?? 2));
     const tile = glassFor(width, height, design, Math.floor(this.chance(`glass ${name}`) * VERSIONS));
     const key = tileKey(tile);
     if (!this.glass.has(key)) {

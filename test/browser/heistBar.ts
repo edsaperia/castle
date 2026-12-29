@@ -12,6 +12,7 @@ import { build, preview } from 'vite';
 import { letBatIn } from '../helpers/playGlide.ts';
 import { playOut } from '../helpers/playOut.ts';
 import { playBeat, skipChange } from '../helpers/skipChange.ts';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -26,6 +27,7 @@ const context = await browser.newContext({ viewport: { width: 844, height: 390 }
 // Looking out of the player's own eyes: with the camera behind them, the one played would be in the picture.
 await context.addInitScript(() => localStorage.setItem('castle controls', JSON.stringify({ view: 'first' })));
 const page = await context.newPage();
+await pressDeeds(page);
 const errors: string[] = [];
 page.on('pageerror', (error: Error) => errors.push(error.message));
 const picture = async (name: string) => { if (pictures) await page.screenshot({ path: join(pictures, `${name}.jpg`), type: 'jpeg', quality: 82 }); };

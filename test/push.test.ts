@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROUNDS } from '../src/minigames/frame';
+import { HELD, pressed } from '../src/minigames/pressed';
 import { PUSH } from '../src/minigames/push/measures';
 import { boardOf, isSolved, makePuzzle, solve, step, stepsOf, type Board, type Move, type PushState } from '../src/minigames/push/puzzle';
 import { createRng } from '../src/rng';
@@ -141,10 +142,13 @@ describe('the push played', () => {
   // Pushing the stick for one tick starts a step; ticks then let it finish (a walk takes 0.24 s, a push 0.42, a pull 0.5).
   const TICK = 1 / 60;
   const stick = (way: number) => ({ right: [0, 1, 0, -1][way], up: [1, 0, -1, 0][way], press: false, isHeld: false });
-  const tap = (way?: number) => ({ ...(way === undefined ? { right: 0, up: 0 } : stick(way)), press: true, isHeld: true });
   const still = { right: 0, up: 0, press: false, isHeld: false };
   const finish = (run: PushRun) => { for (let i = 0; i < 60 && run.moving; i++) run.tick(TICK, still); };
   const go = (run: PushRun, way: number) => { run.tick(TICK, stick(way)); finish(run); };
+  /** An arrow pressed, on the crate that is that way from the dog; and let go again at once. */
+  const press = (run: PushRun, kind: 'push' | 'pull', way: number) => { run.tick(TICK, { ...still, deeds: pressed(run.arrows, `${kind} ${way}`) }); finish(run); };
+  /** Held for so long. */
+  const holdOn = (run: PushRun, id: string, seconds: number) => { for (let t = 0; t < seconds - 1e-9; t += TICK) run.tick(TICK, { ...still, ...(run.arrows.some((one) => one.id === id) && { deeds: pressed(run.arrows, id, t === 0 ? undefined : HELD) }) }); finish(run); };
   // A crate against the left wall, its plate two squares to its right, and the dog beyond that.
   const lane = () => {
     const { board, state } = boardOf(['######', '#C._D#', '######']);
@@ -159,61 +163,67 @@ describe('the push played', () => {
     expect(wayOf(0.2, 0.2)).toBeUndefined();
   });
 
-  it('takes hold with a tap, pulls by backing away, and holds every plate in the fewest moves', () => {
+  it('pulls a crate a square for each press of its arrow in, and holds every plate in the fewest moves', () => {
     const run = lane();
     go(run, LEFT);
+    expect(run.arrows).toEqual([]);
     go(run, LEFT);
-    // Beside the crate now, facing it. A tap takes hold, and backing away pulls it twice, on to its plate.
+    // Beside the crate now, which is against the wall: it has only the arrow in. Two presses pull it on to its plate.
     expect(run.facing).toBe(LEFT);
-    run.tick(TICK, tap());
-    expect(run.holding).toBe(true);
-    go(run, RIGHT);
-    expect(run.moves).toBe(1);
-    expect(run.holding).toBe(true);
-    go(run, RIGHT);
+    expect(run.arrows.map(({ id }) => id)).toEqual([`pull ${LEFT}`]);
+    press(run, 'pull', LEFT);
+    expect([run.moves, run.facing]).toEqual([1, LEFT]);
+    press(run, 'pull', LEFT);
     expect(run.moves).toBe(2);
     // Every plate held: it is over once the dog has stood proud for 2.4 s, in the fewest moves, and quickly.
     for (let i = 0; i < 180; i++) run.tick(TICK, still);
     expect(run.result).toMatchObject({ grade: 'well', clean: 1, mistakes: 0 });
   });
 
-  it('keeps a tap made while a step is under way, and acts on it when the step ends', () => {
+  it('goes on while an arrow is held, only after a moment, and stops as it is let go', () => {
+    const wide = () => {
+      const { board, state } = boardOf(['#########', '#C_######', '#DC.....#', '#########']);
+      return startPush({ board, start: state, best: 0, falseStarts: 0 }, 1, 25);
+    };
+    // As with the stick: a push takes 0.32 s, and 0.3 s more before the next.
+    const [short, long] = [wide(), wide()];
+    holdOn(short, `push ${RIGHT}`, 0.5);
+    expect(short.moves).toBe(1);
+    holdOn(long, `push ${RIGHT}`, 0.98);
+    expect(long.moves).toBe(2);
+    // The stick rests meanwhile: it is one or the other.
+    long.tick(TICK, { ...stick(LEFT), deeds: pressed(long.arrows, `push ${RIGHT}`, HELD) });
+    expect(long.moving).toBeUndefined();
+  });
+
+  it('keeps a press made while a step is under way, and acts on it when the step ends', () => {
     const run = lane();
     go(run, LEFT);
-    go(run, LEFT);
-    run.tick(TICK, tap());
-    // Backing away pulls; a tap just after, while the crate is still sliding, lets go once it has.
-    run.tick(TICK, stick(RIGHT));
+    run.tick(TICK, stick(LEFT));
+    // Still walking there, the arrow that there will be is there already.
+    expect(run.moving?.what).toBe('walk');
+    run.tick(TICK, { ...still, deeds: pressed(run.arrows, `pull ${LEFT}`) });
+    for (let i = 0; i < 60 && run.moves === 0; i++) run.tick(TICK, still);
     expect(run.moving?.what).toBe('pull');
-    run.tick(TICK, tap());
     finish(run);
     run.tick(TICK, still);
-    expect(run.holding).toBe(false);
+    expect([run.moves, run.holding]).toEqual([1, false]);
   });
 
-  it('takes hold of the crate the stick points at without pushing it', () => {
-    const { board, state } = boardOf(['######', '#..C.#', '#.CD.#', '######']);
+  it('has an arrow only for what would go, on every crate beside the dog', () => {
+    // One away from the dog, with stone beyond it, and room behind the dog only for a pull of the one to the left.
+    const { board, state } = boardOf(['######', '#_.C.#', '#.CD.#', '######']);
     const run = startPush({ board, start: state, best: 1, falseStarts: 0 }, 1, 25);
-    // Two crates beside the dog: away, and to the left with floor beyond it. Pointing left and tapping takes that one, and
-    // pushes nothing, though it could go.
-    run.tick(TICK, tap(LEFT));
-    expect(run).toMatchObject({ holding: true, facing: LEFT, moving: undefined, state });
-  });
-
-  it('says so when a tap finds no crate beside the dog', () => {
-    const { board, state } = boardOf(['#####', '#D..#', '#..C#', '#####']);
-    const run = startPush({ board, start: state, best: 1, falseStarts: 0 }, 1, 25);
-    run.tick(TICK, tap());
-    expect(run.holding).toBe(false);
-    expect(run.happenings.at(-1)?.kind).toBe('nothing to hold');
+    expect(run.arrows.map(({ id }) => id)).toEqual([`push ${LEFT}`, `pull ${LEFT}`]);
+    press(run, 'pull', LEFT);
+    expect(run.state).toEqual({ dog: 6 + 4, crates: [6 + 3, 12 + 3] });
   });
 
   it('undoes the last move of a crate, once, and begins again from the start', () => {
     const run = lane();
     go(run, LEFT);
     go(run, LEFT);
-    run.tick(TICK, tap());
-    go(run, RIGHT);
+    press(run, 'pull', LEFT);
     const after = run.state;
     expect(run.canUndo).toBe(true);
     run.undo();
@@ -236,9 +246,8 @@ describe('the push played', () => {
     expect(run.help).toEqual({ crate: board1Crate(), way: RIGHT, kind: 'pull' });
     go(run, LEFT);
     go(run, LEFT);
-    run.tick(TICK, tap());
-    go(run, RIGHT);
-    go(run, RIGHT);
+    press(run, 'pull', LEFT);
+    press(run, 'pull', LEFT);
     for (let i = 0; i < 180; i++) run.tick(TICK, still);
     expect(run.result?.grade).toBe('badly');
   });
@@ -253,13 +262,11 @@ describe('the push played', () => {
     expect(play(run)).toBeUndefined();
     finish(run);
     go(run, LEFT);
-    run.tick(TICK, tap());
-    run.tick(TICK, stick(RIGHT));
+    run.tick(TICK, { ...still, deeds: pressed(run.arrows, `pull ${LEFT}`) });
     expect(run.moving?.what).toBe('pull');
     expect(play(run)).toBe('pull');
     finish(run);
-    // Let go: walking back into it pushes it back against the wall, and then it will not go.
-    run.tick(TICK, tap());
+    // Walking back into it pushes it back against the wall, and then it will not go.
     run.tick(TICK, still);
     run.tick(TICK, stick(LEFT));
     expect(run.moving?.what).toBe('push');
@@ -275,9 +282,8 @@ describe('the push played', () => {
     for (let i = 0; i < 60; i++) run.tick(TICK, still);
     expect(play(run)).toBeUndefined();
     // Back on to its plate by two pulls, and it is over: proud.
-    run.tick(TICK, tap());
-    go(run, RIGHT);
-    go(run, RIGHT);
+    press(run, 'pull', LEFT);
+    press(run, 'pull', LEFT);
     run.tick(TICK, still);
     expect(run.took).toBeLessThan(run.time);
     expect(play(run)).toBe('proud');
@@ -313,35 +319,15 @@ describe('the push played', () => {
     expect(run.moves).toBe(3);
   });
 
-  it('shows which crate a tap would take: the one before the dog, or the only one beside it', () => {
-    const { board, state } = boardOf(['######', '#_.C.#', '#.CD.#', '######']);
-    const run = startPush({ board, start: state, best: 1, falseStarts: 0 }, 1, 25);
-    // Two beside: at the start it faces away, at the one there.
-    expect(run.wouldTake).toBe(12 + 3);
-    // Round and back, it faces left, at the other.
-    go(run, RIGHT);
-    go(run, LEFT);
-    expect(run.state.dog).toBe(6 + 3);
-    expect(run.wouldTake).toBe(6 + 2);
-    // Turned to the wall below, it faces neither: none.
-    run.tick(TICK, stick(2));
-    expect(run.wouldTake).toBeUndefined();
-    const { board: one, state: alone } = boardOf(['######', '#_...#', '#.CD.#', '######']);
-    expect(startPush({ board: one, start: alone, best: 1, falseStarts: 0 }, 1, 25).wouldTake).toBe(6 + 2);
-  });
-
-  it('says what stopped it: a crate with something behind it, no room to pull, or stone', () => {
+  it('says what stopped it: a crate with something behind it, or stone', () => {
     const { board, state } = boardOf(['#####', '#__##', '#CD.#', '#####']);
     const run = startPush({ board, start: state, best: 1, falseStarts: 0 }, 1, 25);
     run.tick(TICK, stick(LEFT));
     expect(run.blocked).toBe('crate');
-    expect(saysNow(run)).toBe('It won’t go: something is behind it. Tap to take hold, then back away to pull.');
-    run.tick(TICK, tap());
-    for (let i = 0; i < 2; i++) go(run, RIGHT);
-    run.tick(TICK, stick(RIGHT));
-    expect(run.blocked).toBe('pull');
-    expect(saysNow(run)).toBe('No room behind our dog to pull it.');
-    run.tick(TICK, tap());
+    expect(saysNow(run)).toBe('It won’t go: something is behind it.');
+    // Pulled as far as there is room behind the dog, there is no arrow any more.
+    press(run, 'pull', LEFT);
+    expect(run.arrows.map(({ kind }) => kind)).toEqual(['push']);
     run.tick(TICK, still);
     run.tick(TICK, stick(AWAY));
     expect(run.blocked).toBe('stone');
@@ -357,9 +343,8 @@ describe('the push played', () => {
     expect(playing.says.task).toBe('A crate on the plate lifts the grille.');
     go(run, LEFT);
     go(run, LEFT);
-    run.tick(TICK, tap());
-    go(run, RIGHT);
-    go(run, RIGHT);
+    press(run, 'pull', LEFT);
+    press(run, 'pull', LEFT);
     run.tick(TICK, still);
     // Held: half a second on, while the camera comes down to it, the grille goes up over 1.4 s, eased; its chain creaks
     // as it starts, and its iron clinks at the top.

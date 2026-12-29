@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 import { untilBegunHere } from '../helpers/sentOn.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -25,6 +26,8 @@ const errors: string[] = [];
 page.on('pageerror', (error: Error) => errors.push(error.message));
 const checks = <T>(read: string) => page.evaluate((read: string) => new Function('checks', `return ${read}`)((window as any).castleChecks), read) as Promise<T>;
 
+// A door that is only shut may be on the way: it is opened as a player opens it.
+await pressDeeds(page);
 await page.goto(`http://localhost:4398/castle/?heist&try=${name}&seed=${seed}&time=night&weather=clear`);
 // Castle `seed` has the game, or this fails at once, naming the castle the page was sent on to.
 await untilBegunHere(page, limit.timeout);

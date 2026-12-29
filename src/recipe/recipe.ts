@@ -62,6 +62,18 @@ export type LootChoice = 'chance' | 'everyRound';
 /** Whose loot a castle has (src/heist/loot.ts): a castle of the campaign's own, by its id, or things drawn from all of them. */
 export const HOARDS = ['mixed', 'mousehold', 'belfry-crag', 'houndsmoor', 'goosemere', 'bearbridge', 'owlscar', 'foxhall'] as const;
 export type Hoard = (typeof HOARDS)[number];
+/**
+ * What the house can afford, from poor to rich (#213): what stands and hangs in every room, its cloth and its dyes
+ * (`src/castle/means.ts`). `any`: the furnishing goes by what a room is for, and by nothing else.
+ */
+export const MEANS = ['any', 'poor', 'plain', 'comfortable', 'fine', 'rich', 'richest'] as const;
+export type Means = (typeof MEANS)[number];
+/**
+ * Where a castle keeps whoever is locked up in it: a gaoler's `dungeon`, with cells; or, for one who lives there and has been
+ * sent to bed without supper, their `own room`, with somebody of the house asleep outside its door (docs/UNDERGROUND.md).
+ */
+export const KEPT_IN = ['dungeon', 'own room'] as const;
+export type KeptIn = (typeof KEPT_IN)[number];
 /** What a strongroom's door may be opened by. Each has a line in `OPENS` in `src/castle/strongroom.ts`. */
 export const STRONGROOM_OPENERS = ['clock', 'mill', 'family'] as const;
 export type StrongroomOpener = (typeof STRONGROOM_OPENERS)[number];
@@ -150,6 +162,10 @@ export interface CastleRecipe {
   loot: LootChoice;
   /** Whose loot is in it, and so what its great prize is, on the stand in the top room. The castle is the same whichever it is. */
   hoard: Hoard;
+  /** What the house can afford. The floor plan is the same whatever it is. */
+  means: Means;
+  /** Where whoever is locked up there is kept. Without a heist it makes no difference. */
+  keptIn: KeptIn;
   /** The rest of the castle is the same without. Without a heist whose climber comes in by a window it makes no difference. */
   climbingTower: ClimbingTowerChoice;
   /** What the castle is to be remembered by (#213). A heist has a stop in it, and its room is laid out for that. Without a heist it makes no difference. */
@@ -214,6 +230,8 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   shortWalks: 0,
   loot: 'chance',
   hoard: 'mixed',
+  means: 'any',
+  keptIn: 'dungeon',
   climbingTower: 'none',
   grandFeature: 'none',
   machine: 'none',
@@ -283,6 +301,8 @@ const CHOICES = {
   chapel: { name: 'chapel', values: ['any', 'long'] },
   loot: { name: 'loot', values: ['chance', 'everyRound'] },
   hoard: { name: 'hoard', values: HOARDS },
+  means: { name: 'means', values: MEANS },
+  keptIn: { name: 'where whoever is locked up is kept', values: KEPT_IN },
   grandFeature: { name: 'grand feature', values: ['none', 'great hall', 'great tower', 'cloister', 'stairwell', 'great kitchen', 'hall over water'] },
   machine: { name: 'machine', values: [...MACHINE_NAMES, 'all', 'none'] },
   household: { name: 'household', values: HOUSEHOLDS },

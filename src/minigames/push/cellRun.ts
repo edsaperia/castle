@@ -1,7 +1,7 @@
 // Dog's push on the castle's own cells, played tick by tick as plain numbers, so that a script can play it (#94, docs/PUSH.md).
 // The stick points the dog at the next cell nearest the way it points, and it goes a cell at a time for as long as it is
-// held. The button takes hold of a sack beside the dog, and lets go: walking on with it drags it after. Crates are only
-// pushed. Undo goes back a move of a thing at a time, as far as one likes; Again goes back to the start. Once the things
+// held. A thing beside the dog has an arrow (docs/DEEDS.md): out of a crate, which is only pushed, and into a sack, which is
+// only pulled. A press is one cell, and held it goes on; a sack held comes after wherever the stick points the dog. Undo goes back a move of a thing at a time, as far as one likes; Again goes back to the start. Once the things
 // stand where it can no longer be done, paw prints show the thing moved last, and where it was.
 import { createUndos } from '../again';
 import { judge, type Asked, type Happening, type MinigameResult, type Round } from '../frame';
@@ -9,10 +9,13 @@ import { bestStep, distancesToDone, isDone, keyOf, SIZE, stepCells, type CellBoa
 import { STEP } from './measures';
 import { PROUD } from './run';
 
-export type CellKind = 'walk' | 'push' | 'pull' | 'blocked' | 'sack' | 'wall' | 'narrow' | 'hold' | 'let go' | 'nothing to hold' | 'crate' | 'plate' | 'stuck' | 'again' | 'undo' | 'done';
+export type CellKind = 'walk' | 'push' | 'pull' | 'blocked' | 'sack' | 'wall' | 'narrow' | 'plate' | 'stuck' | 'again' | 'undo' | 'done';
 
 /** Level unit ways in the drawing, along which the stick's right and up point on the picture. */
 export interface StickWays { readonly right: { readonly x: number; readonly z: number }; readonly away: { readonly x: number; readonly z: number } }
+
+/** An arrow on a thing beside the dog: out of a crate, for a push, and into a sack, for a pull. `cell` is where it stands. */
+export interface CellArrow { readonly id: string; readonly kind: 'push' | 'pull'; readonly cell: number }
 
 export interface CellRun {
   readonly board: CellBoard;
@@ -37,8 +40,8 @@ export interface CellRun {
   readonly isStuck: boolean;
   /** While stuck: the thing moved last, where it stands and where it was, to be put back. */
   readonly prints: { readonly at: number; readonly back: number } | undefined;
-  /** The sack a tap would take hold of now, if any. */
-  readonly wouldTake: number | undefined;
+  /** What an arrow on a thing would do, each only where it would go. Under way, it is of where the step ends, so that a press then is kept. */
+  readonly arrows: readonly CellArrow[];
   readonly happenings: readonly Happening<CellKind>[];
   readonly result: MinigameResult | undefined;
   tick(seconds: number, asked: Asked): void;
@@ -55,6 +58,8 @@ const WIDEST = Math.cos((55 * Math.PI) / 180);
 const SAME_WAY = Math.cos((25 * Math.PI) / 180);
 /** Held on the same way, the dog goes on only after so long, in seconds: a short push is one cell. */
 const REPEAT = { walk: 0.12, thing: 0.3 };
+/** Pulled with the stick at rest, a sack waits so long for the stick to point, in seconds; or until the arrow is let go. Then the dog backs straight away from it. */
+const WAITS = 0.22;
 /** A step between cells, which are farther apart than squares, takes so much longer than one between squares. */
 const LONGER = 1.6;
 const MOST_KEPT = 24;
@@ -84,7 +89,9 @@ export function startCellRun(board: CellBoard, start: CellState, ways: StickWays
   const undos = createUndos<CellState>();
   let solvedAt: number | undefined;
   let result: MinigameResult | undefined;
-  let tapped = false;
+  /** An arrow pressed and not begun on yet; and the one that has the dog now, whose name stays as its thing moves on. */
+  let pressed: string | undefined;
+  let grip: { readonly id: string; readonly kind: 'push' | 'pull'; readonly cell: number; readonly at: number; hasGone: boolean } | undefined;
   /** The way the stick pointed for the step just done, held since, and when the stick held that way may go on. */
   let [heldWay, goesOn] = [undefined as { x: number; y: number } | undefined, 0];
   const happenings: Happening<CellKind>[] = [];
@@ -108,7 +115,52 @@ export function startCellRun(board: CellBoard, start: CellState, ways: StickWays
     }
     return best?.cell;
   };
-  const sacksBeside = () => state.sacks.filter((sack) => board.next[state.dog].includes(sack));
+  /** Straight back from a sack, or as nearly so as there is room. */
+  const backFrom = (from: CellState, sack: number) => {
+    const here = cells[from.dog];
+    const off = (cell: number) => { const [dx, dz] = [here.x - cells[cell].x, here.z - cells[cell].z]; const long = Math.hypot(dx, dz) || 1; return { x: dx / long, z: dz / long }; };
+    const away = off(sack);
+    const dot = (cell: number) => { const { x, z } = off(cell); return -(x * away.x + z * away.z); };
+    return board.walks[from.dog].filter((cell) => cell !== sack && stepCells(board, from, cell, sack).what === 'pull').sort((a, b) => dot(b) - dot(a))[0] as number | undefined;
+  };
+  const arrowsFrom = (from: CellState, own: { id: string; cell: number } | undefined): CellArrow[] => [
+    ...from.crates.filter((cell) => stepCells(board, from, cell).what === 'push').map((cell) => ({ kind: 'push' as const, cell })),
+    ...from.sacks.filter((cell) => board.next[from.dog].includes(cell) && backFrom(from, cell) !== undefined).map((cell) => ({ kind: 'pull' as const, cell })),
+  ].map((arrow) => {
+    const id = `${arrow.kind} ${arrow.cell}`;
+    return { ...arrow, id: own?.cell === arrow.cell ? own.id : id === own?.id ? `${id} too` : id };
+  });
+  /** Where the thing that the dog has is, once the step under way is over. */
+  const gripAfter = () => {
+    if (!grip || !moving || moving.what === 'walk') return grip;
+    const moved = [...moving.to.crates, ...moving.to.sacks].find((cell) => !moving!.from.crates.includes(cell) && !moving!.from.sacks.includes(cell));
+    return moved === undefined ? grip : { ...grip, cell: moved };
+  };
+  const told = (kind: CellKind) => { if (happenings.at(-1)?.kind !== kind || time - happenings.at(-1)!.at > 0.6) tell(kind); };
+  /** Sets out for a cell, with the sack that it pulls, or says what stops it. */
+  function goes(to: number, way?: { x: number; y: number }) {
+    const done = stepCells(board, state, to, holding);
+    if (done.what === 'blocked') {
+      // A thing that would go through a way only the dog goes through.
+      const through = state.crates.includes(to) ? board.beyond.get(state.dog * SIZE + to) ?? -1 : -1;
+      const isNarrow = (through >= 0 && board.walks[to].includes(through) && !board.next[to].includes(through))
+        || (holding !== undefined && !board.next[state.dog].includes(holding));
+      // A sack walked into: it is dragged, never pushed (a stranger took it that something stood beyond it).
+      told(isNarrow ? 'narrow' : holding === undefined && state.sacks.includes(to) ? 'sack' : 'blocked');
+      if (grip) grip.hasGone = true;
+      return;
+    }
+    // Dragging a sack, the dog walks backwards, facing it.
+    if (done.what !== 'pull') yaw = yawTo(state.dog, to);
+    if (done.what !== 'walk') {
+      undos.keep(state);
+      moves++;
+    }
+    if (grip) grip.hasGone = true;
+    heldWay = way;
+    tell(done.what);
+    moving = { from: state, to: done.state, what: done.what, done: 0 };
+  }
   const yawTo = (from: number, to: number) => Math.atan2(-(cells[to].x - cells[from].x), -(cells[to].z - cells[from].z));
 
   return {
@@ -133,11 +185,7 @@ export function startCellRun(board: CellBoard, start: CellState, ways: StickWays
       const at = after.find((cell) => !before.includes(cell));
       return back === undefined || at === undefined ? undefined : { at, back };
     },
-    get wouldTake() {
-      if (holding !== undefined || moving || solvedAt !== undefined) return undefined;
-      const beside = sacksBeside();
-      return beside.length === 1 ? beside[0] : undefined;
-    },
+    get arrows() { return solvedAt === undefined ? arrowsFrom(moving?.to ?? state, gripAfter()) : []; },
     get happenings() { return happenings; },
     get result() { return result; },
 
@@ -150,15 +198,19 @@ export function startCellRun(board: CellBoard, start: CellState, ways: StickWays
         }
         return;
       }
-      if (asked.press) tapped = true;
+      let held: string | undefined;
+      for (const [id, done] of asked.deeds ?? []) {
+        if (done.isPressed) pressed = id;
+        if (done.isHeld) held = id;
+      }
       if (moving) {
         moving = { ...moving, done: moving.done + seconds / (STEP[moving.what] * LONGER) };
         if (moving.done < 1) return;
         const { from, to, what } = moving;
+        grip = gripAfter();
         moving = undefined;
         goesOn = time + (what === 'walk' ? REPEAT.walk : REPEAT.thing);
         state = to;
-        if (what === 'pull') holding = from.dog;
         if (what === 'push' && board.plates.some((plate) => to.crates.includes(plate) && !from.crates.includes(plate))) tell('plate');
         if (isDone(board, state)) {
           solvedAt = time;
@@ -167,60 +219,44 @@ export function startCellRun(board: CellBoard, start: CellState, ways: StickWays
         }
         if (what !== 'walk' && stuckAt(state) && !stuckAt(from)) tell('stuck');
       }
-      const press = tapped;
-      tapped = false;
-      if (press) {
-        if (holding !== undefined) {
-          holding = undefined;
-          tell('let go');
-        } else {
-          const beside = sacksBeside();
-          const taken = pointedAt(asked, beside) ?? (beside.length === 1 ? beside[0] : undefined);
-          if (taken !== undefined) {
-            holding = taken;
-            yaw = yawTo(state.dog, taken);
-            tell('hold');
-            return;
-          }
-          tell(state.crates.some((crate) => board.walks[state.dog].includes(crate)) ? 'crate' : 'nothing to hold');
-        }
+      if (pressed !== undefined) {
+        const arrow = arrowsFrom(state, grip).find(({ id }) => id === pressed);
+        grip = arrow && { ...arrow, at: time, hasGone: false };
+        pressed = undefined;
+        if (arrow) yaw = yawTo(state.dog, arrow.cell);
+      } else if (grip && held !== grip.id && grip.hasGone) grip = undefined;
+      holding = grip?.kind === 'pull' ? grip.cell : undefined;
+      if (grip?.kind === 'push') {
+        const { cell } = grip;
+        if (grip.hasGone && time < goesOn) return;
+        if (stepCells(board, state, cell).what === 'push') goes(cell);
+        else grip = undefined;
+        return;
       }
       // Held the same way as for the step just done, the next goes only after a moment: a short push is one cell, whatever
       // cell is next that way.
       const length = Math.hypot(asked.right, asked.up);
       const way = length < DEAD ? undefined : { x: asked.right / length, y: asked.up / length };
       if (!way || !heldWay || way.x * heldWay.x + way.y * heldWay.y < SAME_WAY) heldWay = undefined;
+      if (grip) {
+        // The stick says where the sack is pulled to; at rest, or still pointed at the sack, it comes straight back.
+        const { cell } = grip;
+        const to = pointedAt(asked, board.walks[state.dog].filter((one) => one !== cell));
+        if (to === undefined ? (grip.hasGone ? time < goesOn : held === grip.id && !way && time < grip.at + WAITS) : heldWay && time < goesOn) return;
+        const back = to ?? backFrom(state, cell);
+        if (back === undefined) grip = holding = undefined;
+        else goes(back, way);
+        return;
+      }
       if (!way || (heldWay && time < goesOn)) return;
-      const told = (kind: CellKind) => { if (happenings.at(-1)?.kind !== kind || time - happenings.at(-1)!.at > 0.6) tell(kind); };
-      const to = pointedAt(asked, board.walks[state.dog].filter((cell) => cell !== holding));
-      if (to === undefined) {
-        told('wall');
-        return;
-      }
-      const done = stepCells(board, state, to, holding);
-      if (done.what === 'blocked') {
-        // A thing that would go through a way only the dog goes through.
-        const through = state.crates.includes(to) ? board.beyond.get(state.dog * SIZE + to) ?? -1 : -1;
-        const isNarrow = (through >= 0 && board.walks[to].includes(through) && !board.next[to].includes(through))
-          || (holding !== undefined && !board.next[state.dog].includes(holding));
-        // A sack walked into: it is dragged, never pushed (a stranger took it that something stood beyond it).
-        told(isNarrow ? 'narrow' : holding === undefined && state.sacks.includes(to) ? 'sack' : 'blocked');
-        return;
-      }
-      // Dragging a sack, the dog walks backwards, facing it.
-      if (done.what !== 'pull') yaw = yawTo(state.dog, to);
-      if (done.what !== 'walk') {
-        undos.keep(state);
-        moves++;
-      }
-      heldWay = way;
-      tell(done.what);
-      moving = { from: state, to: done.state, what: done.what, done: 0 };
+      const to = pointedAt(asked, board.walks[state.dog]);
+      if (to === undefined) told('wall');
+      else goes(to, way);
     },
 
     beginAgain() {
       if (solvedAt !== undefined) return;
-      [state, holding, moving] = [start, undefined, undefined];
+      [state, grip, holding, moving] = [start, undefined, undefined, undefined];
       undos.clear();
       moves = 0;
       again++;
@@ -229,7 +265,7 @@ export function startCellRun(board: CellBoard, start: CellState, ways: StickWays
 
     undo() {
       if (!undos.count || solvedAt !== undefined) return;
-      [state, holding, moving] = [undos.back()!, undefined, undefined];
+      [state, grip, holding, moving] = [undos.back()!, undefined, undefined, undefined];
       tell('undo');
     },
 

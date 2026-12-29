@@ -3,6 +3,8 @@
 // less shields: nothing about the right one says that it is right, and its colour is any, so that a sign is never an arrow.
 import type { DressedCastle } from '../castle/dressCastle';
 import { propsOf } from '../castle/features';
+import { footOf, type FurnitureKind } from '../furnitureFitting';
+import type { Model } from '../castle/furnish';
 import { AGAINST_WALLS } from '../castle/furnish';
 import { isRoom } from '../castle/storeys';
 import { HALF_WALL, wayThrough } from '../castle/measures';
@@ -82,6 +84,8 @@ const CORNERS = [[0, 0], [-1, 1], [1, 1], [-1, 0], [1, 0], [-0.7, -0.6], [0.7, -
 
 type Rays = Required<Pick<Level, 'cast'>>;
 
+/** How high the middle of something is over its foot, or over the floor for a piece that hangs on a wall. */
+const middleOf = ({ kind, length, furniture }: Model): number => ((furniture ? footOf(kind as FurnitureKind) : 0) + length) / 2;
 /** Something on a wall, and how far from it a sign may hang. */
 interface Hung { x: number; y: number; z: number; clear: number }
 
@@ -182,7 +186,7 @@ export function signsAt(dressed: DressedCastle, guide: Guide, level: Partial<Ray
   const rays = level as Rays;
   const signs: Sign[] = [...had];
   const hung: Hung[] = [
-    ...propsOf(dressed).flatMap(({ props: { models, pieces } }) => pieces.filter(({ model }) => AGAINST_WALLS.has(models[model].kind)).map(({ at: [x, y, z], model }) => ({ x, y: z + models[model].length / 2, z: -y, clear: WITH_SHIELDS.has(models[model].kind) ? FROM_ARMS : Math.max(CLEAR, (models[model].width + SIGN.width) / 2 + 0.05) }))),
+    ...propsOf(dressed).flatMap(({ props: { models, pieces } }) => pieces.filter(({ model }) => AGAINST_WALLS.has(models[model].kind)).map(({ at: [x, y, z], model }) => ({ x, y: z + middleOf(models[model]), z: -y, clear: WITH_SHIELDS.has(models[model].kind) ? FROM_ARMS : Math.max(CLEAR, (models[model].width + SIGN.width) / 2 + 0.05) }))),
     // A suit of armour that can be knocked over is not in the stone, and would hide what hangs behind it: its breast and its helm.
     ...propsOf(dressed).flatMap(({ props: { pieces } }) => pieces.filter(({ isLoose }) => isLoose).flatMap(({ at: [x, y, z] }) => [0.45, 0.85].map((up) => ({ x, y: z + up, z: -y, clear: BEHIND_LOOSE })))),
     ...had.map(({ at }) => ({ ...at, clear: CLEAR })),

@@ -11,13 +11,13 @@ import { piecesOf, withPieces } from '../src/castle/pieceLevel';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { cooksNow, hatchOf, isDinnerUp, keepDown, leverToThrow } from '../src/heist/dinner';
-import { dinnerDoes, ridesDoes } from '../src/heist/dinnerWords';
+import { dinnerDoes } from '../src/heist/dinnerWords';
 import { goingUp, TAKES as PARTS, WAITER_PAR, WAITER_WORDS } from '../src/heist/waiterScene';
 import { NOTHING_ASKED } from '../src/minigames/frame';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { nameRooms } from '../src/heist/places';
 import type { Beat, Plan } from '../src/heist/plan';
-import { goalOf } from '../src/heist/scenes/goals';
+import { toldOf } from './helpers/told';
 import { withScenes } from '../src/heist/watches';
 import { createLevers, LEVER_REACH } from '../src/machines/levers';
 import { startMachine } from '../src/machines/run';
@@ -78,14 +78,14 @@ function comesWithin(level: Level, from: { x: number; y: number; z: number }, to
 }
 const isHis = ({ game }: Beat) => game?.fed !== undefined;
 
-interface Served { dressed: DressedCastle; level: Level; plan: Plan }
+interface Served { dressed: DressedCastle; level: Level; plan: Plan; graph: NavGraph }
 let served: readonly Served[];
 firstCastleInHooks({ what: 'a guard who waits for his dinner', id: 'mousehold', least: 6, among: 30, has: ({ plan: made, dressed: own }): Served | undefined => {
   const dressed = own ?? dressCastle(made);
   if (!hatchOf(dressed)) return undefined;
   const level = levelOf(dressed);
-  const { plan } = plannedIn(dressed, level);
-  return plan.beats.some(isHis) ? { dressed, level, plan } : undefined;
+  const { plan, graph } = plannedIn(dressed, level);
+  return plan.beats.some(isHis) ? { dressed, level, plan, graph } : undefined;
 } }, (_, __, all) => { served = all; });
 
 /** Of 24 who walk straight through, how many he notices while he is hungry, in each of them. */
@@ -94,8 +94,8 @@ const minded: number[] = [];
 const underHisEyes: [boolean, boolean][] = [];
 
 describe.each([0, 1, 2, 3, 4, 5])('the guard who waits for his dinner, in Mousehold, the castle %i after the first that has him', (nth) => {
-  let [dressed, level, plan] = [] as unknown as [DressedCastle, Level, Plan];
-  beforeAll(() => { ({ dressed, level, plan } = served[nth]); });
+  let [dressed, level, plan, graph] = [] as unknown as [DressedCastle, Level, Plan, NavGraph];
+  beforeAll(() => { ({ dressed, level, plan, graph } = served[nth]); });
 
   it('is in the hall once, after the first round, with somebody in the kitchen before him in the same one', () => {
     const at = plan.beats.findIndex(isHis);
@@ -107,8 +107,9 @@ describe.each([0, 1, 2, 3, 4, 5])('the guard who waits for his dinner, in Mouseh
     expect(by).toBeGreaterThanOrEqual(0);
     expect(by).toBeLessThan(at);
     expect([round! > 1, plan.beats[by].round, plan.beats[by].dinner]).toEqual([true, round, { for: who, ...(plan.beats[by].who === 'mouse' && { rides: true }) }]);
-    const does = plan.beats[by].who === 'mouse' ? ridesDoes(who) : dinnerDoes(plan.beats[by].who, who);
-    expect(goalOf(plan, by, nameRooms(dressed)).does).toBe(does);
+    const [{ words }, after] = [by, at].map((i) => toldOf(plan, i, nameRooms(dressed), graph));
+    expect(words).toMatch(plan.beats[by].who === 'mouse' ? / She pulls the lever by the spit, and goes up with the guard’s dinner, so that .* can slip by behind him\./ : / pulls? the lever by the spit, and up goes the guard’s dinner, so that .* can slip by behind him\./);
+    expect(after.words).toMatch(/The guard in (?:the|a) great hall is at his dinner, and .* by behind him\./);
     // Told on the plan as a link where one does it for another.
     expect(plan.beats[by].links?.filter(({ kind }) => kind === 'dinner').map(({ beat }) => beat) ?? []).toEqual(plan.beats[by].who === who ? [] : [at]);
   });

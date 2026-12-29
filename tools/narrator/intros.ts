@@ -45,18 +45,21 @@ export const everyIntro = (): string[] => [...new Set([
   ...readdirSync(FOLDER, { withFileTypes: true }).filter((one) => one.isDirectory()).flatMap(({ name }) => filesOf(name).flatMap(introsOf)),
 ])];
 
+const result = (grade: MinigameResult['grade'], mistakes: number, clean: number): MinigameResult => ({ quality: 1, grade, seconds: 9, par: 9, noises: 0, mistakes, clean });
+/** The steady paw's, by what it takes. */
+export const everyPawEnding = (all: readonly Parameters<typeof afterThePaw>[3][]): string[] => all.flatMap((takes) => [false, true].flatMap((isFree) => [[0, 1, 0], [0, 0, 0], [1, 0, 0], [1, 0, 1]].flatMap(([mistakes, clean, stirs]) => (['well', 'slowly'] as const).map((grade) => afterThePaw(result(grade, mistakes, clean), isFree, stirs, takes)))));
+
 /**
  * The one line that Fox says as a minigame is over, of what came of it (#161), where it is said aloud: the shot's, for each
  * mark hit or not, the steady paw's, and those of the games whose lines were written so after it.
  */
 export function everyEnding(): string[] {
-  const result = (grade: MinigameResult['grade'], mistakes: number, clean: number): MinigameResult => ({ quality: 1, grade, seconds: 9, par: 9, noises: 0, mistakes, clean });
   const shot = MARKS.flatMap((own) => {
     const marks = own.map((kind) => ({ kind: kind as TargetKind }));
     // Every way of hitting some of them and missing the rest.
     return Array.from({ length: 2 ** own.length }, (_, hits) => afterTheShot(result('well', 0, 0), marks, own.map((__, i) => (hits & (1 << i) ? 1 : undefined))));
   });
-  const paw = ([undefined, 'crown', 'the jail’s keys'] as const).flatMap((takes) => [false, true].flatMap((isFree) => [[0, 1, 0], [0, 0, 0], [1, 0, 0], [1, 0, 1]].flatMap(([mistakes, clean, stirs]) => (['well', 'slowly'] as const).map((grade) => afterThePaw(result(grade, mistakes, clean), isFree, stirs, takes)))));
+  const paw = everyPawEnding([undefined, 'crown', 'the jail’s keys']);
   const grades = ['well', 'slowly', 'badly'] as const;
   const others = grades.flatMap((grade) => [
     ...[true, false].flatMap((isAcross) => [[0, 1], [0, 0], [1, 0]].map(([mistakes, clean]) => afterBalance(result(grade, mistakes, clean), isAcross))),

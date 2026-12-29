@@ -18,11 +18,11 @@ export function createStandings(heist: HeistNow, { roomOf }: StandingsTools) {
   const dark = new Set<string>();
 
   /** What the links are played with, just now (`play/links.ts`). */
-  const linksNow = (): LinksNow => ({ plan: heist.plan, castle: heist.castle, graph: heist.graph, doors: heist.doors, keys: heist.keys, windows: heist.windows, dark, clock: heist.clock, playing: heist.playing, spots: heist.spots });
+  const linksNow = (): LinksNow => ({ plan: heist.plan, castle: heist.castle, graph: heist.graph, doors: heist.doors, keys: heist.keys, windows: heist.windows, dark, clock: heist.clock, playing: heist.playing, spots: heist.spots, deeds: heist.deeds });
 
   /** Tells the castle all of the heist's that it draws. There is one place for it, for what is left out is not drawn. */
   function showInPlay() {
-    if (heist.castle && heist.plan) setHeistInPlay({ dressed: heist.castle.dressed, things: heist.things, signs: heist.plan.signs ?? [], chest: heist.chest, doors: heist.doors, keys: heist.keys, windows: heist.windows });
+    if (heist.castle && heist.plan) setHeistInPlay({ dressed: heist.castle.dressed, things: heist.things, signs: heist.plan.signs ?? [], chest: heist.chest, doors: heist.doors, latched: heist.latched, keys: heist.keys, windows: heist.windows });
   }
 
   /** What the plan's minigames are played with stands in the castle from now on, as it was laid; but not round somebody who is there already. */

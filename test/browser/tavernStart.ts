@@ -16,6 +16,7 @@ import { playBeat, skipChange } from '../helpers/skipChange.ts';
 import { playOut } from '../helpers/playOut.ts';
 import type { CrewName } from '../../src/heist/ask.ts';
 import { labelOf } from '../../src/heist/crewNames.ts';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = !process.argv[2] || process.argv[2] === '-' ? undefined : process.argv[2];
@@ -27,6 +28,7 @@ const server = await preview({ logLevel: 'silent', build: { outDir }, preview: {
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
 const page = await context.newPage();
+await pressDeeds(page);
 const limit = { timeout: 90_000 };
 const step = (text: string) => console.log(`ok  ${text}`);
 const errors: string[] = [];
@@ -221,8 +223,8 @@ const climbed = await page.evaluate(() => (window as any).castleChecks.sounds.he
 assert.ok(climbed.includes('leap') && climbed.includes('paws catch') && !climbed.includes('step on grass'), `heard on the wall: ${climbed.join(', ')}`);
 console.log(`    heard on the wall: ${[...new Set(climbed)].join(', ')}`);
 const first = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats[0].who) as string;
-if (first !== 'fox') {
-  // By the plan, as between any two scenes later on: that is the wall, and what is next.
+// By the plan, whoever is first: that is the wall, and what is next, told before the clock runs (Ed, 2026-12-29, #614).
+{
   await page.waitForFunction(() => (window as any).castleChecks.scenes.isPlaying, null, limit);
   await page.evaluate(() => {
     const w = window as any;
@@ -233,10 +235,11 @@ if (first !== 'fox') {
   await picture('from-the-wall-1-the-fox');
   // Played through, and not put on to where the next one is pointed at: the plan's first picture can take a second to draw,
   // and with little of the plan left the line was then never due.
-  const said = await (await page.waitForFunction(() => { const said: string[] = (window as any).firstSaid; return said.some((words) => /^(Next,|Then|Here) (?:the|our) (?:mouse|bat|dog)(?: friend)? will .+\.$/.test(words)) && said; }, null, limit).catch(async () => {
+  const said = await (await page.waitForFunction(() => { const said: string[] = (window as any).firstSaid; return said.some((words) => /^(First,|Next,|Then|Here|Meanwhile,) (?:the|our) (?:mouse|bat|dog)(?: friend)? will .+\.$|^In by the window, .+\.$|^First, I’ll (?!scale the wall).+\.$/.test(words)) && said; }, null, limit).catch(async () => {
     throw new Error(`the first scene is never told of: ${JSON.stringify(await page.evaluate(() => { const { scenes, heist } = (window as any).castleChecks; return { said: (window as any).firstSaid, parts: (window as any).parts, time: scenes.time, isPlaying: scenes.isPlaying, isChanging: heist.isChanging }; }))}`);
   })).jsonValue() as string[];
   await picture('from-the-wall-2-the-plan');
+  assert.equal(await page.evaluate(() => (window as any).castleChecks.heist.clock.state), 'waiting');
   await skipChange(page);
   assert.equal(await page.evaluate(() => (window as any).castleChecks.cut().copied), true);
   console.log(`    the plan goes on to the ${first}, whose beat is first: "${said.filter(Boolean).join(' ')}"`);
@@ -283,7 +286,7 @@ assert.equal(await page.locator('.tavern-outcome ol li').count(), beats);
 await page.waitForFunction(() => /^“.+” says (old fox|the (mouse|bat|dog))\.$/.test((window as any).castleChecks.narrator.voice.last), null, { timeout: 40_000 });
 step(`home: ${await page.evaluate(() => (window as any).castleChecks.narrator.voice.last)}`);
 // What was carried out; a line for what each of the crew did, and one that nothing was knocked over.
-assert.match((await page.textContent('.tavern-haul'))!, /(Golden cheese|Jewelled bell|Golden hunting cup|Golden egg|Golden honey pot|Orrery)$/);
+assert.match((await page.textContent('.tavern-haul'))!, /(Vintage cheese|Jewelled bell|Duke’s hunting cup|Golden egg|Golden honey pot|Sun and planets)$/);
 assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length + 1);
 assert.equal(await page.locator('.tavern-deeds p').last().textContent(), 'Nobody knocked anything over.');
 assert.equal(await page.isVisible('#heist'), false);

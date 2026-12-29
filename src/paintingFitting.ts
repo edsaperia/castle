@@ -107,6 +107,10 @@ export function ancestorsOf(castleSeed: number): PaintingChoice[] {
   return (['Canvas', 'Small panel', 'Canvas', 'Small panel'] as const).map((size, k) => ({ subject: 'Portrait', seed: deriveSeed(castleSeed, `ancestor ${k}`), frame, size, house }));
 }
 
+/** The pictures of a house that has only a few, all of the same subjects in plain frames (src/castle/means.ts): of those that castles share, two of either size. */
+export const fewOf = (subjects: readonly PaintingSubject[]): PaintingChoice[] =>
+  subjects.flatMap((subject) => (['Canvas', 'Small panel', 'Canvas', 'Small panel'] as const).map((size, k) => ({ subject, seed: deriveSeed(k, `${subject} ${size}`), frame: 'Dark wood', size })));
+
 /** A key for a choice, for telling two apart. */
 export const choiceKey = ({ subject, seed, frame, size, house }: PaintingChoice): string => `${subject} ${seed} ${frame} ${size}${house ? ` ${house.seed}/${house.house}` : ''}`;
 

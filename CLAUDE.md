@@ -42,7 +42,7 @@ Shared rules: `edsaperia/dev-ops` (AGENTS.md, owner/PROFILE.md, CONVENTIONS.md).
 - **Virtual players find faults, and do not judge.** Ed, 2026-12-29: "This is where real players differ from virtual Ones; walking is fun." Two who have not seen a thing try it, to find where it breaks, misleads or can't be read; that is mended if it stopped somebody. How fun, how long, how hard or how dull a thing is, Ed and real people say: such words of virtual players' change nothing by themselves.
 - **At most five builders at once,** each with a part that no other is at.
 - **A new piece of work gets a fresh builder,** with a short brief and the documents to look up. One that has gone on for days carries all of it into every step, which costs far more than reading this file again. The old one is archived when its last pull request has landed.
-- **Merging to `main` is Ed's word,** and every push to `main` deploys. A documents-only change rides with the next batch.
+- **The coordinator merges to `main` once the batch's full run is green,** without asking (Ed, 2026-12-29: "The game is still in alpha, nobody is playing, publish to it freely"), and tells Ed what went live. Nobody else merges there. Every push to `main` deploys. A documents-only change rides with the next batch.
 - **Pictures never go on `main`:** they go on the orphan branch `frames-store`, under `frames/pr<number>/`, and a pull request shows them by raw URL.
 - **After a batch lands,** its pull requests are closed with a line that says so.
 - **Deferred work** is in the register, [issue #12](https://github.com/edsaperia/castle/issues/12): item, why, the condition to act, where. The coordinator re-reads it as a batch closes.

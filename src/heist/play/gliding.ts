@@ -1,11 +1,13 @@
-// Bat's way down on his wings as it is played (../glides.ts): at the edge the jump button takes him over it, and from there he
+// Bat's way down on his wings as it is played (../glides.ts): at the edge its button, *Glide*, takes him over it, and from there he
 // is steered down. Whoever comes down where there is no way on, on a roof or out on the land, is back at the edge.
 import { findPathToAny } from '../../guards/navigation';
 import type { Player, Wish } from '../../player/movement';
 import { LONGEST_CATCH_UP } from '../../player/walk';
 import type { CrewName } from '../ask';
 import { WINGS } from '../friend';
-import { BACK_UP, GLIDE, hasLanded, isToGoOver, placesBy, waysFor, wishInFlight, type GlideDown } from '../glides';
+import { SLACK } from '../../deeds/deed';
+import { glideDeed } from '../walkDeeds';
+import { BACK_UP, farFromOver, GLIDE, hasLanded, placesBy, waysFor, wishInFlight, type GlideDown } from '../glides';
 import type { HeistNow, Spot } from './now';
 
 /** Longer than this in the air, in seconds, he has flown off somewhere. */
@@ -28,16 +30,20 @@ export function createGliding(heist: HeistNow, { speak, playAs }: GlidingTools) 
   return {
     get isFlying() { return flight !== undefined; },
     again() { flight = undefined; },
-    /** Whether the button takes him over from where he stands. */
+    /** Whether the button takes him over from where he stands: then there is no *Jump* besides, not for one picture, or it had the press (2026-12-29). */
     isAtEdge(player: Player): boolean {
       const glide = glideNow();
-      return glide !== undefined && isToGoOver(glide, player);
+      return glide !== undefined && !flight && farFromOver(glide, player) <= SLACK;
     },
-    /** The player's wish, as it is at the edge and in the air. */
+    /** The player's wish, as it is at the edge and in the air. There a jump is the same as its button. */
     wish(player: Player, wish: Wish): Wish {
       const glide = glideNow();
       if (!glide || (flight && flight.beat !== heist.clock.beat)) flight = undefined;
-      else if (!flight && wish.jump && isToGoOver(glide, player)) flight = { glide, beat: heist.clock.beat, seconds: 0 };
+      else if (!flight) {
+        const far = farFromOver(glide, player);
+        const isPressed = far <= SLACK && heist.deeds.offer(glideDeed(glide, far)).isPressed;
+        if (isPressed || (wish.jump && far <= 1)) flight = { glide, beat: heist.clock.beat, seconds: 0 };
+      }
       return flight ? wishInFlight(flight.glide, player, wish) : wish;
     },
     /** A picture later: he is told of his wings as he comes to the edge, and once he is down, whether there is a way on. */

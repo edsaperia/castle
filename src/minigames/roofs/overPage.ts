@@ -8,6 +8,7 @@ import type { Asked, MinigameResult } from '../frame';
 import type { Minigame, Playing } from '../minigame';
 import type { Kit } from './kit';
 import { metres } from '../../scale';
+import { createAtThings, type AtThing } from './atThings';
 import { lookBack, LOOK_BACK } from './lookBack';
 import { roaming } from './onPage';
 import { bridgeEnds, layOver, parOfOver, sideAt, windowEnd, type Over, type OverSide } from './over';
@@ -52,6 +53,10 @@ export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()
   /** Right over it, or nearly: it is time to drop. */
   const isOverIt = () => kit.doing === 'glides' && kit.at.y - window.y > metres(3) && Math.hypot(kit.at.x - window.x, kit.at.z - window.z) < (kit.at.y - window.y) * 0.8;
 
+  const atThings = createAtThings();
+  /** After a while he can be put in where he is sent to: on that itself, once it is in sight. */
+  const things = (): AtThing[] => (stage === 'over' && kit.time > HELPS ? [{ name: 'in', label: over.isBridge ? 'To the lamps' : 'To the window', word: over.isBridge ? 'Go there' : 'Go in', key: 'KeyF', at: window }] : []);
+
   return {
     ...base,
     round: 1,
@@ -59,9 +64,10 @@ export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()
     isCutTo: true,
     get swipeLooks() { return stage === 'strings'; },
     tick(seconds, asked) {
+      for (const name of atThings.tick(seconds, asked.deeds)) this.act!(name);
       looked = asked.press || asked.isHeld || Math.hypot(asked.right, asked.up) > 0.1 || asked.turnLeft || asked.turnUp ? LOOK_BACK.takes : looked + seconds;
       // Once it is tight he stands and looks at it.
-      base.tick(seconds, stage === 'done' ? { ...asked, right: 0, up: 0, press: false, isHeld: false } : asked);
+      base.tick(seconds, { ...asked, deeds: undefined, ...(stage === 'done' && { right: 0, up: 0, press: false, isHeld: false }) });
       if (stage === 'over') {
         if (isOverIt()) underTill = kit.time + SAID;
         const at = sideAt(kit.at, over);
@@ -89,10 +95,11 @@ export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()
     told: OVER_TOLD,
     // With no word on it the page's own buttons would be there for a moment.
     get button() { return stage === 'done' ? 'Pull' : stage === 'over' ? wayButton(kit) : base.button; },
+    get deeds() { return atThings.deeds(things()); },
     get actions() {
       return [
+        ...atThings.small(things()),
         ...(stage === 'over' && kit.doing === 'runs' && kit.at.y < window.y - LOW ? [{ name: 'back', label: 'Back up', key: 'KeyR' }] : []),
-        ...(stage === 'over' && kit.time > HELPS ? [{ name: 'in', label: over.isBridge ? 'To the lamps' : 'To the window', key: 'KeyF' }] : []),
       ];
     },
     act(name) {

@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { letBatIn } from '../helpers/playGlide.ts';
 import { playOut } from '../helpers/playOut.ts';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -25,6 +26,7 @@ const server = await preview({ logLevel: 'silent', build: { outDir }, preview: {
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
 const page = await context.newPage();
+await pressDeeds(page);
 const errors: string[] = [];
 page.on('pageerror', (error: Error) => errors.push(error.message));
 const picture = async (name: string) => { if (pictures) await page.screenshot({ path: join(pictures, `${name}.jpg`), type: 'jpeg', quality: 82 }); };
@@ -149,12 +151,14 @@ interface Seen { parts: string[]; said: string[]; clock: number[]; isOver: boole
 let changesSeen = 0;
 await page.evaluate(() => {
   const { scenes, heist } = (window as any).castleChecks;
-  const changes: { parts: string[]; said: string[]; clock: number[]; isOver: boolean[] }[] = (window as any).changes = [];
+  // Each with the beat that it goes on to: one that ends as it begins has its change right after the one before.
+  const changes: { beat: number; parts: string[]; said: string[]; clock: number[]; isOver: boolean[] }[] = (window as any).changes = [];
   let wasPlaying = false;
   const look = () => {
     requestAnimationFrame(look);
     const isPlaying = scenes.isPlaying;
-    if (isPlaying && !wasPlaying) changes.push({ parts: [], said: [], clock: [], isOver: [] });
+    // A picture that took long may have the end of one, a scene that is over at once, and the next one's beginning.
+    if (isPlaying && (!wasPlaying || changes.at(-1)!.beat !== heist.clock.beat)) changes.push({ beat: heist.clock.beat, parts: [], said: [], clock: [], isOver: [] });
     wasPlaying = isPlaying;
     if (!isPlaying) return;
     const seen = changes.at(-1)!;
@@ -494,6 +498,12 @@ for (let i = 0; i < count; i++) {
   await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i || (window as any).castleChecks.heist.clock.state !== 'running', i, { timeout: 10_000 });
   // The scene is over: the change to whoever is next, or to the offer after a round; the first of them watched to its end.
   const isChange = i < count - 1 && (whose[i + 1] !== whose[i] || await heist<string | undefined>('heist.offer') !== undefined);
+  if (!isChange && i < count - 1) {
+    // The same one goes on: a thing taken is seen, or what is next is told over the plan (docs/heist/telling.md). Neither is counted.
+    await page.waitForTimeout(500);
+    await page.waitForFunction((next: number) => { const { scenes, heist } = (window as any).castleChecks; if (heist.clock.beat > next) return true; if (scenes.isPlaying) scenes.skip(); return !scenes.isPlaying && !heist.isChanging; }, i + 1, { timeout: 30_000, polling: 300 });
+    changesSeen = await page.evaluate((next: number) => (window as any).changes.filter(({ beat }: { beat: number }) => beat <= next).length, i + 1);
+  }
   if (isChange) {
     const goal = await heist<string | undefined>('heist.offer') === undefined;
     const isWatched = goal && !isWatchedOnce;
@@ -509,11 +519,11 @@ for (let i = 0; i < count; i++) {
       assert.deepEqual(seen.parts.filter((part) => part !== 'above'), ['closing', 'plan', 'down', ...(isByAir ? [] : ['opening'])]);
       assert.ok(seen.clock.every((one) => one === seen.clock[0]), `no clock runs in a change: ${JSON.stringify(seen.clock)}`);
       assert.ok(seen.isOver.every(Boolean), 'nothing is over the picture in a change');
-      // What was done, a thing taken or a place got to, or a link's own words; then the next goal.
+      // What was done, a thing taken or a place got to, or a link's own words; then what is told of the next scene.
       const [isDone, ...goal] = seen.said;
       const links = await heist<string[]>('heist.plan.beats.flatMap(({ links = [] }) => links.map(({ words }) => words))');
       assert.ok(/ (is ours|as planned)\.$/.test(isDone) || links.includes(isDone), `“${isDone}” is none of the plan’s own: ${links.join(' ')}`);
-      assert.match(goal.join(' | '), /^(Next,|Then|Here|Meanwhile,|Last of all,) (I’ll|(?:the|our) (?:mouse|bat|dog)(?: friend)? will) .+\.$/);
+      assert.match(goal.join(' | '), /^(First,|Next,|Then|Meanwhile,|Last of all,|And to finish,|And then, at last,) (I’ll|(?:the|our) (?:mouse|bat|dog)(?: friend)? will) .+\.$/);
       step(`the change to the next of the crew is watched whole, ${seen.parts.join(', ')}, with no clock running: "${seen.said.join(' ')}"`);
     }
   }

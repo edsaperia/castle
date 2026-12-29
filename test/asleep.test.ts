@@ -216,7 +216,7 @@ describe('Mousehold by night', () => {
   const made = new Map<number, Stone>();
   const SEEDS = [1, 2, 3, 5, 8];
   for (const seed of SEEDS) beforeAll(() => { const recipe = settle(asked, seed); made.set(seed, buildStone(recipe, seed, planFor(recipe, seed, true))); }, 60_000);
-  const isBed = (kind: string) => /^(Four-poster|Canopy|Single|Truckle) bed$/.test(kind);
+  const isBed = (kind: string) => /^(Four-poster|Canopy|Single|Truckle|Straw) bed$/.test(kind);
 
   it('is asleep, all of it, with somebody in two or three beds', () => {
     expect([asked.household, sky.time]).toEqual(['asleep by night', 'night']);
@@ -345,12 +345,12 @@ it('the sun is between the curtains only on its own side of the castle, by day, 
   expect(lines(0).every(({ line }) => !line)).toBe(true);
 });
 
-it('the moonstone earrings are what lies by the bedside in Belfry Crag, in every heist that is sent there', () => {
+it('the bishop’s hat is what lies by the bedside in Belfry Crag, in every heist that is sent there', () => {
   const { recipe } = CASTLES.find(({ id }) => id === 'belfry-crag')!;
   for (let seed = 1; seed <= 40; seed++) {
     const stops = heistRecipe(settle(recipe, seed), seed).criticalRoute!.stops as readonly HeistStop[];
     const bedside = stops.filter(({ purpose }) => purpose === 'best bedchamber');
-    expect(bedside.map(({ thing, round }) => [thing, round]), `seed ${seed}`).toEqual([['Moonstone earrings', 2]]);
+    expect(bedside.map(({ thing, round }) => [thing, round]), `seed ${seed}`).toEqual([['Jewelled hat', 2]]);
     // And nothing twice.
     const things = stops.flatMap(({ thing }) => thing ?? []);
     expect(new Set(things).size).toBe(things.length);

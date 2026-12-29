@@ -49,7 +49,6 @@ export function createClimbEars(run: ClimbRun, strideOfGuard: () => number): (an
       if (kind === 'loose') thing('climbing', 0.9, 0.7);
     }
     const SOUNDS: Readonly<Record<ClimbKind, () => void>> = {
-      nothing: () => own('climbing', 0.5),
       'too far': () => own('climbing', 0.5),
       catch: caught,
       spring: () => own('clean spring', 1, 1 + HIGHER.each * Math.min(HIGHER.most, Math.max(0, run.streak - 1))),

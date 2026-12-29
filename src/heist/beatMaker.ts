@@ -118,7 +118,7 @@ export function beatIn(making: Making, walker: Walker, place: NamedRoom, kindNam
   const allowance = friend?.par !== undefined ? HEIST.allowance.walk + friend.par : HEIST.allowance[kindName] * (round ? ROUNDS[round - 1].allowance : 1);
   const target = Math.round(route.length / HEIST.pace + allowance);
   const beat: Beat = {
-    kind: kindName, who, ...(round ? { round } : {}), where: { room: place.room, floor: place.floor }, hour: walker.hour, ...(item ? { item } : {}), ...(friend ? { friend: { who: friend.who, cell: friend.cell, by: friend.by, node: friend.node, ...(friend.game ? { game: friend.game } : {}), ...(friend.ring ? { ring: friend.ring } : {}) } } : {}),
+    kind: kindName, who, ...(round ? { round } : {}), where: { room: place.room, floor: place.floor }, hour: walker.hour, ...(item ? { item } : {}), ...(friend ? { friend: { who: friend.who, cell: friend.cell, ...(friend.roomOf && { roomOf: friend.roomOf }), by: friend.by, node: friend.node, ...(friend.game ? { game: friend.game } : {}), ...(friend.ring ? { ring: friend.ring } : {}) } } : {}),
     route, target, needs: [], leaves: [], slower: {}, words, stages, named: { rooms: named, landmark: place.landmark! },
   };
   return { beat, walker: { at: route.path.at(-1)!, stepBack: way?.extra ?? 0, hour: walker.hour + target / 3600 } };

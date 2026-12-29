@@ -2,6 +2,7 @@
 // the `heist` feature's view draws them, each knowing nothing else of the other.
 import type { ThingKind } from '../play/carry';
 import type { ChestAt } from './chestBy';
+import type { LatchedInPlay } from './latched';
 import type { LinkDoor, LinkKey, LinkWindow } from './plan';
 import type { Sign } from './signs';
 
@@ -14,7 +15,7 @@ export interface DoorInPlay { /** The same door all along; only the beats it is 
 export interface KeyInPlay { /** The same key all along; only the beats of its hands can come later (lockedUp.ts). */ key: LinkKey; handed: number; /** What of its own whoever is played has had before their eyes since they came by it (play/links.ts `keyLine`). */ sees?: { readonly x: number; readonly z: number }; /** Whoever has it, has it in their paws just now, and not at their belt. */ inPaws?: boolean; /** Just taken off its nail, it goes to their belt in so many seconds. */ toBelt?: number; /** Where it is drawn, once it is somebody's: the top of its ring; the page says so in each picture. Undefined where nobody who has it is seen. */ carried?: Carried }
 /** A window that a link keeps shut (links.ts), and how far its shutters are open, from 0 to 1. */
 export interface WindowInPlay { /** The same window all along; only the beats it is for can come later (lockedUp.ts). */ window: LinkWindow; share: number }
-export interface HeistInPlay { readonly dressed: object; readonly things: readonly ThingToTake[]; readonly signs: readonly Sign[]; /** What the mouse came in. */ readonly chest?: ChestAt; readonly doors?: readonly DoorInPlay[]; readonly keys?: readonly KeyInPlay[]; readonly windows?: readonly WindowInPlay[] }
+export interface HeistInPlay { readonly dressed: object; readonly things: readonly ThingToTake[]; readonly signs: readonly Sign[]; /** What the mouse came in. */ readonly chest?: ChestAt; readonly doors?: readonly DoorInPlay[]; readonly latched?: readonly LatchedInPlay[]; readonly keys?: readonly KeyInPlay[]; readonly windows?: readonly WindowInPlay[] }
 
 let current: HeistInPlay | undefined;
 export const setHeistInPlay = (play: HeistInPlay | undefined): void => { current = play; };

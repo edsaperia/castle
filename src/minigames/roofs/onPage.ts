@@ -8,6 +8,7 @@ import { createRopes, type Ropes } from '../../ropes/ropes';
 import { metres } from '../../scale';
 import type { Asked } from '../frame';
 import type { Body, Minigame, Playing, Spot } from '../minigame';
+import { createAtThings, type AtThing } from './atThings';
 import { createComers } from './comers';
 import { startKit, type Kit } from './kit';
 import { EYE, KIT } from './measures';
@@ -110,11 +111,25 @@ export function roaming(level: Level, start: Spot, ropes: Ropes = createRopes(),
     return { ...place, standing: false, vy: v.y, doing: { feels: 'delighted' } };
   }
 
+  const atThings = createAtThings();
+  /** What can be done here and now, each at its thing. */
+  function things(): AtThing[] {
+    const [{ downAt, acrossTo }, { next, top }] = [kit, comers];
+    const isStringing = kit.next === 'pull' || kit.doing === 'aims across';
+    return [
+      ...(next && top ? [{ name: 'come', label: 'Come up', key: 'KeyF', at: top, isBeside: true as const }] : []),
+      ...(isStringing ? [{ name: 'across', label: 'Leave it', key: 'KeyX', at: kit.at, isBeside: true as const }] : acrossTo ? [{ name: 'across', label: 'Rope across', key: 'KeyX', at: acrossTo }] : []),
+      ...(downAt ? [{ name: 'rope', label: 'Rope down', key: 'KeyC', at: downAt }] : []),
+    ];
+  }
+
   return {
     round: 1,
     who: 'bat',
     isUnhurried: true,
+    keepsButton: true,
     tick(seconds, asked: Asked) {
+      for (const name of atThings.tick(seconds, asked.deeds)) this.act!(name);
       if (asked.turnLeft || asked.turnUp) turned = kit.time;
       yaw += asked.turnLeft ?? 0;
       pitch = clamp(pitch + (asked.turnUp ?? 0), EYE.lowest, EYE.highest);
@@ -127,15 +142,11 @@ export function roaming(level: Level, start: Spot, ropes: Ropes = createRopes(),
     intro: INTRO,
     get button() { return buttonOf(kit); },
     // Only there while they do something: one that did nothing would lie under the thumb that leaps.
+    get deeds() { return atThings.deeds(things()); },
     get actions() {
-      return [
-        ...(comers.next ? [{ name: 'come', label: `${comers.next} up`, key: 'KeyF' }] : []),
-        ...(kit.next === 'pull' || kit.doing === 'aims across' ? [{ name: 'across', label: 'Leave it', key: 'KeyX' }] : kit.canGoAcross ? [{ name: 'across', label: 'Rope across', key: 'KeyX' }] : []),
-        ...(kit.canGoDown ? [{ name: 'rope', label: 'Rope down', key: 'KeyC' }] : []),
-        ...(kit.doing === 'runs' && kit.at.y < start.y - LOW ? [{ name: 'back', label: 'Back up', key: 'KeyR' }] : []),
-      ];
+      return [...atThings.small(things()), ...(kit.doing === 'runs' && kit.at.y < start.y - LOW ? [{ name: 'back', label: 'Back up', key: 'KeyR' }] : [])];
     },
-    act(name) { 
+    act(name) {
       if (name === 'rope') kit.goDown();
       if (name === 'across') kit.goAcross();
       if (name === 'come') comers.call();

@@ -10,7 +10,7 @@ Why a castle is mostly empty (Ed, 2026-12-28, issue #429: "makes a lot of sense 
 - **Nothing burns there** (`createSnuffed`): no candle and no torch, not even once the castle's lights are all lit again, and a fire is banked to 30%.
 - **Light by day** (`DAY_INDOORS`, `castleLight.ts`): in these castles, while the sun is up, 2.6 times as much of the sky's light is let in by the windows. It is the one number for it.
 - **Dark** (`ASLEEP.dark`): of all the light that gets into such a room, by its doors too, 22% is left. The sun falls in as a line: `curtainsInTheSun` hangs the cloths in the sun's own map of the glass, for furniture casts no shadow. Where the castle's own walls stand in the sun's way outside, the line is there all the same, as every window's shaft is.
-- **By the bedside** (`isAsleep`, `writeAsk.ts`): the last round's first stop is the best bedchamber, for the moonstone earrings on its vanity, or in Owlscar for the hourglass of diamond dust (`loot.ts`). In Belfry Crag whoever has just been sprung goes there: Bat, past his own jailers. Of seeds 1 to 24, 22 have it, each with somebody asleep there; in the other 2 the castle has no space for that room. Of Owlscar's seeds 1 to 16, 14 have it with an owl in the bed.
+- **By the bedside** (`isAsleep`, `writeAsk.ts`): the last round's first stop is the best bedchamber, for the bishop's hat on its vanity, or in Owlscar for the hourglass of diamond dust (`loot.ts`). In Belfry Crag whoever has just been sprung goes there: Bat, past his own jailers. Of seeds 1 to 24, 22 have it, each with somebody asleep there; in the other 2 the castle has no space for that room. Of Owlscar's seeds 1 to 16, 14 have it with an owl in the bed.
 - **In the briefing** *They’re all asleep, until the bell at dusk* is told over one of the bats, upside down on his bar, by the shot that Bearbridge has of its bears (`shotOfSleeper`): two strangers crept by, and one of them never knew where to look.
 - **Bat's swoop is never in such a room** (`findHall`), for its candles would light it.
 - **What is said** (`BY_DAY`, `src/narrator/crew.ts`): by day nobody of the crew speaks of the night.
@@ -75,7 +75,7 @@ Give it to what `make` returns in `src/castle/features/sleepers.ts`, in `asleep`
 - `node test/browser/asleep.ts [folder] [owlscar]`, in Belfry Crag or there: in the page, whoever creeps is not heard, whoever runs costs 12 s, a curtain brushed past or the line of sun has one stir, and he sees whoever stands in his room but nobody who crouches behind his bed.
 
 ## Playtests
-Four strangers in Belfry Crag by day (2026-12-28), each as Bat on the way to the earrings. Two set out from the jail and ran out of time on the way, without seeing a sleeper; two began a room away and took them.
+Four strangers in Belfry Crag by day (2026-12-28), each as Bat on the way to what lay by the bed, which was a pair of earrings then. Two set out from the jail and ran out of time on the way, without seeing a sleeper; two began a room away and took them.
 
 - **Dark and day read at once.** From the corridor the bedchamber was "a black hole with one white slash of light across it": "someone has shut the day out". Both knew the bat for asleep, and that it is the household that sleeps by day.
 - **Nobody had been told that they could wake one:** it was said once in a heist, and the gaoler had used it up. Now it is said of each.

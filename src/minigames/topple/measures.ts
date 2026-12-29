@@ -10,8 +10,6 @@ export const PIECES = {
 } as const satisfies Record<string, { reach: number }>;
 /** She must be wound up so hard to bring anything down: both players of the first rough one wound right up each time, and never chose. */
 export const TAKES: Force = 2;
-/** Held for less than this, the button is tapped: it turns a thing. Between that and `TAKES` she only bumps into it. */
-export const TAP = 0.22;
 export type PieceKind = keyof typeof PIECES;
 
 export interface ToppleRound {

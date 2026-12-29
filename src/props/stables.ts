@@ -19,10 +19,10 @@ function litter(work: Joinery, x: number, z: number, wide: number, deep: number,
 }
 
 /** Single straws lying about, each a sliver, within a rectangle. */
-function straws(work: Joinery, x: number, z: number, wide: number, deep: number, count: number, seed: number, y = 0.012): void {
+function straws(work: Joinery, x: number, z: number, wide: number, deep: number, count: number, seed: number, y = 0.012, broad = 1): void {
   for (let k = 0; k < count; k++) {
     const [a, b, turn] = [0, 1, 2].map((n) => hash01(k, seed + n));
-    work.level('straw', new THREE.PlaneGeometry(0.012, 0.2 + 0.12 * a).rotateX(-Math.PI / 2).rotateY(turn * Math.PI).translate(x + (a - 0.5) * (wide - 0.34), y + 0.004 * b, z + (b - 0.5) * (deep - 0.34)));
+    work.level('straw', new THREE.PlaneGeometry(0.012 * broad, (0.2 + 0.12 * a) * (0.6 + 0.4 * broad)).rotateX(-Math.PI / 2).rotateY(turn * Math.PI).translate(x + (a - 0.5) * (wide - 0.34), y + 0.004 * b, z + (b - 0.5) * (deep - 0.34)));
   }
 }
 
@@ -169,11 +169,15 @@ export function cart({ width, depth, height, design, timber }: Order): Joinery {
   return work;
 }
 
-export function strewnStraw({ width, depth }: Order): Joinery {
+export function strewnStraw({ width, depth, design }: Order): Joinery {
   const work = new Joinery();
-  litter(work, 0, depth / 2, width, depth, 3, 0.012);
-  straws(work, 0, depth / 2, width, depth, 46, 9, 0.014);
+  // Thin on the floor of a hall: only a few, that show the stone between them.
+  if (design === 'Rushes') straws(work, 0, depth / 2, width, depth, 52, 21, 0.01, 2.2);
+  else {
+    litter(work, 0, depth / 2, width, depth, 3, 0.012);
+    straws(work, 0, depth / 2, width, depth, 46, 9, 0.014);
+  }
   // Out to its corners.
-  for (const [k, [x, z]] of ([[-1, 0], [1, 0], [-1, 1], [1, 1]] as const).entries()) work.level('straw', new THREE.PlaneGeometry(0.014, 0.24).rotateX(-Math.PI / 2).rotateY(k * 1.2).translate(x * (width / 2 - 0.13), 0.028, 0.13 + z * (depth - 0.26)));
+  for (const [k, [x, z]] of ([[-1, 0], [1, 0], [-1, 1], [1, 1]] as const).entries()) work.level('straw', new THREE.PlaneGeometry(0.014, 0.24).rotateX(-Math.PI / 2).rotateY(k * 1.2).translate(x * (width / 2 - (design === 'Rushes' ? 0.1 : 0.13)), 0.028, 0.13 + z * (depth - 0.26)));
   return work;
 }

@@ -1,5 +1,6 @@
 // What a heist has, from one moment to the next, while it is played (`HeistNow`): the one object that every part of its
 // play (the other files here) is given, reads and writes. `createHeistPlay` (../play.ts) makes it, and keeps the parts' order.
+import { NO_DEEDS, type Deeds } from '../../deeds/deed';
 import type { OpenCastle } from '../../castle/createCastle';
 import type { NavGraph } from '../../guards/navigation';
 import type { Player } from '../../player/movement';
@@ -22,6 +23,7 @@ import type { findOpeningClimb, OpeningClimb } from '../openingClimb';
 import type { MinigamePlay } from '../../minigames/play';
 import type { Standing } from '../../minigames/standing';
 import type { Mark, NamedRoom } from '../places';
+import type { LatchedInPlay } from '../latched';
 import type { Guide, Guiding } from '../guide';
 import type { CutChoice, CutKind } from '../cuts';
 import type { CrewName } from '../ask';
@@ -43,6 +45,8 @@ export type HeistMinigames = Pick<MinigamePlay, 'begin' | 'stop' | 'hold' | 'isH
 
 /** What a heist has, from one moment to the next: the one object that every part of its play is given, reads and writes. What a field is, is said here or where it is first set, in `heistNow`. */
 export interface HeistNow {
+  /** The buttons of what can be done on a walk (../walkDeeds.ts): each is offered in every picture in which it can be. */
+  deeds: Deeds;
   choice: CutChoice;
   castle: OpenCastle | undefined;
   graph: NavGraph | undefined;
@@ -76,6 +80,7 @@ export interface HeistNow {
   /** The chest that the mouse came in, beside where she begins. */
   chest?: ChestAt;
   doors: DoorInPlay[];
+  latched: readonly LatchedInPlay[];
   keys: KeyInPlay[];
   windows: WindowInPlay[];
   keyLineNow: string | undefined;
@@ -127,7 +132,7 @@ export interface HeistNow {
   onward: number;
   had: number;
   cut: Cut | undefined;
-  changing: { beat: number; player: Player; isOn: boolean; /** Its thing has been seen to be taken already. */ isSeen?: boolean; /** The picture opens on them, and the first of the way is told. */ isOpening?: boolean; /** The offer, made on the plan: then the same one goes on. */ isOffer?: boolean; /** The next is the bat's first, which begins in the sky: a cut takes it there from over the castle. */ isFlown?: boolean; /** Somebody has been caught, and is being locked up: then who, from where, and where whoever springs them begins. */ locks?: { own: LockedUp; from: { x: number; z: number }; begins: Spot; /** Which slip of the heist it is. */ nth: number }; /** The end of the heist: then who is still to be seen getting away, and whether that has been shown. */ end?: { who: CrewName[]; isOver: boolean }; /** Something has been taken by one who goes straight on: only that is to be seen. */ isTake?: boolean; /** The middle of a scene: somebody was caught, and the plan has another line for that. */ bend?: { nth: number; rescue: Rescue } } | undefined;
+  changing: { beat: number; player: Player; isOn: boolean; /** Its thing has been seen to be taken already. */ isSeen?: boolean; /** The picture opens on them, and the first of the way is told. */ isOpening?: boolean; /** The offer, made on the plan: then the same one goes on. */ isOffer?: boolean; /** The next is the bat's first, which begins in the sky: a cut takes it there from over the castle. */ isFlown?: boolean; /** Somebody has been caught, and is being locked up: then who, from where, and where whoever springs them begins. */ locks?: { own: LockedUp; from: { x: number; y: number; z: number }; begins: Spot; /** Which slip of the heist it is. */ nth: number }; /** The end of the heist: then who is still to be seen getting away, and whether that has been shown. */ end?: { who: CrewName[]; isOver: boolean }; /** Something has been taken by one who goes straight on: only that is to be seen. */ isTake?: boolean; /** The middle of a scene: somebody was caught, and the plan has another line for that. */ bend?: { nth: number; rescue: Rescue } } | undefined;
   hasOffered: boolean;
   changes: number;
   away: Set<CrewName>;
@@ -150,6 +155,7 @@ export interface HeistNow {
 /** A heist before anything of it is known: each field as it begins. */
 export function heistNow(): HeistNow {
   const heist = {} as HeistNow;
+  heist.deeds = NO_DEEDS;
   heist.castle = undefined;
   heist.graph = undefined;
   heist.attempt = 0;
@@ -189,6 +195,8 @@ export function heistNow(): HeistNow {
   heist.things = [];
   /** The links' doors, and how far each is open. */
   heist.doors = [];
+  /** The doors that are only shut. */
+  heist.latched = [];
   /** The links' keys, and how many hands each has reached. */
   heist.keys = [];
   /** The links' windows, and how far each is open. */

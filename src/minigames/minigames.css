@@ -8,9 +8,11 @@
   max-width: min(384px, calc(0.5 * var(--drawn-wide) - 98px - var(--safe-left)));
   padding: 8px 12px 9px;
   border-radius: 8px;
-  background: rgb(36 32 28 / 72%);
-  color: #faf7f0;
-  font: 15px/1.35 Georgia, 'Times New Roman', serif;
+  background: var(--leather-sheet);
+  box-shadow: var(--box-rim);
+  color: var(--cream);
+  font: 19px/1.08 var(--hand);
+  text-shadow: var(--engraved);
   pointer-events: none;
 }
 
@@ -27,19 +29,20 @@
 
 #minigame .minigame-clock {
   margin-top: 3px;
-  color: #e9dcc2;
-  font: 13px/1.3 system-ui, sans-serif;
+  color: var(--cream-quiet);
+  font: 14px/1.2 var(--upright);
   font-variant-numeric: tabular-nums;
 }
 
 #minigame .minigame-clock.is-behind {
-  color: #ffb3a0;
+  color: var(--badly);
 }
 
 /* What matters just now: in the middle at the top, over the climber's head and clear of both thumbs. */
 #minigame-now {
   position: fixed;
-  z-index: 2;
+  /* Over the ring that closes on a button (src/deeds/deeds.css), which can pass there: it is still read. */
+  z-index: 3;
   top: calc(40px + var(--safe-top));
   left: 50%;
   box-sizing: border-box;
@@ -48,9 +51,12 @@
   margin: 0;
   padding: 7px 14px 8px;
   border-radius: 8px;
-  background: rgb(36 32 28 / 72%);
-  color: #faf7f0;
-  font: 17px/1.3 Georgia, 'Times New Roman', serif;
+  background: var(--leather-sheet);
+  box-shadow: var(--box-rim);
+  color: var(--cream);
+  font: 21px/1.06 var(--hand);
+  text-shadow: var(--engraved);
+  text-wrap: balance;
   text-align: center;
   opacity: 0;
   transform: translateX(-50%);
@@ -81,7 +87,7 @@ body.minigame-flies #minigame-now {
 /* In a heist its clock is there too, left of the cog: the words end before it, on the narrowest of phones as well. */
 body.minigame-flies.heist-counts #minigame-now {
   max-width: calc(var(--drawn-wide) - 484px - var(--safe-left) - var(--safe-right));
-  font-size: 15px;
+  font-size: 19px;
 }
 
 /* Its marks are where the words would be: they are at the foot of the picture, between the stick and the button. */
@@ -113,6 +119,10 @@ body.minigame-flies #minigame-meter {
   opacity: 1;
 }
 
+#minigame-now.shown.fades {
+  opacity: 0;
+}
+
 #minigame-meter {
   position: fixed;
   z-index: 2;
@@ -122,9 +132,10 @@ body.minigame-flies #minigame-meter {
   height: 17px;
   box-sizing: border-box;
   overflow: hidden;
-  border: 1.5px solid rgb(250 247 240 / 75%);
+  border: 1.5px solid var(--brass-bright);
   border-radius: 6px;
-  background: rgb(47 43 38 / 50%);
+  background: var(--leather-dark);
+  box-shadow: 0 0 0 1px var(--edge);
   opacity: 0;
   transform: translateX(-50%);
   transition: opacity 0.3s;
@@ -143,20 +154,20 @@ body.heist-counts:not(.minigame-flies) #minigame-meter {
 #minigame-meter span {
   display: block;
   height: 100%;
-  background: #e8c97a;
+  background: var(--brass-sheet);
 }
 
 #minigame-meter b {
   position: absolute;
   inset: 0;
   color: #fff;
-  font: 600 11px/14px system-ui, sans-serif;
+  font: bold 12px/14px var(--upright);
   text-align: center;
   text-shadow: 0 0 3px #000, 0 0 2px #000;
 }
 
 #minigame-meter.low span {
-  background: #e2674a;
+  background: #c4452a;
 }
 
 /* The aim: a ring that closes as the bow steadies, gold when it is on its mark, and drawn round as the bow is wound. */
@@ -171,7 +182,7 @@ body.heist-counts:not(.minigame-flies) #minigame-meter {
   width: var(--size);
   height: var(--size);
   border-radius: 50%;
-  background: conic-gradient(#faf7f0 var(--ready, 360deg), rgb(47 43 38 / 45%) 0);
+  background: conic-gradient(var(--cream) var(--ready, 360deg), var(--leather-dark) 0);
   mask: radial-gradient(circle at center, #000 2px, transparent 3px calc(var(--size) / 2 - 3.5px), #000 calc(var(--size) / 2 - 2.5px));
   transform: translate(-50%, -50%);
   pointer-events: none;
@@ -186,7 +197,7 @@ body.heist-counts:not(.minigame-flies) #minigame-meter {
 }
 
 #minigame-aim.on {
-  background: #ffc83d;
+  background: var(--gold);
 }
 
 .making #minigame-aim {
@@ -201,9 +212,10 @@ body.heist-counts:not(.minigame-flies) #minigame-meter {
   box-sizing: border-box;
   width: min(460px, calc(var(--drawn-wide) - 32px));
   padding: 16px 18px 18px;
-  border-radius: 12px;
-  background: rgb(36 32 28 / 86%);
-  color: #faf7f0;
+  border-radius: 8px;
+  background: var(--leather-sheet);
+  box-shadow: var(--box-rim);
+  color: var(--cream);
   text-align: center;
   transform: translate(-50%, -50%);
 }
@@ -217,13 +229,13 @@ body.heist-counts:not(.minigame-flies) #minigame-meter {
 }
 
 #minigame-card .minigame-verdict {
-  font: 21px/1.3 Georgia, 'Times New Roman', serif;
+  font: 26px/1.1 var(--hand);
 }
 
 #minigame-card .minigame-tally {
   margin-bottom: 14px;
-  color: #e9dcc2;
-  font: 14px/1.4 system-ui, sans-serif;
+  color: var(--cream-quiet);
+  font: 15px/1.3 var(--upright);
   font-variant-numeric: tabular-nums;
 }
 
@@ -231,17 +243,17 @@ body.heist-counts:not(.minigame-flies) #minigame-meter {
   min-height: 44px;
   margin: 4px;
   padding: 0 16px;
-  border: 0;
+  border: 1.5px solid var(--brass);
   border-radius: 8px;
-  background: rgb(250 247 240 / 20%);
-  color: #faf7f0;
-  font: 600 15px system-ui, sans-serif;
+  background: var(--leather-dark);
+  color: var(--cream);
+  font: 19px/1 var(--hand);
   touch-action: manipulation;
 }
 
 #minigame-card button.first {
-  background: #faf7f0;
-  color: #2f2b26;
+  background: var(--brass-sheet);
+  color: var(--ink);
 }
 
 /* A heist's own words wait. */
@@ -272,9 +284,10 @@ body.minigame-idle #jump {
 
 /* It would do what it is for now. */
 body.minigame-ready #jump {
-  background: #f4c95d;
-  color: #2f2b26;
-  border-color: #fff6dc;
+  border-color: var(--gold);
+  background: var(--brass-face);
+  color: var(--ink);
+  text-shadow: none;
 }
 
 /* Played with fingers on the picture: no stick and no button. */
@@ -282,6 +295,23 @@ body.minigame-by-touch #jump,
 body.minigame-by-touch #move-stick,
 body.minigame-all-button #move-stick {
   display: none;
+}
+
+/* A button that is open in the middle, for its thing to be seen in it: a hold on a wall. */
+body.minigame-sees-through .deed {
+  --rim: 6px;
+}
+
+body.minigame-sees-through .deed:not(.is-held) {
+  background: radial-gradient(circle closest-side, transparent 72%, rgb(44 26 14 / 60%));
+}
+
+body.minigame-sees-through .deed.is-held {
+  background: rgb(255 210 87 / 40%);
+}
+
+body.minigame-sees-through .deed .deed-face {
+  visibility: hidden;
 }
 
 /* The stick leans by itself, as it is to be pushed, until a thumb is on it (`shows`). */
@@ -303,7 +333,8 @@ body.minigame-plays #jump {
     bottom: calc(20px + var(--safe-bottom));
     width: 92px;
     height: 92px;
-    font-size: 17px;
+    border-width: 5px;
+    font-size: 23px;
   }
 
   /* Where one walks and has a button too, Crouch is beside it. */
@@ -340,8 +371,9 @@ body.minigame-plays #jump {
     min-height: 0;
     padding: 0;
     border-radius: 50%;
-    font-size: 12px;
-    line-height: 1.1;
+    background: var(--leather-round);
+    font-size: 17px;
+    line-height: 1;
   }
 
   /* The way out of a rough one is nothing to press by mistake: under the cog, far from the thumb on the big button. */
@@ -353,7 +385,8 @@ body.minigame-plays #jump {
     height: 44px;
     padding: 0 12px;
     border-radius: 22px;
-    font-size: 14px;
+    background: var(--leather-sheet);
+    font-size: 18px;
     white-space: nowrap;
   }
 }
@@ -367,13 +400,21 @@ body.minigame-plays #jump {
   min-width: 64px;
   min-height: 44px;
   padding: 6px 12px;
-  border: 1.5px solid rgb(250 247 240 / 70%);
+  border: 2px solid var(--brass);
   border-radius: 8px;
-  background: rgb(36 32 28 / 72%);
-  color: #faf7f0;
-  font: 14px/1.2 system-ui, sans-serif;
+  background: var(--leather-sheet);
+  box-shadow: var(--round-rim);
+  color: var(--cream);
+  font: 18px/1 var(--hand);
+  text-shadow: var(--engraved);
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+
+#minigame-actions button:active {
+  background: var(--brass-sheet);
+  color: var(--ink);
+  text-shadow: none;
 }
 
 #minigame-actions button:disabled {
