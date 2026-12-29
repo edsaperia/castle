@@ -18,11 +18,13 @@ import { KEYS, LINK_KINDS, type LinksNow } from './links';
 import type { Beat, Plan } from '../plan';
 import type { HeistNow } from './now';
 import { RUN } from '../scenes/wentWrong';
-import { forTheEye, guided, READS } from '../spoken';
+import { forTheEye, guided, READS, meanwhile } from '../spoken';
 import { WAITER_WORDS } from '../waiterScene';
+import { the } from '../crewNames';
 
 /** What telling needs of the rest of the heist's play, besides the heist itself. */
 export interface SaidTools {
+  roomOf(player: Player): string | undefined;
   hud: HeistHud;
   showCountdown(): void;
   doorFrom(beat: Beat, player: Player): string | undefined;
@@ -33,7 +35,7 @@ export interface SaidTools {
   ending(): string | undefined;
 }
 
-export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGameToCome, isToGoUp, waysFor, linksNow, ending }: SaidTools) {
+export function createSaid(heist: HeistNow, { roomOf, hud, showCountdown, doorFrom, isGameToCome, isToGoUp, waysFor, linksNow, ending }: SaidTools) {
   const leverLooks = createLeverLooks();
   /** The first line, told before they set out: it stays so while they look round, and as they go. It is of the way, and not of the plan, which is a new one as its minigames are placed. */
   let waiting: { of: Plan['beats'][number]['route']; state: Guiding } | undefined;
@@ -108,7 +110,31 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
     hud.show(heist.plan, heist.clock, (setting && { words: setting.way ?? setting.words, mood: setting.mood, side: setting.side }) ?? (heist.guiding && { words: words!, mood: heist.guiding.mood, ...((near === undefined || near === DOOR_LINES.mouses) && { side: heist.guiding.side }), ticked: heist.guiding.ticked?.words, arrived: heist.arrived?.words, pieces: heist.arrived?.pieces, isThere: heist.clock.state === 'running' && heist.here === heist.plan.beats[heist.clock.beat].where.room }), before, ending());
   }
 
-  return { tell };
+  /** While the plan is on the screen between two scenes: nothing, but for the first of the way once the picture opens on whoever goes on. */
+  function tellChange(player: Player, seconds: number): void {
+    if (!heist.plan || !heist.castle || !heist.changing) return;
+    const beat = heist.plan.beats[heist.clock.beat];
+    if (heist.changing.isOpening && beat && heist.clock.state === 'running') {
+      const floor = Math.floor(player.y / 2 + 0.2) + 1;
+      const act = kindOf(beat.kind).act(heist.names!.get(beat.where.room)!, beat.item, beat.friend, doorFrom(beat, player));
+      heist.guiding = guideOn({ graph: heist.graph!, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks, cameIn: heist.cameIn }, heist.guiding, heist.clock.beat, beat.route, act, { room: roomOf(player), floor, x: player.x, y: -player.z, yaw: player.yaw + heist.looksAside, height: player.y }, seconds).state;
+      heist.toSay = guided(heist.guiding, heist.guiding.words, player.y);
+      hud.show(heist.plan, heist.clock, { words: heist.guiding.words, mood: heist.guiding.mood });
+      return showCountdown();
+    }
+    hud.show(heist.plan, heist.clock, undefined, heist.changing.end?.isOver ? undefined : '', heist.changing.end?.isOver ? ending() : undefined);
+    showCountdown();
+  }
+
+  /** While a cut waits or plays: whom it goes to. */
+  function tellCut(before: string | undefined): void {
+    if (!heist.plan || !heist.cut) return;
+    const isBack = heist.cut.to === heist.taken?.caught && heist.playing !== undefined;
+    if (!heist.cut.isTry && !isBack && heist.clock.state !== 'done') heist.toSay = meanwhile(heist.cut.to);
+    hud.show(heist.plan, heist.clock, heist.clock.state === 'running' && !heist.cut.isTry ? { words: isBack ? (heist.cut.to === 'fox' ? 'Back to me…' : `Back to ${the(heist.cut.to)}…`) : `Meanwhile, ${the(heist.cut.to)}…`, mood: 'go', arrived: heist.arrived?.words } : heist.guiding && { words: heist.guiding.words, mood: heist.guiding.mood }, heist.clock.state === 'waiting' && !heist.cut.isTry ? `Meanwhile, ${the(heist.cut.to)}…` : before, ending());
+  }
+
+  return { tell, tellChange, tellCut };
 }
 
 export type Said = ReturnType<typeof createSaid>;

@@ -11,8 +11,7 @@ import { metres } from '../scale';
 import { SHUT_WORDS } from './shutWords';
 import type { PrototypeMode } from '../prototypes/mode';
 import { playStage } from '../play/stage';
-import { kindOf } from './beats';
-import { atTheGate, startClock, tick } from './clock';
+import { atTheGate, startClock } from './clock';
 import { runDown, startCountdown } from './countdown';
 import { createHeistHud } from './hud';
 import { chestBy } from './chestBy';
@@ -21,37 +20,29 @@ import { heistInPlay, setHeistInPlay } from './live';
 import { startsOf } from './fromAnswer';
 import { triedOn, type Tried } from './tried';
 import { RIDE_NAME } from './ride';
-import { beginsAt } from './watches';
 import { takeDown } from '../castle/ownLeaves';
 import { standForHeist } from './liftLink';
 import { resetFloorLevers } from '../castle/floorLevers';
 import { isPrizes, type Table } from '../minigames/paw/place';
 import { keysHeld, LINK_KINDS } from './play/links';
-import { isInReach } from './inReach';
 import { createCaught } from './play/caught';
 import { createLeaving } from './play/leaving';
 import { createSaid } from './play/said';
-import { meetsGuard } from './stairGuard';
 import { isBeforePrize } from './beforePrize';
-import { onwardSeconds } from './lockedUp';
 import { HARDNESS, paced, type HardnessChoice } from './hardness';
 import { planningShare } from './measures';
-import { called } from './places';
-import { cue, guideOn } from './guide';
 import { CUT_CHOICES, CUT_NAMES, cutFromAddress, type CutChoice } from './cuts';
 import type { CrewName } from './ask';
 import { WINGS } from './friend';
 import type { PlanRoute } from './plan';
-import { crewDeeds, endingHeadline, endOf, isRoundEnd, roundOf } from './rounds';
+import { crewDeeds, endingHeadline, endOf, roundOf } from './rounds';
 import { createScramble } from './blown';
 import { createOfferChoice } from './offering';
-import { guided, meanwhile } from './spoken';
 import { createSlips } from './slips';
 import { NOTHING_LOST } from './scenes/wentWrong';
-import { the } from './crewNames';
 import { createWhere } from './play/where';
 import { createAsleep } from './play/asleep';
-import { ARRIVED, createPrize } from './play/prize';
+import { createPrize } from './play/prize';
 import { createJail } from './play/jail';
 import { createMachines } from './play/machines';
 import { createStandings } from './play/standing';
@@ -60,9 +51,9 @@ import { createCounting } from './play/counting';
 import { createGoToTried } from './play/goToTried';
 import { createMaking } from './play/making';
 import { createBetween } from './play/between';
+import { createBeatPlay } from './play/beat';
 import { heistNow, type HeistMinigames, type Spot } from './play/now';
 import type { HeistPlay } from './play/heistPlay';
-
 
 /** For the playtests (test/browser/heistPlaytest.ts): `?slack=600` puts that many seconds on the countdown to begin with. */
 const SLACK = Number(new URLSearchParams(globalThis.location?.search ?? '').get('slack')) || undefined;
@@ -245,8 +236,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   const { goToTried } = createGoToTried(heist, { tried, spotAt, playAs, standThings, flyIn, levers, leave });
   /** The countdown, as it runs (`play/counting.ts`). */
   const { count, showCountdown, noise } = createCounting(heist, { comeUp, keptNow, isRiding, minigames, setPhase, scramble, leave, hud });
+  /** A beat as it is played, and what comes of its end (`play/beat.ts`). */
+  const { playBeat, endBeat } = createBeatPlay(heist, { beginGame, playAt, linksNow, throwLever, goUp, springs, goOnWith, setPhase, takeSet, isWellIn, isToGoUp, walkItOut, nodOff, count, missed, slips, getAway, offerAfter, goHome });
   /** What is said in a picture of play, and when (`play/said.ts`). */
-  const { tell } = createSaid(heist, { hud, showCountdown, doorFrom, isGameToCome, isToGoUp, waysFor, linksNow, ending });
+  const { tell, tellChange, tellCut } = createSaid(heist, { roomOf, hud, showCountdown, doorFrom, isGameToCome, isToGoUp, waysFor, linksNow, ending });
 
   const play: HeistPlay = {
     get isOn() { return mode.isOn(); },
@@ -398,18 +391,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // Between two scenes: the clock and the guide wait for the change.
       if (heist.changing) {
         if (!heist.changing.isOn) heist.changing.player = player;
-        const beat = heist.plan.beats[heist.clock.beat];
-        if (heist.changing.isOpening && beat && heist.clock.state === 'running') {
-          const floor = Math.floor(player.y / 2 + 0.2) + 1;
-          const act = kindOf(beat.kind).act(heist.names!.get(beat.where.room)!, beat.item, beat.friend, doorFrom(beat, player));
-          heist.guiding = guideOn({ graph: heist.graph!, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks, cameIn: heist.cameIn }, heist.guiding, heist.clock.beat, beat.route, act, { room: roomOf(player), floor, x: player.x, y: -player.z, yaw: player.yaw + heist.looksAside, height: player.y }, seconds).state;
-          heist.toSay = guided(heist.guiding, heist.guiding.words, player.y);
-          hud.show(heist.plan, heist.clock, { words: heist.guiding.words, mood: heist.guiding.mood });
-          return showCountdown();
-        }
-        hud.show(heist.plan, heist.clock, undefined, heist.changing.end?.isOver ? undefined : '', heist.changing.end?.isOver ? ending() : undefined);
-        showCountdown();
-        return;
+        return tellChange(player, seconds);
       }
       // A minigame inside a scene: the countdown runs on through it.
       if (heist.game && !heist.game.isOver) {
@@ -440,12 +422,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // The bat goes first, with nobody to cut from.
       if (isToFly() && !heist.cut && before === undefined && heist.clock.state === 'waiting') return flyIn(false);
       // A cut waits for the page to copy the picture, then plays: the clock and the guide wait for it too.
-      if (heist.cut) {
-        const isBack = heist.cut.to === heist.taken?.caught && heist.playing !== undefined;
-        if (!heist.cut.isTry && !isBack && heist.clock.state !== 'done') heist.toSay = meanwhile(heist.cut.to);
-        hud.show(heist.plan, heist.clock, heist.clock.state === 'running' && !heist.cut.isTry ? { words: isBack ? (heist.cut.to === 'fox' ? 'Back to me…' : `Back to ${the(heist.cut.to)}…`) : `Meanwhile, ${the(heist.cut.to)}…`, mood: 'go', arrived: heist.arrived?.words } : heist.guiding && { words: heist.guiding.words, mood: heist.guiding.mood }, heist.clock.state === 'waiting' && !heist.cut.isTry ? `Meanwhile, ${the(heist.cut.to)}…` : before, ending());
-        return;
-      }
+      if (heist.cut) return tellCut(before);
       // The offer stands: the clock waits, and the player walks one way or the other.
       if (heist.offer && standsAtOffer(player, seconds)) return;
       // Whoever got in first is not whose beat is first.
@@ -480,106 +457,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const isRidden = heist.game?.beat === heist.clock.beat && heist.plan.beats[heist.clock.beat]?.game?.name === RIDE_NAME;
       if (heist.leaving?.isBlown && heist.clock.state === 'running' && scrambleOn(seconds, player, isRidden)) return;
       const [beatBefore, wasRunning] = [heist.clock.beat, heist.clock.state === 'running'];
-      if (heist.clock.state === 'running') {
-        const beat = heist.plan.beats[heist.clock.beat];
-        // The guard on the stairs is met besides whatever else the beat has, which may still come.
-        if (heist.game?.isMeeting && heist.game.isOver && (heist.taken ? heist.taken.phase !== 'led off' && heist.taken.phase !== 'locked up' : !heist.rescue)) heist.game = undefined;
-        if (beat.onStairs && heist.metOnStairs !== heist.clock.beat && meetsGuard(beat.onStairs, heist.castle.dressed, room, player)) {
-          heist.metOnStairs = heist.clock.beat;
-          beginGame({ name: 'evade', ...beat.onStairs }, true);
-          if (!heist.game!.isOver) return;
-        }
-        if (beat.game && heist.game?.beat !== heist.clock.beat && beginsAt(beat.game, room, player)) {
-          beginGame(beat.game);
-          if (!heist.game!.isOver) return;
-        }
-        for (const kind of LINK_KINDS) kind.toBegin?.(heist, seconds);
-        // At the links: a scene begun at one is all of the picture; else what is done to them by coming up to them.
-        for (const scene of LINK_KINDS.flatMap((kind) => kind.scenes?.(heist, player) ?? [])) if (playAt(scene)) return;
-        for (const kind of LINK_KINDS) kind.play?.(linksNow(), player, seconds);
-        if (throwLever(player)) return;
-        if (goUp(player)) return;
-        // Whoever is locked up is let out by going up to their keys, and then to their door.
-        const isFree = springs(beat, player, seconds);
-        if (isFree === undefined) return;
-        if (isFree && beat.isBackup && heist.taken) {
-          goOnWith(onwardSeconds(heist.onward), heist.plan.beats[heist.clock.beat + 1].route.length);
-          setPhase(heist.taken, 'sprung');
-        }
-        // A thing is taken by walking up to it.
-        const thing = beat.item && heist.things.find(({ at }) => at === beat.item!.at);
-        // The crown is lifted off its hook in the steady paw, and is in Fox's paws as that is over.
-        const isLifted = beat.game?.name === 'paw' && isPrizes(beat.game.laid as Table | undefined) && heist.game?.beat === heist.clock.beat && heist.game.isOver;
-        if (thing && !thing.isTaken && (isLifted || isInReach(player, thing.at, heist.castle.level))) {
-          thing.isTaken = true;
-          // It is seen to be taken as a beat ends. Where there is more to do in the same one, now.
-          if (beat.dinner?.rides) {
-            // There still, until paws are on it.
-            thing.carried = { ...thing.at, turn: thing.turn ?? 0, size: 1 };
-            heist.changing = { beat: heist.clock.beat, player, isOn: false, isTake: true };
-            return;
-          }
-        }
-        takeSet(player);
-        // The countdown, not the running total, blows the plan.
-        // A beat in which a link's key comes to somebody is done only once it has.
-        const handed = LINK_KINDS.map((kind) => kind.handed?.(heist)).find((one) => one !== undefined);
-        // Out with the great prize, not in its doorway, but once they are well in.
-        const isInDoorway = heist.jingling !== undefined && beat.kind === 'out' && !isWellIn(player, room === beat.where.room, seconds);
-        const isDone = !isToGoUp() && !isInDoorway && kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false, opened: LINK_KINDS.some((kind) => kind.isOpened?.(heist)), handed, isGameOver: heist.game?.beat === heist.clock.beat && heist.game.isOver && !heist.game.isMeeting, isFree }) && (beat.hand === undefined || (handed ?? 0) >= beat.hand);
-        if (isDone) walkItOut(thing, player, room);
-        heist.clock = tick(heist.plan, heist.clock, seconds, isDone, Infinity);
-        // Once the beat with a link's shot is done, its room's lamps are out, and stay out.
-        for (const kind of LINK_KINDS) kind.ticked?.(linksNow());
-        nodOff(room);
-        // Not in the picture a beat ends in: the next scene's time is added once the player is in it, where they see it added.
-        if (heist.clock.beat === beatBefore) count(seconds);
-      }
+      if (heist.clock.state === 'running' && playBeat(player, room, seconds)) return;
       heist.arrived = heist.arrived && heist.arrived.left > seconds ? { ...heist.arrived, left: heist.arrived.left - seconds } : undefined;
-      // Only on the picture a beat ends in: once the heist is over, there is no beat to read.
-      if (wasRunning && (heist.clock.beat !== beatBefore || heist.clock.state === 'done')) {
-        // A door that was to be unbarred in it is open, however they got on: whoever it was for would be stuck before it.
-        for (const kind of LINK_KINDS) kind.ended?.(heist, beatBefore);
-        if (heist.plan.beats[beatBefore].game && heist.game?.beat !== beatBefore) {
-          missed.add(beatBefore);
-          slips.note(beatBefore, 'passed');
-        }
-        // A beat done: its place said for a moment, the bigger moment.
-        const place = heist.names!.get(heist.plan.beats[beatBefore].where.room);
-        // But the beat that the plan was blown on was not done.
-        // Nor is halfway a place to have come to: the way goes on.
-        if (heist.leaving?.blownOn === beatBefore || heist.plan.beats[beatBefore].isHalfway) heist.arrived = undefined;
-        else {
-          heist.arrived = { words: place ? `${called(place)[0].toUpperCase()}${called(place).slice(1)}` : 'There', left: ARRIVED };
-          cue('arrived');
-        }
-        // The end of the heist: each of them getting away, whoever has the great prize last, but for those already seen to.
-        if (heist.clock.state === 'done' && heist.playing) {
-          return getAway(beatBefore, player);
-        }
-        // The end of a round, and another after it: the offer to leave or go deeper.
-        if (heist.clock.state === 'running' && !heist.leaving && isRoundEnd(heist.plan, beatBefore)) heist.offer = offerAfter(beatBefore, player);
-        if (heist.offer) {
-          heist.changing = { beat: beatBefore, player, isOn: false, isOffer: true };
-          return;
-        }
-      }
-      // Taken, and straight on: what one came for is seen to be taken, though nobody else is next.
-      const got = wasRunning && heist.clock.state === 'running' && heist.clock.beat > beatBefore && !heist.offer && heist.plan.beats[heist.clock.beat]?.who === heist.playing ? heist.plan.beats[beatBefore].item : undefined;
-      if (got && heist.things.some((one) => one.at === got.at && one.isTaken)) {
-        heist.changing = { beat: beatBefore, player, isOn: false, isTake: true };
-        return;
-      }
-      // The next beat is somebody else's: the player goes on as them, the place just reached still said.
-      const next = heist.plan.beats[heist.clock.beat]?.who;
-      if (heist.playing && next && next !== heist.playing && heist.clock.state === 'running') {
-        goHome();
-        // Not the beat before this picture: at an offer the clock went on some pictures ago, and that scene's end was seen then.
-        heist.changing = { beat: heist.clock.beat - 1, player, isOn: false, isSeen: heist.hasOffered, isFlown: next === 'bat' && heist.flight !== undefined && heist.flown === 'not yet' && !heist.leaving };
-        heist.hasOffered = false;
-        heist.arrived = undefined;
-        return;
-      }
+      if (endBeat(beatBefore, wasRunning, player)) return;
       tell(player, room, seconds, before);
     },
     reset: () => reset(),
