@@ -29,6 +29,7 @@ const UNFORMED_NAMES = [
   ['ownways', 'ownWays'],
   ['highbridges', 'highBridges'],
   ['wet', 'wetCellar'],
+  ['freesfirst', 'freesFirst'],
 ] as const;
 const UNFORMED_CHOICES = [
   ['loot', 'loot'],

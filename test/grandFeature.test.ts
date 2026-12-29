@@ -345,16 +345,18 @@ describe('the heist of a castle with a great kitchen', () => {
       return { made: own, dressed: bare, graph: nav, level: solid, told: planFromAnswer(bare, nav, solid)! };
     } }, (found) => { ({ made, dressed, graph, level, told } = found); });
 
-    it('has it on another table of the kitchen, and the scene there, so that each round has something to take', () => {
+    it('has it on another table of the kitchen, and the scene there, so that the round after the jail has it', () => {
       const kitchen = roomFor(made, 'kitchen')!;
       // And in the ewer's.
       const stops = dressed.storeys.plan.critical!.stops.map(({ asked }) => asked as HeistStop);
       const things = told.plan.beats.flatMap(({ round, where, item }) => (item ? [{ round, room: where.room, kind: item.kind, at: item.at }] : []));
       const [salt, ewer] = ['Salt cellar', 'Silver ewer'].map((sort) => things.find((one) => one.kind === stops.find((stop) => stop.sort === sort)!.thing)!);
-      expect([salt.round, salt.room]).toEqual([1, kitchen.id]);
+      // Mousehold frees our mouse first: that is all of the first round, which is won by leaving with her, and the hall's thing is the next round's (#161, X241).
+      expect([salt.round, salt.room]).toEqual([2, kitchen.id]);
       expect(ewer.room).toBe(kitchen.id);
       expect(Math.hypot(salt.at.x - ewer.at.x, salt.at.z - ewer.at.z)).toBeGreaterThan(0.3);
-      expect(new Set(things.map(({ round }) => round))).toEqual(new Set([1, 2]));
+      expect(new Set(things.map(({ round }) => round))).toEqual(new Set([2]));
+      expect(told.plan.beats.filter(({ round }) => round === 1).some(({ friend }) => friend !== undefined)).toBe(true);
       expect(checkPlan(told.plan, dressed, graph, level)).toEqual([]);
     });
   });
