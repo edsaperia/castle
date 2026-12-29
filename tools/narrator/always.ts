@@ -30,6 +30,7 @@ import { FOR_US } from '../../src/minigames/wheel/words';
 import { everyLeverLine } from '../../src/heist/leverWords';
 import { everyLiftLine } from '../../src/heist/liftWords';
 import { everyVaultLine } from '../../src/heist/vaultWords';
+import { everyLatchedLine } from '../../src/heist/latchedWords';
 import { everyLinkLine } from '../../src/heist/links';
 import { everyOutAct } from '../../src/heist/rounds';
 import { everyLastWord } from './endings';
@@ -62,11 +63,11 @@ const FOR_ANOTHER: readonly string[] = [
  * the gaoler's hook, whoever stirs or sees him, what is shut, and a plan that is blown. Only those that are not as they are for all of them.
  */
 export const ALONE: readonly string[] = [...new Set([
-  ...OPENS_ALONE, IN_ALONE['by a window']!, ...everyLineAlone(['Silver thimble', 'Bracelet', 'Golden teapot'], 'mouse'),
+  ...OPENS_ALONE, IN_ALONE['by a window']!, ...everyLineAlone(['Sausages', 'Honey cake', 'Game pie'], 'mouse'),
   ...[
     AGAIN, HER_OWN_DOOR.replace('The rest of us wait', 'I wait'), INTRO, ...everyPawEnding(['the jail’s keys']), 'Nothing there. We have the keys. Now the mouse’s door, the one with paws at the bars.',
     'This is our floor.', 'The next landing is ours, by the door on the left as we come to it.', 'Not the one we tried: the door behind us.', 'The door by the red shield, behind us.',
-    ...Object.values(MOUSE_SAYS), ...everyShutLine(), ...everyLeverLine(), ...everyLineWrong(), ...Object.values(WARNINGS),
+    ...Object.values(MOUSE_SAYS), ...everyShutLine(), ...everyLatchedLine(), ...everyLeverLine(), ...everyLineWrong(), ...Object.values(WARNINGS),
   ].flatMap((line) => (byHimself(line) === line ? [] : [byHimself(line)])),
 ])];
 
@@ -75,7 +76,7 @@ export const ALWAYS: readonly string[] = [
   ...FOR_ANOTHER, NEXT_DAY,
   'We take, for, and, then, here, last of all.',
   // The links between their scenes (#194).
-  ...everyLinkLine(), ...everyLiftLine(), ...everyLeverLine(), ...everyVaultLine(), ...everySetSaying(SET_KINDS), FOR_US, HER_OWN_DOOR,
+  ...everyLinkLine(), ...everyLatchedLine(), ...everyLiftLine(), ...everyLeverLine(), ...everyVaultLine(), ...everySetSaying(SET_KINDS), FOR_US, HER_OWN_DOOR,
   ...everyWayIn(), ...everyLastLine(),
   ...['down in its valley', 'up on its crag', 'on the edge of the sea', 'with a river running through it', 'astride its gorge'].map((stands) => `Tonight, this castle, ${stands}: six floors.`),
   ...['a square wall round it', 'an eight-sided wall round it', 'a crooked wall round it', 'one wall inside another'].map((wall) => `Six floors, and ${wall}.`),

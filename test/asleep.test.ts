@@ -345,12 +345,12 @@ it('the sun is between the curtains only on its own side of the castle, by day, 
   expect(lines(0).every(({ line }) => !line)).toBe(true);
 });
 
-it('the moonstone earrings are what lies by the bedside in Belfry Crag, in every heist that is sent there', () => {
+it('the bishop’s hat is what lies by the bedside in Belfry Crag, in every heist that is sent there', () => {
   const { recipe } = CASTLES.find(({ id }) => id === 'belfry-crag')!;
   for (let seed = 1; seed <= 40; seed++) {
     const stops = heistRecipe(settle(recipe, seed), seed).criticalRoute!.stops as readonly HeistStop[];
     const bedside = stops.filter(({ purpose }) => purpose === 'best bedchamber');
-    expect(bedside.map(({ thing, round }) => [thing, round]), `seed ${seed}`).toEqual([['Moonstone earrings', 2]]);
+    expect(bedside.map(({ thing, round }) => [thing, round]), `seed ${seed}`).toEqual([['Jewelled hat', 2]]);
     // And nothing twice.
     const things = stops.flatMap(({ thing }) => thing ?? []);
     expect(new Set(things).size).toBe(things.length);

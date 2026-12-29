@@ -28,7 +28,7 @@ import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './cast
 import { settle } from './castle/wish';
 import { createWorkshop } from './castle/workshop';
 import type { Gaoler } from './guards/gaoler';
-import { asleepIn, clearSleepers, setGaolerInPlay, setGuardsInPlay } from './guards/live';
+import { asleepIn, clearSleepers, gaolerOf, guardsInPlay, setGaolerInPlay, setGuardsInPlay } from './guards/live';
 import { nameHouse } from './houses';
 import { plantOf } from './materials/housePlants';
 import { stoneOf } from './materials/houseStone';
@@ -39,6 +39,7 @@ import { isInSight } from './deeds/inSight';
 import { createDeedsOnPage } from './deeds/onPage';
 import { createWalkDeeds } from './page/walkDeeds';
 import { setUpControls } from './player/controlsOnPage';
+import { createPeek, type Peek } from './player/peek';
 import { createFollowCamera, type FollowCamera, type FollowView } from './player/followCamera';
 import { animalNamed, fetchCrew, wearOutfit } from './crew/crew';
 import { clearLeaves } from './castle/seeThrough';
@@ -60,7 +61,7 @@ import { metres } from './scale';
 import { createMotion, type Motion } from './crew/motion';
 import { setUpPlayAs } from './crew/playAs';
 import { feelingOfGuards } from './crew/storybook/ofGuards';
-import { EYE_HEIGHT } from './player/measures';
+import { CROUCH_DROP, EYE_HEIGHT } from './player/measures';
 import { placePlayer } from './player/movement';
 import { deviceStore } from './player/settings';
 import { createWalk, type View, type Walk } from './player/walk';
@@ -201,7 +202,7 @@ const narrator = createNarrator(deviceStore, createVoice({
 });
 wakeOnTouch(speaker, () => (narrator.telling.voice && heistPlay.isOn) || sounds.settings.isOn || (heistMusic.settings.isOn && (heistPlay.isOn || heistMusic.opening.isOn)));
 /** What the castle's own does in each picture (page/castleTick.ts). */
-const castleTick = createCastleTick({ heistPlay, sounds, atHome, theyComeHome: (loud) => hearing.theyComeHome(loud) });
+const castleTick = createCastleTick({ heistPlay, deeds, sounds, atHome, theyComeHome: (loud) => hearing.theyComeHome(loud) });
 
 const anySeed = () => Math.floor(Math.random() * 1_000_000);
 
@@ -213,6 +214,8 @@ const fox = createPlayerFigure(animalNamed(settings.playAs));
 setUpPlayAs(element('#play-as'), settings, set, fox);
 let motion: Motion | undefined;
 let follow: FollowCamera | undefined;
+/** A look round a corner or over a rail, on a heist's walk. */
+let peek: Peek | undefined;
 /** What there is on the page now, for its parts in other files (src/page/). */
 const pageNow: PageNow = {
   get castle() { return castle; },
@@ -490,6 +493,7 @@ function startWalk(start = castle?.start) {
   clatter.meet(walk);
   motion = createMotion(start.yaw, () => fox.animal.habits);
   follow = createFollowCamera(castle.level);
+  peek = createPeek(castle.level);
   rideShot = createRideShot(castle.level, carriersIn(castle.dressed), () => heistPlay.onLanding);
 }
 
@@ -730,6 +734,17 @@ function frame(now: number) {
     tell(words);
   }
 }
+/** Whoever sleeps or stands guard about here, or will as this walk gets to them, is somebody to peek at: whether the player does. */
+function peeksOnWalk(castle: OpenCastle, { x, y, z, yaw, vx, vz, crouching = false }: Walk['player'], seconds: number): boolean {
+  const { dressed } = castle;
+  const gaoler = gaolerOf(dressed);
+  const about = [...(guardsInPlay(dressed)?.bodies() ?? heistPlay.guardsAhead()), ...asleepIn(dressed).map(({ own }) => own.body), ...(gaoler ? [gaoler.body] : [])];
+  const deed = peek!.look({ head: { x, y: y + EYE_HEIGHT - (crouching ? CROUCH_DROP : 0), z }, yaw, speed: Math.hypot(vx, vz), seen: about.map((one) => ({ x: one.x, y: one.y + LOOKS_ON, z: one.z })) }, seconds);
+  peek!.hold(deed !== undefined && deeds.offer(deed).isHeld);
+  return peek!.isHeld;
+}
+/** How high on somebody one looks: on the middle of whoever stands, and not over whoever lies. */
+const LOOKS_ON = metres(0.7);
 function walkAndDraw(now: number) {
   // Held, the fox still turns to where it faces and the camera comes round behind it: only the walk and the clocks stop.
   // A phone that was locked, or a page out of sight, comes back with one picture long after the last: only a second of that is played.
@@ -764,8 +779,12 @@ function walkAndDraw(now: number) {
     document.body.classList.toggle('walks-by-deeds', heistPlay.isOn);
     const isOnWalk = heistPlay.isOn && !minigames.isPlaying && !scenes.isPlaying && !opening.hasPlayer && !isCutting && !isPause;
     const jumps = isOnWalk && castle ? walkDeeds.offer(castle, walk.player, walk.player.yaw - (Math.hypot(pushed.right, pushed.forward) > 0.2 ? Math.atan2(pushed.right, pushed.forward) : 0), hasWings && isHigh && !heistPlay.isGliding, heistPlay.isCarryingOut !== undefined, seconds) : undefined;
+    // Round a corner or over a rail, at whoever is there: only where there is somebody, and it is only the picture that goes.
+    const isPeeking = isOnWalk && castle !== undefined && peeksOnWalk(castle, walk.player, seconds);
+    if (!isOnWalk) peek?.stop();
+    heistPlay.peeks(isOnWalk && peek?.isOut === true);
     const asked = { ...pushed, jump: controls.takeJump() || jumps?.jump === true, ...(hasWings && (controls.isJumpHeld || jumps?.isHeld) && { wings: true }) };
-    const [{ x: fromX, z: fromZ }, wish] = [walk.player, isCutting || isPause ? { ...asked, right: 0, forward: 0, jump: false } : asked];
+    const [{ x: fromX, z: fromZ }, wish] = [walk.player, isCutting || isPause || isPeeking ? { ...asked, right: 0, forward: 0, jump: false } : asked];
     // The opening's climb, a minigame or the walk: one of them has the player.
     const isClimbing = opening.climb(walk, seconds, wish);
     // One that begins under the plan, held, waits there for it.
@@ -803,6 +822,7 @@ function walkAndDraw(now: number) {
     if (tookThing) narrator.own(fox.animal.name as CrewName, 'taken');
     castleTick.doors(castle, walk.player, seconds);
     sounds.hear(heistPlay.jingled(isTrying ? goes.yaw : undefined));
+    sounds.hear(heistPlay.heardOfDoors());
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
     blownWord.show(heistPlay.scramble);
     castleTick.household(castle, walk.player, seconds, fox.animal.name, { isInMinigame, isInScene: scenes.isPlaying });
@@ -839,10 +859,11 @@ function walkAndDraw(now: number) {
     const ducks = !isInMinigame && castle !== undefined && (ducksAt(castle.greatDoors, fox.animal.name, walk.player) || (!scenes.isPlaying && holeEyesInPlay(castle.dressed)?.stoopsTo !== undefined));
     motion!.advance({ ...walk.player, x: own.x, z: own.z, ...(ducks && { crouching: true }) }, shown, isInMinigame ? minigames.facing : isThird ? (scenes.isPlaying ? scenes.facing : undefined) : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(clatter.feels && !isInMinigame && !scenes.isPlaying && { feels: clatter.feels }), ...(took && !scenes.isPlaying && { took }) });
     if (follow) follow.tall = tallOf(fox.animal.name);
-    const behind = isThird ? follow!.follow(own, shown, doing.aim !== undefined, !isInMinigame && !scenes.isPlaying && (clatter.isBefore(walk.player) || heistPlay.isBeforePrize(walk.player))) : { ...own, distance: 0, isFirstPerson: true };
+    const behind = isThird ? follow!.follow(own, shown, doing.aim !== undefined, !isInMinigame && !scenes.isPlaying && (clatter.isBefore(walk.player) || heistPlay.isBeforePrize(walk.player) || heistPlay.isAtDoor(walk.player))) : { ...own, distance: 0, isFirstPerson: true };
     // A lift that takes them is seen from beside its way, and Mouse at a mousehole from beside that.
     const peeps = castle && holeEyesInPlay(castle.dressed)?.stoopsTo;
-    const ownView = opening.view(isThird && !isAiming && !isInMinigame && !isClimbing && !scenes.isPlaying ? rideShot!.view(behind, walk.player, shown, peeps && peepFrom(castle!.level, peeps)) : behind);
+    const stands = opening.view(isThird && !isAiming && !isInMinigame && !isClimbing && !scenes.isPlaying ? rideShot!.view(behind, walk.player, shown, peeps && peepFrom(castle!.level, peeps)) : behind);
+    const ownView = isOnWalk && peek ? peek.view(stands, shown) : stands;
     // Into the bat's flight the picture goes from over the castle, where the change has left it, and not from the room before.
     const inCut = !isClimbing && !scenes.isPlaying && heistPlay.cut && !heistPlay.cut.isPlaying ? scenes.over : undefined;
     // Or the picture after the scenes would begin to come back from a minigame that ended before them.

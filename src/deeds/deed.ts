@@ -89,5 +89,7 @@ export const NO_DEEDS: Deeds = { offer: () => NOTHING_DONE };
 
 /** Once it is there, a deed stays up to so much further than its reach, or it would flicker at the edge of it. */
 export const SLACK = 1.2;
+/** The key of a look round a corner, on a computer. */
+export const PEEK_KEY = 'KeyQ';
 /** The key of what is done with the paws, on a computer. */
 export const PAWS_KEY = 'KeyE';

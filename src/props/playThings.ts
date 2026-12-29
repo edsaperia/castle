@@ -23,7 +23,6 @@ const SILVER = 0xc9ced4;
 const RUBY = 0xb3202c;
 const SAPPHIRE = 0x2b4fb0;
 const EMERALD = 0x1f8a55;
-const GLASS = 0x7fb8c9;
 const PEACOCK = 0x0f7394;
 const CRUST = 0xb9742f;
 const CRUMB = 0xf0d49a;
@@ -114,61 +113,12 @@ export function thingShape(kind: Exclude<ThingKind, 'Crown'>): THREE.BufferGeome
         ...[-1, 1].map((z) => jewel(-0.085, 0.253, z * 0.017, SAPPHIRE, 0.005)),
       ]);
     }
-    case 'Salt cellar':
-      return joined([
-        lathe([[0, 0], [0.068, 0], [0.064, 0.014], [0.03, 0.03], [0.022, 0.08], [0.034, 0.1], [0.022, 0.115], [0.06, 0.145], [0.066, 0.17], [0.056, 0.17], [0.05, 0.155], [0, 0.15]], GILT),
-        lathe([[0.05, 0.156], [0.03, 0.172], [0, 0.18]], IVORY),
-        ...jewels(0.033, 0.1, 5, RUBY),
-      ]);
-    case 'Reliquary':
-      // A little gabled house of gold, with crystal in its sides.
-      return joined([
-        tinted(box(metres(0.18), metres(0.02), metres(0.11), 0, metres(0.01), 0), GILT),
-        tinted(box(metres(0.155), metres(0.11), metres(0.085), 0, metres(0.075), 0), GILT),
-        tinted(new THREE.CylinderGeometry(metres(0.062), metres(0.062), metres(0.17), 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).translate(0, metres(0.16), 0), GILT),
-        tinted(box(metres(0.09), metres(0.06), metres(0.09), 0, metres(0.075), 0), GLASS),
-        tinted(box(metres(0.008), metres(0.04), metres(0.008), 0, metres(0.225), 0), GILT),
-        ...[-1, 1].flatMap((x) => [-1, 1].map((z) => jewel(x * 0.063, 0.075, z * 0.045, x * z > 0 ? RUBY : SAPPHIRE))),
-      ]);
-    case 'Jewelled book':
-      return joined([
-        tinted(box(metres(0.2), metres(0.06), metres(0.26), 0, metres(0.03), 0), 0x23305e),
-        tinted(box(metres(0.187), metres(0.05), metres(0.25), metres(0.009), metres(0.03), 0), PAGES),
-        tinted(box(metres(0.17), metres(0.004), metres(0.23), 0, metres(0.062), 0), GILT),
-        tinted(box(metres(0.14), metres(0.005), metres(0.2), 0, metres(0.0625), 0), 0x23305e),
-        ...[-1, 1].flatMap((x) => [-1, 1].map((z) => jewel(x * 0.075, 0.064, z * 0.105, RUBY))), jewel(0, 0.065, 0, EMERALD, 0.018),
-      ]);
-    case 'Golden king':
-      return joined([
-        lathe([[0, 0], [0.038, 0], [0.035, 0.016], [0.018, 0.032], [0.013, 0.105], [0.024, 0.115], [0.021, 0.135], [0, 0.135]], GILT),
-        tinted(box(metres(0.009), metres(0.036), metres(0.009), 0, metres(0.15), 0), GILT),
-        tinted(box(metres(0.026), metres(0.009), metres(0.009), 0, metres(0.154), 0), GILT),
-        ...jewels(0.024, 0.118, 4, SAPPHIRE),
-      ]);
-    case 'Astrolabe':
-      // A brass disc on a stand, with its rings.
-      return joined([
-        lathe([[0, 0], [0.05, 0], [0.045, 0.012], [0.01, 0.025], [0.008, 0.07], [0, 0.07]], GILT),
-        tinted(new THREE.CylinderGeometry(metres(0.075), metres(0.075), metres(0.01), 20).rotateX(Math.PI / 2).translate(0, metres(0.14), 0), GILT),
-        tinted(new THREE.TorusGeometry(metres(0.078), metres(0.008), 5, 20).translate(0, metres(0.14), 0), DARK_WOOD),
-        tinted(new THREE.TorusGeometry(metres(0.04), metres(0.004), 4, 16).translate(metres(0.015), metres(0.15), metres(0.007)), SILVER),
-        tinted(box(metres(0.14), metres(0.01), metres(0.004), 0, 0, metres(0.008)).rotateZ(0.6).translate(0, metres(0.14), 0), SILVER),
-        jewel(0, 0.14, 0.009, RUBY, 0.012),
-      ]);
     case 'Scent bottle':
       return joined([
         lathe([[0, 0], [0.028, 0], [0.042, 0.03], [0.036, 0.065], [0.014, 0.085], [0.012, 0.1], [0, 0.1]], PEACOCK),
         lathe([[0.043, 0.026], [0.045, 0.03], [0.043, 0.034]], GILT),
         lathe([[0, 0.098], [0.016, 0.098], [0.016, 0.108], [0.006, 0.112], [0, 0.112]], GILT),
         jewel(0, 0.122, 0, EMERALD, 0.013),
-      ]);
-    case 'Jewel casket':
-      return joined([
-        tinted(box(metres(0.2), metres(0.075), metres(0.13), 0, metres(0.0375), 0), DARK_WOOD),
-        tinted(new THREE.CylinderGeometry(metres(0.065), metres(0.065), metres(0.2), 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.75, 1).translate(0, metres(0.076), 0), DARK_WOOD),
-        ...[-0.075, 0, 0.075].map((x) => tinted(box(metres(0.014), metres(0.079), metres(0.136), metres(x), metres(0.0395), 0), GILT)),
-        tinted(box(metres(0.206), metres(0.01), metres(0.136), 0, metres(0.076), 0), GILT),
-        jewel(0, 0.07, 0.069, RUBY, 0.016), jewel(-0.04, 0.05, 0.066, EMERALD), jewel(0.04, 0.05, 0.066, SAPPHIRE),
       ]);
     case 'Gold candlestick':
       // Taller than an iron one, on a broad foot, with a knop half way up and rubies round it; a white candle.

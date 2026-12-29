@@ -23,6 +23,7 @@ import { dungeon } from './features/dungeon';
 import { floorLevers } from './features/floorLevers';
 import { greatDoors } from './features/greatDoors';
 import { linkDoors } from './features/linkDoors';
+import { latched } from './features/latched';
 import { gaoler } from './features/gaoler';
 import { entrances } from './features/entrances';
 import { furnishings } from './features/furnishings';
@@ -91,6 +92,7 @@ export const FEATURES: readonly AnyFeature[] = [
   candlelit,
   dungeon,
   linkDoors,
+  latched,
   strongroom,
   greatDoors,
   gaoler,

@@ -61,7 +61,7 @@ With any there, the round button in the corner is put away. Say something in `bu
 
 **A word, or a shape** where the deed is a direction: an `arrow` (left, right, up, down, or the way that a place is in the picture), a `bent arrow` for turning, an `eye` for *Peek*. A word is one, or two short ones: 68 px across is all there is.
 
-**The rim is the meter.** `ring` says how full: it `fills` as something gets done, in gold, and `runs out` as something is used up, red at the last. Without it, a hold with `seconds` and rapid presses fill their own.
+**The rim is the meter.** `ring` says how full: it `fills` as something gets done, in gold, and `runs out` as something is used up, red at the last. The rim is of brass, and where there is a meter it is a dark groove that it fills ([LEATHER.md](LEATHER.md)). Without it, a hold with `seconds` and rapid presses fill their own.
 
 Each case of the review in #612, groups B to E, is written out as data in `test/deeds.test.ts`.
 
@@ -83,6 +83,8 @@ Each case of the review in #612, groups B to E, is written out as data in `test/
 | *Unlock* | a door with the key to it in hand, a link's or a cell's | press |
 | *Pull* | a machine's lever | dragged over; then they hang on it, as ever |
 | *Open* | a window from inside | its shutters dragged aside |
+| *Open* | a door that is only shut ([heist/latched.md](heist/latched.md)), at its handle | dragged the way it swings, slowly or not; let go half way, it stays so; a tap is a shove. The rim is how much quiet is left in it, where somebody would hear |
+| *Peek*, an eye ([PEEK.md](PEEK.md)) | at an edge that somebody is behind; at a mousehole, for Mouse | held |
 | *Lift* | a door's bar | held, on the walk and in its scene; the rim is how far up it is |
 | *Glide* | over the edge that Bat goes over ([WAYS.md](WAYS.md)); and under the thumb while he is in the air | press; held in the air |
 | *Jump* | on what there is to get over or on to | press; for Bat, held is his wings |

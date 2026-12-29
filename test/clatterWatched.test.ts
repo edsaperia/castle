@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { OpenCastle } from '../src/castle/createCastle';
 import { keptClear } from '../src/clatter/keptClear';
 import { createClatterPlay } from '../src/clatter/play';
+import { latchedInPlay, type LatchedDoor, type LatchedInPlay } from '../src/heist/latched';
 import type { HeistPlay } from '../src/heist/play/heistPlay';
 import type { Plan } from '../src/heist/plan';
 import { withScenes } from '../src/heist/watches';
@@ -26,7 +27,7 @@ describe('things that can fall, and a scene past the guards', () => {
     expect(kept.length).toBeGreaterThan(0);
     const clatter = createClatterPlay({ append() {} } as unknown as HTMLElement);
     clatter.open({ dressed: castle.dressed, level: castle.level } as unknown as OpenCastle);
-    const heist = { isOn: true, plan: castle.plan, graph: castle.graph, attempt: 0, clock: { state: 'waiting' } };
+    const heist = { isOn: true, plan: castle.plan, graph: castle.graph, attempt: 0, clock: { state: 'waiting' }, asOpen: <T>(work: () => T) => work(), latched: [] as LatchedInPlay[] };
     const pass = () => clatter.advance(1 / 60, heist as unknown as HeistPlay, 'fox');
     for (const end = Date.now() + 4000; !clatter.clatter && Date.now() < end;) pass();
     const inTheWay = () => clatter.clatter!.things.filter(({ placed: { at } }) => kept.some(({ x, y, z }) => Math.abs(y - at.y) < 1 && Math.hypot(x - at.x, z - at.z) < metres(1.5)));
@@ -39,10 +40,25 @@ describe('things that can fall, and a scene past the guards', () => {
     expect(clatter.clatter!.things.length).toBe(all - before);
   });
 
+  it('stands nowhere that a door swings which is found shut', () => {
+    const clatter = createClatterPlay({ append() {} } as unknown as HTMLElement);
+    clatter.open({ dressed: castle.dressed, level: castle.level } as unknown as OpenCastle);
+    const heist = { isOn: true, plan: castle.plan, graph: castle.graph, attempt: 0, clock: { state: 'waiting' }, asOpen: <T>(work: () => T) => work(), latched: [] as LatchedInPlay[] };
+    const pass = () => clatter.advance(1 / 60, heist as unknown as HeistPlay, 'fox');
+    for (const end = Date.now() + 4000; !clatter.clatter && Date.now() < end;) pass();
+    // A door whose leaf would go over the first of them.
+    const { at } = clatter.clatter!.things[0].placed;
+    const all = clatter.clatter!.things.length;
+    heist.latched = [latchedInPlay({ at: [at.x, -at.z - metres(0.8), at.y], out: [0, 1] } as unknown as LatchedDoor)];
+    pass();
+    expect(clatter.clatter!.things.length).toBeLessThan(all);
+    expect(clatter.clatter!.things.some(({ placed }) => placed.at === at)).toBe(false);
+  });
+
   it('stands in nobody who sleeps at a table for the fox to take his keys', () => {
     const clatter = createClatterPlay({ append() {} } as unknown as HTMLElement);
     clatter.open({ dressed: castle.dressed, level: castle.level } as unknown as OpenCastle);
-    const heist = { isOn: true, plan: castle.plan, graph: castle.graph, attempt: 0, clock: { state: 'waiting' } };
+    const heist = { isOn: true, plan: castle.plan, graph: castle.graph, attempt: 0, clock: { state: 'waiting' }, asOpen: <T>(work: () => T) => work(), latched: [] as LatchedInPlay[] };
     const pass = () => clatter.advance(1 / 60, heist as unknown as HeistPlay, 'fox');
     for (const end = Date.now() + 4000; !clatter.clatter && Date.now() < end;) pass();
     const all = clatter.clatter!.things.map(({ placed }) => placed);

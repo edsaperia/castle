@@ -62,7 +62,7 @@ describe.each([2, 10, 16])('Owlscar %i', (seed) => {
     const ends = plan.beats.flatMap((_, i) => (isRoundEnd(plan, i) ? [i] : []));
     expect(ends.length).toBeGreaterThan(0);
     for (const i of ends) expect(vaultNext(plan, i) !== undefined).toBe(roundOf(plan.beats[i + 1]) === roundOf(last()));
-    expect(offerWords([], nextRoundThings(plan, ends.at(-1)!), 40, undefined, [vaultNext(plan, ends.at(-1)!)!.item!.kind])).toBe('We leave now with nothing, or we try the vault for the orrery. 40 seconds, and more with each scene.');
+    expect(offerWords([], nextRoundThings(plan, ends.at(-1)!), 40, undefined, [vaultNext(plan, ends.at(-1)!)!.item!.kind])).toBe('We leave now with nothing, or we try the vault for the sun and planets. 40 seconds, and more with each scene.');
   });
 
   it('is told of at the table', () => {
@@ -154,7 +154,7 @@ describe('a castle that found no room for one', () => {
 });
 
 it('is said aloud by its name too, without the sums', () => {
-  expect(aloud(offerWords(['Silver ewer'], ['Astrolabe', 'Orrery'], 300, undefined, ['Orrery']))).toBe('We leave now, or we try the vault, for the orrery.');
+  expect(aloud(offerWords(['Silver ewer'], ['Telescope', 'Orrery'], 300, undefined, ['Orrery']))).toBe('We leave now, or we try the vault, for the sun and planets.');
   expect(aloud(offerWords([], [], 5, undefined, []))).toBe('We leave now, or we try the vault.');
 });
 

@@ -23,6 +23,7 @@ import type { findOpeningClimb, OpeningClimb } from '../openingClimb';
 import type { MinigamePlay } from '../../minigames/play';
 import type { Standing } from '../../minigames/standing';
 import type { Mark, NamedRoom } from '../places';
+import type { LatchedInPlay } from '../latched';
 import type { Guide, Guiding } from '../guide';
 import type { CutChoice, CutKind } from '../cuts';
 import type { CrewName } from '../ask';
@@ -79,6 +80,7 @@ export interface HeistNow {
   /** The chest that the mouse came in, beside where she begins. */
   chest?: ChestAt;
   doors: DoorInPlay[];
+  latched: readonly LatchedInPlay[];
   keys: KeyInPlay[];
   windows: WindowInPlay[];
   keyLineNow: string | undefined;
@@ -193,6 +195,8 @@ export function heistNow(): HeistNow {
   heist.things = [];
   /** The links' doors, and how far each is open. */
   heist.doors = [];
+  /** The doors that are only shut. */
+  heist.latched = [];
   /** The links' keys, and how many hands each has reached. */
   heist.keys = [];
   /** The links' windows, and how far each is open. */
