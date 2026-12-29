@@ -185,6 +185,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       page.classList.toggle('minigame-bare', playing.button === '');
       page.classList.toggle('minigame-plays', onlyPlays(playing));
       page.classList.toggle('minigame-by-deeds', !playing.keepsButton && (playing.deeds?.length ?? 0) > 0);
+      page.classList.toggle('minigame-sees-through', playing.seesThrough === true);
       page.classList.toggle('minigame-all-button', playing.isAllButton === true);
       page.classList.toggle('minigame-ready', playing.isReady === true || playing.shows?.isHeld === true);
       page.classList.toggle('minigame-shows', playing.shows !== undefined);

@@ -1,5 +1,5 @@
-// The drawing of the climb on its wall: the holds, what has become of them, the hold that the button goes to, the moment
-// to leap, the rope, and crumbs of stone and leaves. It reads the run, and changes nothing in it.
+// The drawing of the climb on its wall: the holds, what has become of them, the rope, and crumbs of stone and leaves. (Their
+// buttons are the page's: `buttons.ts`.) It reads the run, and changes nothing in it.
 import * as THREE from 'three';
 import { lightByCarried } from '../../castle/carriedLight';
 import { BEAM_OUT, beamHold, crumb, ivyHold, knot, ledgeHold, looseHold, socketHold, stoneHold } from '../../props/climbingHolds';
@@ -22,15 +22,14 @@ type Shape = Exclude<HoldKind, 'top'> | 'socket';
 const Y = new THREE.Vector3(0, 1, 0);
 const CRUMBS = 48;
 
-/** A soft ring, or a soft dark round, as a picture. */
-function softPicture(of: 'ring' | 'round'): THREE.Texture {
+/** A soft round, as a picture. */
+function softRound(): THREE.Texture {
   const size = 64;
   const pixels = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const r = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2);
-      const strength = of === 'ring' ? Math.max(0, 1 - Math.abs(r - 0.78) / 0.17) ** 1.3 + 0.22 * Math.max(0, 1 - r) : Math.max(0, 1 - r) ** 1.2;
-      pixels.set([255, 255, 255, Math.round(255 * Math.min(1, strength))], (y * size + x) * 4);
+      pixels.set([255, 255, 255, Math.round(255 * Math.max(0, 1 - r) ** 1.2)], (y * size + x) * 4);
     }
   }
   const map = new THREE.DataTexture(pixels, size, size);
@@ -45,7 +44,7 @@ export function createClimbView({ group, carried }: MinigameStage, run: ClimbRun
   group.add(own);
   // A little light of their own, so that a hold can be told from the wall on the darkest night.
   const lit = lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, emissive: 0x3a2e1e }), carried);
-  const [ring, round] = [softPicture('ring'), softPicture('round')];
+  const round = softRound();
   const shapes: Record<Shape, () => THREE.BufferGeometry> = { stone: stoneHold, ledge: ledgeHold, loose: looseHold, ivy: ivyHold, beam: beamHold, socket: socketHold };
   const meshes = new Map((Object.keys(shapes) as Shape[]).map((shape) => {
     const mesh = new THREE.InstancedMesh(shapes[shape](), lit, holds.length);
@@ -59,19 +58,6 @@ export function createClimbView({ group, carried }: MinigameStage, run: ClimbRun
   shades.frustumCulled = false;
   own.add(shades);
 
-  /** Every hold that a leap goes to from here has a soft light behind it, so that nobody has to guess how far they can go. */
-  const glints = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: round, color: 0xffc862, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3 }), holds.length);
-  glints.frustumCulled = false;
-  own.add(glints);
-
-  const sprite = (colour: number) => {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: ring, color: colour, transparent: true, depthWrite: false, depthTest: false, fog: false }));
-    mesh.renderOrder = 5;
-    mesh.visible = false;
-    own.add(mesh);
-    return mesh;
-  };
-  const [target, moment] = [sprite(0xffd873), sprite(0xffffff)];
   /** The guard's lantern on the wall over him: whoever moves in its light is heard. */
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: round, color: 0xffb24a, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3 }));
   glow.visible = false;
@@ -112,8 +98,6 @@ export function createClimbView({ group, carried }: MinigameStage, run: ClimbRun
   }
   let told = 0;
   let time = 0;
-  /** How big the target's ring is drawn: it lands on each new hold. */
-  let [shownTarget, landing] = [-1, 0];
 
   /** Where a stretched rope goes, from one place to another. */
   function stretch(from: THREE.Vector3, to: THREE.Vector3) {
@@ -141,7 +125,7 @@ export function createClimbView({ group, carried }: MinigameStage, run: ClimbRun
       }
 
       for (const mesh of meshes.values()) mesh.count = 0;
-      shades.count = glints.count = 0;
+      shades.count = 0;
       holds.forEach(({ kind, u, v }, i) => {
         if (kind === 'top') return;
         const wear = now.wear(i);
@@ -159,38 +143,8 @@ export function createClimbView({ group, carried }: MinigameStage, run: ClimbRun
         const [wide, high] = kind === 'ledge' ? [1.7, 0.9] : kind === 'ivy' ? [1.3, 1.5] : [0.95, 0.8];
         put(u, v - low - metres(0.12), 0.006);
         shades.setMatrixAt(shades.count++, matrix.compose(place, turn.setFromEuler(euler.set(0, yaw, 0)), size.set(metres(wide), metres(high), 1)));
-        put(u, v - low - metres(0.06), metres(0.05) + clearanceAt(wall, u, v));
-        if (now.inReach(i)) glints.setMatrixAt(glints.count++, matrix.compose(place, turn, size.set(metres(wide * 1.5), metres(high * 1.7), 1)));
       });
-      for (const mesh of [...meshes.values(), shades, glints]) mesh.instanceMatrix.needsUpdate = true;
-
-      // The hold that the button goes to: gold for a leap, white and thin for one that only a clean spring reaches.
-      const { aim } = now;
-      target.visible = aim !== undefined;
-      if (aim) {
-        const { kind, u, v } = holds[aim.hold];
-        if (aim.hold !== shownTarget) [shownTarget, landing] = [aim.hold, 1];
-        landing *= Math.exp(-14 * seconds);
-        target.rotation.y = put(u, kind === 'ledge' ? v - PAWS_UP + metres(0.1) : v, kind === 'beam' ? BEAM_OUT : metres(0.3));
-        target.position.copy(place);
-        target.scale.setScalar(metres(aim.needsSpring ? 0.62 : 0.8) * (1 + landing * 0.8 + 0.05 * Math.sin(time * 5)));
-        const paint = target.material as THREE.MeshBasicMaterial;
-        paint.color.setHex(aim.needsSpring ? 0xbfd9ff : 0xffd873);
-        paint.opacity = aim.needsSpring ? 0.5 : 0.95;
-      } else shownTarget = -1;
-
-      // The moment to leap: a faint ring closes on the paws as they come to land, is bright for as long as a press is a
-      // clean spring, and is gone when it is too late.
-      moment.visible = now.moment !== undefined;
-      if (now.moment) {
-        const { closes, isNow } = now.moment;
-        moment.rotation.y = put(spot.u, spot.v, metres(0.4) + clearanceAt(wall, spot.u, spot.v));
-        moment.position.copy(place);
-        moment.scale.setScalar(metres(0.85 + 1.7 * closes) * (isNow ? 1.08 : 1));
-        const paint = moment.material as THREE.MeshBasicMaterial;
-        paint.color.setHex(isNow ? 0xfff2b0 : 0xffffff);
-        paint.opacity = isNow ? 1 : 0.3;
-      }
+      for (const mesh of [...meshes.values(), shades]) mesh.instanceMatrix.needsUpdate = true;
 
       // The rope: to the beam, or let down from the top.
       rope.visible = hook.visible = end.visible = false;
@@ -246,7 +200,6 @@ export function createClimbView({ group, carried }: MinigameStage, run: ClimbRun
         if (one instanceof THREE.InstancedMesh) one.dispose();
       });
       lit.dispose();
-      ring.dispose();
       round.dispose();
     },
   };

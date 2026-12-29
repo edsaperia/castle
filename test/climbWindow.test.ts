@@ -21,7 +21,7 @@ import { createMeshLevel } from '../src/player/meshLevel';
 import { createFollowCamera } from '../src/player/followCamera';
 import { EYE_HEIGHT } from '../src/player/measures';
 import { metres } from '../src/scale';
-import { play, playerNamed } from './helpers/climbers';
+import { askedOf, play, playerNamed } from './helpers/climbers';
 import { dressedInHooks, planInHooks } from './helpers/castleInHooks';
 import { firstCastleInHooks } from './helpers/firstCastle';
 
@@ -117,7 +117,7 @@ describe('the open window of a heist’s castle', () => {
   it('is climbed to at all, in every one of them', () => expect(climbs.filter((one) => one === undefined)).toEqual([]));
 
   // In one castle in five, up a wall whose holds happen to lie so, whoever hammers is the sooner: so it is told of all of them together.
-  it.each([['masher', 1.3], ['hammerer', 1.3]] as const)('is come to sooner with care than by a %s of the button, over six castles', (name, times) => {
+  it.each([['masher', 1.3], ['hammerer', 1.3]] as const)('is come to sooner with care than by a %s of the buttons, over six castles', (name, times) => {
     const secondsOf = (who: 'careful' | 'masher' | 'hammerer') => climbs.reduce((sum, one) => sum + play(one, playerNamed(who, one, 1)).time, 0);
     expect(secondsOf(name)).toBeGreaterThan(secondsOf('careful') * times);
   });
@@ -132,7 +132,7 @@ describe('the open window of a heist’s castle', () => {
     let highest = -Infinity;
     let began = Infinity;
     for (let i = 0; i < 60 * 240 && !playing.result; i++) {
-      playing.tick(1 / 60, next(playing.run));
+      playing.tick(1 / 60, askedOf(next(playing.run)));
       if (playing.run.doing.kind !== 'goes over') continue;
       began = Math.min(began, playing.run.time);
       highest = Math.max(highest, playing.body.y);

@@ -6,7 +6,7 @@
 //     at 0 s and 0.6 s, for 1.2 s in all, and gives six pictures of it in one, and the words that were on the screen
 //   curl -sG localhost:4390/do -d out=/tmp/a --data-urlencode "touch=tap 120,200; drag 120,200 400,180"    for a minigame that is
 //     played on the picture: a finger's taps, holds (`hold 120,200`) and drags, one after another, in pixels of the picture, 844 by 390 from its top left
-//     `draw x,y x,y x,y x,y` goes through as many places as there are without lifting
+//     `draw x,y x,y x,y x,y` goes through as many places as there are without lifting. Where things have buttons (docs/DEEDS.md) it is on those
 //   curl -s "localhost:4390/do?out=/tmp/a&press=0,0.6&deed=pull%201&for=1"    presses one of several buttons at their things, by its
 //     name, as the words after a picture have it; with one alone it needs no name
 //   curl -s "localhost:4390/do?out=/tmp/a&act=again&for=0.5"    presses one of the minigame's own small buttons first
@@ -98,15 +98,16 @@ async function begin(own: URLSearchParams): Promise<string> {
   });
   await page.evaluate(() => {
     const { minigames } = (window as any).castleChecks;
-    /** What is asked for, by the minigame's own clock: the stick, and the moments at which the button goes down and up. */
-    const asked = (window as any).playtest = { right: 0, up: 0, presses: [] as number[], holds: [] as [number, number][], deed: '', turn: 0, fast: false, crouch: false, touches: [] as { at: number; kind: string; x: number; y: number }[] };
-    const clock = () => minigames.playing.run?.time ?? minigames.playing.seconds;
+    /** What is asked for, by a clock of its own, which goes as the minigame's ticks do, though its own may wait for a first press: the stick, and the moments at which the button goes down and up. */
+    const asked = (window as any).playtest = { right: 0, up: 0, presses: [] as number[], holds: [] as [number, number][], clock: 0, deed: '', turn: 0, fast: false, crouch: false, touches: [] as { at: number; kind: string; x: number; y: number }[] };
+    const clock = () => asked.clock;
     const wrap = () => {
       const { playing } = minigames;
       if (!playing || playing.isWrapped) return;
       playing.isWrapped = true;
       const tick = playing.tick;
-      playing.tick = (seconds: number) => {
+      playing.tick = (seconds: number, { deeds }: { deeds?: ReadonlyMap<string, unknown> }) => {
+        asked.clock += seconds;
         const press = asked.presses.length > 0 && clock() >= asked.presses[0] - 1e-6;
         if (press) asked.presses.shift();
         const isHeld = press || asked.holds.some(([from, to]) => clock() >= from && clock() < to);
@@ -116,12 +117,15 @@ async function begin(own: URLSearchParams): Promise<string> {
         const touches = [];
         while (asked.touches.length > 0 && clock() >= asked.touches[0].at - 1e-6) {
           const { kind, x, y } = asked.touches.shift()!;
-          touches.push({ kind, id: 1, x: (x - innerWidth / 2) / (innerHeight / 2), y: (innerHeight / 2 - y) / (innerHeight / 2), isFinger: true });
+          const type = kind === 'down' ? 'pointerdown' : kind === 'move' ? 'pointermove' : 'pointerup';
+          // On a button, or beside one, as a finger's own events are: what it comes to is told in the next picture.
+          if (playing.deeds?.length) (document.elementFromPoint(x, y) ?? document.body).dispatchEvent(new PointerEvent(type, { pointerId: 78, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, clientX: x, clientY: y }));
+          else touches.push({ kind, id: 1, x: (x - innerWidth / 2) / (innerHeight / 2), y: (innerHeight / 2 - y) / (innerHeight / 2), isFinger: true });
         }
         // A press is on the button that was named, or on the only one there is; held, on whichever that is by then.
         const deed = (playing.deeds ?? []).find(({ id }: { id: string }, _: number, all: unknown[]) => (asked.deed ? id === asked.deed : all.length === 1));
-        const deeds = new Map(deed && isHeld ? [[deed.id, { isShown: true, isPressed: press, isHeld, isDone: press, isLetGo: false, isTap: false, heldFor: 0, share: 0 }]] : []);
-        tick.call(playing, seconds, { right: asked.right, up: asked.up, press, isHeld, deeds, turnLeft, fast: asked.fast, crouch: asked.crouch, touches, wide: innerWidth / innerHeight });
+        const pressed = new Map<string, unknown>([...(deeds ?? []), ...(deed && isHeld ? [[deed.id as string, { isShown: true, isPressed: press, isHeld, isDone: press, isLetGo: false, isTap: false, heldFor: 0, share: 0 }] as const] : [])]);
+        tick.call(playing, seconds, { right: asked.right, up: asked.up, press, isHeld, deeds: pressed, turnLeft, fast: asked.fast, crouch: asked.crouch, touches, wide: innerWidth / innerHeight });
       };
     };
     // A guard out of the picture is only heard: in words, for whoever has no ears here.
@@ -229,8 +233,7 @@ async function play(own: URLSearchParams): Promise<string> {
   // As on the page, the hint to swipe goes once they have looked round.
   if (turn) await page.evaluate(() => { const hint = document.querySelector<HTMLElement>('#look-hint'); if (hint) hint.hidden = true; });
   const start = await page.evaluate(({ moments, touches, ...how }: { touches: { at: number; kind: string; x: number; y: number }[]; right: number; up: number; deed: string; turn: number; fast: boolean; crouch: boolean; moments: string[] }) => {
-    const { playing } = (window as any).castleChecks.minigames;
-    const from = playing.run?.time ?? playing.seconds;
+    const from = (window as any).playtest.clock;
     // A press is a moment, or, held, two with a dash between.
     const each = moments.map((one) => one.split('-').map((value) => from + Number(value)));
     Object.assign((window as any).playtest, { ...how, presses: each.map(([at]) => at), holds: each.filter((one) => one.length === 2), touches: touches.map((one) => ({ ...one, at: from + one.at })) });
@@ -244,7 +247,7 @@ async function play(own: URLSearchParams): Promise<string> {
       const { minigames } = (window as any).castleChecks;
       const look = () => {
         const { playing } = minigames;
-        const now = playing.run?.time ?? playing.seconds;
+        const now = (window as any).playtest.clock;
         if (playing.result || now >= until - 1e-6) {
           minigames.pace = playing.result ? 1 : 0;
           done();

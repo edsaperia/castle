@@ -90,6 +90,8 @@ export interface Playing {
   readonly isByDeeds?: true;
   /** Its button stays in the corner, under the thumb that flies, though there are `deeds` besides; and a press anywhere is that one's. */
   readonly keepsButton?: true;
+  /** The buttons of its deeds are open in the middle: what they are on says what it is, better than a word. */
+  readonly seesThrough?: true;
   /** Small buttons of its own besides, under the task, each with a key on a computer: "Begin again". */
   readonly actions?: readonly { readonly name: string; readonly label: string; readonly key: string; readonly isOff?: boolean }[];
   /** One of those pressed. */

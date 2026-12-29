@@ -289,6 +289,19 @@ body.minigame-all-button #move-stick {
   display: none;
 }
 
+/* A button that is open in the middle, for its thing to be seen in it: a hold on a wall. */
+body.minigame-sees-through .deed:not(.is-held) {
+  background: radial-gradient(circle closest-side, transparent 72%, rgb(36 32 28 / 55%));
+}
+
+body.minigame-sees-through .deed.is-held {
+  background: rgb(232 201 122 / 45%);
+}
+
+body.minigame-sees-through .deed .deed-face {
+  visibility: hidden;
+}
+
 /* The stick leans by itself, as it is to be pushed, until a thumb is on it (`shows`). */
 body.minigame-shows #move-stick:not(.held) > * {
   transform: translate(calc(var(--shows-right) * var(--reach) * 0.8), calc(var(--shows-down) * var(--reach) * 0.8)) !important;

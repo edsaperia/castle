@@ -1,11 +1,11 @@
-// Plays the climb that is under way in the castle's page to its end, well, through what the stick and the button ask for:
+// Plays the climb that is under way in the castle's page to its end, well, through what the page tells of the holds' buttons:
 // along the way up, waiting for the guard. For the browser checks, and tested by itself (test/playClimb.test.ts).
 import type { ClimbRun } from '../../src/minigames/climb/climb';
 
 interface Page { evaluate(act: string): Promise<unknown> }
 
-/** What it asks for now, looking at the climb. It goes to the page as its own source, so it can use nothing from outside itself. */
-export function climber(run: ClimbRun): () => { right: number; up: number; press: boolean; isHeld: boolean } {
+/** The hold that it presses now, looking at the climb. It goes to the page as its own source, so it can use nothing from outside itself. */
+export function climber(run: ClimbRun): () => number | undefined {
   const { holds } = run.climb;
   const way = holds.map((_, i) => i).filter((i) => holds[i].isOnWay);
   /** The next hold of the way up; from one beside it, the nearest of the way that is higher. */
@@ -41,23 +41,18 @@ export function climber(run: ClimbRun): () => { right: number; up: number; press
   };
   let pressed = -1;
   return () => {
-    const { doing } = run;
-    const asked = { right: 0, up: 0, press: false, isHeld: false };
-    if (doing.kind === 'swings') asked.press = run.aim?.hold === after(doing.beam);
-    // It points on in the air already, to see where the ring goes.
+    const { doing, moment, offers } = run;
+    /** The one that leads up the way, if it has a button; or else the one that the page would have them take. */
+    const meant = (hold: number) => (offers.find((one) => one.hold === after(hold)) ?? offers[0])?.hold;
+    if (doing.kind === 'swings') return moment?.isNow ? offers[0]?.hold : undefined;
     const hold = doing.kind === 'holds' ? doing.hold : doing.kind === 'leaps' ? doing.to : undefined;
-    // As it waits the stick is let go too: pushed, it has the paws reach for the next hold, and that is heard.
-    if (hold !== undefined && isTime(hold)) {
-      const from = doing.kind === 'holds' ? run.spot : holds[hold];
-      const next = holds[after(hold)];
-      const angle = Math.atan2(next.v - from.v, next.u - from.u);
-      // Just as the paws land, a clean spring, which is quick and tires nothing: if the ring is on the hold that is meant, for it may be on one beside the way.
-      const isSpring = run.moment?.isNow === true && run.aim?.hold === after(hold) && run.time - pressed > 0.2;
-      const isRested = doing.kind === 'holds' && run.time - doing.since > 0.3 && run.time - pressed > 0.4;
-      Object.assign(asked, { right: Math.cos(angle), up: Math.sin(angle), press: isSpring || isRested });
-      if (asked.press) pressed = run.time;
-    }
-    return asked;
+    if (hold === undefined || !isTime(hold)) return undefined;
+    // Just as the paws land, a clean spring, which is quick and tires nothing.
+    const isSpring = moment?.isNow === true && run.time - pressed > 0.2;
+    const isRested = doing.kind === 'holds' && run.time - doing.since > 0.3 && run.time - pressed > 0.4;
+    if (!isSpring && !isRested) return undefined;
+    pressed = run.time;
+    return meant(hold);
   };
 }
 
@@ -69,7 +64,11 @@ export const playClimbOut = async (page: Page): Promise<void> => {
     // It looks thirty times a second, however long a slow machine takes over a picture: with one press a second nobody gets up.
     playing.tick = (seconds) => {
       const looks = Math.max(1, Math.ceil(seconds * 30));
-      for (let i = 0; i < looks; i++) tick.call(playing, seconds / looks, asks());
+      for (let i = 0; i < looks; i++) {
+        const hold = asks();
+        const pressed = { isShown: true, isPressed: true, isHeld: false, isLetGo: false, heldFor: 0, isTap: false, share: 0, isDone: true };
+        tick.call(playing, seconds / looks, { right: 0, up: 0, press: false, isHeld: false, deeds: new Map(hold === undefined ? [] : [['hold ' + hold, pressed]]) });
+      }
     };
   })()`);
 };
