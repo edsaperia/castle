@@ -10,6 +10,7 @@ import { settle } from './castle/wish';
 import { setSky } from './guards/howLit';
 import { buildNavGraph, clearJoins } from './guards/navigation';
 import { checkPlan } from './heist/checkPlan';
+import { triedOn } from './heist/tried';
 import { wholePlan } from './heist/wholePlan';
 import { markHeist } from './heist/mode';
 import { called, floorName, marksOf } from './heist/places';
@@ -43,7 +44,9 @@ function show(seed: number) {
     const level = createMeshLevel([ground, ...castleSolids(dressed)]);
     const graph = buildNavGraph(dressed.storeys);
     while (!clearJoins(graph, level)(1000));
-    const { plan, names, dropped, unkept } = wholePlan(dressed, level, graph)!;
+    // With the minigames that this device has seen the least of, as the castle page has them.
+    const tried = triedOn(location.search);
+    const { plan, names, dropped, unkept } = wholePlan(dressed, level, graph, { seen: tried.seen(), wants: tried.wants })!;
     const marks = marksOf(dressed, plan.signs);
     let guessed = 0;
     const total = totalTarget(plan);
