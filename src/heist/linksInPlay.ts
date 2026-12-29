@@ -452,7 +452,7 @@ export const WINDOWS: LinkKind = {
 export const CLEARED: LinkKind = {
   // Whoever comes after her sees whose work the way is, and still which way to go.
   // Who has been here before them: Dog's broken doors and shifted sacks, and what any other has made for this scene (usedWords.ts).
-  first(heist, links, player, room) { return heist.clock.state === 'running' && !heist.leaving?.isBlown ? beenHere(links, player, room) ?? (links.plan ? usedHere(links.plan, links.clock.beat, player.x, -player.z) : undefined) : undefined; },
+  first(heist, links, player, room) { return heist.clock.state === 'running' && !heist.leaving?.isBlown ? beenHere(links, player, room) ?? (links.plan ? usedHere(links.plan, links.clock.beat, player.x, -player.z, ({ kind }) => kind !== 'draught' || heist.hasBrewed) : undefined) : undefined; },
 };
 
 /** A room's lamps shot out for another to cross dark. */

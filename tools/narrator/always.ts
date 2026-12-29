@@ -16,7 +16,7 @@ import { beginning, WARNINGS } from '../../src/heist/spoken';
 import { AT_HOME } from '../../src/campaign/atHome';
 import { CLOCK_LINE, everyWayIn, HER_OWN_DOOR, NO_TIME_LEFT } from '../../src/tavern/briefing';
 import { everyTask } from '../../src/minigames/bonk/words';
-import { DINNER, IN_THE_DARK } from '../../src/minigames/evade/words';
+import { DINNER, DRAUGHT, IN_THE_DARK } from '../../src/minigames/evade/words';
 import { LEVER_LINE } from '../../src/heist/dinnerWords';
 import { FOR_US } from '../../src/minigames/wheel/words';
 import { everyLeverLine } from '../../src/heist/leverWords';
@@ -72,7 +72,7 @@ export const ALWAYS: readonly string[] = [
   // Of a castle's machines, at the table.
   CLOCK_LINE,
   // Of a dinner sent up to a guard, and of whoever is in the kitchen for it.
-  LEVER_LINE, ...Object.values(DINNER),
+  LEVER_LINE, ...Object.values(DINNER), ...Object.values(DRAUGHT),
   // Of the briefing, and home: what is said depends on how hard it is, and on how it went.
   // Why a castle is empty, and until when; and at half a minute left.
   ...Object.values(AT_HOME).flatMap(({ why, soon }) => (soon ? [why, soon] : [why])), NO_TIME_LEFT,

@@ -3,7 +3,7 @@
 import type { CrewName } from '../../heist/ask';
 import { ourFirst } from '../../heist/crewNames';
 import type { MinigameResult } from '../frame';
-import type { EvadeRun } from './evade';
+import { isRoused, type EvadeRun } from './evade';
 import { EVADE } from './measures';
 import { isTurned, type Watch } from './place';
 import { turnBetween, yawTowards } from '../../guards/senses';
@@ -69,6 +69,10 @@ const DINNER_FOR = 9;
 /** And of one who looks after a fountain. */
 export const FOUNTAIN = { running: 'He looks after the fountain. He’s fond of it.', dry: 'His fountain has stopped. Slip by behind him.' } as const;
 
+/** And of one with a sleeping draught in his cup (src/heist/draught.ts). */
+export const DRAUGHT = { waits: 'Our draught’s in his cup. We wait till he’s thirsty.', drinks: 'Down it goes…', asleep: '…and down he goes. He’ll sleep till noon.', other: 'That’s one of them. Mind the other.' } as const;
+const DROPPED_FOR = 5;
+
 /** Of the castle's clock: that it is about to strike, for so long before; and that it does. */
 const BEFORE = 4;
 export const STRIKES = { soon: 'The clock is about to strike. He won’t hear you run.', now: 'It’s striking. Run, but mind his light.' } as const;
@@ -86,14 +90,16 @@ export function saysNow(run: EvadeRun, who?: CrewName, bells?: Bells, late = 0):
   const latest = (kind: string) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
   if (latest('put back')) return 'Wriggled free, and back into hiding.';
   if (run.isLookingRound) return LOOKS_ROUND;
-  if (guards.some(({ state }) => state !== 'patrolling')) return run.isOnlyHeard ? 'He’s heard something. Don’t be there when he looks!' : 'He’s seen something. Out of his light!';
+  if (guards.some(isRoused)) return run.isOnlyHeard ? 'He’s heard something. Don’t be there when he looks!' : 'He’s seen something. Out of his light!';
+  if (run.cup === 'waits' || run.cup === 'drinks') return DRAUGHT[run.cup];
+  if (happenings.some(({ kind, at }) => kind === 'drops' && time - at < DROPPED_FOR)) return watch.guards.length > 1 ? DRAUGHT.other : DRAUGHT.asleep;
   const ofBells = saysOfBells(bells);
   if (ofBells) return ofBells;
   if (latest('nearly')) return 'By a whisker.';
   if (latest('calm')) return 'He thinks it was a draught.';
   if (watch.dinner && time < DINNER_FOR) return DINNER[watch.dinner];
   if (watch.fountain && time < DINNER_FOR) return FOUNTAIN[watch.fountain];
-  if (isTurned(watch)) return undefined;
+  if (isTurned(watch) || (watch.cup && watch.guards.length === 1)) return undefined;
   // The first times, what he goes by.
   if (watch.round <= 2 && !happenings.some(({ kind }) => kind === 'hidden')) return time < 7.5 + late ? 'He sees as far as his light falls. Crouched, less far.' : time < 12 + late ? undefined : time < 17 + late ? 'Running is heard. Walking is not, unless you are close.' : undefined;
   return undefined;

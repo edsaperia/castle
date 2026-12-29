@@ -17,7 +17,9 @@ import { byTheScarf, type Capture, type OnCaught } from './caught';
 import { isClearIn } from './sight';
 import { withPeople } from './solid';
 
-export type EvadeKind = 'unsure' | 'calm' | 'nearly' | 'caught' | 'put back' | 'hidden' | 'past' | 'another way' | 'looks round';
+export type EvadeKind = 'unsure' | 'calm' | 'nearly' | 'caught' | 'put back' | 'hidden' | 'past' | 'another way' | 'looks round' | 'drinks' | 'drops';
+/** Whether a guard has anything on his mind: not one on his round, nor one who sleeps. */
+export const isRoused = ({ state }: Pick<GuardBody, 'state'>): boolean => state !== 'patrolling' && state !== 'stunned';
 
 /** What the plan allows for it: a way past as it was found, once round to learn it, and a little more. */
 export const parOf = ({ takes, period }: Watch): number => Math.round(takes * 1.15 + period * 0.35 + 3 + EVADE.looksFor);
@@ -54,6 +56,8 @@ export interface EvadeRun {
 
   /** Whether it is still opening, with the look at the way out. The rounds go on, but nobody walks. */
   readonly isLooking: boolean;
+  /** The picture is on the one who drinks: nobody else does anything meanwhile. */
+  readonly isOnHim: boolean;
   /** While they are held up by the scarf: for how long so far. */
   readonly heldFor: number | undefined;
   /** Which of the guards has them, by his place among them. */
@@ -61,6 +65,8 @@ export interface EvadeRun {
   readonly guards: readonly GuardBody[];
   /** At his dinner, he is looking round, or about to: whoever stands still is not seen. */
   readonly isLookingRound: boolean;
+  /** How it is with the one who has the draught in his cup, if any has. */
+  readonly cup: 'waits' | 'drinks' | 'asleep' | undefined;
   /** Whoever is unsure has only heard something, and has seen nobody since. */
   readonly isOnlyHeard: boolean;
   /** Where they go back to when caught. */
@@ -92,7 +98,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
   /** Which way they face as it begins: to the guards. But one who has his dinner stands elsewhere than on his round, maybe behind a wall: then as far along the way as can be seen. */
   function facesFrom(from: Spot): number {
     const eye = (at: Spot) => ({ x: at.x, y: at.y + tuning.eyeHeight, z: at.z });
-    const middle = middleOf(watch.guards);
+    const middle = watch.cup ? watch.guards[watch.cup.by].posts[watch.cup.post] : middleOf(watch.guards);
     if (watch.dinner !== 'fed' || isClear(eye(from), eye(middle))) return yawTowards(from, middle);
     const ahead = [...watch.straight, exit].filter((at) => Math.hypot(at.x - from.x, at.z - from.z) > metres(1) && isClear(eye(from), eye(at))).at(-1);
     return yawTowards(from, ahead ?? exit);
@@ -114,6 +120,15 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
   /** His one half turn with his mouth full: when it began, and how far round from his dinner he looks. */
   let halfTurn: { readonly at: number; by: number } | undefined;
   const isLookingRound = () => halfTurn !== undefined && (time - halfTurn.at < EVADE.halfTurn.listens + Math.abs(halfTurn.by) / EVADE.turns + EVADE.halfTurn.looks || aside.some((one) => Math.abs(one) > 1e-3));
+  /** For how long he has stood with his cup and nothing to trouble him, and then how long ago he began to drink. */
+  let [thirst, sipped] = [0, undefined as number | undefined];
+  const isOnHim = () => watch.cup?.eye !== undefined && sipped !== undefined && sipped < EVADE.cup.drinks + EVADE.cup.drops;
+  /** A moment more of his drinking, and of his sleep. */
+  function sips() {
+    if (sipped! < EVADE.cup.drinks && sipped! + STEP >= EVADE.cup.drinks) happens('drops');
+    sipped! += STEP;
+  }
+  const isOutOfIt = (i: number) => watch.cup?.by === i && sipped !== undefined;
   /** Who of them has all but noticed, and is still on his round. */
   let almost = watch.guards.map(() => false);
   /** For how long his light has been on their nose or tail, and not on their middle, by which he sees them. */
@@ -122,7 +137,8 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
   const happens = (kind: EvadeKind) => { happenings.push({ kind, number: ++number, at: time }); };
 
   const lookers = () => watch.guards.map((round, i) => {
-    const pose = poseAt(round, rounds);
+    const post = watch.cup?.by === i ? round.posts[watch.cup.post] : undefined;
+    const pose = post ? { x: post.x, y: post.y, z: post.z, yaw: post.yaw, head: sipped === undefined ? EVADE.headTurn * Math.sin((2 * Math.PI * time) / EVADE.headSweep) : 0, speed: 0, stride: 0 } : poseAt(round, rounds);
     return { ...pose, look: lookOf(pose) + aside[i] };
   });
 
@@ -189,6 +205,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       happens('put back');
       return;
     }
+    if (isOnHim()) return sips();
     const pitch = Math.min(STEEPEST_LOOK, Math.max(-STEEPEST_LOOK, player.pitch + (asked.turnUp ?? 0)));
     player = walkOn(peopled, { ...player, yaw: player.yaw + (asked.turnLeft ?? 0), pitch }, { right: asked.right, forward: asked.up, fast: asked.fast ?? false, crouch: asked.crouch });
 
@@ -205,6 +222,8 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
     // With his mouth full he makes out only what moves.
     const isStatue = pace === 'still' && isLookingRound();
     lookers().forEach((guard, i) => {
+      // His nose is in his cup, and then on the floor.
+      if (isOutOfIt(i)) return void (minds[i] = CALM);
       const looker = { x: guard.x, y: guard.y, z: guard.z, yaw: guard.look };
       const sight = isStatue ? 0 : sightOf(looker, player, lights[i], isClear, own);
       // Whoever is seen is not heard as well, or close by there would be no time between his ? and his !.
@@ -244,6 +263,13 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       aside[i] = turnBetween(0, aside[i] + Math.sign(turn) * Math.min(Math.abs(turn), EVADE.turns * STEP));
     });
     if (isCalm && aside.every((one) => Math.abs(one) < 1e-3)) rounds += STEP;
+    if (watch.cup) {
+      if (sipped !== undefined) sips();
+      else if (minds[watch.cup.by].state === 'patrolling' && (thirst += STEP) >= EVADE.cup.waits) {
+        sipped = 0;
+        happens('drinks');
+      }
+    }
 
     if (isCalm) {
       const near = watch.hides.find((one) => Math.hypot(one.x - player.x, one.z - player.z) < IN_HIDE && Math.abs(one.y - player.y) < metres(1) && isClear({ ...one, y: one.y + tuning.chestHeight }, { x: player.x, y: player.y + tuning.chestHeight, z: player.z }));
@@ -268,7 +294,8 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
     watch, par,
     get player() { return held?.capture.player ?? player; },
     get isLooking() { return looking > 0; },
-    get cones() { return lights.map((light) => coneOf(light, player.crouching ? low : tuning)); },
+    get isOnHim() { return isOnHim(); },
+    get cones() { return lights.map((light, i) => (isOutOfIt(i) ? { reach: 0, halfAngle: 0 } : coneOf(light, player.crouching ? low : tuning))); },
     get time() { return time; },
     get took() { return time + cost; },
     get heldFor() { return held?.capture.since; },
@@ -277,9 +304,12 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       return lookers().map((guard, i): GuardBody => {
         const by = held?.by === i ? held.capture.guard : undefined;
         const { x, y, z } = by ?? guard;
+        const cup = watch.cup?.by === i && !by ? (sipped === undefined ? 'waits' : sipped < EVADE.cup.drinks ? 'drinks' : 'asleep') : undefined;
+        if (cup === 'asleep') return { x, y, z, yaw: guard.yaw, state: 'stunned', awareness: 0, stride: 0, speed: 0, down: 1, hasLantern: true, cup: 'on the floor' };
         return {
           x, y, z, yaw: by ? by.yaw : guard.yaw + aside[i] * 0.75, head: by ? 0 : guard.head + aside[i] * 0.25,
           ...(watch.dinner && { hasNapkin: true }),
+          ...(cup && { cup: cup === 'drinks' ? 'in his paws' : 'on his belt' }), ...(cup === 'drinks' && { act: { clip: 'drinks' } }),
           ...(by && !by.isRunning && { act: { clip: held!.capture.since < HOLDS_UP ? 'hold up' : 'holding' } }),
           state: by ? 'chasing' : minds[i].state === 'chasing' ? 'suspicious' : minds[i].state, awareness: minds[i].awareness,
           stride: guard.stride + (by?.stride ?? 0), speed: by?.isRunning ? metres(4) : minds.some(({ state }) => state !== 'patrolling') || held ? 0 : guard.speed, down: 0, hasLantern: true,
@@ -287,6 +317,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       });
     },
     get isLookingRound() { return isLookingRound(); },
+    get cup() { return watch.cup && (sipped === undefined ? 'waits' : sipped < EVADE.cup.drinks ? 'drinks' : 'asleep'); },
     get isOnlyHeard() { return isOnlyHeard; },
     get isTaken() { return held?.capture.isTaken ?? false; },
     get hide() { return hide; },
@@ -304,6 +335,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
     noise(at, carries) {
       if (held || result) return;
       lookers().forEach((guard, i) => {
+        if (isOutOfIt(i)) return;
         const isInTheOpen = isClear({ x: guard.x, y: guard.y + tuning.eyeHeight, z: guard.z }, { x: at.x, y: at.y + tuning.chestHeight, z: at.z });
         if (Math.hypot(guard.x - at.x, guard.y - at.y, guard.z - at.z) > (isInTheOpen ? carries : carries / 2)) return;
         if (minds[i].state === 'patrolling') {

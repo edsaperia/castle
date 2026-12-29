@@ -34,6 +34,8 @@ export interface GuardBody {
   readonly isByCandle?: boolean;
   /** One who is at his dinner, or waits for it: a napkin round his neck. */
   readonly hasNapkin?: boolean;
+  /** One with a cup of something, and where that is: he drinks from it as he does his movement `drinks`. */
+  readonly cup?: 'on his belt' | 'in his paws' | 'on the floor';
   /** Or to bed, in a cap. */
   readonly hasNightcap?: boolean;
   /** One with a wedge of cheese: in his right paw, or, once he eats, what he eats. */

@@ -39,6 +39,7 @@ import { roomsWithHoles } from '../castle/mouseholes';
 import { resetFloorLevers } from '../castle/floorLevers';
 import { isStraightOn, withAllFour } from './allFour';
 import { offItsHook } from './bellHook';
+import { untilBrewed } from './draught';
 import { doesJingle, outWords, withCarriedOut } from './carryOut';
 import { createJingling, JINGLE, type Jingling } from './jingle';
 import type { HeardAt } from '../sounds/ears';
@@ -252,6 +253,8 @@ export interface Cut { kind: CutKind; to: CrewName; from: CrewName | undefined; 
 /** Within this of the end of one of an offer's ways (a gate, a window, the place further in), in grid units, one is at it: 2 m. */
 /** How loud and how high the bell and the crown are. */
 const JINGLES = { tinkles: { bell: { loud: 0.1, pitch: 2.9 }, crown: { loud: 0.3, pitch: 2.4 } }, rings: { bell: { loud: 0.45, pitch: 1.9 }, crown: { loud: 1.1, pitch: 1.7 } } } as const;
+/** So far from one who sleeps on the floor he is out of sight. */
+const AWAY_FROM_HIM = metres(14);
 /** Out with it, at the end of the way within so much, or after so many seconds in the room. */
 const WELL_IN = { near: metres(0.9), seconds: 1.6 } as const;
 /** The steady paw begins with the player so near to where Fox stands for it, or to the keys. */
@@ -260,6 +263,8 @@ const PAW_FROM = 0.55;
 const ON_ANOTHER = metres(1);
 /** In the address, `try=bell`: the beat that lifts Belfry Crag's (bellHook.ts), and not an earlier one with the same game. */
 const BELL_TRY = 'bell';
+/** `?try=draught`: at the guard who has it in his cup. */
+const DRAUGHT_TRY = 'draught';
 const OUT_REACH = 1;
 /** By no lever at all. */
 const NOWHERE = { x: 1e6, y: 0, z: 1e6 };
@@ -379,6 +384,8 @@ export interface HeistNow {
   isNobodyNear: boolean;
   locked: LockedUp | undefined;
   asleep: readonly GuardBody[];
+  /** Mouse has brewed her sleeping draught (draught.ts). */
+  hasBrewed: boolean;
   metOnStairs: number | undefined;
   stairTime: number;
   isOnStairs: boolean;
@@ -541,6 +548,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   heist.locked = undefined;
   /** Somebody has been caught in it: how that goes, where the one who has come for them waited, and the guard who has them. */
   heist.asleep = [];
+  heist.hasBrewed = false;
   /** The beat in which the guard on the stairs has been met. */
   heist.metOnStairs = undefined;
   /** How long he has gone his round for. */
@@ -603,6 +611,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     heist.flown = 'not yet';
     [heist.game, heist.owed, heist.isOver] = [undefined, 0, false];
     missed.clear();
+    heist.hasBrewed = false;
     slips.clear();
     [heist.hasSeenPrize, heist.cameFrom, heist.isCurtainTold, heist.isSunTold, heist.batFor] = [false, undefined, false, false, 0];
     heist.warnedOf.clear();
@@ -1250,16 +1259,18 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     for (const [i, own] of heist.standing) if (roundOf(heist.plan.beats[i]) <= roundOf(beat)) own.comes?.();
   }
 
+  /** Whoever sleeps by the way is in the picture until they are well away from him. */
+  const isBySleeper = () => heist.asleep.some(({ x, y, z, state }) => state !== 'stunned' || !heist.seen || Math.hypot(heist.seen.x - x, (heist.seen.y - y) * 3, heist.seen.z - z) < AWAY_FROM_HIM);
   /** He goes his round on the landing for as long as a beat goes by him, and nobody plays with him or with anything else. */
   function standOnStairs(seconds: number) {
     heist.stairTime += seconds;
     const [lift] = heist.castle ? carriersIn(heist.castle.dressed) : [];
     const isTaken = lift !== undefined && lift.ride.speed > 0 && heist.seen !== undefined && aboutOf(lift, heist.seen).isOn;
-    const own = !heist.leaving && !heist.taken && !heist.asleep.length && !minigames.isPlaying ? heist.plan?.beats[heist.clock.beat]?.onStairs : undefined;
+    const own = !heist.leaving && !heist.taken && !isBySleeper() && !minigames.isPlaying ? heist.plan?.beats[heist.clock.beat]?.onStairs : undefined;
     if (own && lift && isTaken && !heist.isLifted) heist.stairTime = asLiftSets(own, heightOf(lift), SPEED);
     heist.isLifted = isTaken;
     if (own && heist.castle) setGuardsInPlay({ dressed: heist.castle.dressed, bodies: () => guardOnStairs(own, heist.stairTime), lightOf: () => SLEEPS_IN });
-    else if (heist.isOnStairs && !minigames.isPlaying && !heist.taken && !heist.asleep.length) setGuardsInPlay(undefined);
+    else if (heist.isOnStairs && !minigames.isPlaying && !heist.taken && !isBySleeper()) setGuardsInPlay(undefined);
     heist.isOnStairs = own !== undefined;
   }
 
@@ -1291,8 +1302,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     heist.game = own;
     heist.asleep = [];
     const who = heist.playing;
-    // With his dinner before him, or his fountain dry, he has his back to them.
-    const watch = asked.fed && heist.castle && (asked.fed.fountain ? isFountainOff(heist.castle.dressed) : isDinnerUp(machinesInPlay(heist.castle.dressed))) ? asked.fed : asked.watch;
+    // With his dinner before him, or his fountain dry, he has his back to them; and with what Mouse brewed in his cup he is soon asleep.
+    const watch = asked.fed && heist.castle && (asked.fed.cup ? heist.hasBrewed : asked.fed.fountain ? isFountainOff(heist.castle.dressed) : isDinnerUp(machinesInPlay(heist.castle.dressed))) ? asked.fed : asked.watch;
     // Past the guards, and at the wheel, where a crash brings one to look.
     if ((asked.watch || asked.name === WHEEL_NAME) && who) lookForRescue(who, asked.round, asked.seed);
     const canCome = () => heist.rescue !== undefined || heist.locked !== undefined;
@@ -1303,6 +1314,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       for (const [who, at] of own.aside ?? []) heist.spots.set(who, at);
       // Past one who is by what they came for, he is there still as they take it.
       if (watch?.prize && !isTaken) heist.asleep = lastSeen();
+      // And one who drank what was in his cup sleeps on where he dropped.
+      else if (watch?.cup) heist.asleep = lastSeen().filter(({ state }) => state === 'stunned');
+      if (asked.name === 'brew' && !isMissed && !isLeft) heist.hasBrewed = true;
       // However it went, the way on is open; but what the beat's own is played with is still to be played.
       if (!isMeeting) heist.standing.get(own.beat)?.open();
       // A clock left as it stood drives nothing, whatever the plan had it do.
@@ -1348,7 +1362,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     // Mouse's own door is no game of a beat's: it is on the way of hers that opens it. Nor is the vault's, which the last scene goes in by.
     const vault = name === VAULT_TRY ? vaultOf(heist.plan) : undefined;
     const mouses = vault ?? (name === MOUSE_DOOR_TRY ? heist.plan!.doors?.find(({ isMouses }) => isMouses) : undefined);
-    const i = vault ? comesToDoor(heist.plan!) : mouses ? mouses.by : heist.plan!.beats.findIndex((beat) => name === BELL_TRY ? isPrizes(beat.game?.laid as Table | undefined) : gamesIn(beat).includes(name) || beat.comesIn?.name === name);
+    const i = vault ? comesToDoor(heist.plan!) : mouses ? mouses.by : heist.plan!.beats.findIndex((beat) => name === BELL_TRY ? isPrizes(beat.game?.laid as Table | undefined) : name === DRAUGHT_TRY ? beat.game?.fed?.cup !== undefined : gamesIn(beat).includes(name) || beat.comesIn?.name === name);
     const { game, who, route, comesIn, friend, where } = heist.plan!.beats[i] ?? {};
     // One that its beat begins with, from before the way.
     const isFirst = !mouses && comesIn?.name === name;
@@ -1367,6 +1381,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     // And whatever those beats open is open: the links' doors, with their keys handed on, and what stood to be played with.
     for (const kind of LINK_KINDS) kind.backTo?.(heist, i);
     for (const [beat, own] of heist.standing) if (beat < i) own.open();
+    heist.hasBrewed = heist.plan!.beats.slice(0, i).some(({ draught }) => draught !== undefined);
     // A few steps before the room, or where the beat begins if that is nearer, facing along the way.
     const into = route.path.findIndex((id) => heist.graph!.room[id] === own.room);
     const at = vault ? 0 : shortOf(heist.graph, route.path, into);
@@ -1636,7 +1651,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           ...(ahead && { stake: { seen: seenIn(heist.castle!.dressed.storeys, ahead.shown[0].at!, ahead.shown[0].room), kind: ahead.shown[0].kind, turn: ahead.shown[0].turn, words: ahead.words, isPrize: ahead.shown[0].isPrize === true } }),
           thing: item && offItsHook(heist.things.find((one) => one.at === item.at), heist.plan.beats[beat], heist.changing.player), friend: heist.freed,
           progress: { ...far, offer: { who: heist.playing, out: line(heist.offer.out), deeper: line(heist.offer.deeper), title: heist.offer.view.title } },
-          words: [doneWords(heist.plan, beat, heist.names, missed.has(beat), backup()), heist.offer.words],
+          words: [doneWords(heist.hasBrewed ? heist.plan : untilBrewed(heist.plan), beat, heist.names, missed.has(beat), backup()), heist.offer.words],
           ...(answering.now === 'press' && { tellsTheWay: true, asks: { title: heist.offer.view.title, held: heist.offer.view.held, next: heist.offer.view.next, time: heist.offer.view.time, risk: OFFER_RISK } }),
         };
       }
@@ -1660,7 +1675,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         // Whoever has walked out is seen to be away.
         ...(heist.leaving && { escapes: [{ who: heist.playing, load: loadOf(heist.playing), words: awayByRope(zipLineOf(heist.plan, heist.castle!.ropes), heist.playing, awayWords(heist.playing)) }] }),
         progress: came ? { ...progress, pawns: progress.pawns.map((one) => (one.who === to ? { ...one, at: came, goes: one.at } : one)) } : progress,
-        words: [beat < 0 ? OVER_THE_WALL : doneWords(heist.plan, beat, heist.names, missed.has(beat), backup()), goalOf(heist.plan, beat + 1, heist.names).words],
+        words: [beat < 0 ? OVER_THE_WALL : doneWords(heist.hasBrewed ? heist.plan : untilBrewed(heist.plan), beat, heist.names, missed.has(beat), backup()), goalOf(heist.plan, beat + 1, heist.names).words],
       };
     },
     goOn() {

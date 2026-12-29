@@ -293,6 +293,22 @@ def of(F):
         if key in KEEPS: return _clear(through(t, B.rig, (0, on_floor(0)), (.14, on_floor(0)), (.62, crouch), (1, post(0))))
         return _clear(through(t, B.rig, (0, on_floor(0)), (.12, on_floor(0)), (.38, sit), (.66, crouch), (1, post(0))))
 
+    # A cup of something: what he holds put down, and it goes up in both paws until his head is right back (src/heist/draught.ts).
+    DRINKS = 2.4; CUP = DOWN['lantern']
+
+    def sips(t=0., back=0.):
+        n = wave(t, 0, 3); a = G(at=(0, .01 * back, -.010 + .004 * n), hips=(-2 * back, 0, 0), spine=(-3 * back, 0, 0), chest=(4 - 12 * back, 0, 0), neck=(2 - 8 * back, 0, 0), head=(8 - 30 * back + 1.5 * n, 0, 0)); a.feet((-.03 * back, 0, 0), (.02 * back, 0, 0))
+        m = a.on(HEAD + A(0, -.30, -.055), 'head')
+        for S, g in (('L', 1), ('R', -1)): a.free(S, m + A(g * .055, 0, -.02), (g, .3, -.5), (-g * .25, -.4, .9), (-g, 0, 0))
+        a.p._one('treat', rx(-14 - 62 * back)); return a.tail_(1.2 * n, 1).wings(4 * back)
+
+    def puts_by(t=0.):
+        a = G(at=(.02, .02, -L * .34), hips=(22, 8, 0), chest=(16, 8, 0), head=(-10, 0, 10)); a.feet((-.03, 0, 0), (.03, 0, 6), .02)
+        a.lamp(CUP[0], bend=(.6, .3, .2)); a.free('R', STANDS[0] + A(0, 0, -.06), (-.3, .8, -.2), (-1, -.3, 0), (-1, .6, -.4)); return a.tail_().wings()
+
+    @clip('drinks', DRINKS, 40, puts={'halberd': (.12, DRINKS, *STANDS), 'lantern': (.40, DRINKS, *CUP)}, face='pleased', shows=.75)
+    def drinks(t): return through(t, B.rig, (0, post(0)), (.18, puts_by()), (.40, lambda t: sips(t)), (.52, lambda t: sips(t)), (.68, lambda t: sips(t, 1)), (.92, lambda t: sips(t, 1)), (1, lambda t: sips(t, .4)))
+
     if key == 'honk': honks(F, G, clip, post)
     if key == 'scratch': rubs(F, G, clip, post, STANDS)
     if key == 'hoot': swivels(F, G, clip, post, LAMP)

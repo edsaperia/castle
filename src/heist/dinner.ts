@@ -86,7 +86,7 @@ export function hungryRounds(hatch: Hatch, round: Round, { from, to }: Pick<Thro
 }
 
 /** The look that it opens with: first at him, who is not where he was on his round, and then at the way out; or only that, where there is no place to see both from. */
-function lookAtHim({ glance, exit, places }: Watch, him: Post, level: Level): Watch['glance'] {
+export function lookAtHim({ glance, exit, places }: Watch, him: Post, level: Level): Watch['glance'] {
   const isClear = isClearIn(level);
   const up = (at: Spot, high: number): Spot => ({ x: at.x, y: at.y + metres(high), z: at.z });
   const [door, far] = [up(exit, 1.3), (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) / metres(1)];
