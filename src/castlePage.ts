@@ -35,6 +35,7 @@ import { stoneOf } from './materials/houseStone';
 import { keptPictures, type Pictures } from './castle/keptPictures';
 import { BUILT_OF, createMaterialLibrary } from './materials/library';
 import { rememberPageVersion } from './offline/keptVersions';
+import { isInSight } from './deeds/inSight';
 import { createDeedsOnPage } from './deeds/onPage';
 import { createWalkDeeds } from './page/walkDeeds';
 import { setUpControls } from './player/controlsOnPage';
@@ -732,16 +733,6 @@ function frame(now: number) {
     tell(words);
   }
 }
-/** What is on a wall or in one, a key or a lock, has it so near behind it: 70 cm, for a table's edge may be before a thing too. */
-const NEAR_STONE = metres(0.7);
-/** Whether nothing of the castle is between an eye and a place, but for what is right at it. */
-const isInSight = (from: { readonly x: number; readonly y: number; readonly z: number }) => ({ x, y, z }: { readonly x: number; readonly y: number; readonly z: number }): boolean => {
-  const [dx, dy, dz] = [x - from.x, y - from.y, z - from.z];
-  const far = Math.hypot(dx, dy, dz) - NEAR_STONE;
-  if (far <= 0 || !castle?.level.cast) return true;
-  const long = far + NEAR_STONE;
-  return castle.level.cast(from.x, from.y, from.z, dx / long, dy / long, dz / long, far) === undefined;
-};
 /** Whoever sleeps or stands guard about here, or will as this walk gets to them, is somebody to peek at: whether the player does. */
 function peeksOnWalk(castle: OpenCastle, { x, y, z, yaw, vx, vz, crouching = false }: Walk['player'], seconds: number): boolean {
   const { dressed } = castle;
@@ -920,7 +911,7 @@ function walkAndDraw(now: number) {
     if (castle) clearSleepers(castle.dressed, eye ?? seen);
     clearLeaves(castle?.level, eye ?? seen, !eye && fox.object.visible && !scenes.isPlaying ? own : undefined, shown, ourDoor());
     view.draw(eye ?? seen, seconds, isThird && !eye ? bodyEye : undefined, zoom);
-    if (!isPause) deeds.picture({ view: eye ?? seen, zoom, isClear: isInSight(eye ?? seen) }, shown);
+    if (!isPause) deeds.picture({ view: eye ?? seen, zoom, isClear: (place) => isInSight(castle?.level, eye ?? seen, place) }, shown);
     if (cut && !cut.isPlaying) {
       cutCopied = cutView.capture(canvas);
       endSceneCut();

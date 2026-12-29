@@ -45,7 +45,11 @@ await until("checks.minigames.playing.seconds > 1.05");
 await picture('in');
 await until("checks.minigames.playing.button === 'Lift'");
 assert.equal(await checks(`${hers}.share`), 0);
-const box = (await page.locator('#jump').boundingBox())!;
+// On the bar itself, and no more in the corner (docs/DEEDS.md).
+await until("document.querySelector('.deed.is-there[aria-label=\"Lift\"]')");
+assert.equal(await page.isVisible('#jump'), false);
+await page.waitForTimeout(400);
+const box = (await page.locator('.deed.is-there[aria-label="Lift"]').boundingBox())!;
 const session = await page.context().newCDPSession(page);
 await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
 await until(`${hers}.share > 0.15`);
