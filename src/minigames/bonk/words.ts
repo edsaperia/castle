@@ -31,6 +31,6 @@ export function saysNow(run: BonkRun): string | undefined {
 
 /** In a heist, where it is known who `friend` is, whoever is not freed gets loose by themselves (src/heist/capture.ts). */
 export function resultWords({ clean }: MinigameResult, isFreed: boolean, friend?: CrewName): string {
-  if (!isFreed) return friend ? `No bonk. ${friend === 'fox' ? 'I have' : `${ourFirst(friend)} has`} wriggled loose, but it took a while.` : 'Gone, and your friend with him.';
+  if (!isFreed) return friend ? `No bonk. ${friend === 'fox' ? 'I have' : `${ourFirst(friend)} has`} wriggled loose, but it took a while.` : 'Gone, and our friend with him.';
   return clean ? 'One bonk, and nobody the wiser.' : 'Got him, in the end.';
 }

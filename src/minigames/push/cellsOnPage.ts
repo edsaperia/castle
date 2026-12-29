@@ -12,6 +12,7 @@ import { startCellRun, type CellRun, type StickWays } from './cellRun';
 import { FRAME, roomInPicture, type PushGrille } from './place';
 import { GRILLE_WAITS, PROUD } from './run';
 import { createCellStandingView, createCellView } from './view';
+import { clearedWords, shiftsFor } from './words';
 import { standFor, standingFor, type Standing } from '../standing';
 import { dogsShutWays, dogsThingsAt } from '../../heist/dogsThings';
 import { canWalk, type CellBoard, type CellState } from './cells';
@@ -312,7 +313,7 @@ export function cellPushing(castle: Pick<OpenCastle, 'level' | 'dressed'>, laid:
       return between(low, floor.camera, lift, floor.middle.y);
     },
     get says() { return wordsOf(run, floor, forWho); },
-    intro: `These are in ${forWho}’s way, so our dog shifts them.`,
+    intro: shiftsFor(forWho),
     get button() { return run.holding !== undefined ? 'Let go' : 'Take hold'; },
     get actions() { return againAndUndo(run); },
     // Once it is done there is nothing to take hold of, and nothing to undo.
@@ -326,9 +327,7 @@ export function cellPushing(castle: Pick<OpenCastle, 'level' | 'dressed'>, laid:
     counts: { clean: ['in the fewest moves', 'in the fewest moves'], mistakes: ['begun again once', 'times begun again'] },
     get result() { return run.result; },
     get verdict() {
-      const { result } = run;
-      // Never a sneer at whoever took a while, or undid a move (#466).
-      return result && (result.grade === 'well' ? `Cleared, and quick. ${first(forWho)} won’t even slow down.` : result.grade === 'slowly' ? `Cleared. ${first(forWho)} can come through.` : `Cleared, though it took some shifting.`);
+      return run.result && clearedWords(run.result.grade, forWho);
     },
     get ends() { return spot(); },
     get leaves() {

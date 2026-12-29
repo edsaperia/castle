@@ -86,4 +86,33 @@ describe('the camera on the spiral stairs of castle 102', () => {
     expect(share(({ eye, seen }) => [0.1, -0.35].every((over) => isInPicture(seen, [eye.x, eye.y + over, eye.z])))).toBeGreaterThan(0.95);
     expect(share(({ shows }) => shows >= 0.25)).toBeGreaterThan(0.95);
   });
+
+  // A plain brown screen (#161): the newel was right behind them, and the wall all there was to see.
+  it('has the animal in the picture of one who turns to the wall with their back to the newel', () => {
+    const known = withPieces(level, piecesOf(dressed));
+    let [looked, nobody] = [0, 0];
+    for (const { base, x, z } of spiralsOf(dressed.storeys).slice(0, 3)) {
+      for (let k = 0; k < 16; k++) {
+        const angle = (k * Math.PI) / 8;
+        const [px, pz] = [x + 0.35 * Math.cos(angle), z + 0.35 * Math.sin(angle)];
+        const step = known.surfaceBelow(px, pz, base + 1.8, base + 0.2);
+        const out = Math.atan2(-Math.cos(angle), -Math.sin(angle));
+        // Not where a doorway is before them.
+        if (step === undefined || known.nearest(px, pz, step + 0.25, step + 0.8, 0.12) || !known.cast!(px, step + 0.8, pz, Math.cos(angle), 0, Math.sin(angle), 1)) continue;
+        for (const from of [-1, 1]) {
+          const camera = createFollowCamera(known);
+          const look = (yaw: number) => camera.follow({ x: px, y: step + EYE_HEIGHT, z: pz, yaw, pitch: 0 }, 1 / 20);
+          for (let i = 0; i < 10; i++) look(out + (from * Math.PI) / 4);
+          for (let i = 1; i <= 7; i++) look(out + (from * Math.PI * (7 - i)) / 28);
+          let seen = look(out);
+          for (let i = 0; i < 15; i++) seen = look(out);
+          looked++;
+          if ((seen.body ?? 1) < 0.5) nobody++;
+        }
+      }
+    }
+    console.log(`${looked} looks at the wall from by the newel: nobody in the picture in ${nobody}`);
+    expect(looked).toBeGreaterThan(20);
+    expect(nobody).toBe(0);
+  });
 });
