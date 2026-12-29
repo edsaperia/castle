@@ -113,6 +113,10 @@ body.minigame-flies #minigame-meter {
   opacity: 1;
 }
 
+#minigame-now.shown.fades {
+  opacity: 0;
+}
+
 #minigame-meter {
   position: fixed;
   z-index: 2;

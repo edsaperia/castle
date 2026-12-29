@@ -7,6 +7,8 @@
 //   curl -sG localhost:4390/do -d out=/tmp/a --data-urlencode "touch=tap 120,200; drag 120,200 400,180"    for a minigame that is
 //     played on the picture: a finger's taps, holds (`hold 120,200`) and drags, one after another, in pixels of the picture, 844 by 390 from its top left
 //     `draw x,y x,y x,y x,y` goes through as many places as there are without lifting
+//   curl -s "localhost:4390/do?out=/tmp/a&press=0,0.6&deed=pull%201&for=1"    presses one of several buttons at their things, by its
+//     name, as the words after a picture have it; with one alone it needs no name
 //   curl -s "localhost:4390/do?out=/tmp/a&act=again&for=0.5"    presses one of the minigame's own small buttons first
 //   curl -s "localhost:4390/new?heist&castle=goosemere&seed=12&dogs&out=/tmp/a"    a heist, played by script up to Dog's push on
 //     the castle's own cells, which is then the tester's (a few minutes before the first picture)
@@ -97,7 +99,7 @@ async function begin(own: URLSearchParams): Promise<string> {
   await page.evaluate(() => {
     const { minigames } = (window as any).castleChecks;
     /** What is asked for, by the minigame's own clock: the stick, and the moments at which the button goes down and up. */
-    const asked = (window as any).playtest = { right: 0, up: 0, presses: [] as number[], holds: [] as [number, number][], turn: 0, fast: false, crouch: false, touches: [] as { at: number; kind: string; x: number; y: number }[] };
+    const asked = (window as any).playtest = { right: 0, up: 0, presses: [] as number[], holds: [] as [number, number][], deed: '', turn: 0, fast: false, crouch: false, touches: [] as { at: number; kind: string; x: number; y: number }[] };
     const clock = () => minigames.playing.run?.time ?? minigames.playing.seconds;
     const wrap = () => {
       const { playing } = minigames;
@@ -116,7 +118,10 @@ async function begin(own: URLSearchParams): Promise<string> {
           const { kind, x, y } = asked.touches.shift()!;
           touches.push({ kind, id: 1, x: (x - innerWidth / 2) / (innerHeight / 2), y: (innerHeight / 2 - y) / (innerHeight / 2), isFinger: true });
         }
-        tick.call(playing, seconds, { right: asked.right, up: asked.up, press, isHeld, turnLeft, fast: asked.fast, crouch: asked.crouch, touches, wide: innerWidth / innerHeight });
+        // A press is on the button that was named, or on the only one there is; held, on whichever that is by then.
+        const deed = (playing.deeds ?? []).find(({ id }: { id: string }, _: number, all: unknown[]) => (asked.deed ? id === asked.deed : all.length === 1));
+        const deeds = new Map(deed && isHeld ? [[deed.id, { isShown: true, isPressed: press, isHeld, isDone: press, isLetGo: false, isTap: false, heldFor: 0, share: 0 }]] : []);
+        tick.call(playing, seconds, { right: asked.right, up: asked.up, press, isHeld, deeds, turnLeft, fast: asked.fast, crouch: asked.crouch, touches, wide: innerWidth / innerHeight });
       };
     };
     // A guard out of the picture is only heard: in words, for whoever has no ears here.
@@ -163,7 +168,9 @@ async function goOn(own: URLSearchParams): Promise<string> {
 const picture = async (page: any): Promise<{ image: string; words: string }> => {
   // Two pictures on, so that what is shown is as it is now.
   await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
-  const words = await page.evaluate(() => ['#minigame', '#minigame-now.shown', '#minigame-card:not([hidden])', '#minigame-actions:not([hidden])', '#jump'].map((one) => ([...document.querySelectorAll(one)] as HTMLElement[]).find((own) => getComputedStyle(own).display !== 'none')?.innerText.replace(/\n+/g, ' / ')).filter(Boolean).join(' | '));
+  const words = await page.evaluate(() => ['#minigame', '#minigame-now.shown', '#minigame-card:not([hidden])', '#minigame-actions:not([hidden])', '#jump'].map((one) => ([...document.querySelectorAll(one)] as HTMLElement[]).find((own) => getComputedStyle(own).display !== 'none')?.innerText.replace(/\n+/g, ' / '))
+    // The buttons at the things themselves, by their names.
+    .concat(((window as any).castleChecks.deeds() as { deed: { id: string }; isShown: boolean }[]).filter(({ isShown }) => isShown).map(({ deed }) => `(${deed.id})`)).filter(Boolean).join(' | '));
   return { words, image: (await page.screenshot({ type: 'jpeg', quality: 72 })).toString('base64') };
 };
 
@@ -221,14 +228,14 @@ async function play(own: URLSearchParams): Promise<string> {
   const [turn, fast, crouch] = [(-Number(own.get('turn') ?? 0) * Math.PI) / 180, own.has('run'), own.has('crouch')];
   // As on the page, the hint to swipe goes once they have looked round.
   if (turn) await page.evaluate(() => { const hint = document.querySelector<HTMLElement>('#look-hint'); if (hint) hint.hidden = true; });
-  const start = await page.evaluate(({ moments, touches, ...how }: { touches: { at: number; kind: string; x: number; y: number }[]; right: number; up: number; turn: number; fast: boolean; crouch: boolean; moments: string[] }) => {
+  const start = await page.evaluate(({ moments, touches, ...how }: { touches: { at: number; kind: string; x: number; y: number }[]; right: number; up: number; deed: string; turn: number; fast: boolean; crouch: boolean; moments: string[] }) => {
     const { playing } = (window as any).castleChecks.minigames;
     const from = playing.run?.time ?? playing.seconds;
     // A press is a moment, or, held, two with a dash between.
     const each = moments.map((one) => one.split('-').map((value) => from + Number(value)));
     Object.assign((window as any).playtest, { ...how, presses: each.map(([at]) => at), holds: each.filter((one) => one.length === 2), touches: touches.map((one) => ({ ...one, at: from + one.at })) });
     return from;
-  }, { right, up, turn, fast, crouch, moments, touches: touched.all });
+  }, { right, up, deed: own.get('deed') ?? '', turn, fast, crouch, moments, touches: touched.all });
   const count = Math.min(PICTURES, Math.max(1, Number(own.get('pictures') ?? PICTURES)));
   const taken = [];
   for (let i = 1; i <= count; i++) {

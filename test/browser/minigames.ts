@@ -162,12 +162,20 @@ step(`a glide played out ends inside: "${glideCard!.slice(0, 80)}…"`);
 await page.goto('http://localhost:4396/castle/?minigame=drop&round=1&seed=6&time=night');
 await isBegun();
 await page.waitForFunction(() => (window as any).castleChecks.fox()?.animal === 'bat' && (window as any).castleChecks.minigames.playing.seconds > 0.3, null, limit);
-const dropWords = await Promise.all(['#minigame', '#minigame-now', '#cog', '#jump', '#move-stick'].map(async (selector) => ({ selector, ...(await page.locator(selector).boundingBox())! })));
+const dropWords = await Promise.all(['#minigame', '#minigame-now', '#cog', '#move-stick'].map(async (selector) => ({ selector, ...(await page.locator(selector).boundingBox())! })));
 dropWords.forEach((a, i) => dropWords.slice(0, i).forEach((b) => {
   assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.selector} lies over ${b.selector}`);
 }));
-assert.equal(await page.textContent('#jump'), 'Let go');
+assert.equal(await page.isVisible('#jump'), false, 'nothing in the corner');
+await page.evaluate(() => { (window as any).noises = []; window.addEventListener('heist-noise', (event: any) => (window as any).noises.push(event.detail)); });
 await picture('minigames-d1-the-drop');
+// *Let go* comes up beside whom it is for as the bat comes over them; pressed there, it lets go. It is there for a moment each time round, which a slow machine can miss.
+for (let i = 0; i < 6 && !await run('run.happenings.some(({ kind }) => kind === "lets go")'); i++) {
+  const { x, y } = await page.waitForFunction(() => (window as any).castleChecks.deeds().find(({ deed, isShown }: any) => isShown && deed.id === 'let go' && deed.word === 'Let go')?.at, null, { timeout: 60_000 }).then((found: any) => found.jsonValue()) as { x: number; y: number };
+  await page.touchscreen.tap(x, y);
+  await page.waitForTimeout(400);
+}
+assert.equal(await run('run.happenings.some(({ kind }) => kind === "lets go")'), true, 'pressed, it lets go');
 // The left thumb leans them to a side of their way, and let go they come back to it.
 await point('touchStart', [{ x: 120, y: 280, id: 8 }]);
 await point('touchMove', [{ x: 172, y: 280, id: 8 }]);
@@ -175,7 +183,6 @@ await page.waitForFunction(() => Math.abs((window as any).castleChecks.minigames
 await point('touchEnd', []);
 await page.waitForFunction(() => (window as any).castleChecks.sounds.isReady, null, { timeout: 30_000 });
 await listen();
-await page.evaluate(() => { (window as any).noises = []; window.addEventListener('heist-noise', (event: any) => (window as any).noises.push(event.detail)); });
 await playDropOut(page);
 await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.friend.doing === 'caught', null, limit);
 assert.deepEqual(await run('minigames.playing.friends.map(({ who }) => who)'), ['dachshund']);
@@ -234,7 +241,7 @@ step(`the shot is heard: ${said(shot.heard)}`);
 await page.goto('http://localhost:4396/castle/?minigame=push&round=1&seed=6&time=night');
 await isBegun();
 await page.waitForFunction(() => (window as any).castleChecks.fox()?.animal === 'dachshund' && (window as any).castleChecks.minigames.playing.seconds > 0.3, null, limit);
-const pushBoxes = await Promise.all(['#minigame', '#minigame-now', '#minigame-actions', '#cog', '#jump', '#move-stick'].map(async (selector) => ({ selector, ...(await page.locator(selector).boundingBox())! })));
+const pushBoxes = await Promise.all(['#minigame', '#minigame-now', '#minigame-actions', '#cog', '#move-stick'].map(async (selector) => ({ selector, ...(await page.locator(selector).boundingBox())! })));
 pushBoxes.forEach((a, i) => pushBoxes.slice(0, i).forEach((b) => {
   assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.selector} lies over ${b.selector}`);
 }));

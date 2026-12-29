@@ -107,6 +107,12 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
     if (!now.classList.contains('shown')) put(now, '');
     if (!meter.classList.contains('shown')) put(meterName, '');
   }, FADES * 1000);
+  /** The line about this moment, or none: it fades, and has its place to itself till it is gone, for the buttons at the things keep clear of it for as long as it is `shown` (src/deeds/onPage.ts). */
+  const showNow = (isSaid: boolean) => {
+    if (isSaid) now.classList.add('shown');
+    now.classList.toggle('fades', !isSaid && now.classList.contains('shown'));
+    if (now.classList.contains('fades') && Number(getComputedStyle(now).opacity) < 0.05) now.classList.remove('shown', 'fades');
+  };
   const jumpWords = jump?.textContent ?? '';
   const put = (element: HTMLElement, words: string) => { if (element.textContent !== words) element.textContent = words; };
   /** The countdown at its largest, for the page as large as it is now. */
@@ -117,7 +123,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
    * those can change its size. Fading out, it stays where it was read.
    */
   const keepClear = () => {
-    if (!now.classList.contains('shown')) return;
+    if (!now.classList.contains('shown') || now.classList.contains('fades')) return;
     now.style.top = '';
     const face = document.querySelector<HTMLElement>('#heist-countdown');
     const size = `${page.offsetWidth} ${page.offsetHeight}`;
@@ -157,7 +163,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       clock.classList.toggle('is-behind', isAlone && !playing.isUnhurried && playing.seconds > playing.par);
       const words = intro ?? says.now;
       if (words) put(now, words);
-      now.classList.toggle('shown', words !== undefined);
+      showNow(words !== undefined);
       keepClear();
       meter.classList.toggle('shown', playing.meter !== undefined && (playing.meterIs !== undefined || playing.meter < 0.995));
       meter.classList.toggle('low', playing.meterIs === 'a danger' ? (playing.meter ?? 0) > 0.66 : !playing.meterIs && (playing.meter ?? 1) < 0.3);
@@ -223,6 +229,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
     },
     tell(verdict) {
       put(now, verdict);
+      now.classList.remove('fades');
       now.classList.add('shown', 'verdict');
       keepClear();
       telling = setTimeout(() => { now.classList.remove('shown'); empty(); }, 2600);
@@ -236,7 +243,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
     },
     hide() {
       clearTimeout(telling);
-      now.classList.remove('verdict');
+      now.classList.remove('verdict', 'fades');
       box.hidden = card.hidden = actions.hidden = true;
       now.classList.remove('shown');
       meter.classList.remove('shown');

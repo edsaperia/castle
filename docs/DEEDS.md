@@ -36,6 +36,11 @@ tick(seconds, { deeds }) { for (const hold of holds) if (deeds?.get(hold.name)?.
 
 With any there, the round button in the corner is put away. Say something in `button` all the same, for a scene with none only plays (`onlyPlays.ts`), and give no `meter` where a rim shows it. A minigame that offers none is just as it was: one round button in the corner, and a tap anywhere on the right half.
 
+- **`isByDeeds`:** it has no button but those at its things. `button` is `''`, and while nothing can be pressed the stick stays.
+- **`keepsButton`:** its button stays in the corner besides, for one who leaps with it all the while (over the roofs).
+- **One alone at its thing** has a press anywhere on the right half, and Space, as the round button had (`src/minigames/anywhere.ts`), but not where one walks.
+- **A player that is a script** presses with `pressed(deeds, id)` (`src/minigames/pressed.ts`), and only what is there.
+
 - **Offer it a little past its reach** (`far` up to `SLACK`, 1.2), and do it when it is pressed there too, or it flickers at the edge.
 - **Offer it for as long as it is held,** if letting go matters, and through a cut from a walk into its scene, with the same `id`: the thumb keeps it. The bar does so.
 - **What was pressed is told once.** `isHeld`, `share` and `thumb` are told for as long as they are so.
@@ -89,6 +94,19 @@ Each case of the review in #612, groups B to E, is written out as data in `test/
 - ***Crouch*:** with a guard on this floor within 9 m and in sight, or within 4 m; while the great prize jingles; and for as long as one is crouched.
 - **On a computer** Space jumps and C crouches anywhere, as ever: they take no room.
 - **Free walking** and the minigames keep both in the corner.
+
+## The deeds of the minigames
+
+| Minigame | Deeds |
+|---|---|
+| bonk | *Bonk*, beside his helmet, once he is in reach from behind |
+| push | an arrow out of a crate and one into it; into a sack only; held, it goes on |
+| topple | a bent arrow turns what is before her; a straight one, held, winds her up and rams |
+| drop | *Let go*, on whom it is for, timed |
+| snatch | *Swoop*, on the keys and then on the lock, timed |
+| sweep | an arrow at each dark strip: left, right, two ahead, across |
+| swing | *Hold*, on the next thing, and *Let go* for as long as he hangs there |
+| over the roofs, over and across | *Rope down*, *Rope across*, *Leave it*, *Fox up*, *Go in*, each at its thing; small in the corner while that is out of the picture |
 
 ## In the browser checks
 

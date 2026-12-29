@@ -22,6 +22,8 @@ const EYE = { ahead: 1.6, follows: 4.5 } as const;
 /** The paws hold a rope so far over the feet, as the crew are drawn on one. */
 const HOLD = metres(1.78);
 
+/** Its button is a little under it: the ring round it is to be seen, and at the top of the picture are the words and the clock. */
+const LOWER = metres(1.2);
 /** What there is to hold, by its place on the way: the same as he flies to it and as he hangs on it, so that the thumb keeps it. */
 const gripOf = (thing: number) => `thing ${thing}`;
 
@@ -93,7 +95,8 @@ export function swinging(course: Course, level: Pick<Level, 'cast'>): Playing & 
     get deeds(): readonly Deed[] {
       const { grips, doing, isAlone } = run;
       if (grips === undefined) return [];
-      return [{ id: gripOf(grips), at: holdOf(grips).end, isBeside: true, word: doing === 'hangs' && !isAlone ? 'Let go' : 'Hold', gesture: { kind: 'hold' }, key: 'Space' }];
+      const { x, y, z } = holdOf(grips).end;
+      return [{ id: gripOf(grips), at: { x, y: y - LOWER, z }, isBeside: true, word: doing === 'hangs' && !isAlone ? 'Let go' : 'Hold', gesture: { kind: 'hold' }, key: 'Space' }];
     },
     meter: undefined,
     meterName: '',
