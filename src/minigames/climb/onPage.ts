@@ -38,8 +38,8 @@ const NEARS = { out: metres(5), over: metres(0.35), eases: 1.8 } as const;
 const NEAR_ENOUGH = metres(0.8);
 /** In the first round nothing goes on until the first hold is pressed, but for so long at the most: the paws would tire while a new player still looks. Before that they come to the hold that they reach for. */
 const WAITS = { most: 20, from: 0.4 } as const;
-/** How far out from the wall a hold's button is. */
-const BUTTON_OUT = metres(0.2);
+/** How far out from the wall a hold's button is: in the middle of the stone itself, or it would be seen beside it. */
+const BUTTON_OUT = metres(0.12);
 /** After a clean spring high up, the camera dips after the crumbs that fall: so far, for so long, and not again for a while, for a run of them would rock the picture. */
 const WATCHED = { dips: 0.24, seconds: 1.1, apart: 3.5 } as const;
 /** As the climber goes in at the window the camera comes in after them: this near, this far over the sill, and beside the curtain. */
@@ -297,13 +297,15 @@ function play(castle: OpenCastle, climb: Climb, isUnhurried = false): Playing & 
     },
     // Played on the holds themselves: no stick, no button in the corner, and the mouse is free.
     isByTouch: true,
-    button: '',
+    button: 'Leap',
     seesThrough: true,
+    // Over the climber's head are the holds that they go on to.
+    saysLow: true,
     get deeds() {
       if (run.result || !isNear || (climb.round === 1 && run.leaps === 0 && run.time <= WAITS.from)) return [];
       return buttonsOf(run, (hold) => {
         const { u, v } = seenAt(climb.holds[hold]);
-        return placeOn(wall, u, v, (climb.holds[hold].kind === 'beam' ? BEAM_OUT : BUTTON_OUT) + clearanceAt(wall, u, v));
+        return placeOn(wall, u, v, climb.holds[hold].kind === 'beam' ? BEAM_OUT : BUTTON_OUT);
       });
     },
     get meter() { return run.doing.kind === 'goes over' || run.doing.kind === 'done' ? undefined : run.grip; },
