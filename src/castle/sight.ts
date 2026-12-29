@@ -8,6 +8,7 @@ import type { CastleWindow, Peep } from './dressCastle';
 import { springingOf } from './openWindow';
 import { isBuilt, isIndoors, type Storeys } from './storeys';
 import type { Point } from '../grid/grid';
+import { metres } from '../scale';
 import { ExtentMaker, type Extent } from './extents';
 import { KERB, wellsOf } from './lightWells';
 import { distanceTo, LOOK_AGAIN, Outlook, type Facing, type WayOut } from './outlook';
@@ -328,3 +329,31 @@ export class Sightlines {
  * low over a floor, as where one looks up, is on that floor, and not on the one below, where nothing of the castle was drawn.
  */
 export const standsAt = ({ y, over = -Infinity }: Pick<View, 'y' | 'over'>): number => Math.max(y - EYE_HEIGHT, over);
+
+/** What is seen from any of several places. */
+export const sightOfAll = (all: readonly Sight[]): Sight => ({
+  rooms: new Set(all.flatMap(({ rooms }) => [...rooms])),
+  outside: all.some(({ outside }) => outside),
+  waysOut: all.some(({ waysOut }) => waysOut === null) ? null : all.flatMap(({ waysOut }) => waysOut ?? []),
+  seesInRoom: (...asked) => all.some((one) => one.seesInRoom(...asked)),
+});
+
+/** A camera this near to whoever is played has their room in its picture, but for a scene's, which may look at something else. */
+const BY_THEM = metres(5);
+
+/**
+ * What a picture shows from a camera that follows whoever is played, whose eye is at `player`. What is seen goes by the cell
+ * that the camera is in, and close by a wall that can be one from which there is no way into their room: in the stone, or out
+ * over the bridge beside a corridor. Then the castle was gone, with the sky behind (#541). So where their room is not among
+ * those seen, what they see from where they stand is drawn as well.
+ */
+export function sightBy(sightlines: Sightlines, storeys: Storeys, view: View, player: Pick<View, 'x' | 'y' | 'z'>, facing: Facing | null): Sight {
+  const look = () => sightlines.from(view.x, -view.z, standsAt(view), view.y, facing);
+  const sight = look();
+  const own = storeys.under(player.x, player.y - EYE_HEIGHT, player.z);
+  if (!isIndoors(own) || sight.rooms.has(own.id)) return sight;
+  if (sight.rooms.size && Math.hypot(view.x - player.x, view.y - player.y, view.z - player.z) > BY_THEM) return sight;
+  const theirs = sightlines.from(player.x, -player.z, player.y - EYE_HEIGHT, player.y);
+  // From the camera last, for `outlook` to say what is seen outside from there.
+  return sightOfAll([theirs, look()]);
+}

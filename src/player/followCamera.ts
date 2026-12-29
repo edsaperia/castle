@@ -8,10 +8,10 @@
 // is the first-person view.
 import { TALL } from '../crew/tall';
 import { metres } from '../scale';
-import type { Level } from './level';
+import type { Level, Spiral } from './level';
 import { EYE_HEIGHT, STEEPEST_LOOK } from './measures';
 import type { View } from './walk';
-import { isOnLandingOf, riseOn, spiralUnder, swingOn } from './winding';
+import { acrossOn, isOnLandingOf, riseOn, spiralUnder, swingOn } from './winding';
 
 export const FOLLOW = {
   /** The point turned about, over the feet: about the shoulders. */
@@ -163,8 +163,12 @@ export const FOLLOW = {
   aside: { short: metres(1.75), room: metres(2.1), enough: metres(2.1), by: [0.3, 0.45, 0.6], against: 0.3, wide: [0.9, 1.2, 1.5], wall: metres(1.5), wallOnStair: metres(2), tryEvery: 0.08, after: 0.3, walking: 0.9 },
   /** On a spiral stair it goes round to look across the well: the share still to go after a second, and no faster than so many radians a second; faster in at the head of one, where on its way round it is at the animal's eye. `unseen`: and as good as at once while the animal is not in the picture at all, for there is only a wall to be seen till it is round. */
   swings: { eases: Math.exp(-5), fastest: 2.2, atHead: 3.5, unseen: 12, easesUnseen: Math.exp(-14) },
-  /** There it stands higher, over the steps, wherever it has this much room, and until it has less than `wellWhole`; and the animal, who hides nothing but the wall, is drawn whole from so near. */
-  well: { behind: metres(2.6), right: 0, above: metres(1), tilt: 0.26, costs: 0 },
+  /**
+   * There it stands higher, over the steps, wherever it has this much room, and until it has less than `wellWhole`; and the
+   * animal, who hides nothing but the wall, is drawn whole from so near. Looking down the steps it stands higher and nearer (`wellDown`), or the animal is before them, and as high for a small one.
+   */
+  well: { behind: metres(2.2), right: 0, above: metres(1), tilt: 0.26, costs: 0 },
+  wellDown: { behind: metres(2), above: metres(1.4) },
   /** And on a landing from which the way goes down, from well aside, or the animal stands before the first of the steps; with at least this much room. */
   wellHead: { behind: metres(2.6), right: metres(1.2), above: metres(1), tilt: 0.26, costs: 0 },
   wellHeadRoom: metres(1),
@@ -256,6 +260,13 @@ function lineTo({ behind, right, above }: Place, yaw: number, pitch: number): re
   return [sin * Math.cos(pitch) * behind + cos * right, -Math.sin(pitch) * behind + above, cos * Math.cos(pitch) * behind - sin * right];
 }
 
+/** The place across a spiral stair's well, for a look along `yaw` and one who lacks so much of the fox's height: it stays where it is as the look sways, and so moves about the look. */
+function wellPlace(spiral: Spiral, at: { x: number; z: number }, yaw: number, lacks: number): Place {
+  const { by, up } = acrossOn(spiral, at, yaw);
+  const [behind, above] = (['behind', 'above'] as const).map((key) => FOLLOW.wellDown[key] + (FOLLOW.well[key] - FOLLOW.wellDown[key]) * up);
+  return { ...FOLLOW.well, behind: behind * Math.cos(by), right: -behind * Math.sin(by), above: above + lacks * (1 - up) };
+}
+
 /** Whether the animal, with its feet at that height, stands between the camera and a place. */
 function isBehindFigure(camera: readonly number[], place: readonly number[], eye: View, feet: number, radius: number = FOLLOW.figure.radius, height: number = FOLLOW.figure.height): boolean {
   // Where the line is within the animal's side, and whether it is between its feet and its top there.
@@ -326,6 +337,8 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
   let chosen = 0;
   const scores = PLACES.map(() => 0);
   let at: Place = HOME;
+  /** Its places; the one across a spiral stair's well stays where it is as the look sways, and so moves about the look. */
+  const places = [...PLACES];
   let [sinceTried, sinceChosen, next] = [0, 0, 1];
   let [sinceCrossed, shortFor] = [Infinity, 0];
   /** What there is to keep in view that the player's own eyes have now, and for how long the place it goes to has not. */
@@ -435,17 +448,17 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
     }
     const isLost = lostFrom(HOME, pivot, eye, share) > 0.25;
     lostAgo = isLost ? 0 : lostAgo + FOLLOW.tryEvery;
-    if (!wanted.length || lostFrom(PLACES[chosen], pivot, eye, chosen ? freeShare(level, pivot, lineTo(PLACES[chosen], yaw, pitch)) : share) <= 0.25) hiddenFor = 0;
+    if (!wanted.length || lostFrom(places[chosen], pivot, eye, chosen ? freeShare(level, pivot, lineTo(places[chosen], yaw, pitch)) : share) <= 0.25) hiddenFor = 0;
     const isShort = isLost || (room < (chosen ? FOLLOW.enough : FOLLOW.short) && isRoofed());
     // With no room left where it is going, all the others are tried at once, and it may cross over.
-    const isLosing = !kept.length && freeShare(level, pivot, lineTo(PLACES[chosen], yaw, pitch)) * lengthOf(PLACES[chosen]) < FOLLOW.roomy;
+    const isLosing = !kept.length && freeShare(level, pivot, lineTo(places[chosen], yaw, pitch)) * lengthOf(places[chosen]) < FOLLOW.roomy;
     const isSettled = isFirst || sinceChosen > FOLLOW.settled;
     if (!isShort) {
       shortFor = 0;
       // Out in the open at once.
-      const isHeld = (PLACES[chosen].right < 0 && sinceCrossed < FOLLOW.forget) || (lostAgo < FOLLOW.keepFor && lostFrom(PLACES[chosen], pivot, eye, freeShare(level, pivot, lineTo(PLACES[chosen], yaw, pitch))) <= 0.25);
+      const isHeld = (places[chosen].right < 0 && sinceCrossed < FOLLOW.forget) || (lostAgo < FOLLOW.keepFor && lostFrom(places[chosen], pivot, eye, freeShare(level, pivot, lineTo(places[chosen], yaw, pitch))) <= 0.25);
       if (chosen && ((isSettled && !isHeld) || !isRoofed())) {
-        if (PLACES[chosen].right < 0) sinceCrossed = 0;
+        if (places[chosen].right < 0) sinceCrossed = 0;
         [chosen, sinceChosen] = [0, 0];
       }
       scores.fill(0);
@@ -455,16 +468,16 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
     // One more at a time, or all at once in the first picture.
     const count = kept.length ? WELL : USUAL;
     // The well's own is not one of these.
-    for (let k = 1; k < WELL; k++) if (k >= count) scores[k] = 0; else if (isFirst || isLosing || k === next) scores[k] = scoreOf(PLACES[k], pivot, eye);
+    for (let k = 1; k < WELL; k++) if (k >= count) scores[k] = 0; else if (isFirst || isLosing || k === next) scores[k] = scoreOf(places[k], pivot, eye);
     next = (next % (count - 1)) + 1;
     // A place on the other side of the player counts for less, so that a doorway does not swing it to and fro, and for less
     // again just after it has crossed, so that it does not swing straight back.
-    const crosses = (k: number) => Math.sign(PLACES[k].right) * Math.sign(PLACES[chosen].right) < 0;
+    const crosses = (k: number) => Math.sign(places[k].right) * Math.sign(places[chosen].right) < 0;
     // At the eye, anywhere with room is better.
     const isAtEye = isLosing && scores[chosen] === 0;
     const worth = (k: number) => (crosses(k) && !isFirst && !isLosing && shortFor < FOLLOW.crossAfter && hiddenFor < FOLLOW.keepAfter ? -Infinity : scores[k] - (crosses(k) && !isAtEye ? FOLLOW.crossing + FOLLOW.recross * Math.exp(-sinceCrossed / FOLLOW.forget) : 0));
     let best = 0;
-    for (let k = 1; k < PLACES.length; k++) if (worth(k) > worth(best)) best = k;
+    for (let k = 1; k < places.length; k++) if (worth(k) > worth(best)) best = k;
     if (best !== chosen && isSettled && (isFirst || worth(best) > scores[chosen] + (isAtEye ? 0 : FOLLOW.better))) {
       if (crosses(best)) sinceCrossed = 0;
       [chosen, sinceChosen] = [best, 0];
@@ -489,14 +502,21 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
       // A small one takes no more of the picture from nearer: 1 m from the dog is as 1.4 m from the fox.
       const size = 1 - lacks / FOLLOW.tall;
       const spiral = level.cast && spiralUnder(whole, { x: own.x, y: own.y - EYE_HEIGHT, z: own.z });
-      const isAtHead = spiral !== undefined && this.on === -1 && isOnLandingOf(spiral, own.y - EYE_HEIGHT);
-      const rather = spiral && !isAiming ? swingOn(spiral, own, swing ?? 0, this.on, isAtHead) : 0;
+      const isOnLanding = spiral !== undefined && isOnLandingOf(spiral, own.y - EYE_HEIGHT);
+      const isAtHead = isOnLanding && this.on === -1;
+      const rather = spiral && !isAiming ? swingOn(spiral, own, swing ?? 0, this.on, isOnLanding) : 0;
       sinceAside += seconds;
       const turnedBy = lastFaced === undefined ? 0 : Math.atan2(Math.sin(own.yaw - lastFaced), Math.cos(own.yaw - lastFaced));
       if (Math.abs(turnedBy) > 1e-3) turnedTo = Math.sign(turnedBy);
       lastFaced = own.yaw;
       isWinding = spiral !== undefined;
-      if (isAiming || !level.cast || kept.length || isAtHead || (isStraight && !spiral)) aside = rather;
+      /** Whether there is room across the well for looking so far round, on the steps: then nothing else is asked for. */
+      const hasWell = (by: number) => {
+        if (!spiral || isOnLanding) return false;
+        const place = wellPlace(spiral, own, own.yaw + by, lacks);
+        return freeShare(level, [own.x, own.y - EYE_HEIGHT + pivotOver, own.z], lineTo(place, own.yaw + by, own.pitch)) * lengthOf(place) > FOLLOW.wellRoom;
+      };
+      if (isAiming || !level.cast || kept.length || isAtHead || (isStraight && !spiral) || hasWell(rather)) aside = rather;
       else if (sinceAside >= FOLLOW.aside.tryEvery || swing === undefined) [aside, sinceAside] = [asideOf(own, rather, FOLLOW.aside.short, spiral !== undefined), 0];
       const swings = aside;
       // With nobody in the picture there is nothing to lose sight of, and only a wall to look at.
@@ -511,12 +531,17 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
       going = pace - (pace - going) * FOLLOW.thinsAsOneGoes ** seconds;
       const { yaw, pitch } = eye;
       const pivot = [eye.x, eye.y - EYE_HEIGHT + pivotOver, eye.z] as const;
-      const isInWell = spiral !== undefined && Math.abs(swings) > 0.2 && freeShare(level, pivot, lineTo(FOLLOW.well, yaw, pitch)) * lengthOf(FOLLOW.well) > (chosen === WELL ? FOLLOW.wellWhole : FOLLOW.wellRoom);
+      if (spiral) {
+        const was = places[WELL];
+        places[WELL] = wellPlace(spiral, own, yaw, lacks);
+        if (at === was) at = places[WELL];
+      }
+      const isInWell = spiral !== undefined && (Math.abs(swings) > 0.2 || !isOnLanding) && freeShare(level, pivot, lineTo(places[WELL], yaw, pitch)) * lengthOf(places[WELL]) > (chosen === WELL ? FOLLOW.wellWhole : FOLLOW.wellRoom);
       if (isAiming || !level.cast) chosen = 0;
       else if (isAtHead && Math.abs(swings) > 0.2 && freeShare(level, pivot, lineTo(FOLLOW.wellHead, yaw, pitch)) * lengthOf(FOLLOW.wellHead) > FOLLOW.wellHeadRoom) [chosen, wanted] = [HEAD, []];
       else if (isInWell) [chosen, wanted] = [WELL, []];
       else choose(pivot, eye, seconds, kept);
-      const to = PLACES[chosen];
+      const to = places[chosen];
       /** Where it stands, on its way over, so long from now. */
       const placeIn = (time: number): Place => {
         if (at === to) return at;
@@ -597,7 +622,9 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
       if (spiral) rises = eye.y - EYE_HEIGHT > spiral.foot + metres(0.3) ? riseOn(spiral, eye) : { x: 0, z: 0 };
       // Turned aside on the steps, to the wall or to the newel, they go down as steeply; only looking back up them do they not.
       const steepness = Math.hypot(rises.x, rises.z);
-      const along = steepness > 0 ? (Math.sin(own.yaw) * rises.x + Math.cos(own.yaw) * rises.z) / steepness : 0;
+      // Across the well the picture is of one side of them, whichever way the animal faces.
+      const looked = chosen === WELL && !isOnLanding ? yaw : own.yaw;
+      const along = steepness > 0 ? (Math.sin(looked) * rises.x + Math.cos(looked) * rises.z) / steepness : 0;
       // Where down is the way, the picture is of the steps down for anyone who does not look back up them.
       const isDown = isAtHead || (spiral !== undefined && this.on === -1 && along > -0.8);
       const falls = steepness * (isDown ? 1 : Math.min(1, Math.max(0, (along + 0.3) / 0.6)));
