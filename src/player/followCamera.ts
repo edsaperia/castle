@@ -165,11 +165,11 @@ export const FOLLOW = {
   /** On a spiral stair it goes round to look across the well: the share still to go after a second, and no faster than so many radians a second; faster in at the head of one, where on its way round it is at the animal's eye. `unseen`: and as good as at once while the animal is not in the picture at all, for there is only a wall to be seen till it is round. */
   swings: { eases: Math.exp(-5), fastest: 2.2, atHead: 3.5, unseen: 12, easesUnseen: Math.exp(-14) },
   /**
-   * There it stands higher, over the steps, wherever it has this much room, and until it has less than `wellWhole`; and the
+   * There it stands over the steps, wherever it has this much room, and until it has less than `wellWhole`; and the
    * animal, who hides nothing but the wall, is drawn whole from so near. Looking down the steps it stands higher and nearer (`wellDown`), wholly so once it looks so far down for them, or the animal is before them, and as high for a small one.
    */
-  well: { behind: metres(2.2), right: 0, above: metres(1), tilt: 0.26, costs: 0 },
-  wellDown: { behind: metres(2), above: metres(1.4), wholeAt: 0.4 },
+  well: { behind: metres(2.3), right: 0, above: metres(0.4), tilt: 0.26, costs: 0 },
+  wellDown: { behind: metres(2), above: metres(1.1), wholeAt: 0.4 },
   /** And on a landing from which the way goes down, from well aside, or the animal stands before the first of the steps; with at least this much room. */
   wellHead: { behind: metres(2.6), right: metres(1.2), above: metres(1), tilt: 0.26, costs: 0 },
   wellHeadRoom: metres(1),

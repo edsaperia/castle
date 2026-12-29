@@ -42,7 +42,7 @@ export function spiralUnder({ pieces }: Pick<Level, 'pieces'>, { x, y, z }: { x:
  * face from straight out to the wall, in radians: how far from straight out it looks. At the door of a landing it looks past the newel
  * to that; along the steps, out over them; and in from a doorway, straight.
  */
-const LOOKS: readonly (readonly [faces: number, looks: number])[] = [[0, 0.37], [0.87, 0.7], [Math.PI / 2, 1.28], [2.3, 1.5], [Math.PI, Math.PI]];
+const LOOKS: readonly (readonly [faces: number, looks: number])[] = [[0, 0.37], [0.87, 0.7], [Math.PI / 2, 1.05], [2.3, 1.5], [Math.PI, Math.PI]];
 /** All of it this near to the middle, and none of it at the reach of the stair, for whoever comes and goes by a door. */
 const WELL = metres(2.05);
 /** Facing straight out it stays on the side of the newel that it was on, until they have turned so far past that. */
@@ -56,7 +56,7 @@ const STAYS = 0.25;
  * straight out: they see what they turned to. Else it is the side they face; and it `stays` where it was until they have
  * turned so far past any of these edges, or it would flip. On a landing whose steps go down it is so far round (`landing`), and sways by so much.
  */
-const SIDE = { up: { looks: 1.2, sways: 0.45 }, down: { looks: 1.3, sways: 0.3 }, middle: 1.35, slower: 0.6, back: { from: -1.3, to: -2.1 }, stays: 0.35, landing: 0.7, swaysOnLanding: 0.25 };
+const SIDE = { up: { looks: 1.05, sways: 0.3 }, down: { looks: 1.2, sways: 0.3 }, middle: 1.35, slower: 0.6, back: { from: -1.3, to: -2.1 }, stays: 0.35, landing: 0.7, swaysOnLanding: 0.25 };
 
 /** Which side of straight out the camera looks to on the steps, up them (1, to the left) or down (-1), for one who faces so far round from there, if it `was` on a side. */
 function sideOf(faces: number, on: 1 | -1 | undefined, was: number): 1 | -1 {
@@ -97,17 +97,17 @@ export function swingOn(spiral: Spiral, at: { x: number; z: number; yaw: number 
 
 /**
  * So far round from straight out the camera stands across the well, up them or down them, for one that looks further round than
- * `from`; and it goes with the look beyond `to`. For one who walks, that is behind them or over the right shoulder, as
- * everywhere else, so that it does not cross over at every stair.
+ * `from`; and it goes with the look beyond `to`. That is where the feet of the animal and the next steps are both well in the
+ * picture, clear of its edges and of the thumb's place in the corner. For one who walks it is straight behind them, so that it does not cross over at every stair.
  */
-const ACROSS = { up: 1.25, down: 1, from: 0.75, to: 2 };
+const ACROSS = { up: { stands: 1.17, from: 0.7 }, down: { stands: 1.05, from: 1.05 }, to: 2 };
 
 /** How far the camera looks, to the left, from straight across to them, where it stands across the well: it stays there as the look sways. */
 export function acrossOn(spiral: Spiral, { x, z }: { x: number; z: number }, yaw: number): number {
   const looks = turnBetween(Math.atan2(spiral.at[0] - x, spiral.at[1] - z), yaw);
   const size = Math.abs(looks);
-  const across = looks > 0 ? ACROSS.up : ACROSS.down;
-  const stands = size < ACROSS.from ? (size * across) / ACROSS.from : size < ACROSS.to ? across : across + ((size - ACROSS.to) * (Math.PI - across)) / (Math.PI - ACROSS.to);
+  const { stands: across, from } = looks > 0 ? ACROSS.up : ACROSS.down;
+  const stands = size < from ? (size * across) / from : size < ACROSS.to ? across : across + ((size - ACROSS.to) * (Math.PI - across)) / (Math.PI - ACROSS.to);
   return Math.sign(looks) * (size - stands);
 }
 

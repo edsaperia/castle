@@ -8,20 +8,29 @@ import { TALL } from '../src/crew/tall';
 import { createFollowCamera, type FollowView } from '../src/player/followCamera';
 import { EYE_HEIGHT } from '../src/player/measures';
 import { indoors } from './helpers/cameraIndoors';
-import { bodyHides, HALF_WIDE, isSeenPast } from './helpers/cameraWalk';
+import { bodyHides, HALF_HIGH, HALF_WIDE, isSeenPast } from './helpers/cameraWalk';
 import { firstHeistInHooks, type HeistCastle } from './helpers/heistCastles';
-import { isInPicture } from './helpers/spiralWalk';
 
 /** So far from the middle one walks, and so far round, in radians, are the next steps. */
 const [OUT, NEXT] = [0.62, [0.7, 0.9, 1.1, 1.3]];
 /** Which ways one faces, in eighths of a turn to the left from straight out to the wall. */
 const FACES = [0, 1, 2, 3, 4, 5, 6, 7];
 
+/** Where in the picture a place is, from -1 to 1 across and up; none behind the camera. */
+function placeIn(seen: FollowView, [px, py, pz]: readonly number[]): readonly [number, number] | undefined {
+  const [dx, dy, dz] = [px - seen.x, py - seen.y, pz - seen.z];
+  const [ahead, right] = [-Math.sin(seen.yaw) * dx - Math.cos(seen.yaw) * dz, Math.cos(seen.yaw) * dx - Math.sin(seen.yaw) * dz];
+  const [along, up] = [ahead * Math.cos(seen.pitch) + dy * Math.sin(seen.pitch), dy * Math.cos(seen.pitch) - ahead * Math.sin(seen.pitch)];
+  return along > 0 ? [right / along / Math.tan(HALF_WIDE), up / along / Math.tan(HALF_HIGH)] : undefined;
+}
+/** Well in it: off its edges, and not under the thumb's stick at its lower left. */
+const isWellIn = (at: readonly [number, number] | undefined) => at !== undefined && Math.abs(at[0]) < 0.9 && Math.abs(at[1]) < 0.95 && !(at[0] < -0.62 && at[1] < -0.25);
+
 describe('the camera of a castle with spiral stairs', () => {
   let castle!: HeistCastle;
   firstHeistInHooks({ what: 'two spiral stairs or more', mayHave: ({ stairs }) => stairs.filter(({ kind }) => kind === 'spiral').length > 1, has: (made) => made }, (made) => { castle = made; });
 
-  /** The share of stances on the steps from which the picture shows half of the next steps or more, on the way they are to go or either way, and a third of the animal. */
+  /** The share of stances on the steps from which the picture shows half of the next steps or more well in it, on the way they are to go or either way, and the animal from its feet to its head. */
   function shown(tall: number, on: 1 | -1 | undefined, faces: readonly number[]): number {
     const { level } = castle;
     let [tried, seenBoth] = [0, 0];
@@ -44,10 +53,12 @@ describe('the camera of a castle with spiral stairs', () => {
         const from = [seen.x, seen.y, seen.z];
         const shows = (way: number) => {
           const steps = stepsOn(way);
-          return steps.length > 0 && steps.filter((step) => isInPicture(seen, step) && isSeenPast(level, from, step, [x, eye.y, z]) && !bodyHides(from, step, [x, y - (TALL.fox - tall), z])).length >= steps.length / 2;
+          return steps.length > 0 && steps.filter((step) => isWellIn(placeIn(seen, step)) && isSeenPast(level, from, step, [x, eye.y, z]) && !bodyHides(from, step, [x, y - (TALL.fox - tall), z])).length >= steps.length / 2;
         };
         tried++;
-        if ((on ? shows(on) : shows(1) || shows(-1)) && indoors(level, eye, seen, tall).animal > 1 / 3) seenBoth++;
+        // From its feet up: one cut off at the waist stood before the steps.
+        const isWhole = [0.05, 0.85].every((over) => { const at = placeIn(seen, [x, y + over * tall, z]); return at && Math.abs(at[0]) < 0.9 && Math.abs(at[1]) < 1.02; });
+        if (isWhole && (on ? shows(on) : shows(1) || shows(-1)) && indoors(level, eye, seen, tall).animal > 1 / 3) seenBoth++;
       }
     }
     expect(tried).toBeGreaterThan(3 * faces.length);
