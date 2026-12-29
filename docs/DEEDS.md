@@ -61,7 +61,7 @@ With any there, the round button in the corner is put away. Say something in `bu
 
 **A word, or a shape** where the deed is a direction: an `arrow` (left, right, up, down, or the way that a place is in the picture), a `bent arrow` for turning, an `eye` for *Peek*. A word is one, or two short ones: 68 px across is all there is.
 
-**The rim is the meter.** `ring` says how full: it `fills` as something gets done, in gold, and `runs out` as something is used up, red at the last. Without it, a hold with `seconds` and rapid presses fill their own.
+**The rim is the meter.** `ring` says how full: it `fills` as something gets done, in gold, and `runs out` as something is used up, red at the last. The rim is of brass, and where there is a meter it is a dark groove that it fills ([LEATHER.md](LEATHER.md)). Without it, a hold with `seconds` and rapid presses fill their own.
 
 Each case of the review in #612, groups B to E, is written out as data in `test/deeds.test.ts`.
 

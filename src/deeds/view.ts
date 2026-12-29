@@ -7,9 +7,9 @@ import './deeds.css';
 /** Seconds that one takes to be gone, and a little over: `transition` in deeds.css. */
 const GOES = 0.2;
 const SHAPES: Readonly<Record<Shape['kind'], string>> = {
-  arrow: '<path d="M20 5 33 19H25V35H15V19H7Z"/>',
-  'bent arrow': '<path d="M8 21a12 12 0 0 1 20-9l4-4 1 14-14-1 4-4a6 6 0 0 0-9 4c0 3 2 6 6 6v6A12 12 0 0 1 8 21Z"/>',
-  eye: '<path fill-rule="evenodd" d="M3 20C9 11 15 8 20 8s11 3 17 12c-6 9-12 12-17 12S9 29 3 20Zm17 7a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm0-4a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/>',
+  arrow: '<path class="stroke" d="M20 33V9M10 18 20 8l10 10"/>',
+  'bent arrow': '<path class="stroke" d="M12.2 29.8A11 11 0 1 1 30.5 25M23 20.5 30 26.5 36.5 20"/>',
+  eye: '<path class="stroke thin" d="M4 20C9.5 12 15 9 20 9s10.5 3 16 11c-5.5 8-11 11-16 11S9.5 28 4 20Z"/><circle cx="20" cy="20" r="6"/>',
 };
 /** A key as it is called on a keyboard. */
 export const keyName = (code: string): string => code.replace(/^(Key|Digit)/, '').replace(/^Arrow/, '');
