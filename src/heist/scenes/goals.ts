@@ -161,3 +161,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, '
 
 /** What Ed has the opening say, in the air, before the fox is on the wall; only where there is a wall to climb. */
 export const OPENING_GOAL: Goal = { joins: 'First,', who: 'fox', does: 'scales the wall', words: 'First, I’ll scale the wall.' };
+/** Said on the way from the tavern, where it is always night, to a castle that is robbed by day. */
+export const NEXT_DAY = 'Tomorrow, then, by daylight.';
+/** What Fox says in the air: that it is another day, and what is first, where there is a wall to climb. */
+export const inTheAir = (isDay: boolean, hasWall: boolean): string => [...(isDay ? [NEXT_DAY] : []), ...(hasWall ? [OPENING_GOAL.words] : [])].join(' ');

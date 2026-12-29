@@ -13,7 +13,7 @@ export interface AtHome {
   readonly soon?: string;
   /** The word over the picture as it does. */
   readonly word: string;
-  /** What is heard then, again and again, at so much of its own pitch and so often: at every so many strokes of the scramble (src/heist/blown.ts). Before that it is heard far off, at half a minute left and at ten seconds. */
+  /** What is heard then, again and again, at so much of its own pitch and so often: at every so many strokes of the scramble (src/heist/blown.ts). Before that it is heard far off, and nearer each time (`FAR_OFF`). */
   readonly heard: { readonly name: EffectName; readonly pitch: number; readonly every: number };
 }
 
@@ -37,5 +37,5 @@ export function atHomeIn(id: string | undefined, { time, season }: { readonly ti
   return own && time && own.at.times.includes(time) && (!own.at.season || own.at.season === season) ? own : undefined;
 }
 
-/** How loud it is, far off, with so many seconds left. */
-export const FAR_OFF: Readonly<Record<30 | 10, number>> = { 30: 0.25, 10: 0.5 };
+/** How loud it is, far off, with half and a quarter of the scene's time left, and then with so many seconds: nearer each time. */
+export const FAR_OFF: Readonly<Record<'half' | 'quarter' | 30 | 10, number>> = { half: 0.1, quarter: 0.17, 30: 0.25, 10: 0.5 };
