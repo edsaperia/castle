@@ -1,6 +1,7 @@
 // A heist's plan, as plain data (docs/HEIST.md): the beats in the order they are played, each with who does it, where,
 // at what hour, what to do, a target time, the facts it needs and leaves, and a slower way for each fact it needs and
 // does not have. Nothing here draws or moves anything.
+import type { GlideDown } from './glides';
 import type { Strung } from '../ropes/stringing';
 import type { OwnLeaf } from '../castle/ownLeaves';
 import type { ThingKind } from '../play/carry';
@@ -114,6 +115,8 @@ export interface Beat {
   /** A minigame that it begins with, before the way: the bat's flight in, as its first scene. Its end is where the way begins. */
   comesIn?: { name: Name; round: GameRound; seed: number };
   route: PlanRoute;
+  /** Where Bat goes down on his wings, on this way (glides.ts). */
+  glide?: GlideDown;
   /** Seconds, from the end of the beat before (or the gate, for the first). */
   target: number;
   needs: Fact[];

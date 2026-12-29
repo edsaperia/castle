@@ -23,6 +23,8 @@ import type { Leaving } from './leaving';
 const BELL_TRY = 'bell';
 /** `?try=draught`: at the guard who has it in his cup. */
 const DRAUGHT_TRY = 'draught';
+/** `?try=edge`: Bat, a little before an edge that he goes over on his wings (glides.ts). */
+const EDGE_TRY = 'edge';
 
 /** What this needs of the rest of the heist's play, besides the heist itself. */
 export interface GoToTriedTools extends Pick<Where, 'spotAt'>, Pick<Standings, 'standThings'>, Pick<Begins, 'flyIn'>, Pick<Machines, 'levers'>, Pick<Leaving, 'leave'> {
@@ -38,11 +40,11 @@ export function createGoToTried(heist: HeistNow, { tried, spotAt, playAs, standT
     // Mouse's own door is no game of a beat's: it is on the way of hers that opens it. Nor is the vault's, which the last scene goes in by.
     const vault = name === VAULT_TRY ? vaultOf(heist.plan) : undefined;
     const mouses = vault ?? (name === MOUSE_DOOR_TRY ? heist.plan!.doors?.find(({ isMouses }) => isMouses) : undefined);
-    const i = vault ? comesToDoor(heist.plan!) : mouses ? mouses.by : heist.plan!.beats.findIndex((beat) => name === BELL_TRY ? isPrizes(beat.game?.laid as Table | undefined) : name === DRAUGHT_TRY ? beat.game?.fed?.cup !== undefined : gamesIn(beat).includes(name) || beat.comesIn?.name === name);
-    const { game, who, route, comesIn, friend, where } = heist.plan!.beats[i] ?? {};
+    const i = vault ? comesToDoor(heist.plan!) : mouses ? mouses.by : heist.plan!.beats.findIndex((beat) => name === BELL_TRY ? isPrizes(beat.game?.laid as Table | undefined) : name === DRAUGHT_TRY ? beat.game?.fed?.cup !== undefined : name === EDGE_TRY ? beat.glide !== undefined : gamesIn(beat).includes(name) || beat.comesIn?.name === name);
+    const { game, who, route, comesIn, friend, where, glide } = heist.plan!.beats[i] ?? {};
     // One that its beat begins with, from before the way.
     const isFirst = !mouses && comesIn?.name === name;
-    const own = mouses ?? (isFirst ? { room: heist.graph?.room[route?.path[0] ?? -1] } : friend && where ? { room: where.room } : game);
+    const own = mouses ?? (isFirst ? { room: heist.graph?.room[route?.path[0] ?? -1] } : name === EDGE_TRY ? glide : friend && where ? { room: where.room } : game);
     if (!own || !who || !route || !heist.graph) {
       heist.gone = tried.another() ? 'no place' : 'nowhere';
       return;

@@ -23,6 +23,8 @@ const DIRECTIONS = [
   ...['up', 'down'].flatMap((way) => ['stair', 'spiral stair', 'open stairwell'].map((what) => `${way} the ${what},`)),
   ...['the', 'back through the same'].flatMap((which) => [`${which} doorway of loose stones,`, `${which} doorway of loose stones.`]),
   'out by the open window,', 'we crawl in at the mousehole,', 'then along the wall.', 'and along our rope,', 'and along our rope.', 'and along the ledge,', 'and along the ledge.',
+  // Bat's way over an edge (src/heist/glides.ts).
+  'over the rail,', 'over the battlements,', 'over the edge,', 'out on the balcony,', 'out on the gallery,', 'and our bat glides down,', 'and our bat glides down.',
   // A court, by a way out called that, or back the way they came.
   ...['the court', 'a court', 'another court'].flatMap((court) => [`into ${court},`, `into ${court}.`]), 'back,', 'back.',
   // What there is to take hangs there, where it is on no table and no stand (`TAKEN` below has it never whole).

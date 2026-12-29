@@ -26,6 +26,7 @@ import { standForHeist } from './liftLink';
 import { resetFloorLevers } from '../castle/floorLevers';
 import { isPrizes, type Table } from '../minigames/paw/place';
 import { keysHeld, LINK_KINDS } from './play/links';
+import { createGliding } from './play/gliding';
 import { createCaught } from './play/caught';
 import { createLeaving } from './play/leaving';
 import { createSaid } from './play/said';
@@ -33,7 +34,6 @@ import { isBeforePrize } from './beforePrize';
 import { HARDNESS, paced, type HardnessChoice } from './hardness';
 import { planningShare } from './measures';
 import type { CrewName } from './ask';
-import { WINGS } from './friend';
 import type { PlanRoute } from './plan';
 import { createScramble } from './blown';
 import { createSlips } from './slips';
@@ -98,6 +98,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** Whoever is behind bars, and springing them (`play/jail.ts`). */
   const { whispered, emptyCells, sprung, lookOut, doorFrom, placeToSpring, isPicking, springs, behindBars, atTheirBars } = createJail(heist, { speak, minigames, hud });
 
+  /** Bat's ways down on his wings (`play/gliding.ts`). */
+  const gliding = createGliding(heist, { speak, playAs });
+
   function reset(isAgain = true) {
     heist.attempt++;
     if ((heist.game && !heist.game.isOver) || heist.flown === 'flying') minigames.stop();
@@ -108,7 +111,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     missed.clear();
     heist.hasBrewed = false;
     slips.clear();
-    [heist.hasSeenPrize, heist.cameFrom, heist.isCurtainTold, heist.isSunTold, heist.batFor] = [false, undefined, false, false, 0];
+    [heist.hasSeenPrize, heist.cameFrom, heist.isCurtainTold, heist.isSunTold, heist.isWingsTold] = [false, undefined, false, false, false];
+    gliding.again();
     asleepAgain();
     scramble.stop();
     heist.tolls = 0;
@@ -211,7 +215,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** A beat as it is played, and what comes of its end (`play/beat.ts`). */
   const { playBeat, endBeat } = createBeatPlay(heist, { beginGame, playAt, linksNow, throwLever, goUp, springs, goOnWith, setPhase, takeSet, isWellIn, isToGoUp, leverLeft, walkItOut, nodOff, count, missed, slips, getAway, offerAfter, goHome });
   /** What is said in a picture of play, and when (`play/said.ts`). */
-  const { tell, tellChange, tellCut } = createSaid(heist, { roomOf, hud, showCountdown, doorFrom, isGameToCome, isToGoUp, leverLeft, waysFor, linksNow, ending });
+  const { tell, tellChange, tellCut } = createSaid(heist, { roomOf, hud, showCountdown, doorFrom, isGameToCome, isToGoUp, leverLeft, waysFor, linksNow, ending, isGliding: () => gliding.isFlying });
 
   const play: HeistPlay = {
     get isOn() { return mode.isOn(); },
@@ -260,6 +264,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get isLeaving() { return heist.leaving !== undefined; },
     get isCarryingOut() { return heist.jingling && !heist.leaving && (heist.clock.state === 'running' ? !heist.changing : heist.changing?.end && !heist.changing.end.isOver) ? heist.jingling.thing.kind : undefined; },
     carries,
+    get isGliding() { return gliding.isFlying; },
+    isAtEdge: gliding.isAtEdge,
+    glides: gliding.wish,
     jingled,
     get isBlown() { return heist.leaving?.isBlown === true; },
     get scramble() { return heist.clock.state === 'running' && !heist.changing ? scramble.left : undefined; },
@@ -393,7 +400,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         heist.changing = { beat: -1, player, isOn: false, isFlown: first === 'bat' && heist.flight !== undefined && heist.flown === 'not yet' };
         return;
       }
-      const room = heist.here = roomOf(player);
+      gliding.advance(player, seconds);
+      const room = heist.here = gliding.roomFor(player, roomOf(player));
       if (heist.beenIn.beat !== heist.clock.beat) heist.beenIn = { beat: heist.clock.beat, rooms: new Set() };
       if (room) heist.beenIn.rooms.add(room);
       if (heist.prisoners.size && before === undefined) lookOut(player, seconds);
@@ -405,12 +413,6 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       }
       if (heist.clock.state === 'running') {
         passThePrize(player);
-        // Not in the dungeon, where there is no height to come down from, and somebody whispers.
-        if (heist.playing === 'bat' && !minigames?.isPlaying && (!heist.castle?.dungeon || heist.here !== heist.castle.dungeon.room)) {
-          const before = heist.batFor;
-          heist.batFor += seconds;
-          if (before < WINGS.after && heist.batFor >= WINGS.after) speak('bat', WINGS.says);
-        }
         // Blown, all of them are up, and Fox says nothing of each.
         jingle(player, seconds);
         if (!heist.leaving?.isBlown) pastSleepers(player, room, seconds);

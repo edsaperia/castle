@@ -66,7 +66,10 @@ export function withAllFour(plan: Plan, guide: Guide, dressed: DressedCastle, le
   const into = path.findIndex((id) => graph.room[id] === door.other);
   const at = path.reduce((last, id, k) => (k < into && graph.kind[id] === 'cell' && graph.room[id] === door.room ? k : last), -1);
   if (at < 1) return plan;
-  const [come, on] = [routeOf(graph, path.slice(0, at + 1)), routeOf(graph, path.slice(at), length - pathLength(graph, path))];
+  // With his way down on his wings, if it has one (glides.ts), and the time that this spares him: that is the walk's.
+  const stretches = whole.route.stretches?.flatMap((one) => (one.from < at ? [{ ...one, to: Math.min(at, one.to) }] : []));
+  const spares = whole.glide ? whole.glide.spares / HEIST.pace : 0;
+  const [come, on] = [{ ...routeOf(graph, path.slice(0, at + 1)), ...(stretches && { stretches }) }, routeOf(graph, path.slice(at), length - pathLength(graph, path))];
   const beside = routeOf(graph, path.slice(at - 1, at + 1));
   const seed = plan.seed * 31 + i;
 
@@ -82,8 +85,9 @@ export function withAllFour(plan: Plan, guide: Guide, dressed: DressedCastle, le
   const key = plan.crew.includes('mouse') ? keyOnWay(guide, come, isClear) : undefined;
   const link: PlanLink = { words: passWords('bat', 'mouse', plan.seed + i), for: 'mouse', kind: 'key', beat: i + 1, at: at3 };
   // What is on Bat's way there stays with it: the time is the walk's.
-  beats.push(beat(key ? 'pass' : 'walk', 'bat', door.room, come, Math.round(come.length / HEIST.pace + HEIST.allowance.walk),
+  beats.push(beat(key ? 'pass' : 'walk', 'bat', door.room, come, Math.round(come.length / HEIST.pace + spares + HEIST.allowance.walk),
     key ? 'Down to the vault with its key, for the mouse at its door.' : 'Down to the door of the vault.', key ? { hand: 2, links: [...(whole.links ?? []), link], leaves: [KEYED] } : { ...(whole.links && { links: whole.links }) }));
+  if (whole.glide) beats[0] = { ...beats[0], glide: whole.glide };
 
   const lock = plan.crew.includes('mouse') ? greatLock({ dressed, level }, FOURS_ROUNDS.lock, seed, key !== undefined) : undefined;
   if (lock) {
@@ -105,7 +109,7 @@ export function withAllFour(plan: Plan, guide: Guide, dressed: DressedCastle, le
   const goesIn = i + beats.length;
 
   const table = crownTable(dressed.storeys, level, FOURS_ROUNDS.crown, plan.seed);
-  const { links: _links, game: _game, ...rest } = whole;
+  const { links: _links, game: _game, glide: _glide, ...rest } = whole;
   beats.push({
     ...rest, who: 'fox', route: on, target: Math.round(on.length / HEIST.pace + HEIST.allowance.walk) + (table ? parOf(FOURS_ROUNDS.crown) : 0),
     words: 'Into the vault, and the crown off its hook, from behind a cousin of mine who sleeps there.',

@@ -33,9 +33,10 @@ export interface SaidTools {
   waysFor(beat: number): NavGraph;
   linksNow(): LinksNow;
   ending(): string | undefined;
+  isGliding(): boolean;
 }
 
-export function createSaid(heist: HeistNow, { roomOf, hud, showCountdown, doorFrom, isGameToCome, isToGoUp, leverLeft, waysFor, linksNow, ending }: SaidTools) {
+export function createSaid(heist: HeistNow, { roomOf, hud, showCountdown, doorFrom, isGameToCome, isToGoUp, leverLeft, waysFor, linksNow, ending, isGliding }: SaidTools) {
   const leverLooks = createLeverLooks();
   /** The first line, told before they set out: it stays so while they look round, and as they go. It is of the way, and not of the plan, which is a new one as its minigames are placed. */
   let waiting: { of: Plan['beats'][number]['route']; state: Guiding } | undefined;
@@ -73,7 +74,8 @@ export function createSaid(heist: HeistNow, { roomOf, hud, showCountdown, doorFr
       const act = kindOf(beat.kind).act(heist.names!.get(beat.where.room)!, beat.item, beat.friend, doorFrom(beat, player));
       const floor = Math.floor(player.y / 2 + 0.2) + 1;
       const ways = waysFor(heist.clock.beat);
-      const told = guideOn({ graph: ways, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks, cameIn: heist.cameIn, onward: (from, by = ways) => onwardFrom(by, beat, from, isGameToCome(beat, room)) }, heist.guiding ?? (waiting?.of === beat.route ? waiting.state : undefined), heist.clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw + heist.looksAside, height: player.y }, seconds);
+      // In the air it stays as it was told at the edge.
+      const told = isGliding() && heist.guiding ? { state: heist.guiding, cues: [] } : guideOn({ graph: ways, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks, cameIn: heist.cameIn, onward: (from, by = ways) => onwardFrom(by, beat, from, isGameToCome(beat, room)) }, heist.guiding ?? (waiting?.of === beat.route ? waiting.state : undefined), heist.clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw + heist.looksAside, height: player.y }, seconds);
       if (heist.clock.state === 'running') [heist.guiding, waiting] = [told.state, undefined];
       else {
         setting = told.state;

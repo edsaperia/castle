@@ -12,9 +12,9 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 | `climbed` | Fox | "We climb the ivy straight ahead" |
 | `crawled` | Mouse | "We crawl in at the crack in the skirting on the right" |
 | `forced` | Dog | "We break through the cracked wall straight ahead" |
-| `over` | Bat | "We go over by the hall's roof behind us" |
+| `over` | Bat | "Over the battlements on the left, and our bat glides down" |
 
-**Every heist asks for `balanced` on Fox's ways** (`OWN_WAYS`, `src/heist/writeAsk.ts`), and the rest of a way is walked. It is only a wish: no castle is passed over for want of it. Mouse's way inside the walls (`crawled`) is asked for with the recipe's `ownWays` (`&ownways=1`), which Goosemere has. So is Dog's weak wall (`forced`). Neither is asked for on a way to Goosemere's cloister, where one has the pipes to turn and the other the fountain's guard to pass, for a beat has one minigame. Nobody asks for the other kinds yet.
+**Every heist asks for `balanced` on Fox's ways** (`OWN_WAYS`, `src/heist/writeAsk.ts`), and the rest of a way is walked. It is only a wish: no castle is passed over for want of it. Mouse's way inside the walls (`crawled`) is asked for with the recipe's `ownWays` (`&ownways=1`), which Goosemere has. So is Dog's weak wall (`forced`). Neither is asked for on a way to Goosemere's cloister, where one has the pipes to turn and the other the fountain's guard to pass, for a beat has one minigame. Bat's (`over`) is not asked for: it is found in the castle as it stands (*Over the edge*, below). Nobody asks for the other kinds yet.
 
 ## Fox's ledge
 
@@ -55,6 +55,19 @@ There are 31 to 187 in a castle, found in 8 to 19 ms. Asked for on each of Dog's
 - **Her ram shuts it** with loose stones from the heist's start (`placeAtWall`, `src/heist/walledUp.ts`; [RAM.md](RAM.md)), and once she is through it is a way for everybody. The first of the others whose way goes through it after her is told so as where she is sent to open one (`withBroken`, `links.ts`): on the plan, *Dog breaks through a wall, so that Mouse can come through*, and there, *Dog has been here*.
 - **Until then nobody is sent through it:** the plan's ways before hers go round (`setWalled`, `src/heist/fromAnswer.ts`), and so do the directions after a wrong turn (`roundShut`), as past anything that another's minigame shuts. No guard walks through it at all.
 - **If her ram finds no place there,** or in *Only walk*, it is an open doorway from the start.
+
+## Over the edge
+
+**Where Bat's way goes down and he comes by a drop, he goes over it and glides** (`src/heist/glides.ts`). At the edge the jump button says *Glide*; pressed, it takes him over, his wings open by themselves, and the player steers him down. To try one: `?heist&castle=foxhall&try=edge&seed=3`.
+
+- **The edges** are those of the cells that he walks over (bridges, wall-walks, landings), and of the balconies and galleries off the rooms he goes through. The castle has them for its own sake: none is laid out for him, and a castle without one is as it was.
+- **Which is taken** (`glideOn`): the ways on from below never go up again, have all that this way has to go by (a door that is opened for him, a room where he crosses another), and are 8 m shorter at least. Of those it is the one that gives up the least of the walk, and one that comes back to a room he was going through before all others.
+- **It is flown there beforehand** by the movement itself (`fly`): to the place, slowly, from a step to either side, and aimed 60 cm to either side of it. In each there has to be a way on from where he comes down.
+- **The leap** (`GLIDE.leap`, `Wish.leap`) is 1.3 m high there, straight up and then out, and he springs off a merlon if he touches one. A jump clears 0.9 m and a balustrade is 1 m high, so nobody jumps over one anywhere else.
+- **A miss never strands him** (`play/gliding.ts`): come down where there is no way on, on a roof or out on the land, he is back at the edge, *"Not there. Back up, and once more."* Anywhere else he goes on from where he is.
+- **By the stairs** it is as it was: the way is told on foot once he has gone by, and told over the edge again if he comes back. The scene's time stays the walk's, so the stairs lose him nothing and the glide wins him time.
+- **In the graph** it is a passage like any other, put there with the plan (`layPassage`), and not among the floor plan's `passages`. It has no minigame.
+- **How many heists have one,** by the plans of seeds 1 to 12, each castle once: Foxhall 6 of 10 (2, 3, 4, 5, 6 and 12), Bearbridge 2 of 12 (3 and 9), Owlscar 1 of 10 (1), and Goosemere, Houndsmoor, Belfry Crag and Mousehold none. He goes down 8 m in three of the nine, and 4 m in the rest. More would have one if the castle were laid out for it, as it is for a high bridge.
 
 ## Bat's rope for Fox
 

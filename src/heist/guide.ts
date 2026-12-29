@@ -627,7 +627,13 @@ export function lineFor(guide: Guide, state: Pick<Guiding, 'segments' | 'at' | '
  * What is done at a passage, and where its near end is: by the shield that hangs there, or on which side it is. Of one outside,
  * what one goes to first is its window, and that is told first: two players of two looked for a rope that hangs outside (#477).
  */
-function along({ storeys, marks }: Guide, { room, floor }: { room: string; floor: number }, passage: string, at: { x: number; y: number }, from: From): string {
+function along(guide: Guide, { room, floor }: { room: string; floor: number }, passage: string, at: { x: number; y: number }, from: From): string {
+  const { storeys, marks } = guide;
+  const flown = guide.graph.passages?.find(({ id, over }) => id === passage && over);
+  if (flown) {
+    const side = sideFrom(from, at);
+    return `${flown.over === 'balcony' || flown.over === 'gallery' ? `Out on ${flown.called} ${side}, over the rail` : `Over ${flown.called} ${side}`}, and our bat glides down`;
+  }
   const { kind, called: own, past } = storeys.plan.passages!.find(({ id }) => id === passage)!;
   const sign = marks?.get(room)?.find((mark) => mark.isSign && mark.to === passage && mark.floor === floor);
   const where = sign ? `by ${sign.words}` : sideFrom(from, at);
@@ -682,6 +688,13 @@ function fromFloor(guide: Guide, segments: Segment[], spot: Spot): Segment[] {
   return [{ ...first, floor: spot.floor }, ...rest];
 }
 
+const isEdge = (graph: NavGraph, { by }: Segment): boolean => by !== undefined && graph.passages?.some(({ id, over }) => id === by.passage && over) === true;
+/** The rest of a way from a room of it, if Bat has still to go over an edge by it (glides.ts): found again on foot, it would go by the stairs. */
+function toEdge(graph: NavGraph, segments: readonly Segment[], { room, floor }: Spot): readonly Segment[] | undefined {
+  const at = segments.findIndex((segment) => segment.room === room && (segment.floor === floor || segment.out === floor));
+  return at >= 0 && segments.slice(at).some((segment) => isEdge(graph, segment)) ? segments.slice(at) : undefined;
+}
+
 /**
  * The guide a moment later, `seconds` on, for beat `beat` (its way `route`, and what to do at its place `act`), the player
  * being at `spot`. Gives the cues for sounds, as well.
@@ -690,7 +703,7 @@ export function guideOn(guide: Guide, state: Guiding | undefined, beat: number, 
   const cues: Cue[] = [];
   const own = state?.beat === beat ? undefined : fromFloor(guide, segmentsOf(guide.graph, route), spot);
   // Begun, or begun again after a minigame, from where they stand, which need not be where the way begins.
-  const begun = own && spot.room !== undefined && own[0] && own[0].room !== spot.room ? wayFrom(guide, spot, route.path.at(-1)!) ?? own.slice(Math.max(0, own.findIndex(({ room }) => room === spot.room))) : own;
+  const begun = own && spot.room !== undefined && own[0] && own[0].room !== spot.room ? toEdge(guide.graph, own, spot) ?? wayFrom(guide, spot, route.path.at(-1)!) ?? own.slice(Math.max(0, own.findIndex(({ room }) => room === spot.room))) : own;
   let now: Guiding = !begun ? state! : {
     beat, segments: begun, at: 0, room: spot.room, from: { x: spot.x, y: spot.y, facing: spot.yaw, ...(guide.cameIn && guide.cameIn.room === spot.room && { door: guide.cameIn.door }) }, last: { x: spot.x, y: spot.y, yaw: spot.yaw },
     still: 0, visits: spot.room ? { [spot.room]: 1 } : {}, isWrong: false, words: '', mood: 'go',
@@ -702,7 +715,11 @@ export function guideOn(guide: Guide, state: Guiding | undefined, beat: number, 
   const isTurning = Math.abs(turnBy(spot.yaw, now.last.yaw ?? spot.yaw)) > (seconds > 0 ? TURNING * seconds : 0.01);
   now = { ...now, still, steady: isTurning ? 0 : (now.steady ?? 0) + seconds, stood: Math.max(now.stood ?? 0, still), level: levelAt(spot, now.level), last: { x: spot.x, y: spot.y, yaw: spot.yaw }, ticked: now.ticked && now.ticked.left > seconds ? { ...now.ticked, left: now.ticked.left - seconds } : undefined };
 
-  if (spot.room !== undefined && spot.room !== now.room && !isOnThreshold(guide, now, spot)) {
+  // Come back to where the edge is still before them, that way is told again, and not the one that was found on foot.
+  const isElsewhere = spot.room !== undefined && spot.room !== now.room;
+  const again = isElsewhere && !now.segments.slice(now.at).some((segment) => isEdge(guide.graph, segment)) ? toEdge(guide.graph, segmentsOf(guide.graph, route), spot) : undefined;
+  if (again) now = { ...now, segments: again, at: -1 };
+  if (isElsewhere && spot.room !== undefined && (again || !isOnThreshold(guide, now, spot))) {
     const before = now.room;
     const visits = { ...now.visits, [spot.room]: (now.visits[spot.room] ?? 0) + 1 };
     // Left and right are from the door they have come in by, which is the nearest of those from the room before.
@@ -712,7 +729,7 @@ export function guideOn(guide: Guide, state: Guiding | undefined, beat: number, 
     const ahead = now.segments.findIndex((segment, i) => i > now.at && segment.room === spot.room);
     if (ahead >= 0) {
       // Ticked: where they went, which they saw, whatever the line last said as they turned.
-      now = { ...entering, at: ahead, isWrong: false, tried: undefined, ticked: { words: `${capital((before ? intoFrom(guide, { room: before, floor: now.segments[ahead - 1].out }, spot.room, now.segments[ahead - 1].door) : into(guide, spot.room)) || 'that’s the one')}.`, left: TICKED } };
+      now = { ...entering, at: ahead, isWrong: false, tried: undefined, ticked: { words: `${capital((before ? intoFrom(guide, { room: before, floor: now.segments[ahead - 1]?.out ?? spot.floor }, spot.room, now.segments[ahead - 1]?.door) : into(guide, spot.room)) || 'that’s the one')}.`, left: TICKED } };
       cues.push(ahead === now.segments.length - 1 ? 'arrived' : 'right');
     } else if (now.segments[now.at].room !== spot.room) {
       // Off the way: found again from here. Most often that is back the way they came, and the line says so.

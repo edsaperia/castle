@@ -14,6 +14,7 @@ import { withSomething } from './fuller';
 import type { RoughAsked } from './games';
 import { lastTouches } from './cutShort';
 import { withoutEmpty } from './leftOut';
+import { withGlides } from './glides';
 import { withLiftKept } from './liftLink';
 import { withDarkLink, withLinks } from './links';
 import { findOpeningClimb, OPENING_ROUND, startsOver } from './openingClimb';
@@ -48,8 +49,9 @@ export function* linkedPlanSteps({ dressed, level }: Pick<OpenCastle, 'dressed' 
   const lifted = withLiftKept(linked, guide, { dressed, level }, flight);
   const kept = withRopeKept(lifted, withSomething(lifted, guide, level), flight, dressed, graph);
   yield;
-  // A set over a floor in the last round of a larger castle (sets.ts), and the last scene of the family's vault as the four that it is (allFour.ts).
-  const plan = withAllFour(withSet(kept, dressed, graph), guide, dressed, level, clearOf(dressed, level));
+  // Bat's ways down on his wings (glides.ts). A set over a floor in the last round of a larger castle (sets.ts), by the ways as
+  // they are then, and the last scene of the family's vault as the four that it is (allFour.ts).
+  const plan = withAllFour(withSet(withGlides(kept, guide, level), dressed, graph), guide, dressed, level, clearOf(dressed, level));
   yield;
   return { plan, names, dropped, unkept };
 }

@@ -1,7 +1,7 @@
 // What the page, the tavern, the campaign and the checks have of a heist while it is played (`createHeistPlay`, ../play.ts).
 import type { OpenCastle } from '../../castle/createCastle';
 import type { NavGraph } from '../../guards/navigation';
-import type { Player } from '../../player/movement';
+import type { Player, Wish } from '../../player/movement';
 import type { Clock } from '../clock';
 import type { Countdown } from '../countdown';
 import type { HoleSpot } from '../../castle/holeEyes';
@@ -92,6 +92,10 @@ export interface HeistPlay {
   readonly guiding: Guiding | undefined;
   /** For the browser checks: whether the castle's own great prize is drawn on its stand. */
   readonly isPrizeOnStand: boolean | undefined;
+  /** Bat's way down on his wings (docs/WAYS.md, *Over the edge*): whether he is in the air, whether the jump button takes him over from where he stands, and what the player wishes, as it is at the edge and in the air. */
+  readonly isGliding: boolean;
+  isAtEdge(player: Player): boolean;
+  glides(player: Player, wish: Wish): Wish;
   /** Where the player was at the last picture. */
   readonly player: Player | undefined;
   /** For the browser checks: where a player stands to end a beat; where there are keys to fetch first, by them until they are taken; and for a beat in which a link's key comes to somebody, where it is to be had next. */
