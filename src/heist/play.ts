@@ -1,6 +1,7 @@
 // The heist on the page, while its switch is on (the cog's *Heist*, or `?heist`): a plan for each castle once it can be
 // walked in, the clock from the gate, things picked up by walking up to them, and the one line at a time. Its things
-// are drawn by the `heist` feature (live.ts joins the two).
+// are drawn by the `heist` feature (live.ts joins the two). Its parts are in `play/`, each with its own state; here is the
+// order that they go in, in each picture (`advance`), and how a heist begins and begins again (`start`, `reset`).
 import { putTogether, trainIn } from '../castle/machines/clockTrain';
 import { pipesIn, turnBack } from '../castle/machines/pipeWall';
 import { openAgain } from '../machines/live';
