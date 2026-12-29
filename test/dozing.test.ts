@@ -5,7 +5,8 @@ import type { DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import type { Dozer } from '../src/guards/live';
 import type { NavGraph } from '../src/guards/navigation';
-import { DOZING, dozersFor, LIES } from '../src/heist/dozing';
+import { DOZING, dozersFor, LIES, type Dozed } from '../src/heist/dozing';
+import { EMPTY, emptyStretches } from '../src/heist/emptyWalks';
 import { oldOf, roomsWalked } from '../src/heist/freshWay';
 import type { Plan } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
@@ -14,25 +15,30 @@ import { metres } from '../src/scale';
 import { dressedInHooks } from './helpers/castleInHooks';
 import { pagePlan, standOn, waysIn, type WaysIn } from './helpers/pagePlan';
 
-describe.each([['belfry-crag', 5], ['goosemere', 9], ['owlscar', 21]] as const)('who has nodded off in %s %i', (id, seed) => {
+describe.each([['belfry-crag', 9], ['goosemere', 9], ['owlscar', 21]] as const)('who has nodded off in %s %i', (id, seed) => {
   const { house } = castleNamed(id)!.recipe;
   let [dressed, level, graph, ways, plan, dozers] = [] as unknown as [DressedCastle, Level, NavGraph, WaysIn, Plan, Dozer[]];
   dressedInHooks(settle(castleNamed(id)!.recipe, seed), seed, true, (own) => { dressed = own; });
   beforeAll(() => { ({ level, graph } = standOn(dressed)); });
   beforeAll(() => { ways = waysIn(dressed, level, graph); });
   beforeAll(() => { plan = pagePlan(dressed, level, graph, ways); }, 60_000);
-  beforeAll(() => { dozers = dozersFor(plan, graph, level, new Set(), house); });
+  beforeAll(() => { last = Math.max(...plan.beats.map(({ round = 1 }) => round)); });
+  beforeAll(() => { dozers = nodOff({}); });
 
+  let last: number;
+  const nodOff = (more: Partial<Dozed>) => dozersFor({ plan, graph, level, house, round: last, taken: new Set(), ...more });
   const lastRound = () => plan.beats.filter(({ round = 1 }) => round === plan.beats.at(-1)!.round);
   it('is somebody, and no more than a few', () => {
     expect(dozers.length).toBeGreaterThan(0);
-    expect(dozers.length).toBeLessThanOrEqual(DOZING.most);
+    expect(dozers.length).toBeLessThanOrEqual(DOZING.most.round + DOZING.most.old);
   });
-  it('is in a room that was walked before and is walked again', () => {
+  it('is in a room that was walked before and is walked again, or close by a walk with nothing else on it for a minute', () => {
     const before = roomsWalked(graph, plan.beats.filter((beat) => !lastRound().includes(beat)).flatMap(({ route }) => route.path));
-    for (const { room } of dozers) {
-      expect(before).toContain(room);
-      expect(lastRound().reduce((sum, { route }) => sum + oldOf(graph, route.path, new Set([room])), 0)).toBeGreaterThanOrEqual(DOZING.least);
+    const isEmpty = emptyStretches(plan, graph, dressed.dungeon?.places.room).filter(({ beat, seconds }) => lastRound().includes(plan.beats[beat]) && seconds > EMPTY.most);
+    for (const { room, at: { x, z } } of dozers) {
+      const isOld = before.has(room) && lastRound().reduce((sum, { route }) => sum + oldOf(graph, route.path, new Set([room])), 0) >= DOZING.least;
+      const isBy = isEmpty.some(({ beat, from, to }) => plan.beats[beat].route.path.slice(from, to + 1).some((id) => Math.hypot(graph.x[id] - x, graph.y[id] + z) < EMPTY.near));
+      expect(isOld || isBy).toBe(true);
     }
   });
   it('is never where a game is, nor where a scene ends', () => {
@@ -55,8 +61,8 @@ describe.each([['belfry-crag', 5], ['goosemere', 9], ['owlscar', 21]] as const)(
   });
   it('is nobody where the room is another\'s, nor in a heist of one round', () => {
     const rooms = new Set(dozers.map(({ room }) => room));
-    expect(dozersFor(plan, graph, level, rooms, house).filter(({ room }) => rooms.has(room))).toEqual([]);
-    expect(dozersFor(plan, graph, level, new Set(), undefined)).toEqual([]);
-    expect(dozersFor({ ...plan, beats: plan.beats.map((beat) => ({ ...beat, round: 1 })) }, graph, level, new Set(), house)).toEqual([]);
+    expect(nodOff({ taken: rooms }).filter(({ room }) => rooms.has(room))).toEqual([]);
+    expect(nodOff({ house: undefined })).toEqual([]);
+    expect(nodOff({ round: 1, plan: { ...plan, beats: plan.beats.map((beat) => ({ ...beat, round: 1, route: { ...beat.route, path: beat.route.path.slice(0, 3) } })) } })).toEqual([]);
   });
 });

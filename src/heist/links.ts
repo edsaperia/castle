@@ -245,7 +245,7 @@ export function isIn(plan: Pick<Plan, 'beats'>, who: Beat['who'], at: number): b
 }
 
 /** The rooms a path passes, without the first and the last. */
-function throughOf(graph: NavGraph, path: readonly number[]): string[] {
+export function throughOf(graph: NavGraph, path: readonly number[]): string[] {
   const rooms: string[] = [];
   for (const id of path) if (graph.room[id] && rooms.at(-1) !== graph.room[id]) rooms.push(graph.room[id]);
   return rooms.slice(1, -1);
