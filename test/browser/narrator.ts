@@ -155,7 +155,7 @@ try {
   step('Mouse cries out in her own voice as a guard takes her');
   // A minigame: one line as it begins, which says what it is for (src/minigames/shot/words.ts `whyOf`).
   assert.equal(await checks('checks.minigames.begin("shot", 1, 1)'), true);
-  await until('/: we want [^.]+\\.$/.test(checks.narrator.voice.last)', 60_000);
+  await until('/: we want (the dark|that sack|the others).*\\.$/.test(checks.narrator.voice.last)', 60_000);
   step(`a minigame begins with “${await checks<string>('checks.narrator.voice.last')}”`);
   assert.deepEqual(errors, []);
   step('no errors');
