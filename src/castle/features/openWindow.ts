@@ -1,4 +1,4 @@
-// The open window that a heist's climber comes in by (docs/MINIGAMES.md, *The climb*): its casements folded back against
+// The open window that a heist's climber comes in by (docs/minigames/climb.md): its casements folded back against
 // the wall, a curtain that the wind draws out over the sill, and the room's warm light round it, to be seen from the
 // ground. `climbWindow.ts` chooses where it is. The windows at the ends of a ledge (`ledges.ts`) stand open too, with no curtain.
 import * as THREE from 'three';

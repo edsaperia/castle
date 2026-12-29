@@ -1,4 +1,4 @@
-// Something in the middle of every walk (docs/HEIST.md, *Short walks*): in a heist whose walks are to be short, each scene
+// Something in the middle of every walk (docs/heist/short-walks.md): in a heist whose walks are to be short, each scene
 // that has no minigame yet gets one, as near the middle of its way as the castle has a place for one, the longest way first.
 import type { DressedCastle } from '../castle/dressCastle';
 import type { NavGraph } from '../guards/navigation';

@@ -1,4 +1,4 @@
-// The gaoler who can be woken, in a real Chromium (docs/HEIST.md, *A gaoler who can be woken*):
+// The gaoler who can be woken, in a real Chromium (docs/heist/jail.md, *A gaoler who can be woken*):
 //   node test/browser/gaoler.ts [folder for a picture]
 // In Belfry Crag whoever runs by his table is warned, has him stir and then wake, and is had up, which takes 12 s off the
 // countdown; in Mousehold he only stirs. GitHub runs it (docs/CHECKS.md). It needs a global Playwright, as `offline.ts`.

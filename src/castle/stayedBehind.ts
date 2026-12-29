@@ -1,4 +1,4 @@
-// The goose who didn't go out with the rest (docs/HEIST.md, *Who is at home*): by the fire of the hall where breakfast is laid,
+// The goose who didn't go out with the rest (docs/heist/at-home.md): by the fire of the hall where breakfast is laid,
 // on a cushion, facing the hearth, where nobody has to walk and nothing else stands. She sleeps as anybody asleep here does
 // (docs/ASLEEP.md). Plain data; features/sleepers.ts draws her.
 import type { Point } from '../grid/grid';

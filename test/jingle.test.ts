@@ -1,4 +1,4 @@
-// The great prize that jingles on its way out (docs/HEIST.md, *Out with it*): what it does by how it is carried, who hears it,
+// The great prize that jingles on its way out (docs/heist/prizes.md, *Out with it*): what it does by how it is carried, who hears it,
 // and the way that it is carried along.
 import { describe, expect, it } from 'vitest';
 import { createGaoler, loudnessOf } from '../src/guards/gaoler';

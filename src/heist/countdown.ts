@@ -110,8 +110,7 @@ export function runDown(countdown: Countdown, seconds: number): Countdown {
 
 /**
  * What whoever was caught goes on with, once they are free: what is left, but no more than they `had` when they were caught,
- * so that it is no way to earn time; but never less than their way on `needs` at walking pace, so that it does not lose the heist, even where that is more than they had. Two fresh players
- * had gone on with 8 s and 27 s more than they were caught with, and thought it a way to earn time (docs/HEIST.md, *Playtests*).
+ * so that it is no way to earn time; but never less than their way on `needs` at walking pace, so that it does not lose the heist, even where that is more than they had.
  */
 export const goesOnWith = (left: number, had: number, needs: number): number => Math.max(Math.min(left, had), needs);
 

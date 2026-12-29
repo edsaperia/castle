@@ -840,7 +840,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   if (plan.recipe.household === 'asleep by night') makeBedsSmall();
 
   /**
-   * What those have left who are out (docs/HEIST.md, *Who is at home*), where a heist's crew comes by it: breakfast, laid for them
+   * What those have left who are out (docs/heist/at-home.md), where a heist's crew comes by it: breakfast, laid for them
    * to come in to or left half eaten, in a hall that most of the crew's ways go through; and what they took off or put on
    * in a row on a wall just inside a door to a court or out of the castle, the first of such rows that there is a wall for.
    */
@@ -897,7 +897,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   }
 
   /**
-   * A house that is out hunting (docs/HEIST.md, *Who is at home*): breakfast left half eaten, the weapon racks bare but for
+   * A house that is out hunting (docs/heist/at-home.md): breakfast left half eaten, the weapon racks bare but for
    * one, and a rack that its boots are gone from by a door out; and one more on each way of the heist's that goes by none of all that.
    */
   function goHunting(): void {

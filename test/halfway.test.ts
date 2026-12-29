@@ -1,4 +1,4 @@
-// The first part of a long walk (docs/HEIST.md, *Short walks*), which ends where there is nothing to do: neither told as a stop nor counted as one.
+// The first part of a long walk (docs/heist/short-walks.md), which ends where there is nothing to do: neither told as a stop nor counted as one.
 import { describe, expect, it } from 'vitest';
 import { endsWith, stopsOf, type Beat, type Plan } from '../src/heist/plan';
 import type { NamedRoom } from '../src/heist/places';

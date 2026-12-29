@@ -1,4 +1,4 @@
-// The climb that a heist opens with (docs/HEIST.md, *Minigames*): to an open window high up in a tall wall, which leads on
+// The climb that a heist opens with (docs/heist/games.md): to an open window high up in a tall wall, which leads on
 // to the fox's first beat; or over the battlements, in a castle with no such window. The fox goes on from where the climb
 // comes out, wherever the plan would have started it.
 import type { OpenCastle } from '../castle/createCastle';

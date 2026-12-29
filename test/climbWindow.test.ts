@@ -1,4 +1,4 @@
-// The open window that a heist opens with (docs/MINIGAMES.md, *The climb*): the wall it is over, what is seen through it,
+// The open window that a heist opens with (docs/minigames/climb.md): the wall it is over, what is seen through it,
 // and the climb to it.
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';

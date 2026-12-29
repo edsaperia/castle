@@ -1,4 +1,4 @@
-// What a heist asks of a castle, as plain data (docs/HEIST.md, "The heist first, then its castle"): Ed, 2026-12-27, "The
+// What a heist asks of a castle, as plain data (docs/heist/castle.md): Ed, 2026-12-27, "The
 // heist decides the critical route(s), the generator fills in the rest." It is the critical route that a castle's recipe
 // has (src/recipe/criticalRoute.ts), with what only the heist needs to know, which the castle leaves alone and hands back.
 import type { ThingKind } from '../play/carry';

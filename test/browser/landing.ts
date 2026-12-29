@@ -1,4 +1,4 @@
-// The guard on the landing in a whole chain (docs/HEIST.md, *The guard on the landing*), on `vite preview` of the build, at the size
+// The guard on the landing in a whole chain (docs/heist/guards.md, *The guard on the landing*), on `vite preview` of the build, at the size
 // of a phone held sideways: Owlscar's Mouse past him on her way to the star clock, the clock set going once and for all, and then
 // whoever the lift is for up past him on it.
 //   node test/browser/landing.ts [folder for pictures, or -] [seed, or -] [bonked or locked]

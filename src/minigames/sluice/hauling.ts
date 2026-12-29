@@ -1,4 +1,4 @@
-// Dog hauls at a chain with something heavy on its other end (docs/MINIGAMES.md, *The sluice*): the tug's own rules, with no
+// Dog hauls at a chain with something heavy on its other end (docs/minigames/sluice.md): the tug's own rules, with no
 // guard. What it is, is for whoever has her haul it: a mill's sluice, or the great door of a vault.
 import { metres } from '../../scale';
 import type { MinigameResult } from '../frame';

@@ -18,12 +18,12 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 
 ## Fox's ledge
 
-**A door on Fox's way is barred from its far side, and a ledge outside goes round it:** out at a window of the room before the door, along the wall, in at a window of the room behind it, and then Fox lifts the bar, and the door is open for everybody. Along the ledge the balance is played ([MINIGAMES.md](MINIGAMES.md)). To try one: `?heist&try=balance&seed=113`.
+**A door on Fox's way is barred from its far side, and a ledge outside goes round it:** out at a window of the room before the door, along the wall, in at a window of the room behind it, and then Fox lifts the bar, and the door is open for everybody. Along the ledge the balance is played ([minigames/balance.md](minigames/balance.md)). To try one: `?heist&try=balance&seed=113`.
 
 - **Why a door:** a ledge that is only there makes Fox's way a shorter one in about 4 castles of 20, and the detours to others are silly (116 m in place of 20 m). Round a door it is needed, and costs some 5 to 20 m.
 - **Which can be one** (`ledgesRoundDoors`, `src/floorplan/balanced.ts`): a straight outside wall upstairs, 4.5 to 14 m between the two windows, open air before it and under it, and one doorway and no other way between the two rooms. The nearest to 8 m comes first.
 - **Which are built** (`chooseLedges`, `src/castle/ledges.ts`): for each of Fox's ways the first that its way has a door for and whose walls can have a window, chosen as the castle is dressed, for only then is it known where Fox climbs in. It can begin at that very window. The castle opens both windows, lays the ledge in its own stone, and keeps banners, buttresses, furniture and door leaves away from it.
-- **The plan** (`roundDoor`, `src/heist/fromAnswer.ts`) sends Fox by it if nobody has been through the door before, and gives the door as one that a link keeps shut (`Plan.doors`; [HEIST.md](HEIST.md), *The plan's parts, linked*).
+- **The plan** (`roundDoor`, `src/heist/fromAnswer.ts`) sends Fox by it if nobody has been through the door before, and gives the door as one that a link keeps shut (`Plan.doors`; [heist/links.md](heist/links.md)).
 - **Played** (`withLedges`, `src/heist/games/balance.ts`) as that beat's minigame, from the moment that Fox comes up to the window and is turned to it.
 - **How many castles:** of heists 100 to 121, 9 of 22 have one. More would have one if a ledge could go round a corner of the wall: 13 of 20 by the shapes alone, against 9.
 - **Beams** over tall halls are found too (`beamsOver`), but none is built: in the 11 castles tried, none stands where Fox is going.
@@ -94,7 +94,7 @@ Where Bat can string a rope from window to window that saves Fox much of a walk,
 
 ## Not there yet
 
-- **The mouse door is no passage.** It was tried as one of the kind `crawled`, chosen from the castle's answer: a door on Mouse's way that another of the crew goes through after her. In the seven campaign castles, seeds 1 to 6, none of Mouse's 56 ways shares a step with anybody else's, for the castle gives each of them rooms of their own. So it is made by the plan's link instead, which sends her to it ([HEIST.md](HEIST.md)).
+- **The mouse door is no passage.** It was tried as one of the kind `crawled`, chosen from the castle's answer: a door on Mouse's way that another of the crew goes through after her. In the seven campaign castles, seeds 1 to 6, none of Mouse's 56 ways shares a step with anybody else's, for the castle gives each of them rooms of their own. So it is made by the plan's link instead, which sends her to it ([heist/links.md](heist/links.md)).
 - **After a wrong turn** the way is found again on foot. Whoever has gone along a passage within a room is still told of it until they leave that room.
 - **Whoever begins a way elsewhere** than the castle thought, such as the first of a round, goes by a passage only if that makes the way at most half as long again (`WORTH_GOING_ROUND`).
 - **The blueprint** draws no kind in a line of its own.

@@ -1,4 +1,4 @@
-// Mouse goes up with the dinner (docs/HEIST.md, *A dinner sent up*): she gets in under the cover of the kitchen's dumb waiter,
+// Mouse goes up with the dinner (docs/heist/guards.md, *A dinner sent up*): she gets in under the cover of the kitchen's dumb waiter,
 // with the cheese. Up in the hall somebody has waited a long while for it. He takes the cover off and looks. As long as
 // nothing moves he thinks nothing of it, shuts his eyes and holds out his paw. While it is out, a small paw may bring the
 // cheese to it, slowly; when it sinks he is about to look again, and then the cheese has always been where it is. Once he has

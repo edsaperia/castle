@@ -50,7 +50,7 @@ In the castle:
 
 **No leaf stands where it hides its own doorway** (#414): not between it and another way out of the room, within 18 m (`hides`). It is swung to the other side or into the other room, first where it lies across no open side of the room, where one would have less room to go by (`isAcross`), and a way with no such place for one has no door. A fresh player had walked past a door twice with the open leaf before it. Of 5,107 doorways as another way sees them 52 are still hidden, by another doorway's leaf or a gate's, where it was 338, for 1% fewer doors.
 
-**A door that leads nowhere says so** when it is pushed at, as every shut thing does (`neverOpen`; [HEIST.md](HEIST.md), *Pushing at something shut*): *"Shut. And not our way."* So do grilles.
+**A door that leads nowhere says so** when it is pushed at, as every shut thing does (`neverOpen`; [heist/links.md](heist/links.md), *Pushing at something shut*): *"Shut. And not our way."* So do grilles.
 
 What furnishes a room gives way to doors: a piece that a leaf would touch is left out (`clearOfDoors`), and so is a table that a door leaves no room to pass.
 
@@ -59,7 +59,7 @@ What furnishes a room gives way to doors: a piece that a leaf would touch is lef
 Each stands in a **blind arch**: a recess 0.12 deep, cut only in the near half of the wall, with the same moulding as a real way, and the dark between its planks. They are chosen before the windows, lamps and furnishings, which leave their walls alone.
 
 - **At night the great doors are shut** (Ed, 2026-12-28: "is the small door ever open while the big door is closed?"), at every gate but one that a machine winds, and the small door in the right one stands open, with the hall's light coming out by it. One goes in and out by that: the solid of the shut doors leans in towards it on both sides, so whoever walks at them slides along to it. Fox, who is taller than it with his ears, ducks as he goes through. A guard sees through it and no more. They are the gate's own leaves, hung shut (`src/castle/greatDoors.ts`, `ownLeaves.ts`), with a second face to the outside. The page shuts them when its sky is at night. In a heist the crew throw them open as they leave. While they stand between the camera and whoever goes in by the small door, they are not drawn and the camera goes through them, or there is nothing but wood to see.
-- **Mouse doors:** in the house of Crumb, which are mice, every wooden door that stands open has one, wherever there is space. In other castles a quarter of the plain single ones that hang on the left. Those in a heist's shut door open ([HEIST.md](HEIST.md), *The plan's parts, linked*).
+- **Mouse doors:** in the house of Crumb, which are mice, every wooden door that stands open has one, wherever there is space. In other castles a quarter of the plain single ones that hang on the left. Those in a heist's shut door open ([heist/links.md](heist/links.md)).
 - **Great doors** with a wicket at the end of each great hall, on the wall furthest from its ways in.
 - **Ends of corridors** with no room behind: double doors at half of them.
 - **A few plain walls** of other rooms with no room behind, at most one to a room.

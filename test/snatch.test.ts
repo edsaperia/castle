@@ -1,4 +1,4 @@
-// The snatch (docs/MINIGAMES.md): Bat goes round by himself, and a press as the light is green sends him down, first for the
+// The snatch (docs/minigames/snatch.md): Bat goes round by himself, and a press as the light is green sends him down, first for the
 // keys and then to the lock. Its rules by hand, and players that are scripts.
 import { describe, expect, it } from 'vitest';
 import { NOTHING_ASKED, ROUNDS } from '../src/minigames/frame';

@@ -1,4 +1,4 @@
-// The guard on the landing of an open stairwell (docs/HEIST.md, *The guard on the landing*): whoever goes up those stairs in
+// The guard on the landing of an open stairwell (docs/heist/guards.md, *The guard on the landing*): whoever goes up those stairs in
 // a heist waits on the steps under his feet until he has turned to go out at his door, and goes up behind his back. He
 // stands there for every scene that comes by: Mouse on her way to the lift's clock meets him, and whoever rides the lift
 // that she has set going is taken up past him. So he has a place of his own in the plan, beside a beat's own minigame.

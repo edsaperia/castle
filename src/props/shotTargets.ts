@@ -1,4 +1,4 @@
-// The shapes of the shot's marks (docs/MINIGAMES.md): the iron bracket they hang on, a lantern, and a sack on a
+// The shapes of the shot's marks (docs/minigames/shot.md): the iron bracket they hang on, a lantern, and a sack on a
 // rope; the bell is `bell.ts`. Each hangs from the origin, down; the wall is behind it, at -z. Colours are in the corners.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

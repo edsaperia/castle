@@ -1,4 +1,4 @@
-// The window that a heist's climber comes in by (docs/MINIGAMES.md, *The climb*): a high one, over a tall, straight wall
+// The window that a heist's climber comes in by (docs/minigames/climb.md): a high one, over a tall, straight wall
 // with open air before it. What stands before a wall (towers, spires, roofs) is only known once the stone is dressed, so it
 // is chosen then, among all the high rooms, for the shortest way on to the climber's first stop. Then the dressing opens
 // that window and keeps buttresses, banners and other windows off the wall below it.

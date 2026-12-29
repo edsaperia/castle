@@ -1,4 +1,4 @@
-// Short walks between the things that happen in a heist (docs/HEIST.md, *Short walks*): how long they are in a castle, from
+// Short walks between the things that happen in a heist (docs/heist/short-walks.md): how long they are in a castle, from
 // its plan alone, so that the best of a few castles can be had before one is dressed.
 import type { FloorPlan } from '../floorplan/floorPlan';
 import { onFoot } from '../floorplan/onFoot';

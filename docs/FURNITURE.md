@@ -93,7 +93,7 @@ In a heist's castle of `grand` rooms (Foxhall, #213) every room and corridor tha
 
 Its look also gives a corridor its floor: boards under the portraits and the tapestries, stone under the arms and the banners (`floorOf`, given the plan). Never chequered tiles or slabs, which Dog's barge and the trap floors look for. A corridor of a way has windows all down whatever side of it is outside, not one side in two (`chooseWindows` in `dressCastle.ts`). Over each doorway between two rooms of a way, on both faces, hangs the house's own heater shield, just over the arch (`armsOverDoorways`). These shields hang over every doorway, so they tell no room from another, and the guide does not name a room by them (`isOverDoorway`). Their models are their own, in `modelKey`.
 
-A look is never that of the room before or after it on the same floor of any way. The guide then names each by its look ([HEIST.md](HEIST.md)), so that no two in a row are named alike (`test/foxhallLooks.test.ts`). A corridor of one cell, whose walls are all doorways, shows nothing, and in Foxhall 4 rooms of 197 of two cells or more on 14 seeds' ways have no wall to show it on.
+A look is never that of the room before or after it on the same floor of any way. The guide then names each by its look ([heist/told.md](heist/told.md)), so that no two in a row are named alike (`test/foxhallLooks.test.ts`). A corridor of one cell, whose walls are all doorways, shows nothing, and in Foxhall 4 rooms of 197 of two cells or more on 14 seeds' ways have no wall to show it on.
 
 ## No doubles
 

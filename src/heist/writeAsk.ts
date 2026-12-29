@@ -517,7 +517,7 @@ function crossingsIn(stops: readonly HeistStop[], ways: readonly CriticalWay[], 
 
 /**
  * What takes the space that a heist's rooms need, where there is little: great towers inside two rings of walls, and
- * great arches as well over a river, which leaves the castle no ground floor in its middle. The figures are in docs/HEIST.md.
+ * great arches as well over a river, which leaves the castle no ground floor in its middle.
  */
 function madeRoomIn(recipe: RecipeRequest): RecipeRequest {
   if (recipe.siteKind === 'river') return { ...recipe, greatTowers: 0, greatArches: 0, ...(recipe.stairwells ? {} : { magic: 0 }) };

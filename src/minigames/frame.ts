@@ -1,4 +1,4 @@
-// What every minigame shares (docs/MINIGAMES.md): the round it is played at, how it is told what the player asks for, and
+// What every minigame shares (docs/minigames/shared.md): the round it is played at, how it is told what the player asks for, and
 // how it says how well it went. A minigame starts without a menu, in the castle as it stands, and always ends: a mistake
 // costs time, noise or loot, and never stops the heist. Plain data, with no drawing and no browser.
 

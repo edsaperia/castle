@@ -1,4 +1,4 @@
-// Short walks between the things that happen (docs/HEIST.md, *Short walks*), in the first castle of the campaign as its map
+// Short walks between the things that happen (docs/heist/short-walks.md), in the first castle of the campaign as its map
 // opens it: three seeds that nobody chose.
 import { LOOT } from '../src/heist/loot';
 import { beforeAll, describe, expect, it } from 'vitest';

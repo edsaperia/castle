@@ -1,4 +1,4 @@
-// The guard who waits for his dinner in a hall that a dumb waiter comes up to (docs/HEIST.md, *The plan's parts, linked*): he
+// The guard who waits for his dinner in a hall that a dumb waiter comes up to (docs/heist/links.md): he
 // goes to and fro between the hatch and the room, and is to be got past. Once somebody in the kitchen has set the machine
 // going, dinner comes up, and he stands with his back to their way and eats. Plain data.
 import type { DressedCastle } from '../castle/dressCastle';

@@ -16,7 +16,7 @@ Ed, 2026-12-27: "I think fox uses the tightrope by the way, and bat sets it up."
 - **For whoever goes along it:** `alongRope(level, rope, from)` gives the line from the end nearest them to the other, how far down it is under the middle, and the floor they come to. Those are the same four that a stretch of Fox's balance is made of (`from`, `to`, `drop`, `lands`).
 - **Bat strings one** in his kit, with *Rope across* where there is a place for it. The stick turns him, and a dashed line shows where it would lie. Hold to whirl the hook, and let go of it as it reaches across. Then hold to pull it tight, and let go once it is: too soon and it goes slack, too long and the hook comes off.
 
-**Fox goes along it** by balancing ([MINIGAMES.md](MINIGAMES.md), *The beam and the ledge*): `alongStrung` in `src/minigames/balance/place.ts` makes its stretch from the rope, and `bend` says where somebody is on it, for it to be drawn giving under them.
+**Fox goes along it** by balancing ([minigames/balance.md](minigames/balance.md)): `alongStrung` in `src/minigames/balance/place.ts` makes its stretch from the rope, and `bend` says where somebody is on it, for it to be drawn giving under them.
 
 ## In a heist
 

@@ -1,4 +1,4 @@
-// The chest that the mouse has ridden in at the gate in (docs/HEIST.md), left open beside where she begins:
+// The chest that the mouse has ridden in at the gate in (docs/heist/castle.md), left open beside where she begins:
 // a stranger who had been told of it found her standing in a cellar, and no chest (#408). Where it goes is worked out here, as
 // plain data; the `heist` feature draws it. It is only to be seen, and stands off the way that she goes.
 import type { Level } from '../player/level';

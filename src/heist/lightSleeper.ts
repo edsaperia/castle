@@ -1,4 +1,4 @@
-// The gaoler who sleeps lightly (docs/HEIST.md, *The jail*): from Belfry Crag on, whoever runs near his table, or walks
+// The gaoler who sleeps lightly (docs/heist/jail.md): from Belfry Crag on, whoever runs near his table, or walks
 // close by it for long, rouses him. Creeping he never hears. He stirs first, and is asleep again if it is quiet; if not, he
 // wakes and looks about, and if he sees anybody he has them up, which costs time. Then he takes it for a dream. How a
 // gaoler sleeps and wakes is src/guards/gaoler.ts. Plain data.
