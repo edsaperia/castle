@@ -21,7 +21,7 @@ import type { PrototypeMode } from '../prototypes/mode';
 import { playStage } from '../play/stage';
 import { kindOf } from './beats';
 import { atTheGate, startClock, tick, type Clock } from './clock';
-import { beginScene, loseTime, runDown, sceneSeconds, startCountdown, warningBetween, type Countdown } from './countdown';
+import { beginScene, loseTime, runDown, sceneSeconds, startCountdown, shareBetween, warningBetween, type Countdown } from './countdown';
 import { createHeistHud } from './hud';
 import { chestBy, type ChestAt } from './chestBy';
 import { isInJump } from './climbOut';
@@ -940,6 +940,13 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     heist.spots.set(who, { x: heist.graph.x[place], y: Number.isNaN(heist.graph.height[place]) ? at.y : heist.graph.height[place], z: -heist.graph.y[place], yaw: own.yaw });
   }
 
+  /** Says that the time left has come down from `was` to a warning, or before those to a half or a quarter of what the scene began with. */
+  function warnOf(was: number) {
+    const { left } = heist.countdown;
+    const [warning, share] = [warningBetween(was, left), shareBetween(was, heist.countdown)];
+    if (warning || share) globalThis.dispatchEvent?.(new CustomEvent('heist-countdown', { detail: { warning, share: warning ? undefined : share, left } }));
+  }
+
   /**
    * The countdown, in a picture of play: a scene just begun adds its time, then the time passes. At zero the plan is blown,
    * and the scramble out begins; leaving already, the leaving becomes the scramble. Once blown, it stops.
@@ -955,8 +962,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     heist.countdown = runDown(heist.countdown, seconds);
     heist.isCounting = true;
     // The warnings, for the music and the sounds: half a minute left, and ten seconds.
-    const warning = warningBetween(was, heist.countdown.left);
-    if (warning) globalThis.dispatchEvent?.(new CustomEvent('heist-countdown', { detail: { warning, left: heist.countdown.left } }));
+    warnOf(was);
     if (heist.countdown.left > 0) return;
     // Dog's ride down is her run for it, and goes on.
     if (heist.game && !heist.game.isOver && !isRiding()) {
@@ -1558,8 +1564,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (!heist.isCounting) return;
       const was = heist.countdown.left;
       heist.countdown = loseTime(heist.countdown, HEIST.hush);
-      const warning = warningBetween(was, heist.countdown.left);
-      if (warning) globalThis.dispatchEvent?.(new CustomEvent('heist-countdown', { detail: { warning, left: heist.countdown.left } }));
+      warnOf(was);
     },
     get clock() { return heist.clock; },
     get countdown() { return heist.countdown; },
