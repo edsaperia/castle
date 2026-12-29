@@ -216,7 +216,7 @@ describe('Mousehold by night', () => {
   const made = new Map<number, Stone>();
   const SEEDS = [1, 2, 3, 5, 8];
   for (const seed of SEEDS) beforeAll(() => { const recipe = settle(asked, seed); made.set(seed, buildStone(recipe, seed, planFor(recipe, seed, true))); }, 60_000);
-  const isBed = (kind: string) => /^(Four-poster|Canopy|Single|Truckle) bed$/.test(kind);
+  const isBed = (kind: string) => /^(Four-poster|Canopy|Single|Truckle|Straw) bed$/.test(kind);
 
   it('is asleep, all of it, with somebody in two or three beds', () => {
     expect([asked.household, sky.time]).toEqual(['asleep by night', 'night']);

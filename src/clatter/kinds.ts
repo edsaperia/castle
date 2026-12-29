@@ -2,8 +2,8 @@
 // Plain numbers; `src/props/clatter.ts` has their shapes by the same names.
 import { metres } from '../scale';
 
-export type FallKind = 'vase' | 'armour' | 'candlestick' | 'pans' | 'flowers' | 'statue' | 'beast';
-export type PieceShape = 'pedestal' | 'vase' | 'shard' | 'vase lid' | 'armour base' | 'greave' | 'breastplate' | 'arm' | 'helmet' | 'shield' | 'tall candlestick' | 'candle' | 'flame' | 'stool' | 'pan' | 'pot' | 'lid' | 'flower pot' | 'pot shard' | 'plant' | 'earth' | 'petal' | 'plinth' | 'statue' | 'statue head' | 'beast' | 'beast head';
+export type FallKind = 'vase' | 'armour' | 'candlestick' | 'pans' | 'flowers' | 'statue' | 'beast' | 'churn' | 'pails';
+export type PieceShape = 'pedestal' | 'vase' | 'shard' | 'vase lid' | 'armour base' | 'greave' | 'breastplate' | 'arm' | 'helmet' | 'shield' | 'tall candlestick' | 'candle' | 'flame' | 'stool' | 'pan' | 'pot' | 'lid' | 'flower pot' | 'pot shard' | 'plant' | 'earth' | 'petal' | 'plinth' | 'statue' | 'statue head' | 'beast' | 'beast head' | 'churn' | 'churn lid' | 'dasher' | 'pail' | 'broom';
 
 export interface Piece {
   readonly shape: PieceShape;
@@ -82,6 +82,19 @@ export const FALLS: Readonly<Record<FallKind, FallShape>> = {
   statue: {
     radius: m(0.29), height: m(1.4), called: 'a statue', carries: m(16),
     pieces: [piece('plinth', 0, 0.26, 0, 0.75, 0.17), piece('statue', 0, 0.96, 0, 0.55, 0.12), piece('statue head', 0, 1.33, 0, 0.32, 0.07, 'side', { goes: 'rolls' })],
+  },
+  // Where there are no vases (#213). A milk churn goes over like a skittle and rolls, its lid rings, and the staff out of it follows.
+  churn: {
+    radius: m(0.22), height: m(1.12), called: 'a milk churn', carries: m(14),
+    pieces: [piece('churn', 0, 0.36, 0, 0.3, 0.19, 'side', { goes: 'rolls' }), piece('churn lid', 0, 0.745, 0, 0.1, 0.02, 'flat', { goes: 'rings' }), piece('dasher', 0, 0.9, 0, 0.06, 0.015)],
+  },
+  // Nor armour: three pails one in another on a stool, and a broom leant in them.
+  pails: {
+    radius: m(0.24), height: m(1.42), called: 'a stack of pails', carries: m(16),
+    pieces: [
+      piece('stool', 0, 0.24, 0, 1.2, 0.2), piece('pail', 0, 0.62, 0, 0.62, 0.15, 'side', { goes: 'rolls' }), piece('pail', 0.01, 0.74, 0, 0.4, 0.15, 'side', { turn: 1.4 }), piece('pail', -0.01, 0.86, 0, 0.18, 0.15, 'side', { turn: 2.9, goes: 'rolls' }),
+      piece('broom', 0.05, 1.02, 0, 0.05, 0.04),
+    ],
   },
   // The house's own animal, whose head is most of him.
   beast: {

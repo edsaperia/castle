@@ -354,7 +354,7 @@ const seedAsked = asked.seed ?? campaign?.seedFor(anySeed()) ?? anySeed();
 /** The seed of the castle being made, or, once it is made, its own. */
 let seedNow = seedAsked;
 nameHouse(seedAsked, wanted.house);
-void workshop.make('glass', { seed: seedAsked, tiles: [] });
+void workshop.make('glass', { seed: seedAsked, tiles: [], means: wanted.means });
 /** A house's walls, kept on the device once painted, for this version of the game (#267). A local build keeps none. */
 const keptWalls = keptPictures(import.meta.env.VITE_COMMIT && import.meta.env.VITE_COMMIT !== 'not deployed' ? String(import.meta.env.VITE_COMMIT) : undefined);
 const wallsOf = wanted.house ?? 'none';
@@ -513,8 +513,8 @@ async function build(seed: number) {
   }, LONG);
   document.body.classList.add('making', 'drawing');
   nameHouse(seed, recipe.house);
-  // The panes of glass depend on the seed alone, so they can be painted while the castle is planned.
-  if (own > 1) void workshop.make('glass', { seed, tiles: [] });
+  // The panes of glass depend on the seed and the house's means alone, so they can be painted while the castle is planned.
+  if (own > 1) void workshop.make('glass', { seed, tiles: [], means: recipe.means });
   const stoneAsked = stoneOf(recipe.house);
   // A castle of another house, or of none, is of other stone. Its pictures take the last one's place.
   const rebuilt = stoneAsked === builtOf ? undefined : Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', { names: names.filter((name) => (BUILT_OF as readonly string[]).includes(name)), house: recipe.house }, { thread: k + 1 })));
@@ -545,7 +545,7 @@ async function build(seed: number) {
     workshop.letGo([0]);
     // All that the stone decides, at once, each on a thread of its own.
     const level = workshop.make('level', solids, { isGiven: true });
-    const glass = workshop.make('glass', { seed: stone.plan.seed, tiles: stone.dressed.glass });
+    const glass = workshop.make('glass', { seed: stone.plan.seed, tiles: stone.dressed.glass, means: stone.plan.recipe.means });
     for (const work of [level, glass]) work.catch(() => {});
     reach('laying the land');
     const outdoors = await land;

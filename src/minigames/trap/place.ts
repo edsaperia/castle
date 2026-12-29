@@ -68,7 +68,7 @@ export function stoneOn({ origin, right, away }: TrapGround, { wide, high, open 
 type Castle = Pick<OpenCastle, 'dressed' | 'level'>;
 
 /** Whether a room's floor is of those stones. */
-const hasSlabs = ({ storeys, workRooms }: Castle['dressed'], room: Room) => isIndoors(room) && floorOf(room, workRooms, chanceOf(storeys.plan.seed)) === 'Slab floor';
+const hasSlabs = ({ storeys, workRooms }: Castle['dressed'], room: Room) => isIndoors(room) && floorOf(room, workRooms, chanceOf(storeys.plan.seed), storeys.plan) === 'Slab floor';
 
 /** The stones of a room that are whole and clear, as columns and rows of the castle's lattice: measured once for each room. */
 const clearIn = (castle: Castle, room: Room) => factOf(castle.dressed.storeys, castle.level, room.id, 'clear slabs', () => measureClear(castle, room));

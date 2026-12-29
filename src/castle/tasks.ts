@@ -10,7 +10,7 @@ import { mergeSolids, packSolids, type PackedLevel, type Solids } from '../playe
 import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Terrain } from '../terrain/terrain';
 import type { LightPicture } from '../props/glazedCells';
-import type { RecipeRequest } from '../recipe/recipe';
+import type { Means, RecipeRequest } from '../recipe/recipe';
 import { buildLand, castleSolids, packLand, packShape, planFor, terrainFor, type PackedLand, type PackedShape, type Planned } from './createCastle';
 import { dressCastle } from './dressCastle';
 import { designsFor, glassSheet, paintTile, prepareGlazing } from './glassSheet';
@@ -123,8 +123,8 @@ export const TASKS = {
   },
 
   /** The stained glass of one castle. Asked for with no tiles, it paints the sheets of panes that they will need. */
-  glass: ({ seed, tiles }: { seed: number; tiles: readonly GlassTile[] }): Glass => {
-    const designs = designsFor(seed);
+  glass: ({ seed, tiles, means }: { seed: number; tiles: readonly GlassTile[]; means?: Means }): Glass => {
+    const designs = designsFor(seed, means);
     prepareGlazing(designs, LIBRARY_SEED, seed);
     const pictures = tiles.map((tile) => paintTile(tile, designs, LIBRARY_SEED, seed));
     return { sheet: glassSheet(pictures), pictures };

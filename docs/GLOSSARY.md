@@ -4,6 +4,7 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 
 - **castle recipe**: the set of properties a castle is asked for (destination rooms, paths, symmetry, more as the design grows).
 - **size** (of a castle): how far it reaches from its middle, in grid units: 24 usually, 14 at least.
+- **means**: what a castle's house can afford, `poor` to `richest`, or `any`; its **yarn** is what its cloth is of, its **ware** what its furniture and tableware are of ([FURNISHINGS.md](FURNISHINGS.md#a-houses-means)).
 - **wish**: what the address or the form asks of a castle by name; the page and the seed settle the rest.
 - **seed**: the whole number that, with a recipe, fixes one castle.
 - **topology**: the graph of destination rooms and paths that a recipe asks for, before any shapes.

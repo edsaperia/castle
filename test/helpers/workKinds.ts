@@ -8,3 +8,6 @@ export const WORK_KINDS: ReadonlySet<string> = new Set<FurnitureKind>([
 
 /** What only some castles have: a dungeon's, for a heist, and a clock's, tested in clock.test.ts. */
 export const DUNGEON_KINDS: ReadonlySet<string> = new Set<FurnitureKind>(['Cell bench', 'Wall chain', 'Gaoler table', 'Key board', 'Turned portrait', 'Clock frame']);
+
+/** What only a poor house has, tested in means.test.ts. */
+export const HOMELY_KINDS: ReadonlySet<string> = new Set<FurnitureKind>(['Straw bed', 'Bench', 'Plain table', 'Spinning wheel', 'Chained book', 'Churns', 'Brooms', 'Herbs', 'Cloaks', 'Drawings']);

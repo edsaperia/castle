@@ -60,7 +60,7 @@ describe('the rooms that have one', () => {
   castleInHooks(DEMO_RECIPE, 7, (made) => { castle = made; });
   beforeAll(() => {
     const { plan, dressed } = castle;
-    slabbed = new Set(plan.rooms.filter((room) => !room.openToSky && floorOf(room, dressed.workRooms, chanceOf(plan.seed)) === 'Slab floor').map(({ id }) => id));
+    slabbed = new Set(plan.rooms.filter((room) => !room.openToSky && floorOf(room, dressed.workRooms, chanceOf(plan.seed), plan) === 'Slab floor').map(({ id }) => id));
   });
 
   it('are some of its chambers and destination rooms, and never a kitchen or a hall', () => {

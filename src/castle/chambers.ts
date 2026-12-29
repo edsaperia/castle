@@ -20,6 +20,7 @@ import { handWorksIn, millWorksIn } from './machines/millPlace';
 import { spitBodiesIn } from './machines/spitPlace';
 import { COLUMN, HALF_WALL, PIER } from './measures';
 import type { Side, Storeys } from './storeys';
+import { MOST_IN_ROOM, type Living } from './means';
 
 export const PURPOSES = ['bedchamber', 'dressing room', 'study', 'bath room', 'games room', 'parlour', 'store room', 'kitchen', 'library', 'stable', 'dungeon', 'dungeon cell', 'bell tower', 'cloister', 'mill', 'strongroom'] as const;
 export type Purpose = (typeof PURPOSES)[number];
@@ -524,9 +525,31 @@ export interface RoomOrder {
   cellDoors?: readonly Point[];
   /** For the kitchen of a great spit: where its hearth stands, which has been kept clear for it. */
   greatHearth?: { at: Point; facing: number; wall: string };
+  /** What the house can afford (`means.ts`), and which of its few good things this room has: the one real bed, the one book. */
+  living?: Living;
+  good?: { readonly bed?: boolean; readonly book?: boolean };
   /** The room's own choices. */
   chance(name: string): number;
 }
+
+/** What a room would have, as the house can afford it: each piece, or what it has in its place. */
+function afforded(wants: readonly Want[], { purpose, living, good, as }: Pick<RoomOrder, 'purpose' | 'living' | 'good' | 'as'>): Want[] {
+  // What a heist's plan asked for is what it is asked to be, and work is done with what it is done with.
+  if (!living || (as?.isAsked && !WORKED_IN.has(purpose))) return [...wants];
+  const isDone = (kind: PlacedFurniture['kind']) => purpose === 'kitchen' && kind === 'Dresser';
+  const mapped = wants.flatMap((want, i): Want[] => {
+    const kinds = (typeof want === 'string' ? [want] : want).flatMap((kind): FurnitureKind[] => {
+      if (i === 0 && good?.bed && living.instead['Single bed'] && purpose === 'bedchamber') return ['Single bed', 'Straw bed'];
+      if (i === 0 && good?.book && kind === 'Desk') return ['Chained book', 'Plain table'];
+      const own = isDone(kind) ? kind : living.instead[kind];
+      return own === null ? [] : [(own ?? kind) as FurnitureKind];
+    });
+    return kinds.length > 1 ? [[...new Set(kinds)]] : kinds;
+  });
+  // Many to a room.
+  return living.ware === 'humble' && purpose === 'bedchamber' ? [mapped[0], 'Straw bed', 'Straw bed', ...mapped.slice(1), 'Straw bed'] : mapped;
+}
+const WORKED_IN: ReadonlySet<Purpose> = new Set<Purpose>(['kitchen', 'stable', 'store room', 'dungeon', 'dungeon cell', 'mill']);
 
 /** So far from a wall there is nothing but air, for one who flies along it. */
 const OFF_WALL = 0.4;
@@ -534,7 +557,7 @@ const OFF_WALL = 0.4;
 const SHORT_FLIGHT = 2.4;
 
 /** Furnishes a room for its purpose: each piece where it fits, the first in the middle of a wall and the rest by its corners. */
-export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, room, sorts, isLit, as, door, cellDoors, greatHearth, chance }: RoomOrder): PlacedFurniture[] {
+export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, room, sorts, isLit, as, door, cellDoors, greatHearth, living, good, chance }: RoomOrder): PlacedFurniture[] {
   const placed: PlacedFurniture[] = [];
   const ordered = [...walls].sort((a, b) => chance(`wall ${a.name}`) - chance(`wall ${b.name}`));
   const farFrom = ([x, y]: Point) => ({ side: { from, to } }: OpenWall) => Math.hypot((from[0] + to[0]) / 2 - x, (from[1] + to[1]) / 2 - y);
@@ -569,7 +592,7 @@ export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, 
       const [{ width, depth, height }] = sizesOf(kind, 'Great spit');
       return !!placed.push({ kind, design: 'Great spit', width, depth, height, ...greatHearth });
     }
-    const design = kind === 'Kitchen hearth' ? 'Spit and cauldron' : kind === 'Console table' && !isLit ? 'Candlesticks' : kind === 'Dresser' && purpose === 'kitchen' ? 'With plates' : kind === 'Chest' && purpose === 'mill' ? 'Carved' : taste.designOf(kind, room, index);
+    const design = kind === 'Kitchen hearth' ? 'Spit and cauldron' : kind === 'Console table' && !isLit ? 'Candlesticks' : kind === 'Dresser' && purpose === 'kitchen' ? 'With plates' : kind === 'Chest' && purpose === 'mill' ? 'Carved' : living?.designs?.[kind] ?? taste.designOf(kind, room, index);
     for (const size of sizesOf(kind, design)) {
       const { width, depth, height } = size;
       if (height > tallest) continue;
@@ -587,13 +610,16 @@ export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, 
   }
 
   const second = floor.area > VAST ? BESIDES[purpose] : undefined;
-  const first = wantsOf(purpose, floor.area, chance, isByCourt, as, sorts);
+  const order = { purpose, living, good, as };
+  const first = afforded(wantsOf(purpose, floor.area, chance, isByCourt, as, sorts), order);
+  /** Of what stands in for several things, no more than a room would have. */
+  const isEnough = (kind: PlacedFurniture['kind']) => living !== undefined && !WORKED_IN.has(purpose) && Object.values(living.instead).includes(kind as FurnitureKind) && placed.filter((one) => one.kind === kind).length >= (MOST_IN_ROOM[kind] ?? 1);
   const full = FULLER[purpose] ?? FULL;
-  [...first, ...(second ? wantsOf(second, floor.area, chance, isByCourt, { hasNoFourPoster: as?.hasNoFourPoster }) : [])].forEach((want, i) => {
+  [...first, ...(second ? afforded(wantsOf(second, floor.area, chance, isByCourt, { hasNoFourPoster: as?.hasNoFourPoster }), { purpose: second, living }) : [])].forEach((want, i) => {
     // Its second purpose brings only what is not there yet.
     if (i >= first.length && placed.some(({ kind }) => (typeof want === 'string' ? want === kind : want.some((one) => one === kind)))) return;
     if (i > 0 && (!placed.length || placed.length >= most || floor.fullness > full)) return;
-    for (const kind of typeof want === 'string' ? [want] : want) if (stand(kind, i)) return;
+    for (const kind of typeof want === 'string' ? [want] : want) if (!isEnough(kind) && stand(kind, i)) return;
   });
   return placed;
 }

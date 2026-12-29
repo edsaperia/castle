@@ -64,7 +64,7 @@ export interface PackedModels { models: PackedModel[]; pictures: Map<string, Pro
 
 const painted = (kind: Model['kind']) => kind === 'Portrait painting' || kind === 'Landscape painting';
 /** Each is as large as its model says, so whatever is asked for fits. */
-function build(library: MaterialLibrary, { kind, width, length, version, design, door, railing, arms, furniture: made, painting: choice, house, livery, breakfasts, isLeft, isPutUp, isSmall, isEmpty, stair }: Model): THREE.Group | undefined {
+function build(library: MaterialLibrary, { kind, width, length, version, design, door, railing, arms, furniture: made, painting: choice, house, livery, yarn, ware, breakfasts, isLeft, isPutUp, isSmall, isEmpty, stair }: Model): THREE.Group | undefined {
   // A hair more than its size, so that rounding never makes it fit one unit fewer.
   const [w, l] = [width + 1e-3, length + 1e-3];
   if (made && isSmall) {
@@ -96,10 +96,10 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
   switch (kind) {
     // A square rug is in an octagon, whose piers leave no room for a fringe at its corners.
     case 'Niche candle': case 'Oil lamp': case 'Carved head': case 'Jug': return nicheThing(library, kind);
-    case 'Stair runner': return stair ? stairRunner(library, { ...stair, ...(livery && { livery }) }) : undefined;
-    case 'Large rug': case 'Runner': return carpet(library, { width: w, length: l }, { isFringed: length > width + 1e-6, kind, design: (['Medallion', 'Floral'] as const)[version], seed: version + 1, ...(livery && { livery }) });
-    case 'Trestle table': return banquetTable(library, { width: 1.4, length: l + 0.8 }, { isLamp: false, seed: version + 1, breakfasts, isLeft, isPutUp });
-    case 'Tapestry': return wallTapestry(library, { width: w, height: l }, { design, seed: version + 1, ...(house && { house }), ...(livery && { livery }) });
+    case 'Stair runner': return stair ? stairRunner(library, { ...stair, ...(livery && { livery }), ...(yarn && { yarn }) }) : undefined;
+    case 'Large rug': case 'Runner': return carpet(library, { width: w, length: l }, { isFringed: length > width + 1e-6, kind, design: (['Medallion', 'Floral'] as const)[version], seed: version + 1, ...(livery && { livery }), ...(yarn && { yarn }) });
+    case 'Trestle table': return banquetTable(library, { width: 1.4, length: l + 0.8 }, { isLamp: false, seed: version + 1, breakfasts, isLeft, isPutUp, isHumble: ware === 'humble' });
+    case 'Tapestry': return wallTapestry(library, { width: w, height: l }, { design, seed: version + 1, ...(house && { house }), ...(livery && { livery }), ...(yarn && { yarn }) });
     case 'Bookshelf': return bookshelf(library, { width: w, height: l }, { kind: 'Leather books', seed: version + 1 });
     case 'Landscape painting': return painting(library, { subject: 'landscape', width, height: length, seed: version + 1, ...(choice && { choice }) });
     case 'Portrait painting': return painting(library, { subject: 'portrait', width, height: length, seed: version + 1, ...(choice && { choice }) });
@@ -119,7 +119,7 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
     case 'Night light': return nightLight(library);
     case 'Boot rack': return bootRack(library, version);
     case 'Slippers': return slippers(library, version);
-    case 'Drawn curtains': return drawnCurtains(library, { width: w / metres(1), height: l / metres(1) });
+    case 'Drawn curtains': return drawnCurtains(library, { width: w / metres(1), height: l / metres(1) }, ware);
     case 'Oak chair': case 'High-backed chair': return chair(library, { isHigh: kind === 'High-backed chair', isPutUp });
     default: return undefined;
   }

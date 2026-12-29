@@ -35,7 +35,7 @@ describe.each([0, 1, 2])('a trap floor in a heist, the one %i after the first th
     const { place: { ground }, floor } = found[0].laid;
     const { storeys, workRooms } = castle.dressed;
     const room = storeys.plan.rooms.find(({ id }) => id === ground.room)!;
-    expect(floorOf(room, workRooms, chanceOf(storeys.plan.seed))).toBe('Slab floor');
+    expect(floorOf(room, workRooms, chanceOf(storeys.plan.seed), storeys.plan)).toBe('Slab floor');
     const taken = new Set<string>();
     floor.open.forEach((isOpen, stone) => {
       if (!isOpen) return;

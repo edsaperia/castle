@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { fitTapestry, TAPESTRY, TAPESTRY_DESIGNS, TAPESTRY_UNIT, type TapestryDesign, type Wall } from '../fitting';
 import { housesOf, liveryArms } from '../materials/flags';
-import { liveryDyes, redye } from '../materials/livery';
+import { redye } from '../materials/livery';
+import { clothDyesOf, isLoose, looseBorder, looseField, UNDYED } from '../materials/yarn';
+import type { Yarn } from '../castle/means';
 import type { HouseName } from '../houses';
 import { BORDER_VERSIONS, carpetBorder, dyesOf, type CarpetDesign } from '../materials/carpets';
 import { surfaceMaterial, withColours, type MaterialLibrary } from '../materials/library';
@@ -28,6 +30,8 @@ export interface TapestryOptions {
   house?: { seed: number; house: number };
   /** Whose castle it is in. A tapestry that tells no story is dyed in that house's livery, border and all (#213). */
   livery?: HouseName;
+  /** What its wool is like, by what the house can afford. Undyed, it is plain stripes, whatever its design. */
+  yarn?: Yarn;
 }
 
 /** Tapestries that tell no story, which are livery; the rest keep their own dyes (#213). */
@@ -39,6 +43,7 @@ function cloth(surface: Surface, name: string): THREE.MeshStandardMaterial {
   return material;
 }
 
+const LOOPS = new THREE.MeshStandardMaterial({ name: 'Loops', color: 0x9a8262, roughness: 1 });
 /** The cloth and its lining are this thick, and it hangs this much lower between two loops than at them. */
 const [THICK, SAG] = [metres(0.022), metres(0.03)];
 
@@ -84,33 +89,38 @@ export function wallTapestry(library: MaterialLibrary, wall: Wall, options: Tape
 
   // Only the arms tapestry is a house's own.
   const house = design === 'Arms and supporters' ? options.house ?? { seed: library.seed, house: 0 } : undefined;
-  const livery = options.livery && LIVERIED.has(design) ? options.livery : undefined;
+  const { yarn } = options;
+  const loose = isLoose(yarn);
+  const livery = options.livery && !loose && LIVERIED.has(design) ? options.livery : undefined;
+  const isDyed = !loose && (livery ?? yarn) !== undefined;
+  const dyes = clothDyesOf(library.seed, livery, yarn);
+  const inDyes = `${livery ?? 'its own'}${yarn ? ` ${yarn}` : ''}`;
   const houseKey = house ? ` ${house.seed}/${house.house}` : '';
-  const plainField = () => shared(library, `tapestry field ${design}${houseKey}`, () => {
-    const { surface, ...sheet } = tapestryField(design, library.seed, house && housesOf(house.seed)[house.house]);
+  const plainField = () => shared(library, loose ? 'tapestry field loose' : `tapestry field ${design}${houseKey}`, () => {
+    const { surface, ...sheet } = loose ? looseField(library.seed) : tapestryField(design, library.seed, house && housesOf(house.seed)[house.house]);
     return { sheet, surface, material: cloth(surface, 'Tapestry field') };
   });
-  const plainEdge = shared(library, `tapestry border ${BORDER_OF[design]}`, () => {
-    const { strip: { surface, ...sheet }, corner } = carpetBorder(BORDER_OF[design], library.seed, 'Runner');
+  const plainEdge = shared(library, loose ? 'tapestry border loose' : `tapestry border ${BORDER_OF[design]}`, () => {
+    const { strip: { surface, ...sheet }, corner } = loose ? looseBorder(library.seed, 'Runner') : carpetBorder(BORDER_OF[design], library.seed, 'Runner');
     const strip = cloth(surface, 'Tapestry border');
     for (const map of [strip.map!, strip.normalMap!]) map.wrapT = THREE.ClampToEdgeWrapping;
-    return { sheet, strip, corner: cloth(corner, 'Tapestry corner'), hem: hemMaterial(dyesOf(library.seed).figure), surfaces: { strip: surface, corner } };
+    return { sheet, strip, corner: cloth(corner, 'Tapestry corner'), hem: hemMaterial(loose ? UNDYED.brown : dyesOf(library.seed).figure), surfaces: { strip: surface, corner } };
   });
   // Painted once in the library's dyes, and dyed again for each house that asks (#213). The arms tapestry's arms are the
   // house's already: only its border and hem are dyed.
-  const dyed = (material: THREE.MeshStandardMaterial, surface: Surface) => (livery ? withColours(material, redye({ ...surface, colour: surface.colour.slice() }, dyesOf(library.seed), liveryDyes(livery)).colour, surface) : material);
+  const dyed = (material: THREE.MeshStandardMaterial, surface: Surface) => (isDyed ? withColours(material, redye({ ...surface, colour: surface.colour.slice() }, dyesOf(library.seed), dyes).colour, surface) : material);
   // A heraldic tapestry is painted afresh for a house, with its beast on the shields, on the thread that makes the
   // furnishings while the castle is already walked in (#213); a millefleur is only dyed.
   const field = livery && design === 'Heraldic'
-    ? shared(library, `tapestry field Heraldic in ${livery}`, () => {
-      const { surface, ...sheet } = tapestryField('Heraldic', library.seed, liveryArms(livery, 2), liveryDyes(livery));
+    ? shared(library, `tapestry field Heraldic in ${inDyes}`, () => {
+      const { surface, ...sheet } = tapestryField('Heraldic', library.seed, liveryArms(livery, 2), dyes);
       return { sheet, material: cloth(surface, 'Tapestry field') };
     })
-    : livery && design !== 'Arms and supporters'
-      ? shared(library, `tapestry field ${design}${houseKey} ${livery}`, () => ({ sheet: plainField().sheet, material: dyed(plainField().material, plainField().surface) }))
+    : isDyed && design !== 'Arms and supporters'
+      ? shared(library, `tapestry field ${design}${houseKey} ${inDyes}`, () => ({ sheet: plainField().sheet, material: dyed(plainField().material, plainField().surface) }))
       : plainField();
-  const edge = livery ? shared(library, `tapestry border ${BORDER_OF[design]} ${livery}`, () => ({
-    sheet: plainEdge.sheet, strip: dyed(plainEdge.strip, plainEdge.surfaces.strip), corner: dyed(plainEdge.corner, plainEdge.surfaces.corner), hem: hemMaterial(liveryDyes(livery).figure),
+  const edge = isDyed ? shared(library, `tapestry border ${BORDER_OF[design]} ${inDyes}`, () => ({
+    sheet: plainEdge.sheet, strip: dyed(plainEdge.strip, plainEdge.surfaces.strip), corner: dyed(plainEdge.corner, plainEdge.surfaces.corner), hem: hemMaterial(dyes.figure),
   })) : plainEdge;
 
   const [wide, high] = [width - rod * 2, height - above];
@@ -177,14 +187,17 @@ export function wallTapestry(library: MaterialLibrary, wall: Wall, options: Tape
   const rodY = height - metres(0.045);
   parts.add('Rough timber', new THREE.CylinderGeometry(thick, thick, width - metres(0.05), 10), new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(0, rodY, depth * 0.55));
   for (const way of [-1, 1]) {
-    parts.add('Gilding', ball(metres(0.035), way * (width / 2 - metres(0.035)), rodY, depth * 0.55));
+    parts.add(loose || yarn === 'close' ? 'Rough timber' : 'Gilding', ball(metres(0.035), way * (width / 2 - metres(0.035)), rodY, depth * 0.55));
     parts.add('Wrought iron', box(metres(0.02), metres(0.02), depth * 0.55, way * (wide / 2 + metres(0.02)), rodY, depth * 0.275));
   }
   // Loops of cloth over the rod, one to each border unit.
   const from = high - metres(0.01);
   const tall = rodY + thick * 1.3 - from;
   for (let k = 0; k <= loops; k++) {
-    parts.add('Tapestry', box(metres(0.07), tall, thick * 2.7, (k - loops / 2) * step, from + tall / 2, depth * 0.55));
+    const loop = box(metres(0.07), tall, thick * 2.7, (k - loops / 2) * step, from + tall / 2, depth * 0.55);
+    // Of its own yarn, where there is no dyed cloth in the house.
+    if (loose) parts.addWith(LOOPS, loop);
+    else parts.add('Tapestry', loop);
   }
   const group = parts.build('Tapestry');
   group.userData.contact = { on: 'wall', width: wide, height: high, middle: [0, high / 2], spread: depth * 1.5 } satisfies Contact;

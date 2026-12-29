@@ -7,12 +7,13 @@ import { canopyBed, dayBed, fourPoster, singleBed, truckleBed } from './beds';
 import { chest, consoleTable, desk, dresser, vanity, wardrobe } from './cabinets';
 import { clockFrame } from './clockFrame';
 import { cellBench, gaolerTable, keyBoard, turnedPortrait, wallChain } from './dungeon';
-import { inMetres, type FurnitureOptions, type Joinery, type Order } from './furnitureWork';
+import { inMetres, inWare, type FurnitureOptions, type Joinery, type Order } from './furnitureWork';
 import { cardTable, chessTable, globeOnStand } from './pastimes';
 import { bookcase, bookcaseAndLadder, readingTable } from './library';
 import { breadOven, kitchenHearth, panRack, waterButt, workTable } from './kitchen';
 import { cart, hayHeap, stalls, strewnStraw, tackRail, waterTrough } from './stables';
 import { barrels, bottleRack, crates, firewood, ropes, sacks } from './stores';
+import { bench, broomRail, chainedBook, churns, cloakPegs, drawings, herbRail, plainTable, spinningWheel, strawBed } from './homely';
 import { bath, foldingScreen, washstand } from './washing';
 
 const BUILDERS: Record<FurnitureKind, (order: Order) => Joinery> = {
@@ -23,11 +24,13 @@ const BUILDERS: Record<FurnitureKind, (order: Order) => Joinery> = {
   Barrels: barrels, Sacks: sacks, Crates: crates, 'Bottle rack': bottleRack, Ropes: ropes, Firewood: firewood, 'Clock frame': clockFrame,
   'Tall bookcase': bookcase, 'Bookcase and ladder': bookcaseAndLadder, 'Reading table': readingTable,
   Stalls: stalls, 'Tack rail': tackRail, 'Hay heap': hayHeap, 'Water trough': waterTrough, Cart: cart, Straw: strewnStraw,
+  'Straw bed': strawBed, Bench: bench, 'Plain table': plainTable, 'Spinning wheel': spinningWheel, 'Chained book': chainedBook, Churns: churns,
+  Brooms: broomRail, Herbs: herbRail, Cloaks: cloakPegs, Drawings: drawings,
   'Cell bench': cellBench, 'Wall chain': wallChain, 'Gaoler table': gaolerTable, 'Key board': keyBoard, 'Turned portrait': turnedPortrait,
 };
 
 /** The largest of a kind that fits a space, or nothing if none does. */
-export function furniture(library: MaterialLibrary, kind: FurnitureKind, space: Space, { design = designsOf(kind)[0], timber = 'oak', isLamp = true }: FurnitureOptions = {}): THREE.Group | undefined {
+export function furniture(library: MaterialLibrary, kind: FurnitureKind, space: Space, { design = designsOf(kind)[0], timber = 'oak', isLamp = true, ware }: FurnitureOptions = {}): THREE.Group | undefined {
   const fit = fitFurniture(kind, design, space);
-  return fit && BUILDERS[kind]({ ...inMetres(fit), design, timber }).finish(kind, library, isLamp);
+  return fit && inWare(ware, () => BUILDERS[kind]({ ...inMetres(fit), design, timber })).finish(kind, library, isLamp);
 }

@@ -9,6 +9,7 @@ import { REACH } from '../props/cloths';
 import { metres } from '../scale';
 import { BUTTRESS_WIDTH, standingUp } from './buttresses';
 import { chanceOf } from './chance';
+import { livingOf } from './means';
 import type { DressedCastle } from './dressCastle';
 import { away, strip } from './footprint';
 import { FLOOR, HALF_WALL, PIER, wayThrough } from './measures';
@@ -95,9 +96,11 @@ type Hangable = Pick<DressedCastle, 'plan' | 'storeys' | 'roofs' | 'windows' | '
 
 export function placeCloths(dressed: Hangable): CastleCloths {
   const chance = chanceOf(dressed.plan.seed);
+  const { banners = 1 } = livingOf(dressed.plan.recipe.means);
   return {
     flown: flyFromTops(dressed, chance),
-    hung: [...hangOutside(dressed, chance), ...hangOverhead(dressed, chance)],
+    // A house that can't afford dyes has its colours on what is painted, and on the flags over its towers (#213).
+hung: banners === 0 ? [] : [...hangOutside(dressed, chance), ...hangOverhead(dressed, chance).filter(({ room }, i) => banners >= 1 || chance(`spared ${room} ${i}`) < banners)],
     windWay: chance('wind') * 2 * Math.PI,
   };
 }
