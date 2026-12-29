@@ -51,7 +51,7 @@ const CLOSE_BY = 1;
 const cutCue = ({ kind, from, to }: Cut, phase: CutPhase) => globalThis.dispatchEvent?.(new CustomEvent('heist-cut', { detail: { kind, from, to, phase } }));
 
 /** What this needs of the rest of the heist's play, besides the heist itself. */
-export interface BetweenTools extends Pick<Where, 'placeOf' | 'gather' | 'wayFrom' | 'faceTheWay' | 'goOnAs' | 'stepAside' | 'isOnTheWay'>, Pick<Prize, 'loadOf' | 'held'>, Pick<Jail, 'sprung'>, Pick<Machines, 'isToGoUp'>, Pick<Caught, 'comeUpBehind'>, Pick<Begins, 'isToFly' | 'flyIn'> {
+export interface BetweenTools extends Pick<Where, 'placeOf' | 'gather' | 'wayFrom' | 'faceTheWay' | 'goOnAs' | 'stepAside' | 'isOnTheWay'>, Pick<Prize, 'loadOf' | 'held'>, Pick<Jail, 'sprung'>, Pick<Machines, 'isToGoUp' | 'leverLeft'>, Pick<Caught, 'comeUpBehind'>, Pick<Begins, 'isToFly' | 'flyIn'> {
   mode: Pick<PrototypeMode, 'isOn'>;
   slips: Slips;
   hardness: HardnessChoice;
@@ -62,7 +62,7 @@ export interface BetweenTools extends Pick<Where, 'placeOf' | 'gather' | 'wayFro
   minigames: HeistMinigames;
 }
 
-export function createBetween(heist: HeistNow, { mode, slips, placeOf, hardness, loadOf, held, sprung, gather, missed, answering, wayFrom, faceTheWay, isToGoUp, goOnAs, comeUpBehind, playAs, stepAside, isOnTheWay, minigames, isToFly, flyIn }: BetweenTools) {
+export function createBetween(heist: HeistNow, { mode, slips, placeOf, hardness, loadOf, held, sprung, gather, missed, answering, wayFrom, faceTheWay, isToGoUp, leverLeft, goOnAs, comeUpBehind, playAs, stepAside, isOnTheWay, minigames, isToFly, flyIn }: BetweenTools) {
   /**
    * A cut to `to`, once the player stands (never in the air, on a rope or on a wall): its kind by the moment, or as asked.
    * The page then copies the picture and begins it.
@@ -191,7 +191,7 @@ export function createBetween(heist: HeistNow, { mode, slips, placeOf, hardness,
       // Leaving, straight on to the next who is still inside.
       kind: heist.choice !== 'moment' ? heist.choice : heist.leaving ? 'straight' : chooseCut({ to, isFirstMeeting: !heist.met.has(to), left: heist.countdown.left, isSudden: false }),
       isSeen: heist.changing.isSeen, isFlown: heist.changing.isFlown, isStraightOn: !heist.leaving && beat >= 0 && isStraightOn(heist.plan.beats[beat]), tellsTheWay: heist.changing.isSeen && answering.now === 'press',
-      holds: hardness.isLearning, thing: heist.leaving || heist.changing.isSeen ? undefined : item && heist.things.find((one) => one.at === item.at),
+      holds: hardness.isLearning, thing: heist.leaving || heist.changing.isSeen ? undefined : item && heist.things.find((one) => one.at === item.at && !one.isShown),
       ...(!heist.leaving && !heist.changing.isSeen && heist.freed ? { friend: heist.freed } : {}),
       // Whoever has walked out is seen to be away.
       ...(heist.leaving && { escapes: [{ who: heist.playing, load: loadOf(heist.playing), words: awayByRope(zipLineOf(heist.plan, heist.castle!.ropes), heist.playing, awayWords(heist.playing)) }] }),
@@ -207,8 +207,8 @@ export function createBetween(heist: HeistNow, { mode, slips, placeOf, hardness,
     if (!heist.changing || heist.changing.isOn || !heist.plan || !heist.seen) return;
     heist.changing.isOn = true;
     if (heist.changing.isTake) {
-      // Turned from the table to the way on, or to the waiter.
-      faceTheWay(isToGoUp() ? hatchOf(heist.castle!.dressed)?.part.at : undefined);
+      // Turned from the table to the way on, or to the lever or the waiter.
+      faceTheWay(leverLeft()?.at ?? (isToGoUp() ? hatchOf(heist.castle!.dressed)?.part.at : undefined));
       heist.guiding = undefined;
       return;
     }

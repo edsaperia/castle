@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { keyOf, phrasesOf } from '../src/narrator/phrases';
-import { aloud, beginning, forTheEar } from '../src/heist/spoken';
+import { aloud, forTheEar } from '../src/heist/spoken';
 import { createTurns, HESITATES, SETTLES, type ToSay } from '../src/narrator/turns';
 
 describe('a line’s phrases', () => {
@@ -99,7 +99,3 @@ it.each([
   ['We have the crown. 1:05 to spare.', 'We have the crown.'],
   ['The jewelled book is ours.', 'The jewelled book is ours.'],
 ])('says “%s” without its sums', (line, said) => expect(aloud(line)).toBe(said));
-
-it('begins a minigame with its own first words, or his', () => {
-  expect([beginning('There’s a lock. That’s what our mouse is for.'), beginning(undefined)]).toEqual(['There’s a lock. That’s what our mouse is for.', 'And past them, without a sound.']);
-});

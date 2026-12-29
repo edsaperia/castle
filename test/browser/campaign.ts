@@ -222,6 +222,21 @@ try {
   await page.tap('#to-map');
   if (await page.isVisible('.leave-ask button:has-text("Leave the heist")')) await page.tap('.leave-ask button:has-text("Leave the heist")');
   await page.waitForSelector('#map svg', limit);
+  // The card of a castle that is won: a press beside it, though on another castle or on free play, only closes it (#429).
+  for (const beside of ['a[data-castle=belfry-crag]', '#free']) {
+    await page.tap('a[data-castle=mousehold]');
+    assert.equal(await page.isVisible('#card'), true);
+    const { x, y } = await page.locator(beside).evaluate((one: Element) => {
+      // Somewhere on it that the card does not cover.
+      const { left, top, width, height } = one.getBoundingClientRect();
+      for (let i = 1; i < 20; i++) for (let j = 1; j < 20; j++) { const [x, y] = [left + (width * i) / 20, top + (height * j) / 20]; if (one.contains(document.elementFromPoint(x, y))) return { x, y }; }
+      return { x: NaN, y: NaN };
+    });
+    await page.touchscreen.tap(x, y);
+    await page.waitForTimeout(500);
+    assert.deepEqual([await page.isVisible('#card'), new URL(page.url()).pathname], [false, '/heist/map.html'], `pressed on ${beside}`);
+  }
+  step('a press beside the card of a castle that is won only closes the card');
   // From the map too, a castle whose last try came home blown is tried again from inside (#161).
   await page.tap('a[data-castle=belfry-crag]');
   await page.waitForSelector('.tavern-go', limit);

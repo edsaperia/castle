@@ -94,7 +94,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** From a castle to its plan, with its minigames placed as it goes on (`play/making.ts`). */
   const { seekPlan, placeMore } = createMaking(heist, { hud, tried, hasSetOut, reset, hardness, standThings, minigames, showInPlay });
   /** The castle's machines on the way: the dinner's lift, the levers, the bridge, the lift with a guard by it (`play/machines.ts`). */
-  const { levers, ridden, machinesAgain, isToGoUp, placeToGoUp, goUp, tendBridge, throwLever, standOnStairs } = createMachines(heist, { minigames, hud });
+  const { levers, ridden, machinesAgain, leverLeft, placeToThrow, isToGoUp, placeToGoUp, goUp, tendBridge, throwLever, standOnStairs } = createMachines(heist, { minigames, hud });
   /** Whoever is behind bars, and springing them (`play/jail.ts`). */
   const { whispered, emptyCells, sprung, lookOut, doorFrom, placeToSpring, isPicking, springs, behindBars, atTheirBars } = createJail(heist, { speak, minigames, hud });
 
@@ -164,7 +164,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** How a minigame begins and ends, and the bat's flight in (`play/begins.ts`). */
   const { isGameToCome, playAt, beginGame, flyIn, isToFly } = createBegins(heist, { minigames, hud, lookForRescue, speak, missed, slips, ledAway, lockUp, tried, isAt, stepAside, spotAt, playAs });
   /** From one of the crew to the next: the changes on the plan, and the cuts (`play/between.ts`). */
-  const { tryCut, goHome, changeWith, goOn, changed, beginCut, cutPhase } = createBetween(heist, { mode, slips, placeOf, hardness, loadOf, held, sprung, gather, missed, answering, wayFrom, faceTheWay, isToGoUp, goOnAs, comeUpBehind, playAs, stepAside, isOnTheWay, minigames, isToFly, flyIn });
+  const { tryCut, goHome, changeWith, goOn, changed, beginCut, cutPhase } = createBetween(heist, { mode, slips, placeOf, hardness, loadOf, held, sprung, gather, missed, answering, wayFrom, faceTheWay, isToGoUp, leverLeft, goOnAs, comeUpBehind, playAs, stepAside, isOnTheWay, minigames, isToFly, flyIn });
 
   function start() {
     if ((heist.game && !heist.game.isOver) || heist.flown === 'flying') minigames.stop();
@@ -209,9 +209,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** The countdown, as it runs (`play/counting.ts`). */
   const { count, showCountdown, noise } = createCounting(heist, { comeUp, keptNow, isRiding, minigames, setPhase, scramble, leave, hud });
   /** A beat as it is played, and what comes of its end (`play/beat.ts`). */
-  const { playBeat, endBeat } = createBeatPlay(heist, { beginGame, playAt, linksNow, throwLever, goUp, springs, goOnWith, setPhase, takeSet, isWellIn, isToGoUp, walkItOut, nodOff, count, missed, slips, getAway, offerAfter, goHome });
+  const { playBeat, endBeat } = createBeatPlay(heist, { beginGame, playAt, linksNow, throwLever, goUp, springs, goOnWith, setPhase, takeSet, isWellIn, isToGoUp, leverLeft, walkItOut, nodOff, count, missed, slips, getAway, offerAfter, goHome });
   /** What is said in a picture of play, and when (`play/said.ts`). */
-  const { tell, tellChange, tellCut } = createSaid(heist, { roomOf, hud, showCountdown, doorFrom, isGameToCome, isToGoUp, waysFor, linksNow, ending });
+  const { tell, tellChange, tellCut } = createSaid(heist, { roomOf, hud, showCountdown, doorFrom, isGameToCome, isToGoUp, leverLeft, waysFor, linksNow, ending });
 
   const play: HeistPlay = {
     get isOn() { return mode.isOn(); },
@@ -435,7 +435,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if ((beat.kind === 'mend' || isPrizes(beat.game?.laid as Table | undefined)) && beat.game?.from) return beat.game.from;
       const y = Number.isNaN(heist.graph.height[end]) ? (heist.graph.floor[end] - 1) * 2 : heist.graph.height[end];
       // With what she came for in her paws, Mouse goes on to the dinner's lift, and up with it.
-      const atWaiter = i === heist.clock.beat ? placeToGoUp(y) : undefined;
+      // Before that, to the lever that sends it up.
+      const atWaiter = i === heist.clock.beat ? placeToThrow(y) ?? placeToGoUp(y) : undefined;
       if (atWaiter) return atWaiter;
       const stand = beat.item?.stand;
       // At a link: a door to unbar, a window to open, or where a link's key is to be had next (play/links.ts).

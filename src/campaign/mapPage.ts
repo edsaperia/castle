@@ -26,6 +26,13 @@ else walk.remove();
  * and the way to its tavern is a second press. One that has not been goes straight there.
  */
 const card = element<HTMLElement>('#card');
+// While it lies there, a press beside it only takes it away: with one open, a player pressed the pawns to see who they were, and was at a tavern without knowing where for (#429).
+addEventListener('click', (event) => {
+  if (card.hidden || (event.target instanceof Node && card.contains(event.target))) return;
+  event.preventDefault();
+  event.stopPropagation();
+  card.hidden = true;
+}, { capture: true });
 element('#map').addEventListener('click', (event) => {
   const pressed = event.target instanceof Element ? event.target.closest<SVGAElement>('.castle[data-castle]') : null;
   const castle = castleNamed(pressed?.dataset.castle ?? null);
@@ -33,7 +40,7 @@ element('#map').addEventListener('click', (event) => {
   const far = castleNamed((event.target instanceof Element ? event.target.closest<SVGGElement>('[data-far]') : null)?.dataset.far ?? null);
   element('#told').textContent = far ? farWords(far, record.furthest) : '';
   const stars = castle ? record.starsOf(castle.id) : 0;
-  if (!castle || !stars) return card.setAttribute('hidden', '');
+  if (!castle || !stars) return;
   // To a tab of its own it goes as any link does.
   if (event instanceof MouseEvent && (event.ctrlKey || event.metaKey || event.shiftKey)) return;
   event.preventDefault();
