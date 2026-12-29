@@ -83,9 +83,11 @@ export interface Playing {
   /**
    * What can be done now, each with a button at its own thing or under a thumb (docs/DEEDS.md): then the round button in the
    * corner is put away, and `tick` is told what was done of each, by its id (`Asked.deeds`). `button` still says whether
-   * there is anything to do at all, and what a press of Space would.
+   * there is anything to do at all, and what a press of Space would, but for one that `isByDeeds`.
    */
   readonly deeds?: readonly Deed[];
+  /** It has no button but those at its things: `button` is '', and while none of them is there, it is still its player's. */
+  readonly isByDeeds?: true;
   /** Small buttons of its own besides, under the task, each with a key on a computer: "Begin again". */
   readonly actions?: readonly { readonly name: string; readonly label: string; readonly key: string; readonly isOff?: boolean }[];
   /** One of those pressed. */

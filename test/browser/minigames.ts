@@ -6,7 +6,7 @@
 // begins it afresh; and with no minigame asked for there is nothing of it on the page. The shot steadies while the right
 // thumb is held, and looses when it lets go. The drop is played out,
 // with what comes down on the floor told to the guards. The lock's pieces go in by touch, on an upright page too. Dog's push: the
-// stick walks a square, a tap takes hold, *Begin again* by thumb,
+// stick walks a square, a thumb on an arrow of a crate moves it one, *Begin again* by thumb,
 // and played out it ends with every plate held, heard. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -230,7 +230,7 @@ for (const [kinds, name] of [[['loosed'], 'bow looses'], [['wound'], 'bow is rea
 assert.ok(count(shot.heard, 'glass breaks') >= 1 && count(shot.heard, 'heart beats') >= 1);
 step(`the shot is heard: ${said(shot.heard)}`);
 
-// Dog's push: the dog plays it, the stick walks it a square at a time, a tap takes hold, and its own buttons keep clear.
+// Dog's push: the dog plays it, the stick walks it a square at a time, an arrow moves a crate one, and its own buttons keep clear.
 await page.goto('http://localhost:4396/castle/?minigame=push&round=1&seed=6&time=night');
 await isBegun();
 await page.waitForFunction(() => (window as any).castleChecks.fox()?.animal === 'dachshund' && (window as any).castleChecks.minigames.playing.seconds > 0.3, null, limit);
@@ -252,7 +252,22 @@ await page.waitForFunction(() => !(window as any).castleChecks.minigames.playing
 await page.locator('#minigame-actions button[data-action="again"]').tap();
 assert.deepEqual(await run('run.state'), start);
 assert.equal(await run('run.again'), 1);
-step('the push is the dog’s: the left thumb walks it a square, *Begin again* puts it back, and its words and buttons keep clear');
+// Walked up to the first crate, there are arrows on it: one pressed where it is drawn moves the crate a square.
+while (await run('run.arrows.length === 0')) {
+  const { dog } = await run<{ dog: number }>('run.state');
+  const [x, y] = [[0, -1], [1, 0], [0, 1], [-1, 0]][(await run<{ way: number }>('run.solution()[0]')).way];
+  await point('touchStart', [{ x: 120, y: 280, id: 7 }]);
+  await point('touchMove', [{ x: 120 + x * 52, y: 280 + y * 52, id: 7 }]);
+  await page.waitForFunction((dog: number) => (window as any).castleChecks.minigames.playing.run.state.dog !== dog, dog, { timeout: 10_000 });
+  await point('touchEnd', []);
+  await page.waitForFunction(() => !(window as any).castleChecks.minigames.playing.run.moving, null, { timeout: 10_000 });
+}
+const arrow = await page.waitForFunction(() => (window as any).castleChecks.deeds().find(({ isShown }: { isShown: boolean }) => isShown)?.at, null, { timeout: 10_000 }).then((found: any) => found.jsonValue()) as { x: number; y: number };
+await picture('minigames-p1-arrows');
+await page.touchscreen.tap(arrow.x, arrow.y);
+await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.moves === 1, null, { timeout: 10_000 });
+await page.locator('#minigame-actions button[data-action="again"]').tap();
+step('the push is the dog’s: the left thumb walks it a square, a thumb on an arrow moves a crate one, *Begin again* puts it back, and its words and buttons keep clear');
 await page.waitForFunction(() => (window as any).castleChecks.sounds.isReady, null, { timeout: 30_000 });
 await listen();
 await playPushOut(page);

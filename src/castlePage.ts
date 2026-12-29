@@ -731,7 +731,9 @@ function frame(now: number) {
 /** What is on a wall or in one, a key or a lock, has it so near behind it: 70 cm, for a table's edge may be before a thing too. */
 const NEAR_STONE = metres(0.7);
 /** Whether nothing of the castle is between an eye and a place, but for what is right at it. */
-const isInSight = (from: { readonly x: number; readonly y: number; readonly z: number }) => ({ x, y, z }: { readonly x: number; readonly y: number; readonly z: number }): boolean => {
+const isInSight = (from: { readonly x: number; readonly y: number; readonly z: number; readonly sightFrom?: unknown }) => ({ x, y, z }: { readonly x: number; readonly y: number; readonly z: number }): boolean => {
+  // Looked down on from outside a room whose lid is off, there is none of the castle before what is in it.
+  if (from.sightFrom) return true;
   const [dx, dy, dz] = [x - from.x, y - from.y, z - from.z];
   const far = Math.hypot(dx, dy, dz) - NEAR_STONE;
   if (far <= 0 || !castle?.level.cast) return true;

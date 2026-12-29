@@ -6,6 +6,7 @@ import { createRng } from '../../rng';
 import { craned, ease } from '../crane';
 import type { Minigame, Playing, Spot } from '../minigame';
 import type { Round } from '../frame';
+import { arrowOn } from './arrows';
 import { PUSH, SQUARE } from './measures';
 import { pushFloorIn, squareAt, type PushFloor } from './place';
 import { AHEAD, makePuzzle, type Way } from './puzzle';
@@ -92,10 +93,13 @@ export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRu
       return { task: taskOf(run, floor.grille !== undefined), ...(left && { left }), ...(now && { now }) };
     },
     intro: 'This lot is in our way. And then the dog is in its way.',
-    get button() {
-      if (run.holding) return 'Let go';
-      return 'Take hold';
+    button: '',
+    isByDeeds: true,
+    get deeds() {
+      const dog = squareAt(floor, (run.moving?.to ?? run.state).dog);
+      return run.arrows.map(({ id, kind, crate, way }) => arrowOn({ id, kind, dog, thing: squareAt(floor, crate), high: SQUARE / 2, isAhead: way === run.facing }));
     },
+    get isDone() { return run.took < run.time; },
     get actions() { return againAndUndo(run); },
     act: (name) => againOrUndo(name, run),
     meter: undefined,

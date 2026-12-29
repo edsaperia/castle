@@ -92,6 +92,7 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName, rescu
       return { task: taskOf(friend, rescuer), ...(now && { now }) };
     },
     button: '',
+    isByDeeds: true,
     get deeds() { return run.deeds; },
     walksToo: true,
     meter: undefined,

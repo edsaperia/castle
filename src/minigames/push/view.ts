@@ -79,9 +79,6 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
   const here = new THREE.Mesh(squareShape(SQUARE), glow());
   const held = new THREE.Mesh(frameShape(SQUARE * 0.98), glow());
   (held.material as THREE.MeshBasicMaterial).opacity = 0.9;
-  /** A fainter frame round the crate a tap would take. */
-  const aim = new THREE.Mesh(frameShape(SQUARE * 0.98), glow());
-  (aim.material as THREE.MeshBasicMaterial).opacity = 0.45;
   // The board's stone squares, dark, so that a stump between two squares is plainly both of them.
   const stoneShape = stoneSquaresShape(floor.open, floor.width, floor.height, SQUARE);
   const stones = new THREE.Mesh(stoneShape ?? new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
@@ -105,7 +102,7 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
     grille.rotation.y = floor.grille.yaw;
     coverWithLid(grille);
   }
-  group.add(grille, chalk, lamp, ground, stones, barrels, ...plates, crates, paws, here, held, aim);
+  group.add(grille, chalk, lamp, ground, stones, barrels, ...plates, crates, paws, here, held);
   const matrix = new THREE.Matrix4();
   const [place, quarter, size] = [new THREE.Vector3(), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), new THREE.Vector3(1, 1, 1)];
   const at = (square: number) => squareAt(floor, square);
@@ -153,13 +150,6 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
       here.rotation.y = turn;
       const grip = own.holding ? next(board, state.dog, own.facing) : -1;
       held.visible = grip >= 0 && !moving;
-      const aimed = own.wouldTake;
-      aim.visible = aimed !== undefined;
-      if (aimed !== undefined) {
-        const { x, y, z } = at(aimed);
-        aim.position.set(x, y + ON_STONE + LIFT, z);
-        aim.rotation.y = turn;
-      }
       if (held.visible) {
         const { x, y, z } = at(grip);
         held.position.set(x, y + ON_STONE + LIFT, z);
@@ -181,9 +171,9 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
       setLid(undefined);
       // Its iron is the castle's own material, and stays; only its shapes go.
       grille.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
-      group.remove(grille, chalk, lamp, ground, stones, barrels, ...plates, crates, paws, here, held, aim);
+      group.remove(grille, chalk, lamp, ground, stones, barrels, ...plates, crates, paws, here, held);
       lamp.dispose();
-      for (const mesh of [chalk, ground, stones, paws, here, held, aim]) {
+      for (const mesh of [chalk, ground, stones, paws, here, held]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();
       }
@@ -243,7 +233,6 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
   // A ring round the dog's cell: nothing like a plate.
   const here = new THREE.Mesh(new THREE.RingGeometry(CELL_MARK * 0.8, CELL_MARK, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
   const held = new THREE.Mesh(frameShape(CELL_THING * 1.05), glow(0.9));
-  const aim = new THREE.Mesh(frameShape(CELL_THING * 1.05), glow(0.45));
   const paws = new THREE.Mesh(pawsShape(CELL_THING), glow(0.85));
   const grille = (floor.grille && library && portcullis(library, floor.grille.way)) || new THREE.Group();
   if (floor.grille) {
@@ -338,7 +327,7 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
   const beside = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(shade, 3)), besideMaterial);
   beside.frustumCulled = false;
   group.add(beside, ridges);
-  group.add(grille, lamp, outlines, ...plates, crates, sacks, here, held, aim, paws);
+  group.add(grille, lamp, outlines, ...plates, crates, sacks, here, held, paws);
   const matrix = new THREE.Matrix4();
   const [place, turned, size] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)];
   const up = new THREE.Vector3(0, 1, 0);
@@ -376,7 +365,7 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
       if (floor.grille) grille.position.y = floor.grille.at.y + grilleRise(floor.grille.way) * grilleShare * grilleShare * (3 - 2 * grilleShare);
       // Once it is over, the castle draws the things where Dog left them, and this draws nothing.
       const isOver = own.result !== undefined;
-      for (const one of [grille, lamp, outlines, ridges, ...plates, crates, sacks, here, held, aim, paws, beside, wayOn]) one.visible = !isOver;
+      for (const one of [grille, lamp, outlines, ridges, ...plates, crates, sacks, here, held, paws, beside, wayOn]) one.visible = !isOver;
       const isClear = board.clear.every((cell) => !state.crates.includes(cell) && !state.sacks.includes(cell));
       const way = new Set(isHeld && isClear && own.took >= own.time && !moving ? blockedWay(board, state) ?? [] : []);
       wayMarks.forEach((mark, i) => { mark.visible = way.has(i) && i !== board.exit; });
@@ -410,7 +399,6 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
       });
       mark(here, dog);
       mark(held, moving ? undefined : own.holding);
-      mark(aim, moving ? undefined : own.wouldTake);
       const prints = moving ? undefined : own.prints;
       paws.visible = prints !== undefined;
       if (prints) {
@@ -429,9 +417,9 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
       onGrille.dispose();
       beside.geometry.dispose();
       besideMaterial.dispose();
-      group.remove(grille, lamp, outlines, ...plates, crates, sacks, here, held, aim, paws);
+      group.remove(grille, lamp, outlines, ...plates, crates, sacks, here, held, paws);
       lamp.dispose();
-      for (const mesh of [here, held, aim, paws, outlines, ridges]) {
+      for (const mesh of [here, held, paws, outlines, ridges]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();
       }

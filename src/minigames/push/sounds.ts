@@ -31,8 +31,6 @@ export function createPushEars(run: PushRun, hasGrille = false): (animal: string
         add('sack lands', 0.6, 0.65);
       },
       blocked: () => add('put down', 0.5, 0.7),
-      hold: () => add('taken', 0.6, 0.9),
-      'let go': () => add('put down', 0.4, 1.1),
       plate() {
         add('stone lands', 0.8, 0.6);
         add('clean spring', 1, RISES[Math.min(held() - 1, RISES.length - 1)]);
