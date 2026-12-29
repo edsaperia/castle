@@ -24,6 +24,8 @@ One of [the minigames](../MINIGAMES.md).
 
 **The stick of one who walks in.** A heist's minigame begins while the player walks, with the stick pushed. Where the stick points something (`isPointed`: the shot, the bank shot, the keys), that push is not heard until it is let go or goes clearly another way (`walkedIn.ts`), or the crossbow points at the ceiling before anybody has seen lantern or bell.
 
+**Buttons at the things themselves.** A minigame can offer deeds in place of the one button: a hold on a wall, an arrow on a crate, one under each thumb ([DEEDS.md](../DEEDS.md)). So far only the bar of a door does.
+
 ## Trying one
 `test/helpers/climbers.ts` has players that are scripts, each as quick, steady and careful as its kind: *master*, *practised*, *careful*, *poor*, *masher* (presses as fast as it can) and *random*. `test/helpers/shooters.ts` has the same for the shot, `test/helpers/droppers.ts` for the drop, and `test/helpers/gliders.ts` for the glide: *master*, *practised*, *middling*, *poor*, *wild*, and *idle*, which does nothing.
 
