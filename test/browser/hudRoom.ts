@@ -65,7 +65,8 @@ const boxesNow = (selectors: readonly string[], isWorst: boolean) => page.evalua
   for (const selector of selectors) {
     const element = document.querySelector<HTMLElement>(selector);
     if (!element || !shown(element)) continue;
-    const rects = [element, ...element.querySelectorAll<HTMLElement>('*')].filter((one) => shown(one)).map((one) => one.getBoundingClientRect()).filter(({ width, height }) => width > 0 && height > 0);
+    // The ring that closes on a timed button is a line that passes, under the words (minigames.css), and no box: the button is.
+    const rects = [element, ...element.querySelectorAll<HTMLElement>('*')].filter((one) => shown(one) && !one.matches('.deed-closes')).map((one) => one.getBoundingClientRect()).filter(({ width, height }) => width > 0 && height > 0);
     if (!rects.length) continue;
     found.push({ name: selector, left: Math.min(...rects.map(({ left }) => left)), top: Math.min(...rects.map(({ top }) => top)), right: Math.max(...rects.map(({ right }) => right)), bottom: Math.max(...rects.map(({ bottom }) => bottom)) });
   }

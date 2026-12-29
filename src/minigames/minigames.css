@@ -39,7 +39,8 @@
 /* What matters just now: in the middle at the top, over the climber's head and clear of both thumbs. */
 #minigame-now {
   position: fixed;
-  z-index: 2;
+  /* Over the ring that closes on a button (src/deeds/deeds.css), which can pass there: it is still read. */
+  z-index: 3;
   top: calc(40px + var(--safe-top));
   left: 50%;
   box-sizing: border-box;
