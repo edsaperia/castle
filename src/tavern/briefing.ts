@@ -41,18 +41,10 @@ export function theJob(seed: number, { recipe }: Pick<FloorPlan, 'recipe'>, jobs
 
 /** What Fox says to himself first, where he goes alone for somebody who is locked up: one of these, by the seed (the first is Ed's own, 2026-12-29, #161). */
 export const OPENS_ALONE: readonly string[] = ['Okay, foxy. Time to pay a visit to an old friend.', 'Right, foxy. An old friend is waiting.', 'Only me tonight. And an old friend to visit.'];
-/** Of a castle that has been won already: another try at it is the story told again (Ed, 2026-12-29, #161: "I think it's fine to be a retelling"), and so its friend is locked up in it again. */
-const TOLD_AGAIN: readonly string[] = ['Now, that one’s worth telling twice.', 'I never tire of telling this one.', 'Once more, from the top.'];
-/** Each way of it, of a castle by its name. */
-export const everyRetelling = (name: string): string[] => TOLD_AGAIN.map((words) => `${name}. ${words}`);
-/**
- * How the briefing begins, before the heist itself is planned: what sort of job it is, and where he goes alone, a word to himself
- * before that. With `retold`, the name of a castle that has been won, first of all that it is told again, and not what sort of job it is.
- */
-export function begins(seed: number, floors: Pick<FloorPlan, 'recipe'>, jobs?: readonly string[], retold?: string): string[] {
+/** How the briefing begins, before the heist itself is planned: what sort of job it is, and where he goes alone, a word to himself before that. */
+export function begins(seed: number, floors: Pick<FloorPlan, 'recipe'>, jobs?: readonly string[]): string[] {
   const { pathsToTopRoom, frees } = floors.recipe;
-  const alone = pathsToTopRoom === 1 && frees !== null ? [OPENS_ALONE[Math.abs(seed) % OPENS_ALONE.length]] : [];
-  return retold === undefined ? [...alone, theJob(seed, floors, jobs)] : [everyRetelling(retold)[Math.abs(seed) % TOLD_AGAIN.length], ...alone];
+  return [...(pathsToTopRoom === 1 && frees !== null ? [OPENS_ALONE[Math.abs(seed) % OPENS_ALONE.length]] : []), theJob(seed, floors, jobs)];
 }
 
 /** What is worth knowing of its machines (docs/MACHINES.md), once the castle is made. */
