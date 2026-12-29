@@ -12,7 +12,7 @@ import { startCellRun, type CellRun, type StickWays } from './cellRun';
 import { FRAME, roomInPicture, type PushGrille } from './place';
 import { GRILLE_WAITS, PROUD } from './run';
 import { createCellStandingView, createCellView } from './view';
-import { clearedWords } from './words';
+import { clearedWords, shiftsFor } from './words';
 import { standFor, standingFor, type Standing } from '../standing';
 import { dogsShutWays, dogsThingsAt } from '../../heist/dogsThings';
 import { canWalk, type CellBoard, type CellState } from './cells';
@@ -313,7 +313,7 @@ export function cellPushing(castle: Pick<OpenCastle, 'level' | 'dressed'>, laid:
       return between(low, floor.camera, lift, floor.middle.y);
     },
     get says() { return wordsOf(run, floor, forWho); },
-    intro: `These are in ${forWho}’s way, so our dog shifts them.`,
+    intro: shiftsFor(forWho),
     get button() { return run.holding !== undefined ? 'Let go' : 'Take hold'; },
     get actions() { return againAndUndo(run); },
     // Once it is done there is nothing to take hold of, and nothing to undo.
