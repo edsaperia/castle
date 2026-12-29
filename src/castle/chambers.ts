@@ -557,8 +557,8 @@ const WORKED_IN: ReadonlySet<Purpose> = new Set<Purpose>(['kitchen', 'stable', '
 
 /** So far from a wall there is nothing but air, for one who flies along it. */
 const OFF_WALL = 0.4;
-/** A bed for somebody no larger than our mouse. */
-const SMALL_BED = 0.8;
+/** So much of a bed's floor is kept for one that is to be made small: more than it takes in the end (`SMALL_BED`). */
+const LESS = 0.8;
 /** Fox stands so far out from a table to have the keys of whoever is asleep at it (`OUT.feet` in src/minigames/paw/measures.ts), and his body behind that. */
 const BEHIND_STOOL = metres(2.9 - 1);
 /** And the keys are no further than this from the door. */
@@ -604,9 +604,10 @@ export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, 
     }
     const design = kind === 'Kitchen hearth' ? 'Spit and cauldron' : kind === 'Console table' && !isLit ? 'Candlesticks' : kind === 'Dresser' && purpose === 'kitchen' ? 'With plates' : kind === 'Chest' && purpose === 'mill' ? 'Carved' : living?.designs?.[kind] ?? taste.designOf(kind, room, index);
     // Beside a door, the smaller table before the larger; and with floor behind the stool for whoever comes for the keys, if there is any.
-    // The bed of a small room is small, and if it can't be got round it is got into over its foot.
+    // In somebody's own small room their bed needs less floor than it is made for: it is made small after (`makeBedsSmall`), and is got into over its foot where it can't be got round.
     const known = sizesOf(kind, design);
-    const ownSizes = index === 0 && purpose === 'own room' ? known.flatMap((one) => { const small = { ...one, depth: one.depth * SMALL_BED }; return [small, { ...small, front: 0, sides: 0 }]; }) : known;
+    const isOwnBed = index === 0 && purpose === 'own room';
+    const ownSizes = isOwnBed ? known.flatMap((one) => { const less = { ...one, width: one.width * LESS, depth: one.depth * LESS }; return [less, { ...less, front: 0, sides: 0 }]; }) : known;
     for (const size of index === 0 && nearCell ? [...ownSizes.map((one) => ({ ...one, front: BEHIND_STOOL })), ...ownSizes].reverse().sort((a, b) => b.front - a.front) : ownSizes) {
       const { width, depth, height } = size;
       if (height > tallest) continue;
@@ -617,7 +618,7 @@ export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, 
       }
       for (const wall of index === 0 && nearCell ? nearCell : index === 0 ? forFirst : kind === 'Key board' ? forKeys : ordered) {
         const found = floor.against(wall, size, index === 0);
-        if (found) return !!placed.push({ kind, design, width, depth, height, ...found, wall: wall.name });
+        if (found) return !!placed.push({ kind, design, width: isOwnBed ? width / LESS : width, depth: isOwnBed ? depth / LESS : depth, height, ...found, wall: wall.name });
       }
     }
     return false;

@@ -5,9 +5,11 @@ import { CASTLES } from '../src/campaign/castles';
 import { crawlsInside } from '../src/castle/crawled';
 import { planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { createModelMaker } from '../src/castle/models';
 import { settle } from '../src/castle/wish';
 import { isCell, isJail } from '../src/floorplan/floorPlan';
 import { nameRooms } from '../src/heist/places';
+import { createMaterialLibrary } from '../src/materials/library';
 
 const HERS = CASTLES.filter(({ recipe }) => recipe.keptIn === 'own room');
 
@@ -55,6 +57,15 @@ describe('our mouse’s room at Mousehold', () => {
       return own.includes('Lock shelf');
     });
     expect(shelves.length).toBeGreaterThan(castles.length / 2);
+  });
+
+  it('has nothing in it that is not drawn', () => {
+    const [{ plan, furnishings: { pieces, models } }] = castles;
+    const rooms = plan.rooms.filter((room) => isCell(room) || isJail(room)).map(({ id }) => id);
+    const own = [...new Set(pieces.filter(({ room }) => rooms.includes(room)).map(({ model }) => models[model]))];
+    const drawn = createModelMaker(createMaterialLibrary(1))(own).models;
+    expect(own.length).toBeGreaterThan(3);
+    own.forEach(({ kind }, i) => expect(drawn[i].pieces.length, kind).toBeGreaterThan(0));
   });
 
   it('is told of as what it is', () => {
