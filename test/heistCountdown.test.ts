@@ -1,6 +1,6 @@
 // The heist's countdown (src/heist/countdown.ts), by hand-worked numbers.
 import { describe, expect, it } from 'vitest';
-import { shareBetween, takenOn, loseTime, beginScene, clockFace, runDown, sceneSeconds, sceneStart, startCountdown, warningBetween } from '../src/heist/countdown';
+import { shareBetween, takenOn, loseTime, beginScene, givenMore, clockFace, runDown, sceneSeconds, sceneStart, startCountdown, warningBetween } from '../src/heist/countdown';
 import type { Beat, Plan } from '../src/heist/plan';
 
 const beat = (who: string, round: number, target: number, kind = 'walk') => ({ who, round, target, kind }) as unknown as Beat;
@@ -103,5 +103,13 @@ describe('a crash', () => {
     expect(loseTime(at(3.5), 3).left).toBe(1);
     expect(loseTime(at(2), 3).left).toBe(1);
     expect(loseTime(at(0.4), 3).left).toBe(0.4);
+  });
+
+  it('gives a scene more time all through: what is left, what it had as it began, and what was added', () => {
+    // A scene began with 80 s added to 10 left over, and 30 s have gone: then a minigame of 20 s is placed in it.
+    const now = { left: 60, full: 90, added: { seconds: 80, ago: 30 }, scenes: [0] };
+    expect(givenMore(now, 20)).toEqual({ left: 80, full: 110, added: { seconds: 100, ago: 30 }, scenes: [0] });
+    // Before any scene has begun there is nothing added to say more of.
+    expect(givenMore({ left: 30, scenes: [] }, 20)).toEqual({ left: 50, scenes: [] });
   });
 });

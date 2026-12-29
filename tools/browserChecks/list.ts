@@ -62,6 +62,6 @@ export const CHECKS: readonly Check[] = [
   { run: 'tavernStart -', minutes: 5.5 },
   { run: 'whyEmpty - houndsmoor', minutes: 2 },
   // The new minigames, each in a heist that has it at once (test/triedSeeds1.test.ts and 2 hold it so).
-  ...['balance 7', 'balance 113', 'bank 8', 'barge 9', 'box 12', 'brew 9', 'cogs 2', 'echo 2', 'paw 6', 'ram 9', 'ram 16', 'sweep 12', 'swing 2', 'swoop 3', 'topple 9', 'trap 8', 'tug 3', 'walls 8']
+  ...['balance 7', 'balance 113', 'bank 8', 'barge 9', 'box 12', 'brew 15', 'cogs 2', 'echo 2', 'paw 6', 'ram 9', 'ram 16', 'sweep 12', 'swing 2', 'swoop 3', 'topple 9', 'trap 8', 'tug 3', 'walls 8']
     .map((which): Check => ({ run: `tried ${which}`, minutes: 2 })),
 ];
