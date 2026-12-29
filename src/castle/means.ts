@@ -56,14 +56,15 @@ const POOR: Living = {
   falls: { vase: 'churn', armour: 'pails', candlestick: 'pails' },
 };
 
+/** It has its libraries, besides its holy pictures: without them a long way through Belfry Crag went by nothing that could be named, and was one walk of 200 m. */
 const PLAIN: Living = {
   instead: {
     'Four-poster bed': 'Single bed', 'Canopy bed': 'Single bed', 'Truckle bed': 'Single bed', 'Day bed': 'Bench', Wardrobe: 'Chest', 'Console table': 'Bench', Vanity: 'Washstand', 'Folding screen': null,
-    'Chess table': 'Plain table', 'Card table': 'Plain table', Globe: null, 'Tall bookcase': 'Bookshelf', 'Bookcase and ladder': null, 'Reading table': 'Plain table',
+    'Chess table': 'Plain table', 'Card table': 'Plain table', Globe: null,
   },
-  purposes: { 'dressing room': 'bedchamber', library: 'study' },
+  purposes: { 'dressing room': 'bedchamber' },
   designs: { Bath: 'Wooden tub', Washstand: 'Basin and ewer' },
-  yarn: 'close', ware: 'plain', paintings: ['Devotional'], homely: ['Cloaks'], armour: 'none', hasNoShow: true, banners: 0.3, rugs: 0.5, hasNoLibrary: true, glass: 2,
+  yarn: 'close', ware: 'plain', paintings: ['Devotional'], homely: ['Cloaks'], armour: 'none', hasNoShow: true, banners: 0.3, rugs: 0.5, glass: 2,
   falls: { vase: 'candlestick', armour: 'candlestick' },
 };
 

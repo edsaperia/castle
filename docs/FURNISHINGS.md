@@ -45,7 +45,7 @@ A recipe says what its house can afford (`means`; in an address `&means=poor`), 
 | `means` | Castle | On the walls | Cloth (`yarn`) | Furniture | Glass | To knock over |
 |---|---|---|---|---|---|---|
 | `poor` | Mousehold | brooms, onions and herbs, cloaks on pegs, a child's drawings; hangings | `undyed`: loosely woven stripes of cream, grey, brown and a weak yellow, frayed, patched here and there | pine; straw beds and one real bed, benches, small tables, spinning wheels, churns, one book on a chain | small plain panes | milk churns, stacks of pails |
-| `plain` | Belfry Crag | holy pictures, cloaks; few hangings | `close`: the same colours, and one dull red | iron and clay for gilt and china; benches, single beds, a shelf of books | plain, but the chapel's | tall candlesticks |
+| `plain` | Belfry Crag | holy pictures, cloaks; few hangings | `close`: the same colours, and one dull red | iron and clay for gilt and china; benches, single beds, libraries as before | plain, but the chapel's | tall candlesticks |
 | `comfortable` | Houndsmoor | hunts, weapons, some banners | `worn`: the livery, faded | as before, less the globes, screens and libraries | the middle design at best | churns, pails |
 | `fine` | Goosemere, Bearbridge | as before | the livery's clear dyes | as before | as before | vases; armour by the gate only |
 | `rich`, `richest` | Owlscar, Foxhall | as before | `deep`, `deepest`: the livery darker, its gold thread as bright | as before | as before | as before |
