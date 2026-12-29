@@ -82,7 +82,7 @@ export interface OpeningPage {
   /** Whose table it is, asked each time they sit down. Without it, it is the smoky corner, with all four. */
   table?(): Table;
   /** In the campaign: the castle chosen on the map. Its hour, weather and hardness are its own. */
-  readonly campaign?: { readonly name: string; readonly castle: { readonly jobs: readonly string[]; readonly opensWithSet?: true }; toMap(): void; isWon(): boolean; wasBlown(): boolean; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
+  readonly campaign?: { readonly name: string; readonly castle: { readonly jobs: readonly string[]; readonly opensWithSet?: true }; toMap(): void; isWon(): boolean; isRetold(): boolean; wasBlown(): boolean; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
   /** The heist being played, or to be. */
   readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isChanging' | 'isLastLooking' | 'story' | 'beginsInside'>;
 }
@@ -453,7 +453,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (!isWhole) return undefined;
       // What sort of job it is can be told as soon as the castle is planned, and the rest once the heist is.
       if (!floors) return 'wait';
-      const first = begins(seed, floors, campaign?.castle.jobs)[told.length];
+      const first = begins(seed, floors, campaign?.castle.jobs, campaign?.isRetold() ? campaign.name : undefined)[told.length];
       if (first) return { words: first, goesOn: goesOn(first) };
       const { plan, names } = page.heist;
       if (!castle || !plan || !names) return 'wait';

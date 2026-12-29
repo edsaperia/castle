@@ -182,9 +182,9 @@ export function atStake({ beats, seed }: Pick<Plan, 'beats' | 'seed'>, done: num
   return { words: `${words[0].toUpperCase()}${words.slice(1)}`, shown: [{ ...shownIn(beat), ...(isPrize(beat) && { isPrize: true as const }) }], kind: beat.item!.kind };
 }
 
-/** What Fox says by himself in a castle where one of the crew is locked up, and with these things in it, for whoever records it. */
+/** What Fox says by himself in a castle where one of the crew is locked up, and with some of these things in it, for whoever records it: any of them first, and any other last. */
 export const everyLineAlone = (kinds: readonly ThingKind[], who: Exclude<CrewName, 'fox'>): string[] => [
-  `They have ${our(who)} in the dungeon. ${CANNOT[who]}`, ...goodies(kinds.map((kind) => wantedOf(kind, 0)), true),
+  `They have ${our(who)} in the dungeon. ${CANNOT[who]}`, ...new Set(kinds.flatMap((one) => kinds.filter((other) => other !== one).flatMap((other) => goodies([wantedOf(one, 0), wantedOf(other, 0)], true)))),
 ];
 
 /** Every line of these, for whoever records them: each thing counted, and in each place, named as `places` has them. */

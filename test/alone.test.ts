@@ -97,6 +97,19 @@ describe('at the table by himself', () => {
     expect(begins(0, { recipe: { ...own.recipe, frees: null } }, jobs)).toHaveLength(1);
   });
 
+  it('a castle won before is told again: its name and that come first, in place of what sort of job it is, and he speaks to nobody', () => {
+    for (const { name, recipe, jobs } of CASTLES) {
+      const own = { recipe: { ...DEFAULT_RECIPE, ...recipe } } as Parameters<typeof begins>[1];
+      const ways = [0, 1, 2].map((seed) => begins(seed, own, jobs, name));
+      expect(new Set(ways.map(([first]) => first)).size).toBe(3);
+      for (const [seed, [first, ...rest]] of ways.entries()) {
+        expect(first.startsWith(`${name}. `) && !/\byour?\b/i.test(first), first).toBe(true);
+        // What he says to himself where he goes alone is still said.
+        expect(rest).toEqual(begins(seed, own, jobs).slice(0, -1));
+      }
+    }
+  });
+
   it('with anybody else there, it is counted off as it was', () => {
     expect(told(plan(['fox', 'bat']))[0]).toBe('First, we check in on an old friend. They have our mouse in the dungeon, and we need her: she does the locks.');
   });

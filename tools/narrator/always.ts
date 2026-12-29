@@ -19,7 +19,7 @@ import { MOUSE_SAYS } from '../../src/heist/lightSleeper';
 import { everyLineWrong } from '../../src/heist/scenes/wentWrong';
 import { everyShutLine } from '../../src/heist/shutWords';
 import { INTRO } from '../../src/minigames/paw/words';
-import { CLOCK_LINE, everyWayIn, HER_OWN_DOOR, IN_ALONE, NO_TIME_LEFT, OPENS_ALONE } from '../../src/tavern/briefing';
+import { CLOCK_LINE, everyRetelling, everyWayIn, HER_OWN_DOOR, IN_ALONE, NO_TIME_LEFT, OPENS_ALONE } from '../../src/tavern/briefing';
 import { everyTask } from '../../src/minigames/bonk/words';
 import { draughtDoes, TO_HIS_CUP } from '../../src/heist/draughtWords';
 import { AFTER_A_CRASH, DINNER, DRAUGHT, IN_THE_DARK, SOMEBODY } from '../../src/minigames/evade/words';
@@ -64,7 +64,7 @@ const FOR_ANOTHER: readonly string[] = [
  * the gaoler's hook, whoever stirs or sees him, what is shut, and a plan that is blown. Only those that are not as they are for all of them.
  */
 export const ALONE: readonly string[] = [...new Set([
-  ...OPENS_ALONE, IN_ALONE['by a window']!, ...everyLineAlone(['Silver thimble', 'Golden teapot'], 'mouse'), 'First, I’ll spring our mouse from the dungeon.', 'First, I’ll spring the mouse from the dungeon.',
+  ...OPENS_ALONE, IN_ALONE['by a window']!, ...everyLineAlone(['Silver thimble', 'Bracelet', 'Golden teapot'], 'mouse'), 'First, I’ll spring our mouse from the dungeon.', 'First, I’ll spring the mouse from the dungeon.',
   ...[
     AGAIN, HER_OWN_DOOR.replace('The rest of us wait', 'I wait'), INTRO, ...everyPawEnding(['the jail’s keys']), 'Nothing there. We have the keys. Now the mouse’s door, the one with paws at the bars.',
     'This is our floor.', 'The next landing is ours, by the door on the left as we come to it.', 'Not the one we tried: the door behind us.', 'The door by the red shield, behind us.',
@@ -90,7 +90,7 @@ export const ALWAYS: readonly string[] = [
   ...EVERY_WORD.rooms.map(({ name }) => `Or deeper, to the ${name},`), 'Deeper, to the chapel.',
   // Home, and the campaign's castles.
   ...[2, 3].flatMap((rounds) => Array.from({ length: rounds - 1 }, (_, i) => `Out after round ${i + 1} of ${rounds}.`)), ...[1, 2, 3].map((round) => `Blown in round ${round}, but not empty-handed.`), 'And away with nothing. With nothing.',
-  ...CASTLES.map(({ name }) => `${name} is won.`), 'Is not won.', ...CASTLES.flatMap(({ jobs }) => jobs),
+  ...CASTLES.map(({ name }) => `${name} is won.`), 'Is not won.', ...CASTLES.flatMap(({ jobs, name }) => [...jobs, ...everyRetelling(name)]),
   'Then: out by the gate; or deeper.', 'Out over the wall: the way we came.', 'Out the way we came.', 'Deeper.',
   // Springing a friend (`beats/`), and home with them.
   ...['my', ...CREW_NAMES.filter((who) => who !== 'fox').map((who) => `${the(who)}’s`)].flatMap((their) => [`The keys first, and then ${their} door.`, `We have the keys. Now ${their} door.`, `Our mouse picks the lock on ${their} door, on the left.`, `The bat flies for the keys, and then ${their} door.`]),
@@ -116,7 +116,7 @@ export const SOON: readonly string[] = [
   ...ALONE,
   // Whoever is locked up here, and why we need them, told among the loot at the table.
   ...everyLootLine([]).filter((line) => /in the dungeon/.test(line)),
-  ...CASTLES.flatMap(({ jobs }) => jobs), ...Object.values(AT_HOME).map(({ why }) => why), NO_TIME_LEFT, ...CREW_NAMES.map((who) => `Meanwhile, ${the(who)}.`), ...everyWayIn(), 'First, I’ll scale the wall.', 'Over the wall. The clock starts at the top.',
+  ...CASTLES.flatMap(({ jobs, name }) => [...jobs, ...everyRetelling(name)]), ...Object.values(AT_HOME).map(({ why }) => why), NO_TIME_LEFT, ...CREW_NAMES.map((who) => `Meanwhile, ${the(who)}.`), ...everyWayIn(), 'First, I’ll scale the wall.', 'Over the wall. The clock starts at the top.',
   'And, the door on the left.', 'Then, the arch on the right.', ...Object.values(WARNINGS), 'We leave now, or we go deeper.', 'We leave now, or we go deeper, and so on.',
   'That’s not the plan.', 'Too far, for the plan.', 'The plan goes up this stair, not down.', 'The plan goes down this stair, not up.', 'Blown! Run!',
 ];
