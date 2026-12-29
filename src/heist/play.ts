@@ -37,15 +37,15 @@ import { onwardSeconds } from './lockedUp';
 import { HARDNESS, paced, type HardnessChoice } from './hardness';
 import { planningShare } from './measures';
 import { called } from './places';
-import { cue, guideOn, sideFrom } from './guide';
+import { cue, guideOn } from './guide';
 import { CUT_CHOICES, CUT_NAMES, cutFromAddress, type CutChoice } from './cuts';
 import type { CrewName } from './ask';
 import { WINGS } from './friend';
 import type { PlanRoute } from './plan';
-import { crewDeeds, endingHeadline, endOf, isRoundEnd, offerTaken, outAct, offerWay, roundOf } from './rounds';
+import { crewDeeds, endingHeadline, endOf, isRoundEnd, roundOf } from './rounds';
 import { createScramble } from './blown';
 import { createOfferChoice } from './offering';
-import { guided, meanwhile, offered } from './spoken';
+import { guided, meanwhile } from './spoken';
 import { createSlips } from './slips';
 import { NOTHING_LOST } from './scenes/wentWrong';
 import { the } from './crewNames';
@@ -63,8 +63,6 @@ import { createBetween } from './play/between';
 import { heistNow, type HeistMinigames, type Spot } from './play/now';
 import type { HeistPlay } from './play/heistPlay';
 
-/** Within this of the end of one of an offer's ways (a gate, a window, the place further in), in grid units, one is at it: 2 m. */
-const OUT_REACH = 1;
 
 /** For the playtests (test/browser/heistPlaytest.ts): `?slack=600` puts that many seconds on the countdown to begin with. */
 const SLACK = Number(new URLSearchParams(globalThis.location?.search ?? '').get('slack')) || undefined;
@@ -242,7 +240,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   hardness.listen(() => { if (heist.made && heist.clock.state === 'waiting') heist.plan = paced(heist.made, hardness.times); });
 
   /** The offer after a round, leaving, and the end (`play/leaving.ts`). */
-  const { offerAfter, leave, goDeeper, getAway, ranOut, ending, isRiding, scrambleOn, placeRide } = createLeaving(heist, { minigames, tried, scramble, held, sprung, keptNow, placeOf, whereEach, roomOf });
+  const { offerAfter, standsAtOffer, answer, leave, getAway, ranOut, ending, isRiding, scrambleOn, placeRide } = createLeaving(heist, { hud, minigames, tried, scramble, held, sprung, keptNow, placeOf, whereEach, roomOf, faceTheWay, gather });
   /** What `?try=` goes to (`play/goToTried.ts`). */
   const { goToTried } = createGoToTried(heist, { tried, spotAt, playAs, standThings, flyIn, levers, leave });
   /** The countdown, as it runs (`play/counting.ts`). */
@@ -293,26 +291,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     set isNobodyNear(next) { heist.isNobodyNear = next; },
     get offer() { return heist.offer?.words; },
     opens() { if (heist.changing) heist.changing.isOpening = true; },
-    answer(way) {
-      if (!heist.offer || !heist.changing?.isOffer || !heist.seen) return true;
-      const { beat, player } = heist.changing;
-      if (way === 'out') {
-        leave(false);
-        // Nobody has any way left to go: they get away from where they are.
-        if (heist.clock.state !== 'done') return faceTheWay();
-        getAway(beat, player);
-        return false;
-      }
-      goDeeper();
-      const next = heist.plan!.beats[heist.clock.beat].who;
-      if (!heist.hasOffered) {
-        gather(heist.clock.beat, player);
-        return faceTheWay();
-      }
-      heist.hasOffered = false;
-      heist.changing = { beat, player, isOn: false, isSeen: true, isFlown: next === 'bat' && heist.flight !== undefined && heist.flown === 'not yet' };
-      return false;
-    },
+    answer,
     get isLeaving() { return heist.leaving !== undefined; },
     get isCarryingOut() { return heist.jingling && !heist.leaving && (heist.clock.state === 'running' ? !heist.changing : heist.changing?.end && !heist.changing.end.isOver) ? heist.jingling.thing.kind : undefined; },
     carries,
@@ -468,31 +447,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         return;
       }
       // The offer stands: the clock waits, and the player walks one way or the other.
-      if (heist.offer) {
-        const room = heist.here = roomOf(player);
-        const floor = Math.floor(player.y / 2 + 0.2) + 1;
-        const spot = { room, floor, x: player.x, y: -player.z, yaw: player.yaw + heist.looksAside, height: player.y };
-        const guide = { graph: heist.graph!, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks };
-        const isAtEnd = ({ path }: PlanRoute) => Math.hypot(heist.graph!.x[path.at(-1)!] - player.x, heist.graph!.y[path.at(-1)!] + player.z) <= OUT_REACH;
-        const end = heist.offer.out.path.at(-1)!;
-        const wayAt = sideFrom(heist.offer.byOut?.from ?? { x: spot.x, y: spot.y, facing: spot.yaw }, { x: heist.graph!.x[end], y: heist.graph!.y[end] });
-        heist.offer.byOut = guideOn(guide, heist.offer.byOut, -1, heist.offer.out, outAct(heist.offer.outBy, wayAt, isAtEnd(heist.offer.out)), spot, seconds).state;
-        heist.offer.byDeeper = guideOn(guide, heist.offer.byDeeper, -2, heist.offer.deeper, 'on', spot, seconds).state;
-        const isOutside = room === undefined && !heist.castle.dressed.storeys.isInside(heist.castle.dressed.storeys.cellAt(player.x, -player.z));
-        const taken = offerTaken({ ...heist.offer.byOut, isAtEnd: isAtEnd(heist.offer.out), isOutside }, { ...heist.offer.byDeeper, isAtEnd: isAtEnd(heist.offer.deeper) });
-        if (taken === 'out') {
-          leave(false, isOutside ? end : undefined);
-          // Nobody has any way left to go: they get away from where they are.
-          if (heist.clock.state === 'done') return getAway(Math.max(0, heist.clock.beat - 1), player);
-        }
-        else if (taken === 'deeper') goDeeper();
-        else {
-          const way = offerWay(heist.offer.byOut, heist.offer.byDeeper, heist.offer.outBy, heist.offer.deeperTo);
-          heist.toSay = offered(way, heist.offer.byOut.still);
-          hud.show(heist.plan, heist.clock, { words: heist.offer.words, mood: 'go', arrived: heist.arrived?.words, pieces: heist.arrived?.pieces, offer: { ...heist.offer.view, way } });
-          return;
-        }
-      }
+      if (heist.offer && standsAtOffer(player, seconds)) return;
       // Whoever got in first is not whose beat is first.
       const first = heist.plan.beats[0]?.who;
       if (heist.clock.state === 'waiting' && before === undefined && heist.playing && first && first !== heist.playing) {

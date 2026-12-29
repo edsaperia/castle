@@ -14,15 +14,25 @@ import { LINK_KINDS } from './links';
 import type { HeistNow } from './now';
 import { laden, RIDE_NAME, RIDER, rideFrom, seekRide } from '../ride';
 import { routeTo } from '../route';
-import { endingWords, furtherIn, inHandWords, leavingBeats, DEEPER, nextRoundThings, offerHeld, offerNext, offerWords, outByWords, roundOf, springerOf, TO_THE_VAULT, vaultNext } from '../rounds';
+import { endingWords, furtherIn, inHandWords, leavingBeats, DEEPER, nextRoundThings, offerHeld, offerNext, offerWords, outByWords, roundOf, springerOf, TO_THE_VAULT, vaultNext, offerTaken, outAct, offerWay } from '../rounds';
 import type { Tried } from '../tried';
 import { outByRope, zipLineOf } from '../zipLine';
+import { guideOn, sideFrom } from '../guide';
+import type { PlanRoute } from '../plan';
+import type { Answer } from '../offering';
+import { offered } from '../spoken';
+import type { Where } from './where';
+import type { HeistHud } from '../hud';
 
 /** Dog's ride keeps so far from what stands on either side, 1.1 m. */
 const RIDE_WIDE = 0.55;
 
+/** Within this of the end of one of an offer's ways (a gate, a window, the place further in), in grid units, one is at it: 2 m. */
+const OUT_REACH = 1;
+
 /** What leaving needs of the rest of the heist's play, besides the heist itself. */
-export interface LeavingTools {
+export interface LeavingTools extends Pick<Where, 'faceTheWay' | 'gather'> {
+  hud: HeistHud;
   minigames: Pick<MinigamePlay, 'begin' | 'stop' | 'hold' | 'isHeld' | 'playing'>;
   tried: Tried;
   scramble: Scramble;
@@ -34,7 +44,7 @@ export interface LeavingTools {
   roomOf(player: Player): string | undefined;
 }
 
-export function createLeaving(heist: HeistNow, { minigames, tried, scramble, held, sprung, keptNow, placeOf, whereEach, roomOf }: LeavingTools) {
+export function createLeaving(heist: HeistNow, { hud, minigames, tried, scramble, held, sprung, keptNow, placeOf, whereEach, roomOf, faceTheWay, gather }: LeavingTools) {
   /**
    * After the last beat of a round, `done`: the offer to the crew as a whole, made by the one played, by walking (Ed): their
    * way out, or the way towards the next round's first place. Undefined if either cannot be walked.
@@ -172,7 +182,61 @@ export function createLeaving(heist: HeistNow, { minigames, tried, scramble, hel
     else if (tried.wants === RIDE_NAME) heist.gone = tried.another() ? 'no place' : 'nowhere';
   }
 
-  return { offerAfter, leave, goDeeper, getAway, ranOut, ending, isRiding, scrambleOn, placeRide };
+  /**
+   * While the offer stands: the clock waits, and the player walks one way or the other, told of both. Whether that is all
+   * of the picture: not once they have taken one of them.
+   */
+  function standsAtOffer(player: Player, seconds: number): boolean {
+    if (!heist.offer || !heist.plan || !heist.castle) return false;
+    const room = heist.here = roomOf(player);
+    const floor = Math.floor(player.y / 2 + 0.2) + 1;
+    const spot = { room, floor, x: player.x, y: -player.z, yaw: player.yaw + heist.looksAside, height: player.y };
+    const guide = { graph: heist.graph!, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks };
+    const isAtEnd = ({ path }: PlanRoute) => Math.hypot(heist.graph!.x[path.at(-1)!] - player.x, heist.graph!.y[path.at(-1)!] + player.z) <= OUT_REACH;
+    const end = heist.offer.out.path.at(-1)!;
+    const wayAt = sideFrom(heist.offer.byOut?.from ?? { x: spot.x, y: spot.y, facing: spot.yaw }, { x: heist.graph!.x[end], y: heist.graph!.y[end] });
+    const byOut = heist.offer.byOut = guideOn(guide, heist.offer.byOut, -1, heist.offer.out, outAct(heist.offer.outBy, wayAt, isAtEnd(heist.offer.out)), spot, seconds).state;
+    heist.offer.byDeeper = guideOn(guide, heist.offer.byDeeper, -2, heist.offer.deeper, 'on', spot, seconds).state;
+    const isOutside = room === undefined && !heist.castle.dressed.storeys.isInside(heist.castle.dressed.storeys.cellAt(player.x, -player.z));
+    const taken = offerTaken({ ...heist.offer.byOut, isAtEnd: isAtEnd(heist.offer.out), isOutside }, { ...heist.offer.byDeeper, isAtEnd: isAtEnd(heist.offer.deeper) });
+    if (taken === 'out') {
+      leave(false, isOutside ? end : undefined);
+      // Nobody has any way left to go: they get away from where they are.
+      if (heist.clock.state === 'done') { getAway(Math.max(0, heist.clock.beat - 1), player); return true; }
+    }
+    else if (taken === 'deeper') goDeeper();
+    else {
+      const way = offerWay(heist.offer.byOut, heist.offer.byDeeper, heist.offer.outBy, heist.offer.deeperTo);
+      heist.toSay = offered(way, byOut.still);
+      hud.show(heist.plan, heist.clock, { words: heist.offer.words, mood: 'go', arrived: heist.arrived?.words, pieces: heist.arrived?.pieces, offer: { ...heist.offer.view, way } });
+      return true;
+    }
+    return false;
+  }
+
+  /** The offer answered on the plan. Whether the change being played goes on: else another is to begin, at once. */
+  function answer(way: Answer): boolean {
+    if (!heist.offer || !heist.changing?.isOffer || !heist.seen) return true;
+    const { beat, player } = heist.changing;
+    if (way === 'out') {
+      leave(false);
+      // Nobody has any way left to go: they get away from where they are.
+      if (heist.clock.state !== 'done') return faceTheWay();
+      getAway(beat, player);
+      return false;
+    }
+    goDeeper();
+    const next = heist.plan!.beats[heist.clock.beat].who;
+    if (!heist.hasOffered) {
+      gather(heist.clock.beat, player);
+      return faceTheWay();
+    }
+    heist.hasOffered = false;
+    heist.changing = { beat, player, isOn: false, isSeen: true, isFlown: next === 'bat' && heist.flight !== undefined && heist.flown === 'not yet' };
+    return false;
+  }
+
+  return { offerAfter, standsAtOffer, answer, leave, getAway, ranOut, ending, isRiding, scrambleOn, placeRide };
 }
 
 /** What is still to be had less what is held, a piece of a set for a piece: four candlesticks of six held leave two. */
