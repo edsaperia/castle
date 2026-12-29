@@ -4,7 +4,8 @@ import { findBringing, type Bringing } from '../src/heist/drops';
 import { dropsIn, type Drop } from '../src/minigames/drop/lay';
 import { HELP, MEASURES, STANDS } from '../src/minigames/drop/measures';
 import { inPicture, leaning } from '../src/minigames/drop/seat';
-import { startDrop } from '../src/minigames/drop/drop';
+import { LET_GO, startDrop } from '../src/minigames/drop/drop';
+import { pressed } from '../src/minigames/pressed';
 import { onOval } from '../src/minigames/drop/space';
 import { dropping } from '../src/minigames/drop/onPage';
 import type { Round } from '../src/minigames/frame';
@@ -111,7 +112,7 @@ describe('the drop in a castle built round its heist', () => {
 
   it('needs no steering in the first round: letting go on green is enough', () => {
     for (const drop of easy) {
-      const run = playOut(startDrop(drop, castle.level), ({ mark }) => ({ right: 0, up: 0, press: mark?.isOn ?? false, isHeld: false }));
+      const run = playOut(startDrop(drop, castle.level), ({ mark, deeds }) => ({ right: 0, up: 0, press: false, isHeld: false, ...(mark?.isOn && { deeds: pressed(deeds, LET_GO) }) }));
       expect([run.result!.clean, run.result!.mistakes], drop.oval.room).toEqual([drop.things.length, 0]);
     }
   });

@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { playOut } from '../helpers/playOut.ts';
+import { pressDeeds } from '../helpers/pressDeeds.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [folder = '-', castle = 'mousehold', seed = '5', most = '4'] = process.argv.slice(2);
@@ -23,6 +24,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const page = await (await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true })).newPage();
 const errors: string[] = [];
 page.on('pageerror', (error: Error) => errors.push(error.message));
+await pressDeeds(page);
 await page.goto(`http://localhost:${port}/castle/?heist&castle=${castle}&seed=${seed}&tavern=no&slack=900`);
 await page.waitForFunction(() => (window as any).castleChecks?.heist.plan?.beats.length, null, { timeout: 180_000 });
 await page.waitForFunction(() => !(window as any).castleChecks.heist.isPlacing, null, { timeout: 60_000 });
