@@ -51,7 +51,7 @@ import { createScenes } from './heist/scenes/scenes';
 import { createEscapeProps } from './heist/scenes/escapeProps';
 import { findEscapes, type Escapes } from './heist/scenes/escapes';
 import { escapesNow } from './heist/zipLine';
-import { inTheAir, OPENING_GOAL } from './heist/scenes/goals';
+import { inTheAir } from './heist/scenes/inTheAir';
 import { aboutThing } from './castle/thingAbout';
 import { createKeyLight } from './heist/scenes/keyLight';
 import { outsideOf } from './heist/scenes/outside';
@@ -447,7 +447,7 @@ const opening = createOpening({
 addEventListener('castle opening', (event) => {
   if ((event as CustomEvent<string>).detail !== 'air') return;
   const words = inTheAir(isDayNow(), typeof heistPlay.openingClimb === 'object');
-  if (words) scenes.tell(words, OPENING_GOAL.who, 4.5);
+  if (words) scenes.tell(words, 'fox', 4.5);
 });
 /** Whether it is day outside, dawn and dusk not counted. */
 const isDayNow = () => {

@@ -10,7 +10,7 @@ Two switches in the cog, kept on the device and both on at first: *Old fox's voi
 
 - **A line has them marked**, `{dachshund} breaks through a wall, so that {mouse} can come through.`, and `spokenOf(line, turn)` makes of it *"The dog …, so that our mouse …"*, the next turn *"Our dog …, so that the mouse …"*, and one turn in twelve *"Our dog friend …"*. The turn is the plan's seed and the beat, so that no two scenes on end speak of them alike. `everyForm(line)` has every way it can come out, for the recordings.
 - **Fox** is *I* and *me* (`doer`, `doneTo`), and now and then *old fox*. After one of them in the same line, *she* or *he*.
-- **With *will*:** what is still to come, which is the goal over the plan (*"Next, our mouse will pocket the ewer."*) and the briefing (`willDo`, `beforehand`). What is going on is told as it goes: *"Meanwhile, the bat…"*, *"The dog has been here."*
+- **With *will*:** what is still to come, which is what each does first in what is told of a scene (*"Next, our mouse will nip up to the library."*, [heist/telling.md](heist/telling.md)) and the briefing (`willDo`, `beforehand`). What is going on is told as it goes: *"Meanwhile, the bat…"*, *"The dog has been here."*
 - **A label** is *The mouse* or *Old fox* (`labelOf`). A caption is *says the mouse*.
 - `test/crewSpokenOf.test.ts` reads every text in `src/` and finds any of those names in it.
 

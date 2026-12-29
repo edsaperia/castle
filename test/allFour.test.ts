@@ -16,7 +16,7 @@ import { checkPlan } from '../src/heist/checkPlan';
 import type { Plan } from '../src/heist/plan';
 import type { HeistNow } from '../src/heist/play/now';
 import { nameRooms } from '../src/heist/places';
-import { goalOf } from '../src/heist/scenes/goals';
+import { toldOf } from './helpers/told';
 import { VAULT, vaultOf } from '../src/heist/vault';
 import { VAULT_LINES } from '../src/heist/vaultWords';
 import { heistRecipe } from '../src/heist/writeAsk';
@@ -97,7 +97,10 @@ describe.each([4, 7, 18])('Foxhall %i', (seed) => {
     expect(whoDoesWhat(plan).map(({ words }) => words)).toContain(VAULT_LINES.family.table);
     const names = nameRooms(dressed);
     const last = plan.beats.length - 1;
-    expect([3, 2, 1, 0].map((k) => goalOf(plan, last - k, names).does)).toEqual([expect.stringMatching(/ the key$/), 'picks the lock of the vault', 'hauls the vault open', expect.stringMatching(/ the crown$/)]);
+    // One opens the next before our eyes: all four are told of at once.
+    const { beats, words } = toldOf(plan, last - 3, names, graph);
+    expect(beats).toEqual([3, 2, 1, 0].map((k) => last - k));
+    expect(words).toMatch(/^Last of all, .* the door of the vault[,.] .*(?:The|Our) mouse(?: friend)? picks the lock\. (?:The|Our) dog(?: friend)? hauls the door open\. And in I go\. My cousin’s asleep in there, with the crown on his hook\. /);
   });
 
   it('is shut until Dog has hauled at it, ajar as she does, and open for good after', () => {

@@ -5,6 +5,7 @@ A plan told a line at a time, played as four animals by turns against one countd
 Each part has a document of its own:
 
 - [heist/told.md](heist/told.md): what the player is told, and the signs that it goes by.
+- [heist/telling.md](heist/telling.md): what Fox tells of each scene before it is played.
 - [heist/scenes.md](heist/scenes.md): between the turns of the crew: the change on the plan, the cuts, getting away, and when it goes wrong.
 - [heist/links.md](heist/links.md): what one of the crew makes so for another: doors, keys, dark rooms, windows, the lift; and pushing at something shut.
 - [heist/guards.md](heist/guards.md): the guards with a story (on the landing, at his dinner, with the draught in his cup, by the fountain), and being caught.

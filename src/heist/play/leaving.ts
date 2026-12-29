@@ -31,7 +31,7 @@ const RIDE_WIDE = 0.55;
 const OUT_REACH = 1;
 
 /** What leaving needs of the rest of the heist's play, besides the heist itself. */
-export interface LeavingTools extends Pick<Where, 'faceTheWay' | 'gather'> {
+export interface LeavingTools extends Pick<Where, 'faceTheWay'> {
   hud: HeistHud;
   minigames: Pick<MinigamePlay, 'begin' | 'stop' | 'hold' | 'isHeld' | 'playing'>;
   tried: Tried;
@@ -44,7 +44,7 @@ export interface LeavingTools extends Pick<Where, 'faceTheWay' | 'gather'> {
   roomOf(player: Player): string | undefined;
 }
 
-export function createLeaving(heist: HeistNow, { hud, minigames, tried, scramble, held, sprung, keptNow, placeOf, whereEach, roomOf, faceTheWay, gather }: LeavingTools) {
+export function createLeaving(heist: HeistNow, { hud, minigames, tried, scramble, held, sprung, keptNow, placeOf, whereEach, roomOf, faceTheWay }: LeavingTools) {
   /**
    * After the last beat of a round, `done`: the offer to the crew as a whole, made by the one played, by walking (Ed): their
    * way out, or the way towards the next round's first place. Undefined if either cannot be walked.
@@ -227,10 +227,6 @@ export function createLeaving(heist: HeistNow, { hud, minigames, tried, scramble
     }
     goDeeper();
     const next = heist.plan!.beats[heist.clock.beat].who;
-    if (!heist.hasOffered) {
-      gather(heist.clock.beat, player);
-      return faceTheWay();
-    }
     heist.hasOffered = false;
     heist.changing = { beat, player, isOn: false, isSeen: true, isFlown: next === 'bat' && heist.flight !== undefined && heist.flown === 'not yet' };
     return false;

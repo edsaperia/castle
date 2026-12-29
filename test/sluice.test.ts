@@ -10,8 +10,8 @@ import { setMachinesInPlay } from '../src/machines/live';
 import { startMachine, type MachineRun } from '../src/machines/run';
 import { goesBehindWater } from '../src/heist/behindWater';
 import { sluice as heistSluice } from '../src/heist/games/sluice';
-import type { Beat } from '../src/heist/plan';
-import { goalOf, STOPS_THE_MILL } from '../src/heist/scenes/goals';
+import type { Beat, Plan } from '../src/heist/plan';
+import { toldOf } from './helpers/told';
 import { NOTHING_ASKED } from '../src/minigames/frame';
 import { sluice } from '../src/minigames/sluice/onPage';
 import { findSluicePlace, HAULS, type SluicePlace } from '../src/minigames/sluice/place';
@@ -65,7 +65,7 @@ describe.each([5, 6, 7, 9, 10, 11, 14, 16])('the sluice of Bearbridge, seed %i',
     const playing = sluice.beginLaid!({ dressed, level } as OpenCastle, laid)!;
     expect(playing.says.task).toMatch(/^The river stands before the vault\./);
     const beat = { ...beatIn(mill), game: { name: 'sluice', laid } } as unknown as Beat;
-    expect(goalOf({ seed: 1, beats: [beat, beat] }, 1, new Map()).does).toBe(STOPS_THE_MILL);
+    expect(toldOf({ seed: 1, beats: [beat, beat] } as unknown as Plan, 1).words).toMatch(/ She stops the mill, and the river runs off from before the vault\. /);
     playing.dispose?.();
   });
 

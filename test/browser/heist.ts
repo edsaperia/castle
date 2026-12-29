@@ -496,6 +496,12 @@ for (let i = 0; i < count; i++) {
   await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i || (window as any).castleChecks.heist.clock.state !== 'running', i, { timeout: 10_000 });
   // The scene is over: the change to whoever is next, or to the offer after a round; the first of them watched to its end.
   const isChange = i < count - 1 && (whose[i + 1] !== whose[i] || await heist<string | undefined>('heist.offer') !== undefined);
+  if (!isChange && i < count - 1) {
+    // The same one goes on: a thing taken is seen, or what is next is told over the plan (docs/heist/telling.md). Neither is counted.
+    await page.waitForTimeout(500);
+    await page.waitForFunction(() => { const { scenes, heist } = (window as any).castleChecks; if (scenes.isPlaying) scenes.skip(); return !scenes.isPlaying && !heist.isChanging; }, null, { timeout: 30_000, polling: 300 });
+    changesSeen = await page.evaluate(() => (window as any).changes.length);
+  }
   if (isChange) {
     const goal = await heist<string | undefined>('heist.offer') === undefined;
     const isWatched = goal && !isWatchedOnce;
@@ -511,11 +517,11 @@ for (let i = 0; i < count; i++) {
       assert.deepEqual(seen.parts.filter((part) => part !== 'above'), ['closing', 'plan', 'down', ...(isByAir ? [] : ['opening'])]);
       assert.ok(seen.clock.every((one) => one === seen.clock[0]), `no clock runs in a change: ${JSON.stringify(seen.clock)}`);
       assert.ok(seen.isOver.every(Boolean), 'nothing is over the picture in a change');
-      // What was done, a thing taken or a place got to, or a link's own words; then the next goal.
+      // What was done, a thing taken or a place got to, or a link's own words; then what is told of the next scene.
       const [isDone, ...goal] = seen.said;
       const links = await heist<string[]>('heist.plan.beats.flatMap(({ links = [] }) => links.map(({ words }) => words))');
       assert.ok(/ (is ours|as planned)\.$/.test(isDone) || links.includes(isDone), `“${isDone}” is none of the plan’s own: ${links.join(' ')}`);
-      assert.match(goal.join(' | '), /^(Next,|Then|Here|Meanwhile,|Last of all,) (I’ll|(?:the|our) (?:mouse|bat|dog)(?: friend)? will) .+\.$/);
+      assert.match(goal.join(' | '), /^(First,|Next,|Then|Meanwhile,|Last of all,) (I’ll|(?:the|our) (?:mouse|bat|dog)(?: friend)? will) .+\.$/);
       step(`the change to the next of the crew is watched whole, ${seen.parts.join(', ')}, with no clock running: "${seen.said.join(' ')}"`);
     }
   }

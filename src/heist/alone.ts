@@ -26,7 +26,7 @@ export const tellerAt = (plan: Pick<Plan, 'crew' | 'beats'>, done: number): ((li
 
 /** A change with all that is said in it as it is told just now. */
 export const toldBy = (change: Change, tells: (line: string) => string): Change => ({
-  ...change, words: [tells(change.words[0]), tells(change.words[1])], ...(change.says !== undefined && { says: tells(change.says) }),
+  ...change, words: [tells(change.words[0]), tells(change.words[1])], ...(change.phrases && { phrases: change.phrases.map(tells) }), ...(change.says !== undefined && { says: tells(change.says) }),
   ...(change.escapes && { escapes: change.escapes.map((one) => ({ ...one, words: tells(one.words) })) }), ...(change.stake && { stake: { ...change.stake, words: tells(change.stake.words) } }),
   ...(change.asks && { asks: { ...change.asks, held: tells(change.asks.held), next: tells(change.asks.next), risk: tells(change.asks.risk) } }),
 });

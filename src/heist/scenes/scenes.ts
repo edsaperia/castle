@@ -34,7 +34,7 @@ import { climbOut, comesOutOf } from '../climbOut';
 import { downTheTower, type Tower } from './bellTower';
 import { shotOfThing, type LootShot, type Seen } from './lootShots';
 import { clearTo, closingShot, ease, openingShot, shotOfTwo, type Shot } from './shots';
-import { bendAt, createTelling, FREED, goingOnAt, planAt, RUBS_FOR, timelineOf, TOLD, type Part, type Timeline } from './timeline';
+import { bendAt, createTelling, FREED, goingOnAt, planAt, RUBS_FOR, timelineOf, toRead, TOLD, type Part, type Timeline } from './timeline';
 
 /** A change, as the heist asks for it. */
 export interface Change {
@@ -85,6 +85,8 @@ export interface Change {
   readonly progress: Progress;
   /** What the narrator says: of the scene just done, and of the next. */
   readonly words: readonly [done: string, next: string];
+  /** The second of them as it is told, a phrase at a time (../telling/). */
+  readonly phrases?: readonly string[];
 }
 
 /** The narrator's line, for whoever speaks it: `hold` has the plan stay for at least so many seconds from its beginning. */
@@ -199,6 +201,8 @@ const [STEPS, LONGEST] = [0.75, 0.85];
 const GREETING = { back: [0.1, 0.9], comes: [0.6, 2], greets: 2.1 } as const;
 /** A press sooner than this is a thumb still walking, in seconds. */
 const TOO_SOON = 1;
+/** After a phrase of what is to come, before the next, in seconds. */
+const BREATH = 0.15;
 /** Under a change: that it can be hurried, and, where a thing taken is held in sight, that it waits for a press. */
 const [SKIP, GO_ON] = ['Press to skip', 'Press to go on'];
 /** The longest that the plan stays for a minigame still being placed for the scene after it, in seconds (#267). */
@@ -279,6 +283,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   /** The player, as they are now: whoever is next, once the plan is shown. */
   let here: Player | undefined;
   let telling = createTelling(false);
+  /** Which phrase of what is to come is told, since when, and for how long it is said, or read. */
+  let phrase = { nth: -1, since: 0, lasts: 0 };
 
   /** The words are gone: told to the window too, for a narrator who holds other lines back for them. */
   const hush = () => { says.hidden = true; globalThis.dispatchEvent?.(new CustomEvent<Says>('heist-says', { detail: { words: '', hold() {} } })); };
@@ -292,11 +298,32 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     const own = change;
     const detail: Says = { words, to: who, hold: (seconds) => {
       if (change !== own || !timeline || part !== 'plan') return;
+      if (own.phrases && telling.line) {
+        // Said out, with a breath after it.
+        phrase = { ...phrase, lasts: seconds + BREATH };
+        return stayFor(own);
+      }
       const least = telling.least(began - timeline.startOf(index), seconds);
       if (least > timeline.pieces[index].seconds) timeline = timed(own, least);
     } };
     globalThis.dispatchEvent?.(new CustomEvent<Says>('heist-says', { detail }));
   };
+
+  /** The plan stays until the last phrase has been told: as long as this one takes, and time to read the rest. */
+  function stayFor(own: Change) {
+    const least = phrase.since - timeline!.startOf(index) + phrase.lasts + own.phrases!.slice(phrase.nth + 1).reduce((sum, words) => sum + toRead(words), 0);
+    if (least > timeline!.pieces[index].seconds) timeline = timed(own, least);
+  }
+  /** What is to come, a phrase after another. */
+  function tellOn(own: Change) {
+    const { phrases } = own;
+    if (!phrases?.length) return say(own.words[1]);
+    if (phrase.nth >= 0 && (time < phrase.since + phrase.lasts || phrase.nth >= phrases.length - 1)) return;
+    const nth = phrase.nth + 1;
+    phrase = { nth, since: time, lasts: toRead(phrases[nth]) };
+    stayFor(own);
+    say(phrases[nth]);
+  }
 
   const carry = (to: Carried | undefined) => { if (change?.thing) change.thing.carried = to; };
   /** The escapes that this castle has shots of. */
@@ -343,6 +370,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     if (collar) page.guard(undefined);
     [collar, before, tower, stake] = [undefined, undefined, undefined, undefined];
     [shots, isHeldAtEnd, index, cast, isLetGo] = [[], false, 0, undefined, false];
+    phrase = { nth: -1, since: 0, lasts: 0 };
     [isToAnswer, isHurried, answered, chose, meant, heldFor, inking, shownFor, waited] = [false, false, undefined, undefined, undefined, 0, 0, 0, 0];
     planView.hide();
     if (!says.hidden) hush();
@@ -369,7 +397,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     goOn();
     // Hurried on before they were out.
     if (begins && change.to && here && Math.hypot(here.x - begins.x, here.y - begins.y, here.z - begins.z) > 0.01) page.become(change.to, begins);
-    const from: FollowView | undefined = change.isFlown ? { ...over(NEARER), distance: 10, isFirstPerson: false } : undefined;
+    const from: FollowView | undefined = change.isFlown && !change.isStraightOn ? { ...over(NEARER), distance: 10, isFirstPerson: false } : undefined;
     stop();
     left = from;
     page.over(false);
@@ -566,11 +594,19 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   const drawnPage = phonePage();
   /** The offer can be answered: both ways are on the plan, and nobody is still pressing to hurry them. */
   const isReady = () => isToAnswer && !answered && part === 'plan' && canAnswer({ heldFor, shownFor, isHurried });
+  /** A press while the plan is told: on to what is to come, and then from phrase to phrase; whether there was any more of it. */
+  function toTheNext(): boolean {
+    if (!change?.phrases?.length || !timeline || part !== 'plan' || isToAnswer) return false;
+    if (!telling.line) { time = Math.max(time, timeline.startOf(index) + telling.second * timeline.pieces[index].seconds); return true; }
+    if (phrase.nth >= change.phrases.length - 1) return false;
+    phrase = { ...phrase, lasts: 0 };
+    return true;
+  }
   const press = (event?: PointerEvent) => {
     if (!change || time <= TOO_SOON || isReady()) return;
     // On a button that can be read already, it is that one that is meant, as soon as it can be had.
     if (isToAnswer && event) meant = wayMeant(document.elementFromPoint?.(event.clientX, event.clientY)) ?? meant;
-    skip();
+    if (!toTheNext()) skip();
   };
   window.addEventListener('pointerdown', press);
   // On the way itself, or its words: by a press that begins and ends there, as on a button.
@@ -724,11 +760,11 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       else walk().advance(seconds, STAND_STILL);
       if (part === 'escape') say(shots[timeline.pieces[index].which].words, escape?.who);
       const share = part === 'plan' && index === now.index ? telling.on(now.share) : index === now.index ? now.share : 1;
-      if (part === 'plan' && !chose) say(change.words[telling.line]);
+      if (part === 'plan' && !chose) { if (telling.line) tellOn(change); else say(change.words[0]); }
       if (part === 'plan' || part === 'down' || part === 'above') drawPlan(part, share);
-      if (part === 'bells') say(change.words[1]);
+      if (part === 'bells') say(change.phrases ? '' : change.words[1]);
       if (part === 'stake') say(change.stake!.words);
-      if (part === 'opening' && !change.tellsTheWay) say((now.share < 0.5 || change.isStraightOn) && !change.isOffer ? change.words[1] : '');
+      if (part === 'opening' && !change.tellsTheWay) say((now.share < 0.5 || change.isStraightOn) && !change.isOffer && !change.phrases ? change.words[1] : '');
     },
     takeCut() {
       const asked = cut;

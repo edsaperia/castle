@@ -62,6 +62,7 @@ export const CHECKS: readonly Check[] = [
   { run: 'spring - - houndsmoor', minutes: 4 },
   { run: 'tavern -', minutes: 1 },
   { run: 'tavernStart -', minutes: 5.5 },
+  { run: 'telling - houndsmoor 5 4', minutes: 3 },
   { run: 'whyEmpty - houndsmoor', minutes: 2 },
   // The new minigames, each in a heist that has it at once (test/triedSeeds1.test.ts and 2 hold it so).
   ...['balance 8', 'balance 113', 'bank 8', 'barge 9', 'box 12', 'brew 15', 'cogs 2', 'echo 2', 'paw 6', 'ram 9', 'ram 16', 'sweep 12', 'swing 2', 'swoop 3', 'topple 9', 'trap 8', 'tug 3', 'walls 8']

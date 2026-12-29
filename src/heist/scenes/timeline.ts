@@ -115,7 +115,7 @@ export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, to
   const pace = isLate ? HURRIED : isEnd || isOffer ? 1 : Math.max(HURRIED, 1 - before * SHORTER);
   const one = (part: Exclude<Part, 'escape'>, seconds = SECONDS[part]): Piece => ({ part, seconds: seconds * pace, which: 0 });
   const isOut = escapes.length > 0;
-  const pieces: Piece[] = (isStopped ? [one('caught'), one('stopped')] : isBend ? [one('plan', BENDS.seconds)] : isTake ? [one('closing')] : isStraightOn ? [one('opening', STRAIGHT_ON)] : [
+  const pieces: Piece[] = (isStopped ? [one('caught'), one('stopped')] : isBend ? [one('plan', BENDS.seconds)] : isTake ? [one('closing')] : isStraightOn ? (isFlown ? [one('closing', WALKED)] : [one('opening', STRAIGHT_ON)]) : [
     ...((isOut && !hasThing && !isKept) || isSeen ? [] : [one('closing', hasFriend ? FREED : hasThing || isKept ? SECONDS.closing : WALKED)]),
     ...escapes.map((seconds, which): Piece => ({ part: 'escape', seconds: seconds * pace, which })),
     ...(isEnd ? [one('plan', FINISHED + told)] : isOut ? [one('opening', OUT_NEXT)] : ([...(hasStake && isOffer && !isAnswered ? (['stake'] as const) : []), 'plan', ...(isStill ? [] : (['down', 'above'] as const)), ...(hasBells && !isFlown && !isLate ? (['bells'] as const) : []), 'opening'] as const).filter((part) => part !== 'opening' || !isFlown).map((part) => one(part, part === 'plan' ? (isAnswered ? GOES_ON : planFor(isOffer, told) + told + rubs) : SECONDS[part]))),
@@ -133,6 +133,10 @@ export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, to
   };
 }
 
+/** How long a phrase is there to be read, in seconds, where nobody says it: so many letters a second, and a moment to begin. */
+const [READ, BEGINS] = [17, 0.5];
+export const toRead = (words: string): number => BEGINS + words.length / READ;
+
 /** The share of the plan's time at which its second line takes over from the first; at an offer, which is what the time is for, sooner. */
 const SECOND = { usual: 0.55, offer: 0.25 } as const;
 
@@ -140,7 +144,7 @@ const SECOND = { usual: 0.55, offer: 0.25 } as const;
  * How far the telling over the plan has got, while a narrator may lengthen it. It never goes back: a plan made longer half
  * way through is, for a while, less far on, and would say its first line again, and lengthen itself again, for ever.
  */
-export function createTelling(isOffer: boolean, told = 0, isAnswered = false, rubs = 0): { on(share: number): number; readonly line: 0 | 1; least(since: number, seconds: number): number } {
+export function createTelling(isOffer: boolean, told = 0, isAnswered = false, rubs = 0): { on(share: number): number; readonly line: 0 | 1; /** The share at which the second line begins. */ readonly second: number; least(since: number, seconds: number): number } {
   // What one has made so for another is told in the first line's time, so the second waits until it has been shown.
   const [part, usual] = [shareTold(told, isOffer), isOffer ? SECOND.offer : SECOND.usual];
   const first = shareRubbed(told, isOffer, rubs);
@@ -150,6 +154,7 @@ export function createTelling(isOffer: boolean, told = 0, isAnswered = false, ru
   return {
     on: (share) => (furthest = Math.max(furthest, share)),
     get line() { return line(); },
+    second,
     /** How long the plan has to be for the line said now, begun `since` seconds into it, to be heard out. */
     least: (since, seconds) => (line() ? since + seconds : (since + seconds) / second),
   };

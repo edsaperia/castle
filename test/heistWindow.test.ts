@@ -9,7 +9,7 @@ import { settle } from '../src/castle/wish';
 import { castleNamed } from '../src/campaign/castles';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
-import { goalOf } from '../src/heist/scenes/goals';
+import { toldOf } from './helpers/told';
 import { isGathered } from '../src/heist/goingOn';
 import { planFromAnswer, startsOf } from '../src/heist/fromAnswer';
 import { findOpeningClimb, OPENING_ROUND, startsOver } from '../src/heist/openingClimb';
@@ -99,9 +99,13 @@ describe.each([['of the page’s own wishes', 49], ['of the page’s own wishes'
     expect(checkPlan(linked, dressed, graph, level).map(String)).toEqual([]);
   });
 
-  it('is told again where it is used: Bat’s goal is to come in at the open window (#94)', () => {
+  it('is told as it is opened, and Bat comes in at it before our eyes, or it is told again where he does (#94)', () => {
     const [window] = linked.windows!;
-    expect(goalOf(linked, window.for, nameRooms(dressed)).does).toMatch(/^comes in at the (open window|window left open)$/);
+    const told = (i: number) => toldOf(linked, i, nameRooms(dressed), graph);
+    const opened = told(window.by);
+    if (opened.beats.includes(window.for)) expect(opened.words).toMatch(/ opens? a window\. And in comes (?:the|our) bat/);
+    else expect(opened.words).toMatch(/ opens? a window, so that (?:the|our) bat(?: friend)? can come in\./);
+    expect(told(window.for).words).toMatch(/will (?:come in at the open window|go over the roofs)/);
   });
 
   it('leaves the key to nobody who has not come in: never Bat in the scene he glides in', () => {

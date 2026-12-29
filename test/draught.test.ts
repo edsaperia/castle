@@ -3,11 +3,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
-import { buildNavGraph, clearJoins } from '../src/guards/navigation';
+import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { drinkerAfter, untilBrewed, withDraught } from '../src/heist/draught';
 import { nameRooms } from '../src/heist/places';
 import { endsWith, type Beat, type Plan } from '../src/heist/plan';
-import { goalOf } from '../src/heist/scenes/goals';
+import { toldOf } from './helpers/told';
 import { doneWords } from '../src/heist/scenes/words';
 import { usedHere } from '../src/heist/usedWords';
 import { wholePlan } from '../src/heist/wholePlan';
@@ -37,7 +37,7 @@ function goStraight(run: EvadeRun, fast = false): EvadeRun {
 }
 
 describe.each(['houndsmoor', 'owlscar'])('a heist in which she brews, in %s', (id) => {
-  let [dressed, level, plan, by, at] = [] as unknown as [DressedCastle, Level, Plan, number, number];
+  let [dressed, level, plan, by, at, graph] = [] as unknown as [DressedCastle, Level, Plan, number, number, NavGraph];
   let watch: Watch;
   let fed: Watch;
   firstCastleInStepHooks({
@@ -46,13 +46,13 @@ describe.each(['houndsmoor', 'owlscar'])('a heist in which she brews, in %s', (i
       const own = dressCastle(floors);
       yield;
       const walked = createMeshLevel(castleSolids(own));
-      const graph = buildNavGraph(own.storeys);
-      while (!clearJoins(graph, walked)(1000));
+      const ways = buildNavGraph(own.storeys);
+      while (!clearJoins(ways, walked)(1000));
       yield;
-      const whole = wholePlan(own, walked, graph)!.plan;
-      return whole.beats.some(({ game }) => game?.name === 'brew') ? { own, walked, whole } : undefined;
+      const whole = wholePlan(own, walked, ways)!.plan;
+      return whole.beats.some(({ game }) => game?.name === 'brew') ? { own, walked, whole, ways } : undefined;
     },
-  }, ({ own, walked, whole }) => { [dressed, level, plan] = [own, walked, whole]; });
+  }, ({ own, walked, whole, ways }) => { [dressed, level, plan] = [own, walked, whole]; graph = ways; });
   beforeAll(() => {
     by = plan.beats.findIndex(({ game }) => game?.name === 'brew');
     at = plan.beats.findIndex(({ game }) => game?.fed?.cup);
@@ -65,11 +65,12 @@ describe.each(['houndsmoor', 'owlscar'])('a heist in which she brews, in %s', (i
     expect(plan.beats.slice(by + 1, at).some(({ game }) => game?.watch && !game.fed && !game.watch.isOnStair)).toBe(false);
     const { who } = plan.beats[at];
     expect(plan.beats[by].draught).toEqual({ for: who });
-    // In her goal, or, where she has something greater to do there, such as a friend to spring, once that is done.
+    // As she sets off for it.
     const ends = endsWith(plan, by);
-    const { does } = goalOf(plan, by, nameRooms(dressed));
-    if (who === 'mouse') { if (does.startsWith('brews')) expect(does).toBe('brews a sleeping draught, to slip past the guard'); }
-    else expect(`${does} / ${doneWords(plan, ends, nameRooms(dressed))}`).toMatch(/brews a sleeping draught, so that .* can slip past the guard/);
+    expect(toldOf(plan, by, nameRooms(dressed), graph).words).toMatch(who === 'mouse' ? /brews a sleeping draught, so that she can slip past a guard\./ : /brews a sleeping draught, so that .* can slip past a guard\./);
+    // And of whoever comes to him, by what he has in his cup; but not where she left the pot as it was.
+    expect(toldOf(plan, at, nameRooms(dressed), graph).words).toMatch(/ drinks our draught, and down he goes\./);
+    expect(toldOf(plan, at, nameRooms(dressed), graph, { undone: new Set([by]) }).words).not.toMatch(/draught/);
     const link = plan.beats[by].links?.find(({ kind }) => kind === 'draught');
     expect(link?.beat).toBe(who === 'mouse' ? undefined : at);
     if (!link) return;

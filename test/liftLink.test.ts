@@ -20,7 +20,7 @@ import { withLinks } from '../src/heist/links';
 import { marksOf, nameRooms } from '../src/heist/places';
 import { isVault } from '../src/heist/vault';
 import type { Beat, Plan } from '../src/heist/plan';
-import { goalOf } from '../src/heist/scenes/goals';
+import { toldOf } from './helpers/told';
 import { beginsAt, withScenes } from '../src/heist/watches';
 import { heistRecipe } from '../src/heist/writeAsk';
 import { setMachinesInPlay } from '../src/machines/live';
@@ -118,7 +118,10 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [22,
     expect(own.links).toEqual([expect.objectContaining({ words: anyTurn((turn) => liftWords('mouse', rides, turn)), kind: 'lift', for: rides, beat: rides0() + 1 })]);
     // Owlscar's clock opens its vault too, wherever that scene comes before the vault's.
     const isVaults = plan.doors?.some(({ lock, by }) => lock === 'strongroom' && by === at());
-    expect(goalOf(plan, at(), nameRooms(dressed)).does).toBe(isVaults ? 'starts the clock that opens the vault' : rides === 'fox' ? 'sets the lift going, so that I can ride up' : 'sets the lift going, so that {dachshund} can ride up');
+    const { words } = toldOf(plan, at(), nameRooms(dressed), graph);
+    expect(words).toMatch(rides === 'fox' ? / She sets it going, so that I can ride up in the lift\./ : / She sets it going, so that (?:the|our) dog(?: friend)? can ride up in the lift\./);
+    expect(/it opens the vault\.$/.test(words)).toBe(isVaults === true);
+    expect(toldOf(plan, rides0() + 1, nameRooms(dressed), graph).words).toMatch(/ rides? up in the lift/);
     // On from where she was, or where that is far, from 40 m short of its end: never a long walk after a cut. Up to the topmost landing.
     const { well } = liftPlaceOf(dressed.storeys.plan)!;
     const last = plan.beats.slice(0, at()).filter(({ who }) => who === 'mouse').at(-1);

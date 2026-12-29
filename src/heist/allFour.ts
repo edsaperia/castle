@@ -45,9 +45,6 @@ function keyOnWay({ graph, storeys }: Pick<Guide, 'graph' | 'storeys'>, { path }
   return undefined;
 }
 
-/** Whoever is next goes on at once, where the last one left off: straight to them, with no plan between. */
-export const isStraightOn = ({ kind }: Pick<Beat, 'kind'>): boolean => kind === 'lock' || kind === 'haul';
-
 const routeOf = (graph: NavGraph, path: number[], extra = 0): PlanRoute => {
   const rooms = path.reduce<string[]>((all, id) => (graph.room[id] && all.at(-1) !== graph.room[id] ? [...all, graph.room[id]] : all), []);
   return { path, length: pathLength(graph, path) + extra, through: rooms.slice(1, -1) };

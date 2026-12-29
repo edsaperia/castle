@@ -16,7 +16,7 @@ import { onPanel, onSquares } from '../src/minigames/pipes/place';
 import { squareOn } from '../src/minigames/pipes/turning';
 import { NOTHING_ASKED } from '../src/minigames/frame';
 import { FIELD_OF_VIEW } from '../src/player/measures';
-import { goalOf } from '../src/heist/scenes/goals';
+import { toldOf } from './helpers/told';
 import type { Plan } from '../src/heist/plan';
 import { withScenes } from '../src/heist/watches';
 import { setMachinesInPlay } from '../src/machines/live';
@@ -71,7 +71,9 @@ describe.each([3, 7, 9, 12, 15, 19])('the fountain of Goosemere, seed %i', (seed
     expect(new Set(rough).size).toBe(rough.length);
     expect(plan.beats[by].water).toEqual({ for: his().who });
     expect(his().item).toBeDefined();
-    expect(goalOf(plan, by, castle.names).does).toMatch(/^stops the fountain, so that .* can slip past the guard$/);
+    expect(toldOf(plan, by, castle.names, castle.graph).words).toMatch(/ She turns off the fountain, so that .* can slip past the guard\./);
+    expect(toldOf(plan, at, castle.names, castle.graph).words).toMatch(/The guard .* is looking at his dry fountain, and /);
+    expect(toldOf(plan, at, castle.names, castle.graph, { undone: new Set([by]) }).words).not.toMatch(/dry fountain/);
     expect(plan.beats[by].links?.filter(({ kind }) => kind === 'water').map(({ beat }) => beat)).toEqual([at]);
   });
 

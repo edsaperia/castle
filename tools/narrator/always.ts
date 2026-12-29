@@ -5,7 +5,8 @@ import { beforehand, doing, everyForm, our, the } from '../../src/heist/crewName
 import { ROPE_WORDS } from '../../src/heist/games/balance';
 import { AGAIN, overTheWall } from '../../src/tavern/opening';
 import { EVERY_WORD } from '../../src/heist/places';
-import { everyGoal, NEXT_DAY } from '../../src/heist/scenes/goals';
+import { NEXT_DAY } from '../../src/heist/scenes/inTheAir';
+import { everyTellingPiece } from '../../src/heist/telling/every';
 import { everyLineAlone, everyLootLine } from '../../src/heist/scenes/lootWords';
 import type { ThingKind } from '../../src/play/carry';
 import { outWords } from '../../src/heist/carryOut';
@@ -38,14 +39,11 @@ import { everySetSaying } from '../../src/heist/sets';
 
 const THINGS = Object.values(LOOT).map(({ name }) => name);
 
-/** Each verb of the lines over the plan (`goals.ts`), by itself, for the thing or the place to follow. */
-const VERBS = [...new Set(everyGoal(['*'], ['*']).filter((line) => line.includes('*')).map((line) => line.replace(/^(?:\S+,|Then|Here|Last of all,) /, '').replace(/ ?(?:the )?\*.*$/, ',')))];
-
-/** Every line of the plan between scenes: made of a joining word, who does what, and the thing or the place. */
+/** What is told of a scene before it is played, in its pieces (src/heist/telling/every.ts), and what else is made of a thing and a place. */
 export const SELDOM: readonly string[] = [
   // The way out, and which side of them it is: put together from the two.
   ...everyOutAct().map((act) => `The gate hall: ${act}.`),
-  ...everyGoal(THINGS, EVERY_WORD.rooms.flatMap(({ name }) => [`the ${name}`, `a ${name}`]).filter((name) => !/^a (stables|open|crown)/.test(name))),
+  ...everyTellingPiece(),
   // What there is to take, counted off (`lootWords.ts`): in the only room of its kind, and in one of several.
   ...everyLootLine(EVERY_WORD.rooms.map(({ name }) => `the ${name}`)),
   ...EVERY_WORD.rooms.filter(({ name }) => !/^(stables|open|crown)/.test(name)).map(({ name }) => `And, ${/bedchamber/.test(name) ? 'hidden in' : 'in'} a ${name}.`),
@@ -64,7 +62,7 @@ const FOR_ANOTHER: readonly string[] = [
  * the gaoler's hook, whoever stirs or sees him, what is shut, and a plan that is blown. Only those that are not as they are for all of them.
  */
 export const ALONE: readonly string[] = [...new Set([
-  ...OPENS_ALONE, IN_ALONE['by a window']!, ...everyLineAlone(['Silver thimble', 'Bracelet', 'Golden teapot'], 'mouse'), 'First, I’ll spring our mouse from the dungeon.', 'First, I’ll spring the mouse from the dungeon.',
+  ...OPENS_ALONE, IN_ALONE['by a window']!, ...everyLineAlone(['Silver thimble', 'Bracelet', 'Golden teapot'], 'mouse'),
   ...[
     AGAIN, HER_OWN_DOOR.replace('The rest of us wait', 'I wait'), INTRO, ...everyPawEnding(['the jail’s keys']), 'Nothing there. We have the keys. Now the mouse’s door, the one with paws at the bars.',
     'This is our floor.', 'The next landing is ours, by the door on the left as we come to it.', 'Not the one we tried: the door behind us.', 'The door by the red shield, behind us.',
@@ -75,8 +73,7 @@ export const ALONE: readonly string[] = [...new Set([
 export const ALWAYS: readonly string[] = [
   ...ALONE,
   ...FOR_ANOTHER, NEXT_DAY,
-  // And of the great prizes, which the verbs above are not said of: put together from these, as each thing is.
-  ...VERBS, ...['take', 'swipe', 'lift'].flatMap((verb) => [`Will ${verb},`, `I’ll ${verb},`]), 'We take, for, and, then, here, last of all.',
+  'We take, for, and, then, here, last of all.',
   // The links between their scenes (#194).
   ...everyLinkLine(), ...everyLiftLine(), ...everyLeverLine(), ...everyVaultLine(), ...everySetSaying(SET_KINDS), FOR_US, HER_OWN_DOOR,
   ...everyWayIn(), ...everyLastLine(),
