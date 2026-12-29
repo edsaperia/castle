@@ -12,12 +12,12 @@ import { outWords } from '../../src/heist/carryOut';
 import { thingName } from '../../src/heist/beats/pickUp';
 import { everyLastLine, oursWords } from '../../src/heist/scenes/words';
 import { CASTLES } from '../../src/campaign/castles';
-import { beginning, WARNINGS } from '../../src/heist/spoken';
+import { WARNINGS } from '../../src/heist/spoken';
 import { AT_HOME } from '../../src/campaign/atHome';
 import { CLOCK_LINE, everyWayIn, HER_OWN_DOOR, NO_TIME_LEFT } from '../../src/tavern/briefing';
 import { everyTask } from '../../src/minigames/bonk/words';
 import { draughtDoes, TO_HIS_CUP } from '../../src/heist/draughtWords';
-import { DINNER, DRAUGHT, IN_THE_DARK, SOMEBODY } from '../../src/minigames/evade/words';
+import { AFTER_A_CRASH, DINNER, DRAUGHT, IN_THE_DARK, SOMEBODY } from '../../src/minigames/evade/words';
 import { dinnerDoes, LEVER_LINE, ridesDoes } from '../../src/heist/dinnerWords';
 import { waterDoes } from '../../src/heist/fountainWords';
 import { FOR_US } from '../../src/minigames/wheel/words';
@@ -77,12 +77,12 @@ export const ALWAYS: readonly string[] = [
   ...['my', ...CREW_NAMES.filter((who) => who !== 'fox').map((who) => `${the(who)}’s`)].flatMap((their) => [`The keys first, and then ${their} door.`, `We have the keys. Now ${their} door.`, `Our mouse picks the lock on ${their} door, on the left.`, `The bat flies for the keys, and then ${their} door.`]),
   ...CREW_NAMES.flatMap((who) => [`Out after round 1 of 3, with ${our(who)}.`, overTheWall(who), `For ${who === 'fox' ? 'me' : our(who)}, then ${who === 'fox' ? 'me' : our(who)}.`]), ...everyForm(LEAVES_A_ROPE), ROPE_WORDS, 'The one with the barred cells.',
   // As a minigame begins.
-  beginning(undefined), IN_THE_DARK, ...everyTask(), ...everyIntro(),
+  IN_THE_DARK, ...everyTask(), ...everyIntro(),
   ...Object.values(WARNINGS),
   // Of a castle's machines, at the table.
   CLOCK_LINE,
   // Of a dinner sent up to a guard, and of whoever is in the kitchen for it.
-  LEVER_LINE, ...Object.values(DINNER), ...Object.values(SOMEBODY), ...Object.values(DRAUGHT), TO_HIS_CUP,
+  LEVER_LINE, ...Object.values(DINNER), ...Object.values(SOMEBODY), ...Object.values(AFTER_A_CRASH), ...Object.values(DRAUGHT), TO_HIS_CUP,
   // Of the briefing, and home: what is said depends on how hard it is, and on how it went.
   // Why a castle is empty, and until when; and at half a minute left.
   ...Object.values(AT_HOME).flatMap(({ why, soon }) => (soon ? [why, soon] : [why])), NO_TIME_LEFT,
@@ -96,6 +96,6 @@ export const SOON: readonly string[] = [
   // Whoever is locked up here, and why we need them, told among the loot at the table.
   ...everyLootLine([]).filter((line) => /in the dungeon/.test(line)),
   ...CASTLES.flatMap(({ jobs }) => jobs), ...Object.values(AT_HOME).map(({ why }) => why), NO_TIME_LEFT, ...CREW_NAMES.map((who) => `Meanwhile, ${the(who)}.`), ...everyWayIn(), 'First, I’ll scale the wall.', 'Over the wall. The clock starts at the top.',
-  'And, the door on the left.', 'Then, the arch on the right.', beginning(undefined), ...Object.values(WARNINGS), 'We leave now, or we go deeper.', 'We leave now, or we go deeper, and so on.',
+  'And, the door on the left.', 'Then, the arch on the right.', ...Object.values(WARNINGS), 'We leave now, or we go deeper.', 'We leave now, or we go deeper, and so on.',
   'That’s not the plan.', 'Too far, for the plan.', 'The plan goes up this stair, not down.', 'The plan goes down this stair, not up.', 'Blown! Run!',
 ];

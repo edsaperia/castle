@@ -166,6 +166,12 @@ describe.each([0, 1, 2, 3, 4, 5])('the guard who waits for his dinner, in Mouseh
     expect([watch!, fed!].map((one) => evading(castle, one).others.map(({ hasNapkin, hasCheese, act }) => [hasNapkin, hasCheese, act?.clip]))).toEqual([[[true, undefined, undefined]], [[true, true, 'habit begins']]]);
   });
 
+  it('is come in on without a sound, but not just after a crash (#429)', () => {
+    const { watch } = plan.beats.find(isHis)!.game!;
+    const castle = { dressed, level, plan: dressed.plan, onLand: {} } as unknown as Parameters<typeof evading>[0];
+    expect([false, true].map((isLoud) => evading(castle, watch!, { who: 'fox', canCome: () => false, isLoud }).intro)).toEqual(['There’s a guard in there. And past him, without a sound.', 'There’s a guard in there.']);
+  });
+
   it('has no table laid across the hatch, but only what stands on its ledge', () => {
     const { room, at } = hatchOf(dressed)!.part;
     const { models, pieces } = dressed.furnishings;

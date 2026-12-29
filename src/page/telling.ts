@@ -1,7 +1,7 @@
 // What is told of a heist on the page, besides its way: the words of each of the crew's own, Fox at home of how it went, the
 // plan's lines between scenes, somebody caught, and what a minigame is for and came to.
 import type { CrewName } from '../heist/ask';
-import { aloud, beginning } from '../heist/spoken';
+import { aloud } from '../heist/spoken';
 import { speakerAt } from '../narrator/crew';
 import type { HeistPlay } from '../heist/play/heistPlay';
 import type { Narrator } from '../narrator/narrator';
@@ -62,7 +62,11 @@ export function createTelling({ heistPlay, opening, narrator, minigames, table, 
   function ofGame(isInMinigame: boolean): boolean {
     // One line as each minigame begins, but for the opening's climb; and one as it ends, of what came of it (#161: a game
     // that began and ended with no word of how it went), which its page shows the while.
-    if (isInMinigame && minigames.playing !== lastGame && heistPlay.isOn && !opening.hasPlayer) narrator.begin(beginning(minigames.playing?.told ?? minigames.playing?.intro));
+    if (isInMinigame && minigames.playing !== lastGame && heistPlay.isOn && !opening.hasPlayer) {
+      // A scene with no first words of its own, such as a key handed over or a lever thrown, is begun with none: "And past them, without a sound" was said there, just after a crash and with nobody to pass (#429).
+      const line = minigames.playing?.told ?? minigames.playing?.intro;
+      if (line) narrator.begin(line);
+    }
     if (!isInMinigame && lastGame?.verdict && heistPlay.isOn && !opening.hasPlayer) narrator.begin(lastGame.verdict);
     const isBack = !isInMinigame && lastGame?.who !== undefined && heistPlay.isOn && !opening.hasPlayer && heistPlay.playing !== undefined && heistPlay.playing !== animal();
     lastGame = isInMinigame ? minigames.playing : undefined;
