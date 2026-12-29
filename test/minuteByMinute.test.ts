@@ -1,35 +1,44 @@
-// Something in every minute of a heist's walks, and nobody back the way that another has just come (#414;
-// src/heist/emptyWalks.ts, dozing.ts, cutShort.ts), in the two castles where strangers said that they would have stopped.
-import { beforeAll, describe, expect, it } from 'vitest';
-import { castleNamed } from '../src/campaign/castles';
-import type { DressedCastle } from '../src/castle/dressCastle';
-import { settle } from '../src/castle/wish';
+// The longest empty stretches of a heist's walks broken, and nobody back the way that another has just come (#414;
+// src/heist/emptyWalks.ts, dozing.ts, cutShort.ts).
+import { describe, expect, it } from 'vitest';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { createGaoler, HOW_ASLEEP } from '../src/guards/gaoler';
 import { pathLength, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
 import { backAlong, CUT } from '../src/heist/cutShort';
-import { DOZING, sleepersOf } from '../src/heist/dozing';
+import { DOZING, LIES, sleepersOf } from '../src/heist/dozing';
 import { EMPTY, emptyStretches } from '../src/heist/emptyWalks';
+import type { HouseName } from '../src/houses';
 import { createLightSleeper, SLEEPER } from '../src/heist/lightSleeper';
 import type { Plan } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
 import { CROUCH_SPEED, FAST_SPEED, WALK_SPEED } from '../src/player/measures';
 import type { Player } from '../src/player/movement';
 import { metres } from '../src/scale';
-import { dressedInHooks } from './helpers/castleInHooks';
-import { pagePlan, standOn, waysIn, type WaysIn } from './helpers/pagePlan';
+import { firstCastleInHooks } from './helpers/firstCastle';
+import { pagePlan, standOn, waysIn } from './helpers/pagePlan';
 
-describe.each([['goosemere', 12], ['bearbridge', 6]] as const)('the walks of %s %i', (id, seed) => {
-  let [dressed, level, graph, ways, plan] = [] as unknown as [DressedCastle, Level, NavGraph, WaysIn, Plan];
-  dressedInHooks(settle(castleNamed(id)!.recipe, seed), seed, true, (own) => { dressed = own; });
-  beforeAll(() => { ({ level, graph } = standOn(dressed)); });
-  beforeAll(() => { ways = waysIn(dressed, level, graph); });
-  beforeAll(() => { plan = pagePlan(dressed, level, graph, ways); }, 60_000);
-  const stretchesWith = (isOn: boolean) => plan.beats.flatMap(({ round = 1 }, i) => emptyStretches(plan, graph, dressed.dungeon?.places.room, [...sleepersOf(dressed), ...(isOn ? plan.dozers ?? [] : []).filter((one) => one.round <= round)]).filter(({ beat }) => beat === i));
+describe('the walks of a heist with guards who have nodded off, and a walk that is cut', () => {
+  let [dressed, level, graph, plan] = [] as unknown as [DressedCastle, Level, NavGraph, Plan];
+  // One whose way back another way is cut, in either castle where strangers said that they would have stopped.
+  firstCastleInHooks({ what: 'two who have nodded off and a scene that begins further on', id: ['goosemere', 'bearbridge'], has: (planned) => {
+    const own = planned.dressed ?? dressCastle(planned.plan);
+    const standing = standOn(own);
+    const made = pagePlan(own, standing.level, standing.graph, waysIn(own, standing.level, standing.graph));
+    return made.dozers?.length === DOZING.inAll && made.beats.some(({ isCut, kind }) => isCut && kind !== 'mend') ? { ...standing, dressed: own, plan: made } : undefined;
+  } }, (found) => { ({ dressed, level, graph, plan } = found); });
+  const longest = (isOn: boolean) => Math.max(...plan.beats.flatMap(({ round = 1 }, i) => emptyStretches(plan, graph, dressed.dungeon?.places.room, [...sleepersOf(dressed), ...(isOn ? plan.dozers ?? [] : []).filter((one) => one.round <= round)]).filter(({ beat }) => beat === i).map(({ seconds }) => seconds)));
 
-  it('have something in every minute, which they have not without those who have nodded off', () => {
-    expect(Math.max(...stretchesWith(true).map(({ seconds }) => seconds))).toBeLessThanOrEqual(EMPTY.most);
-    expect(Math.max(...stretchesWith(false).map(({ seconds }) => seconds))).toBeGreaterThan(EMPTY.most);
+  it('have the longest stretch with nothing on it broken by one of them', () => {
+    expect(longest(false)).toBeGreaterThan(EMPTY.most);
+    expect(longest(true)).toBeLessThan(longest(false));
+  });
+  it('have each of them at a post: by a door or a stair, a wall behind him', () => {
+    for (const { at: { x, y, z, yaw } } of plan.dozers!) {
+      expect(graph.kind.some((kind, id) => kind !== 'cell' && Math.abs((graph.floor[id] - 1) * 2 - y) < 1 && Math.hypot(graph.x[id] - x, graph.y[id] + z) < DOZING.post.door)).toBe(true);
+      const behind = level.cast!(x, y + 0.5, z, Math.sin(yaw), 0, Math.cos(yaw), 3)?.distance ?? 3;
+      expect(behind).toBeLessThanOrEqual(metres(LIES[dressed.plan.recipe.house as HouseName]![1]) + DOZING.post.wall + 0.01);
+    }
   });
   it('go nowhere back the way that another has just come, but to something that is on it', () => {
     plan.beats.forEach(({ who, route: { path }, game, hand, kind }, i) => {

@@ -5,13 +5,13 @@ import type { DressedCastle } from '../castle/dressCastle';
 import { pathLength, type NavGraph } from '../guards/navigation';
 import type { Level } from '../player/level';
 import { metres } from '../scale';
-import { sleepersOf, withDozers } from './dozing';
+import { placesToDoze, sleepersOf, withDozers } from './dozing';
 import { EMPTY, thingsAlong } from './emptyWalks';
 import type { Guide } from './guide';
 import { toldAnew } from './leftOut';
 import { LINK_KINDS, throughOf } from './links';
 import { HEIST } from './measures';
-import type { Beat, Plan } from './plan';
+import type { Beat, Plan, PlanDozer } from './plan';
 
 export const CUT = {
   /** Back the way another came, a scene begins so far before that is over, 6 m, to find one's feet; and so much is to be spared, 12 m. */
@@ -76,14 +76,14 @@ export function withoutGoingBack(plan: Plan, guide: Guide, jail?: string): Plan 
   return plan;
 }
 
-/** Nor begins with more than a minute of nothing. */
-export function withoutEmptyStart(plan: Plan, guide: Guide, dressed: DressedCastle): Plan {
+/** Nor begins with more than a minute of nothing, but for who might be asleep there. */
+export function withoutEmptyStart(plan: Plan, guide: Guide, dressed: DressedCastle, asleep: readonly PlanDozer[]): Plan {
   const { graph } = guide;
   const jail = dressed.dungeon?.places.room;
   for (let i = 1; i < plan.beats.length; i++) {
     if (!canCut(plan, i)) continue;
     const { route: { path }, round = 1 } = plan.beats[i];
-    const things = thingsAlong(plan, graph, i, jail, [...sleepersOf(dressed), ...(plan.dozers ?? []).filter((one) => one.round <= round)]);
+    const things = thingsAlong(plan, graph, i, jail, [...sleepersOf(dressed), ...asleep.filter((one) => one.round <= round)]);
     const found = things.findIndex((is, k) => is && k > 0);
     const first = found < 0 ? path.length - 1 : found;
     const seconds = (from: number) => pathLength(graph, path.slice(from, first + 1)) / EMPTY.pace;
@@ -99,9 +99,15 @@ export function withoutEmptyStart(plan: Plan, guide: Guide, dressed: DressedCast
   return plan;
 }
 
-/** A plan with nothing of a walk for more than a minute that is empty, as far as its castle has anything to give; `isBegun` is once somebody has set out, when its scenes stay as they are. */
+/**
+ * A plan whose walks begin where they are worth it, and with the few guards who have nodded off by them. A walk is cut only
+ * where nobody could have: not for want of more of them. `isBegun` is once somebody has set out, when its scenes stay as they are.
+ */
 export function minuteByMinute(plan: Plan, guide: Guide, dressed: DressedCastle, level: Pick<Level, 'nearest' | 'surfaceBelow' | 'cast'>, isBegun = false): Plan {
-  const jail = dressed.dungeon?.places.room;
-  if (isBegun) return withDozers(plan, guide.graph, dressed, level);
-  return withoutEmptyStart(withDozers(withoutGoingBack(plan, guide, jail), guide.graph, dressed, level), guide, dressed);
+  const { graph } = guide;
+  if (!isBegun) {
+    plan = withoutGoingBack(plan, guide, dressed.dungeon?.places.room);
+    plan = withoutEmptyStart(plan, guide, dressed, placesToDoze(plan, graph, dressed, level));
+  }
+  return withDozers(plan, graph, dressed, level);
 }

@@ -143,6 +143,8 @@ export const SLEEPER_SAYS = {
   wakes: 'He’s awake! That wasn’t in the plan.',
   sees: 'He has seen us. A dream, he decides. It took a while.',
 } as const;
+/** And of a guard asleep on the floor of a house that is out (dozing.ts), the first time: he was left behind. */
+export const LEFT_BEHIND_SAYS = { ...SLEEPER_SAYS, near: 'Somebody had to stay and guard the place. He’s asleep, so nobody runs.' } as const satisfies SleeperSays;
 /** And of the goose who stayed when the rest went out on the lake. */
 export const GOOSE_SAYS = {
   near: 'One of them didn’t go. She sleeps lightly, so nobody runs.',

@@ -4,7 +4,7 @@ import { our, ourFirst } from '../crewNames';
 import { GREAT_PRIZES, type ThingKind } from '../../play/carry';
 import { called, type NamedRoom } from '../places';
 import { WINGS } from '../friend';
-import { BEAR_SAYS, GOOSE_SAYS, SLEEPER_SAYS } from '../lightSleeper';
+import { BEAR_SAYS, GOOSE_SAYS, LEFT_BEHIND_SAYS, SLEEPER_SAYS } from '../lightSleeper';
 import { LOOT } from '../loot';
 import type { Plan } from '../plan';
 import { won } from '../rounds';
@@ -55,7 +55,7 @@ export const AWAY_BY_ROPE: Readonly<Partial<Record<CrewName, string>>> = {
 };
 
 /** Every line of the escapes and of the way home, for whoever records them. */
-export const everyLastLine = (): string[] => [...Object.values(AWAY), ...Object.values(AWAY_BY_ROPE) as string[], ...(Object.keys(AWAY) as CrewName[]).flatMap((who) => [sprungWords(who), caughtWords(who)]), ...GREAT_PRIZES.flatMap((kind) => [won([kind]), laterWords(kind)]), ...Object.values(LOOT).flatMap(({ says }) => says ?? []), ANOTHER_WAY, ...Object.values(SLEEPER_SAYS), ...Object.values(GOOSE_SAYS), ...Object.values(BEAR_SAYS), WINGS.says, OVER_THE_WALL, ...(['prize', 'left'] as const).flatMap((end) => [homeWords(end, 1), homeWords(end, 0)]), ...everyLineWrong()];
+export const everyLastLine = (): string[] => [...Object.values(AWAY), ...Object.values(AWAY_BY_ROPE) as string[], ...(Object.keys(AWAY) as CrewName[]).flatMap((who) => [sprungWords(who), caughtWords(who)]), ...GREAT_PRIZES.flatMap((kind) => [won([kind]), laterWords(kind)]), ...Object.values(LOOT).flatMap(({ says }) => says ?? []), ANOTHER_WAY, ...Object.values(SLEEPER_SAYS), ...Object.values(GOOSE_SAYS), LEFT_BEHIND_SAYS.near, ...Object.values(BEAR_SAYS), WINGS.says, OVER_THE_WALL, ...(['prize', 'left'] as const).flatMap((end) => [homeWords(end, 1), homeWords(end, 0)]), ...everyLineWrong()];
 /** Of the great prize, by whoever passes it before its time. */
 export const laterWords = (kind: ThingKind): string => `The ${LOOT[kind]!.name}. That one is for last.`;
 /** And when the wall is climbed, and the first beat is somebody else's. */

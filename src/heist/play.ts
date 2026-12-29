@@ -746,7 +746,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   function nodOff(room: string | undefined) {
     const { plan, castle, clock } = heist;
     const round = plan?.beats[clock.beat]?.round ?? 1;
-    if (!plan?.dozers || !castle || heist.placing || dozedIn === round) return;
+    if (!plan?.dozers?.length || !castle || heist.placing || dozedIn === round) return;
     dozedIn = round;
     setDozing(castle.dressed, plan.dozers.filter((one) => one.round <= round && one.room !== room));
   }
@@ -799,8 +799,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number, says: SleeperSays = SLEEPER_SAYS, isInBedroom = false, isInSun = false, isInLight = false, ears?: number) {
     if (!heist.warnedOf.has(asleep) && room === theirs) {
       heist.warnedOf.add(asleep);
-      // Of those who have nodded off, the first two: by then it is known.
-      if (ears === undefined || ++heist.warnedOfDozers <= 2) speak(heist.playing!, isInSun ? SLEEPER_SAYS.nearSun : says.near);
+      // Of those who have nodded off, why the first of them is there.
+      speak(heist.playing!, isInSun ? SLEEPER_SAYS.nearSun : ears !== undefined && ++heist.warnedOfDozers > 1 ? SLEEPER_SAYS.near : says.near);
     }
     const { x, y, z } = asleep.body;
     const isClear = () => {
