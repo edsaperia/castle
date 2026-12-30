@@ -127,9 +127,9 @@ One line per part, so that each change edits its own line (Ed, 2026-12-26: refac
 
 ## The pages
 
-- **The pages:** `npm run dev` serves seventeen (the heist's site has `index.html`, `map.html`, `heist.html` and `minigames.html`):
+- **The pages:** `npm run dev` serves eighteen (the heist's site has `index.html`, `map.html`, `heist.html` and `minigames.html`):
   - `map.html`: the campaign's map, which the site's bare address opens on. `index.html`: the combined castle, with anything after the address, such as `?free`, a seed or `?heist` (`castle.html` only sends older links there).
   - `grid.html`: the sketch grid. `architecture.html`: the features. `topology.html`: the diagram of a topology.
   - `terrain.html`: the terrain. `materials.html`: the materials and props. `sky.html`: the sky.
-  - `walk.html`: the player. `light.html`: light from the windows. `floorplan.html`: the floor plan. `furnishings.html`: furnishings that fit any space. `heist.html`: a heist's plan as a timeline.
+  - `walk.html`: the player. `light.html`: light from the windows. `vr.html`: that hall in a VR headset (`src/vr/`). `floorplan.html`: the floor plan. `furnishings.html`: furnishings that fit any space. `heist.html`: a heist's plan as a timeline.
   - `crew.html`: the crew side by side, in any pose. `music.html`: the music's themes and its band. `tavern.html`: the tavern, the opening scene. `minigames.html`: a minigame to play by itself. `map.html`: the campaign's map.
