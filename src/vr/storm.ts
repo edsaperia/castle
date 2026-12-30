@@ -8,13 +8,16 @@ import { effect, rateOf } from '../sounds/effects';
 import { CLOUD_RADIUS, createClouds, DRAINS, type Cloud, type Spot } from './clouds';
 import { crack, CRACKLE_RATE, pouring } from './crackle';
 
-const LIGHTNING = new THREE.Color(0xa9c8ff);
+/** A brilliant white, with only a breath of blue in the glow round it. */
+const LIGHTNING = new THREE.Color(0xeef4ff);
 /** Bolts to be let go for each cloud, and the most that are held. */
 const BOLTS_IN_CLOUD = 3;
 export const MOST_BOLTS = 9;
 /** Seconds that a bolt let go is seen, and the least from one to the next: a light must never flash more than three times a second. */
 const SHOT = 0.6;
 const BETWEEN_SHOTS = 0.45;
+/** How fast the light of a bolt falls off: a little slower than in life, or only the nearest stones would show it. */
+const FALLS = 1.4;
 /** Seconds between one shape of an arc and the next. */
 const RESHAPED = 0.06;
 /** Straight pieces in an arc, and the arcs there can be at once. */
@@ -75,7 +78,7 @@ interface Look { stray: number; bright: number; start: number; end: number }
 function createArcs() {
   const object = new THREE.Group();
   const rod = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true).rotateX(Math.PI / 2);
-  const strands = ([[0.011, 1, new THREE.Color(1, 1, 1)], [0.045, 0.3, LIGHTNING]] as const).map(([radius, share, colour]) => {
+  const strands = ([[0.013, 1, new THREE.Color(1, 1, 1)], [0.045, 0.3, LIGHTNING]] as const).map(([radius, share, colour]) => {
     const mesh = new THREE.InstancedMesh(rod, new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), MOST_ARCS * STEPS);
     mesh.frustumCulled = false;
     mesh.renderOrder = 5;
@@ -167,8 +170,8 @@ export interface Storm {
   arm(pointer: THREE.Object3D): void;
   /** Lets sound out. Call it as the player enters. */
   wake(): void;
-  /** Moves everything on. `daylight` is how bright it is in here, from 0 to 1. */
-  draw(seconds: number, daylight: number): void;
+  /** Moves everything on. `daylight` is how bright it is in here, from 0 to 1, and `unit` how long Three.js takes a grid unit to be. */
+  draw(seconds: number, daylight: number, unit: number): void;
   clouds: readonly Cloud[];
   /** How many bolts are held. */
   power(): number;
@@ -189,10 +192,11 @@ export function createStorm(placeOne: () => Spot | undefined, solid: THREE.Objec
     return mesh;
   });
   const lit = sky.clouds.map(() => 0);
-  // It lights the whole church alike however far off, and is always there: another lamp would have every material built again.
-  const flash = new THREE.PointLight(LIGHTNING, 0, 0, 0);
+  // The light of the bolts themselves, one lamp by the hand and one at the far end, strongest on what is near. They are always there:
+  // another lamp would have every material built again.
+  const [nearLamp, farLamp] = [0, 1].map(() => new THREE.PointLight(0xffffff, 0, 0, FALLS));
   const arcs = createArcs();
-  object.add(flash, arcs.object);
+  object.add(nearLamp, farLamp, arcs.object);
   const sounds = createSounds();
 
   const hands: Hand[] = [];
@@ -256,7 +260,7 @@ export function createStorm(placeOne: () => Spot | undefined, solid: THREE.Objec
     const middle = meshes[sky.clouds.indexOf(cloud)].position;
     each(ARCS.pouring, (a, k) => {
       from.copy(middle).addScaledVector(wander[a], metres(CLOUD_RADIUS * 0.7));
-      arcs.draw(a, from, palm, { stray: metres(k ? 1.6 : 0.8), bright: bright * (k ? 0.65 : 1), start: k ? 1 : 2, end: k ? 0.15 : 0.35 });
+      arcs.draw(a, from, palm, { stray: metres(k ? 1.6 : 0.8), bright: bright * (k ? 0.65 : 1), start: k ? 0.6 : 1.4, end: k ? 0.06 : 0.15 });
     });
     each(ARCS.left, (a, k) => {
       end.copy(palm).addScaledVector(wander[a], metres(0.12 + 0.07 * k));
@@ -273,7 +277,7 @@ export function createStorm(placeOne: () => Spot | undefined, solid: THREE.Objec
     const bright = Math.max(0, 1 - age / SHOT) ** 1.5;
     hand.pointer.getWorldPosition(palm);
     const far = palm.distanceTo(at);
-    each(ARCS.shot, (a, k) => arcs.draw(a, palm, at, { stray: Math.min(metres(1.4), far * 0.12) * (1 + k), bright: bright * (k ? 0.6 : 1), start: 0.35, end: k ? 1.2 : 2.5 }));
+    each(ARCS.shot, (a, k) => arcs.draw(a, palm, at, { stray: Math.min(metres(1.4), far * 0.12) * (1 + k), bright: bright * (k ? 0.6 : 1), start: 0.15, end: k ? 1.2 : 2.5 }));
     each(ARCS.struck, (a) => {
       // Along the wall or floor that it struck, and a little off it.
       end.copy(wander[a]).addScaledVector(facing, -wander[a].dot(facing) * 0.8).multiplyScalar(metres(1.3)).add(at).addScaledVector(facing, metres(0.12));
@@ -301,10 +305,10 @@ export function createStorm(placeOne: () => Spot | undefined, solid: THREE.Objec
       events.addEventListener('selectstart', () => (hand.side === 'right' ? fire : absorb)(hand));
     },
     wake: sounds.wake,
-    draw(seconds, daylight) {
+    draw(seconds, daylight, unit) {
       sky.pass(seconds);
       arcs.pass(seconds).forEach((isNew, a) => { if (isNew) wander[a].randomDirection(); });
-      let bright = 0;
+      let [near, far] = [0, 0];
 
       if (pour) {
         power = Math.min(MOST_BOLTS, power + (BOLTS_IN_CLOUD * seconds) / DRAINS);
@@ -315,19 +319,29 @@ export function createStorm(placeOne: () => Spot | undefined, solid: THREE.Objec
         }
         if (pour.cloud.state === 'draining') {
           // Its light rises and holds: the arcs dance, but the room must not flicker, for those whom flicker harms.
-          bright = 0.6 * drawPour(pour);
-          flash.position.copy(meshes[sky.clouds.indexOf(pour.cloud)].position);
+          const bright = drawPour(pour);
+          [near, far] = [2.5 * bright, 9 * bright];
+          nearLamp.position.copy(palm).y += metres(0.4);
+          farLamp.position.copy(meshes[sky.clouds.indexOf(pour.cloud)].position).y -= metres(CLOUD_RADIUS);
         } else pour = undefined;
       }
       if (shot) {
         shot.age += seconds;
         if (shot.age < SHOT) {
-          const now = 1.6 * drawShot(shot);
-          if (now > bright) flash.position.copy(shot.at).addScaledVector(shot.facing, metres(0.5));
-          bright = Math.max(bright, now);
+          const bright = drawShot(shot);
+          // While both go on, each lamp goes to the brighter.
+          if (6 * bright > near) {
+            near = 6 * bright;
+            nearLamp.position.copy(palm).y += metres(0.4);
+          }
+          if (22 * bright > far) {
+            far = 22 * bright;
+            farLamp.position.copy(shot.at).addScaledVector(shot.facing, metres(1.2));
+          }
         } else shot = undefined;
       }
-      flash.intensity = bright;
+      nearLamp.intensity = near * unit ** FALLS;
+      farLamp.intensity = far * unit ** FALLS;
 
       const aimed = new Set<Cloud>();
       for (const hand of hands) {

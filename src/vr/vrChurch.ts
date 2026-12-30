@@ -22,8 +22,12 @@ export interface VrChurch {
   storm: Storm;
 }
 
-/** As in `hallView.ts`. */
-const DAYLIGHT_INSIDE = 0.13;
+/** The share of the light outside that finds its way in without a direction: little, so that the corners are dark and the sun tells. */
+const DAYLIGHT_INSIDE = 0.05;
+/** What comes off the stone that the sun falls on, for all the windows together. */
+const OFF_THE_STONE = 0.05;
+/** The sun in here is yellower than outside, and stronger. */
+const SUN = { colour: 0xffe066, strength: 1.6 };
 const TURN = Math.PI / 6;
 /** The sky is made anew at most this often, in seconds, as the sun moves: its pools and shadows are too. */
 const SKY_EVERY = 1 / 20;
@@ -117,11 +121,13 @@ export function createVrChurch(canvas: HTMLCanvasElement, library: MaterialLibra
   let hour = 14.5;
   let daylight = 1;
   function showSky() {
-    const sky = createSky({ hour, season: 'autumn', weather: 'clear' });
+    const outside = createSky({ hour, season: 'autumn', weather: 'clear' });
+    const { direct } = outside;
+    const sky = direct.source === 'sun' ? { ...outside, direct: { ...direct, colour: SUN.colour, strength: direct.strength * SUN.strength } } : outside;
     lights.show(sky);
     ambient.color.setHex(sky.ambient.sky);
     ambient.groundColor.setHex(sky.ambient.ground);
-    ambient.intensity = eyesUsedTo(sky) * (sky.ambient.strength * DAYLIGHT_INSIDE + lights.count().shafts * sky.direct.strength * 0.02);
+    ambient.intensity = eyesUsedTo(sky) * (sky.ambient.strength * DAYLIGHT_INSIDE + (lights.count().shafts ? sky.direct.strength * OFF_THE_STONE : 0));
     daylight = Math.min(sky.ambient.strength / 2.3, 1);
     renderer.shadowMap.needsUpdate = true;
   }
@@ -180,7 +186,7 @@ export function createVrChurch(canvas: HTMLCanvasElement, library: MaterialLibra
     const layer = renderer.xr.isPresenting ? renderer.xr.getBaseLayer() as XRWebGLLayer | null : null;
     camera.userData.pixelsHigh = layer ? layer.framebufferHeight * METRES_PER_UNIT : canvas.height;
     scene.updateMatrixWorld();
-    storm.draw(passed, daylight);
+    storm.draw(passed, daylight, renderer.xr.isPresenting ? METRES_PER_UNIT : 1);
     flicker(seconds);
     lights.draw(seconds, camera);
     renderer.render(scene, camera);

@@ -180,8 +180,8 @@ export function buildChurch(library: MaterialLibrary): Church {
   };
   place(altar(library), 0, 0, CHANCEL, Math.PI).scale.setScalar(ALTAR.scale);
   place(woodenDoor(library, { width: metres(2.4), height: metres(4) }), 0, 0, NAVE);
-  for (const z of [-24, 0]) place(shining(chandelier(library, { diameter: metres(3.4), height: metres(11), candles: 12 }), 9, 36), 0, HEIGHT - 0.4, z);
-  for (const { x, z } of CANDELABRA) place(shining(floorCandelabrum(library), 2, 16), x, 0, z);
+  for (const z of [-24, 0]) place(shining(chandelier(library, { diameter: metres(3.4), height: metres(11), candles: 12 }), 4, 30), 0, HEIGHT - 0.4, z);
+  for (const { x, z } of CANDELABRA) place(shining(floorCandelabrum(library), 1.6, 14), x, 0, z);
   place(shining(floorCandelabrum(library), 2, 16), 0, GALLERY.height, NAVE + 1);
 
   const stone = (name: 'Flagstone floor' | 'Ashlar wall'): SideStone => ({ map: library.get(name).map!, span: library.span(name) });
