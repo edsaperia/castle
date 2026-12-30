@@ -5,6 +5,10 @@ and what Fox has still to record. **Marked ready for review, it gets all of it,*
 some 25 machines for about 25 minutes; its last job, `checks`, needs all of them, and there is none for a draft. So a batch is a
 draft while it grows, and is marked ready once, when it closes. A push to one that is ready starts the full run again.
 
+**A change to the VR page alone gets the quick part, ready or not** (Ed, 2026-12-30): the typecheck, the build and
+`npm run test:vr`, a few minutes in all, and `checks` is green on those. `tools/tests/onlyVr.ts` says which files are the page's;
+one other file in the pull request, and it gets all of it. `test/vrOnly.test.ts` holds the game to having no part of that page.
+
 **A deploy does not test the same files twice** (`deploy.yml`, `tested`): where a merge to `main` is the same tree, to the byte, as
 the pull request's head, and that has a green `checks`, only the build is made again. Anything else is tested whole first.
 

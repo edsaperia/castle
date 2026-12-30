@@ -18,12 +18,35 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Whether nothing but the VR page is changed. If this fails, or is in any doubt, everything is checked.
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      only_vr: ${{ steps.look.outputs.only_vr }}
+    steps:
+      # The pull request as it would be merged: its first parent is main.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: look
+        run: |
+          only_vr=no
+          if git rev-parse --verify --quiet HEAD^2 && git diff --no-renames --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed"; then
+            only_vr=$(node tools/tests/onlyVr.ts < "$RUNNER_TEMP/changed") || only_vr=no
+          fi
+          echo "only_vr=$only_vr" | tee -a "$GITHUB_OUTPUT"
+
   test:
-    if: ${{ !github.event.pull_request.draft }}
+    needs: scope
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.scope.outputs.only_vr != 'yes' }}
     uses: ./.github/workflows/tests.yml
 
   browser:
-    if: ${{ !github.event.pull_request.draft }}
+    needs: scope
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.scope.outputs.only_vr != 'yes' }}
     uses: ./.github/workflows/browser.yml
 
   build:
@@ -37,21 +60,26 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
+      # The VR page's own tests, and those that look through every file or page. Of a change to it alone, all that there are.
+      - run: npm run test:vr
 
   # The one answer: green only when the tests, the browser checks, the
-  # typecheck and the build all passed. `always()`, because a job skipped for a failed need would not show red.
+  # typecheck and the build all passed; or, where nothing but the VR page is changed, the build with its tests, the others
+  # being left out. `always()`, because a job skipped for a failed need would not show red.
   checks:
-    needs: [test, browser, build]
+    needs: [scope, test, browser, build]
     if: ${{ always() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - name: All passed
         env:
+          ONLY_VR: ${{ needs.scope.outputs.only_vr }}
           TEST: ${{ needs.test.result }}
           BROWSER: ${{ needs.browser.result }}
           BUILD: ${{ needs.build.result }}
         run: |
-          echo "test: $TEST, browser: $BROWSER, build: $BUILD"
+          echo "only the VR page: $ONLY_VR, test: $TEST, browser: $BROWSER, build: $BUILD"
+          if [ "$ONLY_VR" = yes ]; then [ "$BUILD" = success ] && [ "$TEST" = skipped ] && [ "$BROWSER" = skipped ]; exit; fi
           [ "$TEST" = success ] && [ "$BROWSER" = success ] && [ "$BUILD" = success ]
 
   # Lines that Fox has not recorded yet are shown and not said: red here says so, and holds nothing back (docs/NARRATOR.md).

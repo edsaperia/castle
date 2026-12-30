@@ -10,6 +10,7 @@
     "test": "npm run test:part && npm run test:timed",
     "test:part": "vitest run -t '^(?!.*\\[(timed|to be recorded)\\])'",
     "test:timed": "vitest run --no-file-parallelism --testTimeout=30000 -t '\\[timed\\]' $(grep -l '\\[timed\\]' test/*.test.ts)",
+    "test:vr": "node tools/tests/run.ts test/vr[A-Z]*.test.ts test/crewSpokenOf.test.ts test/drawnPage.test.ts test/heistSite.test.ts test/offline.test.ts test/onlyPlays.test.ts",
     "browser": "node tools/browserChecks/run.ts",
     "test:recorded": "vitest run -t '\\[to be recorded\\]' test/narratorRecordings.test.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.worker.json",
