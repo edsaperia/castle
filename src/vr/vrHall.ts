@@ -8,7 +8,7 @@ import type { MaterialLibrary } from '../materials/library';
 import { createFlicker } from '../props/candles';
 import { METRES_PER_UNIT, metres } from '../scale';
 import { createSky } from '../sky/sky';
-import { createStick, floorPointedAt } from './steps';
+import { createTurner, hourAfter, stepOf } from './steps';
 
 export interface VrHall {
   /** Enters VR, or says that there is none. */
@@ -23,10 +23,8 @@ const ELBOW_ROOM = metres(0.5);
 /** As in `hallView.ts`. */
 const DAYLIGHT_INSIDE = 0.13;
 const TURN = Math.PI / 6;
-/** Hours of the day for each second that the stick is held right over. */
-const SUN_PACE = 2;
-/** The sky is made anew at most this often, in seconds, while the sun moves: its pools and shadows are too. */
-const SKY_EVERY = 1 / 15;
+/** The sky is made anew at most this often, in seconds, as the sun moves: its pools and shadows are too. */
+const SKY_EVERY = 1 / 30;
 
 export function createVrHall(canvas: HTMLCanvasElement, library: MaterialLibrary): VrHall {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -65,17 +63,19 @@ export function createVrHall(canvas: HTMLCanvasElement, library: MaterialLibrary
   rig.add(camera);
   scene.add(rig);
 
-  const marker = new THREE.Mesh(new THREE.RingGeometry(metres(0.2), metres(0.28), 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd080 }));
-  marker.position.y = metres(0.02);
-  marker.visible = false;
-  scene.add(marker);
-
   const eye = new THREE.Vector3();
-  /** Moves the player so that their head, wherever it is in the room at home, is over this place. */
-  function goTo({ x, z }: { x: number; z: number }) {
+  const ahead = new THREE.Vector3();
+  /** Walks the player on the way they look, no nearer to a wall than their elbows. */
+  function walk(stick: { x: number; y: number }, seconds: number) {
     camera.getWorldPosition(eye);
-    rig.position.x += x - eye.x;
-    rig.position.z += z - eye.z;
+    camera.getWorldDirection(ahead);
+    const step = stepOf(stick, Math.atan2(-ahead.x, -ahead.z), seconds);
+    const within = (value: number, by: number, size: number) => {
+      const reach = Math.max(size / 2 - ELBOW_ROOM, Math.abs(value));
+      return THREE.MathUtils.clamp(value + by, -reach, reach) - value;
+    };
+    rig.position.x += within(eye.x, metres(step.x), HALL.width);
+    rig.position.z += within(eye.z, metres(step.z), HALL.length);
   }
   /** Turns the player where they stand. */
   function turn(angle: number) {
@@ -88,28 +88,19 @@ export function createVrHall(canvas: HTMLCanvasElement, library: MaterialLibrary
     rig.position.z += z - now.z;
   }
 
-  const rayPoints = [new THREE.Vector3(), new THREE.Vector3(0, 0, -3)];
-  const from = new THREE.Vector3();
-  const way = new THREE.Vector3();
-  const hands = [0, 1].map((k) => {
-    const pointer = renderer.xr.getController(k);
-    const ray = new THREE.Line(new THREE.BufferGeometry().setFromPoints(rayPoints), new THREE.LineBasicMaterial({ color: 0xffd080 }));
-    const hand = { pointer, stick: createStick(), gamepad: undefined as Gamepad | undefined };
-    pointer.add(ray);
-    pointer.addEventListener('connected', ({ data }) => { hand.gamepad = data.gamepad; });
-    pointer.addEventListener('disconnected', () => { hand.gamepad = undefined; });
-    pointer.addEventListener('select', () => {
-      const spot = pointedAt(pointer);
-      if (spot) goTo(spot);
+  const sticks: Partial<Record<XRHandedness, Gamepad>> = {};
+  for (const k of [0, 1]) {
+    const controller = renderer.xr.getController(k);
+    let hand: XRHandedness = 'none';
+    controller.addEventListener('connected', ({ data }) => {
+      hand = data.handedness;
+      sticks[hand] = data.gamepad;
     });
-    rig.add(pointer);
-    return hand;
-  });
-  function pointedAt(pointer: THREE.Object3D) {
-    pointer.getWorldPosition(from);
-    pointer.getWorldDirection(way).negate();
-    return floorPointedAt(from, way, HALL, ELBOW_ROOM);
+    controller.addEventListener('disconnected', () => { delete sticks[hand]; });
   }
+  const turner = createTurner();
+  // A thumbstick is the third and fourth of the standard axes; the first two are a touchpad's.
+  const stickOf = (hand: XRHandedness) => ({ x: sticks[hand]?.axes[2] ?? 0, y: sticks[hand]?.axes[3] ?? 0 });
 
   let hour = 14.5;
   function showSky() {
@@ -121,6 +112,17 @@ export function createVrHall(canvas: HTMLCanvasElement, library: MaterialLibrary
     renderer.shadowMap.needsUpdate = true;
   }
   showSky();
+  // Every new sky makes new pools, and Three.js forgets a shader as soon as nothing uses it. This one, too small to see, goes on
+  // using the pools' shader, or it would be built again for each sky.
+  const pool = lights.object.getObjectByName('Light pool') as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | undefined;
+  if (pool) {
+    // Of the same attributes as a pool, or it would have a shader of its own.
+    const speck = new THREE.BufferGeometry().setFromPoints([0, 1, 2].map(() => new THREE.Vector3()));
+    speck.setAttribute('lit', speck.getAttribute('position'));
+    const keeper = new THREE.Mesh(speck, pool.material.clone());
+    keeper.frustumCulled = false;
+    scene.add(keeper);
+  }
 
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas;
@@ -138,40 +140,24 @@ export function createVrHall(canvas: HTMLCanvasElement, library: MaterialLibrary
     camera.position.set(0, 1.6, 0);
     camera.quaternion.identity();
     camera.scale.setScalar(1);
-    marker.visible = false;
     resize();
   });
 
   let before = 0;
   let skyShown = 0;
-  let isSkyOld = false;
   renderer.setAnimationLoop((now: number) => {
     const seconds = now / 1000;
     const passed = Math.min(Math.max(seconds - before, 0), 0.1);
     before = seconds;
     if (renderer.xr.isPresenting) {
-      marker.visible = false;
-      for (const { pointer, stick, gamepad } of hands) {
-        const spot = pointer.visible ? pointedAt(pointer) : undefined;
-        if (spot) {
-          marker.position.x = spot.x;
-          marker.position.z = spot.z;
-          marker.visible = true;
-        }
-        if (!gamepad) continue;
-        // A thumbstick is the third and fourth of the standard axes; the first two are a touchpad's.
-        const asked = stick(gamepad.axes[2] ?? 0, gamepad.axes[3] ?? 0);
-        if (asked.turn) turn(-asked.turn * TURN);
-        if (asked.sun) {
-          hour = (hour + asked.sun * SUN_PACE * passed + 24) % 24;
-          isSkyOld = true;
-        }
-      }
+      walk(stickOf('left'), passed);
+      const side = turner(stickOf('right').x);
+      if (side) turn(-side * TURN);
     }
-    if (isSkyOld && seconds - skyShown > SKY_EVERY) {
+    hour = hourAfter(hour, passed);
+    if (seconds - skyShown > SKY_EVERY) {
       showSky();
       skyShown = seconds;
-      isSkyOld = false;
     }
     // The dust is sized by how far off it is: in metres in VR, as the lamps are.
     const layer = renderer.xr.isPresenting ? renderer.xr.getBaseLayer() as XRWebGLLayer | null : null;
