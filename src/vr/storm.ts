@@ -1,16 +1,26 @@
-// What is seen, heard and felt of the chapel's clouds: they light up when a hand points at them, and strike it at the trigger.
+// What is seen, heard and felt of the lightning: the left hand draws it out of a cloud, over a few seconds, and the right hand lets
+// it go at whatever it points at.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng } from '../rng';
 import { METRES_PER_UNIT, metres } from '../scale';
 import { effect, rateOf } from '../sounds/effects';
-import { CLOUD_RADIUS, createClouds, type Cloud } from './clouds';
+import { CLOUD_RADIUS, createClouds, DRAINS, type Cloud, type Spot } from './clouds';
+import { crack, CRACKLE_RATE, pouring } from './crackle';
 
-const LIGHTNING = 0xa9c8ff;
-/** Seconds that a bolt is seen, and between one shape of it and the next. */
-const BOLT = 0.4;
-const RESHAPED = 0.07;
+const LIGHTNING = new THREE.Color(0xa9c8ff);
+/** Bolts to be let go for each cloud, and the most that are held. */
+const BOLTS_IN_CLOUD = 3;
+export const MOST_BOLTS = 9;
+/** Seconds that a bolt let go is seen, and the least from one to the next: a light must never flash more than three times a second. */
+const SHOT = 0.6;
+const BETWEEN_SHOTS = 0.45;
+/** Seconds between one shape of an arc and the next. */
+const RESHAPED = 0.06;
+/** Straight pieces in an arc, and the arcs there can be at once. */
 const STEPS = 14;
+const ARCS = { pouring: [0, 5], left: [5, 10], right: [10, 11], shot: [11, 13], struck: [13, 19] } as const;
+const MOST_ARCS = 19;
 
 /** A clump of balls whose edges fade, so that together they look soft. */
 function cloudGeometry(): THREE.BufferGeometry {
@@ -25,7 +35,7 @@ function cloudGeometry(): THREE.BufferGeometry {
 }
 
 const cloudMaterial = () => new THREE.ShaderMaterial({
-  uniforms: { daylight: { value: 1 }, lit: { value: 0 }, there: { value: 0 }, glow: { value: new THREE.Color(LIGHTNING) } },
+  uniforms: { daylight: { value: 1 }, lit: { value: 0 }, there: { value: 0 }, glow: { value: LIGHTNING } },
   transparent: true,
   depthWrite: false,
   vertexShader: `
@@ -50,22 +60,124 @@ const cloudMaterial = () => new THREE.ShaderMaterial({
     }`,
 });
 
-interface Hand { pointer: THREE.Object3D; orb: THREE.Mesh; ray: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>; charge: number; gamepad?: Gamepad }
+interface Hand {
+  pointer: THREE.Object3D;
+  orb: THREE.Mesh;
+  ray: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+  side: XRHandedness;
+  gamepad?: Gamepad;
+}
+
+/** How one arc looks. The widths are at its start and its end, against a plain one of 1. */
+interface Look { stray: number; bright: number; start: number; end: number }
+
+/** Jagged arcs, all in two draws: a white core, and a glow round it. */
+function createArcs() {
+  const object = new THREE.Group();
+  const rod = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true).rotateX(Math.PI / 2);
+  const strands = ([[0.011, 1, new THREE.Color(1, 1, 1)], [0.045, 0.3, LIGHTNING]] as const).map(([radius, share, colour]) => {
+    const mesh = new THREE.InstancedMesh(rod, new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), MOST_ARCS * STEPS);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 5;
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0));
+      mesh.setColorAt(i, colour);
+    }
+    object.add(mesh);
+    return { mesh, radius: metres(radius), colour: colour.clone().multiplyScalar(share) };
+  });
+  const jags = Array.from({ length: MOST_ARCS }, () => ({ age: Math.random() * RESHAPED, by: Array.from({ length: STEPS + 1 }, () => new THREE.Vector3()) }));
+  const corners = Array.from({ length: STEPS + 1 }, () => new THREE.Vector3());
+  const [way, middle, size, turn, ahead] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(0, 0, 1)];
+  const [matrix, colour] = [new THREE.Matrix4(), new THREE.Color()];
+  const isShown = Array.from({ length: MOST_ARCS }, () => false);
+  const wasShown = [...isShown];
+  return {
+    object,
+    /** Which arcs have taken a new shape. */
+    pass(seconds: number): boolean[] {
+      isShown.forEach((shown, a) => { wasShown[a] = shown; });
+      isShown.fill(false);
+      return jags.map((jag) => {
+        jag.age += seconds;
+        if (jag.age < RESHAPED) return false;
+        jag.age = Math.random() * RESHAPED * 0.4;
+        jag.by.forEach((by) => by.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5));
+        return true;
+      });
+    },
+    draw(a: number, from: THREE.Vector3, to: THREE.Vector3, { stray, bright, start, end }: Look) {
+      isShown[a] = true;
+      corners.forEach((corner, i) => corner.lerpVectors(from, to, i / STEPS).addScaledVector(jags[a].by[i], stray * Math.sin((i / STEPS) * Math.PI)));
+      for (const { mesh, radius, colour: full } of strands) {
+        for (let i = 0; i < STEPS; i++) {
+          way.subVectors(corners[i + 1], corners[i]);
+          const length = way.length();
+          turn.setFromUnitVectors(ahead, way.normalize());
+          const thick = radius * THREE.MathUtils.lerp(start, end, i / STEPS);
+          matrix.compose(middle.addVectors(corners[i], corners[i + 1]).multiplyScalar(0.5), turn, size.set(thick, thick, length));
+          mesh.setMatrixAt(a * STEPS + i, matrix);
+          mesh.setColorAt(a * STEPS + i, colour.copy(full).multiplyScalar(bright));
+        }
+      }
+    },
+    finish() {
+      matrix.makeScale(0, 0, 0);
+      for (const { mesh } of strands) {
+        wasShown.forEach((was, a) => {
+          if (was && !isShown[a]) for (let i = 0; i < STEPS; i++) mesh.setMatrixAt(a * STEPS + i, matrix);
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.instanceColor!.needsUpdate = true;
+      }
+    },
+  };
+}
+
+function createSounds() {
+  let audio: AudioContext | undefined;
+  let out: AudioNode | undefined;
+  const sounds = new Map<'thunder' | 'pouring' | 'crack', AudioBuffer>();
+  return {
+    wake() {
+      audio ??= new AudioContext();
+      void audio.resume();
+      if (out) return;
+      out = new DynamicsCompressorNode(audio);
+      out.connect(audio.destination);
+      for (const [name, samples, rate] of [['thunder', effect('thunder', 0), rateOf('thunder')], ['pouring', pouring(DRAINS + 0.3), CRACKLE_RATE], ['crack', crack(), CRACKLE_RATE]] as const) {
+        const buffer = audio.createBuffer(1, samples.length, rate);
+        buffer.getChannelData(0).set(samples);
+        sounds.set(name, buffer);
+      }
+    },
+    play(name: 'thunder' | 'pouring' | 'crack', gain: number, playbackRate = 1) {
+      const buffer = sounds.get(name);
+      if (!audio || !out || !buffer) return;
+      const source = new AudioBufferSourceNode(audio, { buffer, playbackRate });
+      source.connect(new GainNode(audio, { gain })).connect(out);
+      source.start();
+    },
+  };
+}
 
 export interface Storm {
   object: THREE.Object3D;
-  /** Puts a spark in a hand, and lets its trigger call the lightning down. */
+  /** Puts a spark in a hand, and lets its trigger work. */
   arm(pointer: THREE.Object3D): void;
   /** Lets sound out. Call it as the player enters. */
   wake(): void;
   /** Moves everything on. `daylight` is how bright it is in here, from 0 to 1. */
   draw(seconds: number, daylight: number): void;
   clouds: readonly Cloud[];
+  /** How many bolts are held. */
+  power(): number;
 }
 
-export function createStorm(place: { across: number; long: number; low: number; high: number }): Storm {
+/** `solid` is what a bolt can strike. */
+export function createStorm(placeOne: () => Spot | undefined, solid: THREE.Object3D[]): Storm {
   const object = new THREE.Group();
-  const sky = createClouds(createRng(Date.now() % 1_000_000), place);
+  const sky = createClouds(Math.random, placeOne);
   const geometry = cloudGeometry();
   // All are in the picture from the start, though too small to see, so that no shader is built as the first one comes.
   const meshes = sky.clouds.map((_, i) => {
@@ -77,138 +189,171 @@ export function createStorm(place: { across: number; long: number; low: number; 
     return mesh;
   });
   const lit = sky.clouds.map(() => 0);
-
-  // It lights the whole chapel alike however far off, and is always there: another lamp would have every material built again.
+  // It lights the whole church alike however far off, and is always there: another lamp would have every material built again.
   const flash = new THREE.PointLight(LIGHTNING, 0, 0, 0);
-  object.add(flash);
-
-  const rod = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true).rotateX(Math.PI / 2);
-  const strands = ([[0.011, 1, 0xffffff], [0.04, 0.3, LIGHTNING]] as const).map(([radius, opacity, color]) => {
-    const mesh = new THREE.InstancedMesh(rod, new THREE.MeshBasicMaterial({ color, opacity, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), STEPS);
-    mesh.frustumCulled = false;
-    mesh.renderOrder = 5;
-    object.add(mesh);
-    return { mesh, radius: metres(radius), opacity };
-  });
-
-  let bolt: { from: THREE.Vector3; hand: Hand; age: number; shaped: number } | undefined;
-  const corners = Array.from({ length: STEPS + 1 }, () => new THREE.Vector3());
-  const jags = corners.map(() => new THREE.Vector3());
-  const [to, way, size, matrix, turn, ahead] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3(0, 0, 1)];
-
-  function shapeBolt({ from, hand }: NonNullable<typeof bolt>) {
-    hand.pointer.getWorldPosition(to);
-    corners.forEach((corner, i) => corner.lerpVectors(from, to, i / STEPS).add(jags[i]));
-    for (const { mesh, radius } of strands) {
-      for (let i = 0; i < STEPS; i++) {
-        way.subVectors(corners[i + 1], corners[i]);
-        const length = way.length();
-        // Thinner towards the hand, which is so near the eye.
-        const thick = radius * (1 - 0.75 * (i / STEPS));
-        turn.setFromUnitVectors(ahead, way.normalize());
-        matrix.compose(to.addVectors(corners[i], corners[i + 1]).multiplyScalar(0.5), turn, size.set(thick, thick, length));
-        mesh.setMatrixAt(i, matrix);
-      }
-      mesh.instanceMatrix.needsUpdate = true;
-    }
-  }
-  function jag() {
-    jags.forEach((by, i) => {
-      // It leaves the cloud and meets the hand squarely, and strays most in between.
-      const stray = metres(0.35) * Math.sin((i / STEPS) * Math.PI);
-      by.set(Math.random() - 0.5, (Math.random() - 0.5) * 0.4, Math.random() - 0.5).multiplyScalar(stray);
-    });
-  }
-
-  let audio: AudioContext | undefined;
-  let thunder: AudioBuffer | undefined;
-  function clap() {
-    if (!audio || !thunder) return;
-    const source = new AudioBufferSourceNode(audio, { buffer: thunder, playbackRate: 1.15 + Math.random() * 0.3 });
-    source.connect(new GainNode(audio, { gain: 0.7 })).connect(audio.destination);
-    source.start();
-  }
+  const arcs = createArcs();
+  object.add(flash, arcs.object);
+  const sounds = createSounds();
 
   const hands: Hand[] = [];
-  const from = new THREE.Vector3();
-  const pointing = new THREE.Vector3();
-  function pointedAt({ pointer }: Hand): Cloud | undefined {
-    pointer.getWorldPosition(from).multiplyScalar(METRES_PER_UNIT);
+  let power = 0;
+  let pour: { cloud: Cloud; hand: Hand } | undefined;
+  let shot: { hand: Hand; at: THREE.Vector3; facing: THREE.Vector3; age: number } | undefined;
+  let sinceBuzz = 0;
+  const [palm, from, pointing, end] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  /** Where each arc leaves from or goes to, beside its middle: new each time that it takes a new shape. */
+  const wander = Array.from({ length: MOST_ARCS }, () => new THREE.Vector3().randomDirection());
+  const raycaster = new THREE.Raycaster();
+
+  const aim = ({ pointer }: Hand) => {
+    pointer.getWorldPosition(from);
     pointer.getWorldDirection(pointing).negate();
-    return sky.pointedAt(from, pointing);
+  };
+  function pointedAt(hand: Hand): Cloud | undefined {
+    aim(hand);
+    return sky.pointedAt(from.multiplyScalar(METRES_PER_UNIT), pointing);
   }
-  function strike(hand: Hand) {
-    const cloud = pointedAt(hand);
-    if (!cloud) return;
-    sky.strike(cloud);
-    lit[sky.clouds.indexOf(cloud)] = 2;
-    const { x, y, z } = cloud.at;
-    bolt = { from: new THREE.Vector3(x, y, z).multiplyScalar(metres(1)), hand, age: 0, shaped: 0 };
-    jag();
-    hand.charge = 1;
-    clap();
+  function buzz({ gamepad }: Hand, strength: number, ms: number) {
     // Not every headset can do it, and the types leave out `pulse` where it may be missing.
-    const buzz = (hand.gamepad as { hapticActuators?: { pulse?: (strength: number, ms: number) => Promise<unknown> }[] } | undefined)?.hapticActuators?.[0];
-    buzz?.pulse?.(1, 250)?.catch(() => {});
+    const motor = (gamepad as { hapticActuators?: { pulse?: (strength: number, ms: number) => Promise<unknown> }[] } | undefined)?.hapticActuators?.[0];
+    motor?.pulse?.(strength, ms)?.catch(() => {});
+  }
+  function absorb(hand: Hand) {
+    const cloud = pour ? undefined : pointedAt(hand);
+    if (!cloud) return;
+    sky.drain(cloud);
+    pour = { cloud, hand };
+    sounds.play('pouring', 0.9);
+    sounds.play('thunder', 0.5, 1.2);
+  }
+  function fire(hand: Hand) {
+    if (shot && shot.age < BETWEEN_SHOTS) return;
+    // The last of three thirds may come to a hair less than a whole.
+    if (power < 0.99) {
+      buzz(hand, 0.2, 40);
+      return;
+    }
+    power = Math.max(0, power - 1);
+    aim(hand);
+    raycaster.set(from, pointing);
+    const [hit] = raycaster.intersectObjects(solid, false);
+    shot = {
+      hand, age: 0,
+      at: hit ? hit.point.clone() : from.clone().addScaledVector(pointing, metres(40)),
+      facing: hit?.face ? hit.face.normal.clone() : pointing.clone().negate(),
+    };
+    sounds.play('crack', 1, 0.9 + Math.random() * 0.2);
+    sounds.play('thunder', 0.8, 1.3 + Math.random() * 0.3);
+    buzz(hand, 1, 200);
+  }
+
+  const each = ([first, last]: readonly [number, number], act: (a: number, k: number) => void) => {
+    for (let a = first; a < last; a++) act(a, a - first);
+  };
+  function drawPour({ cloud, hand }: NonNullable<typeof pour>): number {
+    const bright = Math.min(1, cloud.drained * 12, (1 - cloud.drained) * 6);
+    hand.pointer.getWorldPosition(palm);
+    const middle = meshes[sky.clouds.indexOf(cloud)].position;
+    each(ARCS.pouring, (a, k) => {
+      from.copy(middle).addScaledVector(wander[a], metres(CLOUD_RADIUS * 0.7));
+      arcs.draw(a, from, palm, { stray: metres(k ? 1.6 : 0.8), bright: bright * (k ? 0.65 : 1), start: k ? 1 : 2, end: k ? 0.15 : 0.35 });
+    });
+    each(ARCS.left, (a, k) => {
+      end.copy(palm).addScaledVector(wander[a], metres(0.12 + 0.07 * k));
+      arcs.draw(a, palm, end, { stray: metres(0.08), bright, start: 0.2, end: 0.05 });
+    });
+    return bright;
+  }
+  /** While any is held, a little of it plays round the hands. */
+  function drawHeld(hand: Hand, a: number) {
+    hand.pointer.getWorldPosition(palm);
+    arcs.draw(a, palm, end.copy(palm).addScaledVector(wander[a], metres(0.05 + 0.1 * (power / MOST_BOLTS))), { stray: metres(0.04), bright: 0.8, start: 0.13, end: 0.04 });
+  }
+  function drawShot({ hand, at, facing, age }: NonNullable<typeof shot>): number {
+    const bright = Math.max(0, 1 - age / SHOT) ** 1.5;
+    hand.pointer.getWorldPosition(palm);
+    const far = palm.distanceTo(at);
+    each(ARCS.shot, (a, k) => arcs.draw(a, palm, at, { stray: Math.min(metres(1.4), far * 0.12) * (1 + k), bright: bright * (k ? 0.6 : 1), start: 0.35, end: k ? 1.2 : 2.5 }));
+    each(ARCS.struck, (a) => {
+      // Along the wall or floor that it struck, and a little off it.
+      end.copy(wander[a]).addScaledVector(facing, -wander[a].dot(facing) * 0.8).multiplyScalar(metres(1.3)).add(at).addScaledVector(facing, metres(0.12));
+      arcs.draw(a, at, end, { stray: metres(0.35), bright, start: 1.4, end: 0.2 });
+    });
+    return bright;
   }
 
   return {
     object,
     clouds: sky.clouds,
+    power: () => power,
     arm(pointer) {
-      const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.02, 2), new THREE.MeshBasicMaterial({ color: LIGHTNING, toneMapped: false }));
+      const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.012, 3), new THREE.MeshBasicMaterial({ color: LIGHTNING, toneMapped: false }));
       const ray = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1.2)]), new THREE.LineBasicMaterial({ color: LIGHTNING, transparent: true, opacity: 0.25 }));
       pointer.add(orb, ray);
-      const hand: Hand = { pointer, orb, ray, charge: 0 };
+      const hand: Hand = { pointer, orb, ray, side: 'none' };
       hands.push(hand);
       const events = pointer as unknown as THREE.EventDispatcher<{ connected: { data: XRInputSource }; disconnected: object; selectstart: object }>;
-      events.addEventListener('connected', ({ data }) => { hand.gamepad = data.gamepad; });
+      events.addEventListener('connected', ({ data }) => {
+        hand.gamepad = data.gamepad;
+        hand.side = data.handedness;
+      });
       events.addEventListener('disconnected', () => { hand.gamepad = undefined; });
-      events.addEventListener('selectstart', () => strike(hand));
+      events.addEventListener('selectstart', () => (hand.side === 'right' ? fire : absorb)(hand));
     },
-    wake() {
-      audio ??= new AudioContext();
-      void audio.resume();
-      if (thunder) return;
-      const samples = effect('thunder', 0);
-      thunder = audio.createBuffer(1, samples.length, rateOf('thunder'));
-      thunder.getChannelData(0).set(samples);
-    },
+    wake: sounds.wake,
     draw(seconds, daylight) {
       sky.pass(seconds);
+      arcs.pass(seconds).forEach((isNew, a) => { if (isNew) wander[a].randomDirection(); });
+      let bright = 0;
+
+      if (pour) {
+        power = Math.min(MOST_BOLTS, power + (BOLTS_IN_CLOUD * seconds) / DRAINS);
+        sinceBuzz += seconds;
+        if (sinceBuzz > 0.1) {
+          sinceBuzz = 0;
+          buzz(pour.hand, 0.5 + 0.5 * Math.random(), 110);
+        }
+        if (pour.cloud.state === 'draining') {
+          // Its light rises and holds: the arcs dance, but the room must not flicker, for those whom flicker harms.
+          bright = 0.6 * drawPour(pour);
+          flash.position.copy(meshes[sky.clouds.indexOf(pour.cloud)].position);
+        } else pour = undefined;
+      }
+      if (shot) {
+        shot.age += seconds;
+        if (shot.age < SHOT) {
+          const now = 1.6 * drawShot(shot);
+          if (now > bright) flash.position.copy(shot.at).addScaledVector(shot.facing, metres(0.5));
+          bright = Math.max(bright, now);
+        } else shot = undefined;
+      }
+      flash.intensity = bright;
+
       const aimed = new Set<Cloud>();
       for (const hand of hands) {
-        hand.charge = Math.max(0, hand.charge - seconds / 1.5);
-        hand.orb.scale.setScalar(1 + 2.5 * hand.charge ** 2);
-        const cloud = hand.gamepad && hand.pointer.visible ? pointedAt(hand) : undefined;
+        const isHeld = hand.gamepad !== undefined && hand.pointer.visible;
+        const isRight = hand.side === 'right';
+        const isPouring = pour?.hand === hand;
+        hand.orb.scale.setScalar(1 + 1.5 * (power / MOST_BOLTS) + (isPouring ? 0.5 : 0));
+        const cloud = isHeld && !isRight && !pour ? pointedAt(hand) : undefined;
         if (cloud) aimed.add(cloud);
-        hand.ray.material.opacity = cloud ? 0.8 : 0.25;
+        hand.ray.material.opacity = cloud || (isRight && power >= 0.99) ? 0.8 : 0.2;
+        if (isHeld && power >= 0.99 && !isPouring) drawHeld(hand, (isRight ? ARCS.right : ARCS.left)[0]);
       }
+      arcs.finish();
+
       const now = performance.now() / 1000;
       sky.clouds.forEach((cloud, i) => {
         const mesh = meshes[i];
         const { uniforms } = mesh.material;
-        lit[i] += ((aimed.has(cloud) ? 1 : 0) - lit[i]) * Math.min(1, seconds * 7);
-        mesh.position.set(cloud.at.x, cloud.at.y + 0.08 * Math.sin(now * 0.7 + i * 2), cloud.at.z).multiplyScalar(metres(1));
-        mesh.scale.setScalar(cloud.state === 'gone' ? 1e-4 : (0.5 + 0.5 * cloud.there) * (1 + 1.2 * Math.sqrt(cloud.puffed)));
+        const wanted = cloud.state === 'draining' ? 1.6 : aimed.has(cloud) ? 1 : 0;
+        lit[i] += (wanted - lit[i]) * Math.min(1, seconds * 7);
+        mesh.position.set(cloud.at.x, cloud.at.y + 0.12 * Math.sin(now * 0.7 + i * 2), cloud.at.z).multiplyScalar(metres(1));
+        mesh.scale.setScalar(cloud.state === 'gone' ? 1e-4 : (0.5 + 0.5 * cloud.there) * (1 - 0.35 * cloud.drained) * (1 + 1.4 * Math.sqrt(cloud.puffed)));
         uniforms.there.value = cloud.state === 'gone' ? 0 : Math.max(cloud.there, 0) * (1 - cloud.puffed) ** 1.5;
         uniforms.lit.value = lit[i];
         uniforms.daylight.value = 0.12 + 0.6 * daylight;
       });
-      if (bolt) {
-        bolt.age += seconds;
-        if (bolt.age - bolt.shaped > RESHAPED) {
-          bolt.shaped = bolt.age;
-          jag();
-        }
-        if (bolt.age >= BOLT) bolt = undefined;
-        else shapeBolt(bolt);
-      }
-      // One flash that fades: never a flicker, for those whom flicker harms.
-      const bright = bolt ? (1 - bolt.age / BOLT) ** 2 : 0;
-      flash.intensity = 1.6 * bright;
-      if (bolt) flash.position.copy(bolt.from);
-      for (const { mesh, opacity } of strands) mesh.material.opacity = opacity * Math.sqrt(bright);
     },
   };
 }

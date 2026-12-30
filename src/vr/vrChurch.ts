@@ -1,35 +1,34 @@
-// The hall of light.html as a chapel, to stand in with a VR headset (WebXR).
+// A church to walk about in with a VR headset (WebXR).
 import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
-import { buildHall, HALL } from '../lighting/hall';
 import { eyesUsedTo } from '../lighting/shaft';
 import { createWindowLights } from '../lighting/windowLights';
 import type { MaterialLibrary } from '../materials/library';
 import { createFlicker } from '../props/candles';
 import { METRES_PER_UNIT, metres } from '../scale';
-import { CHURCH } from '../props/church';
+import { buildChurch } from './church';
+import { isInside, walkBy } from './plan';
 import { createSky } from '../sky/sky';
 import { createTurner, hourAfter, stepOf } from './steps';
 import { createStorm, type Storm } from './storm';
 
-export interface VrHall {
+export interface VrChurch {
   /** Enters VR, or says that there is none. */
   button: HTMLElement;
-  /** The player's place in the hall, in grid units; the headset moves about within it, in metres. */
+  /** The player's place in the church, in grid units; the headset moves about within it, in metres. */
   rig: THREE.Object3D;
   hour(): number;
   renderer: THREE.WebGLRenderer;
   storm: Storm;
 }
 
-const ELBOW_ROOM = metres(0.5);
 /** As in `hallView.ts`. */
 const DAYLIGHT_INSIDE = 0.13;
 const TURN = Math.PI / 6;
 /** The sky is made anew at most this often, in seconds, as the sun moves: its pools and shadows are too. */
-const SKY_EVERY = 1 / 30;
+const SKY_EVERY = 1 / 20;
 
-export function createVrHall(canvas: HTMLCanvasElement, library: MaterialLibrary): VrHall {
+export function createVrChurch(canvas: HTMLCanvasElement, library: MaterialLibrary): VrChurch {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
@@ -38,17 +37,23 @@ export function createVrHall(canvas: HTMLCanvasElement, library: MaterialLibrary
   renderer.xr.setFoveation(1);
 
   const scene = new THREE.Scene();
-  const hall = buildHall(library, { isChapel: true });
-  const lights = createWindowLights(hall.windows, { stoneOf: hall.stoneOf });
+  const church = buildChurch(library);
+  const lights = createWindowLights(church.windows, { stoneOf: church.stoneOf, reach: metres(40), haze: 0.07 });
   const ambient = new THREE.HemisphereLight();
-  const storm = createStorm({ across: 4.5, long: 9, low: 4.6, high: 5.6 });
-  scene.add(hall.object, lights.object, ambient, storm.object);
+  const place = { x: 0, y: 0, z: -9 };
+  /** Clouds come not far from the player, up under the vault. */
+  const storm = createStorm(() => {
+    const [way, far] = [Math.random() * 2 * Math.PI, 4 + Math.random() * 10];
+    const [x, z] = [place.x + far * Math.cos(way), place.z + far * Math.sin(way)];
+    return isInside(x, z, 1.8) ? { x, y: 8.5 + Math.random() * 3, z } : undefined;
+  }, church.solid);
+  scene.add(church.object, lights.object, ambient, storm.object);
 
   // A headset measures in metres and the castle in grid units, so the player is made that much smaller. In VR, Three.js then works
   // out how far off a lamp is in metres too, and each has to reach further to look the same. On a flat screen it leaves a camera's
   // scale out, so there the lamps stay as they were made.
   const lamps: THREE.PointLight[] = [];
-  hall.object.traverse((object) => { if (object instanceof THREE.PointLight) lamps.push(object); });
+  church.object.traverse((object) => { if (object instanceof THREE.PointLight) lamps.push(object); });
   function scaleLamps(by: number) {
     for (const lamp of lamps) {
       lamp.distance *= by;
@@ -56,30 +61,31 @@ export function createVrHall(canvas: HTMLCanvasElement, library: MaterialLibrary
       if (lamp.userData.strength) lamp.userData.strength *= by ** lamp.decay;
     }
   }
-  const flicker = createFlicker(hall.object);
+  const flicker = createFlicker(church.object);
 
   const rig = new THREE.Group();
   rig.scale.setScalar(metres(1));
-  rig.position.z = -metres(3);
+  rig.position.set(metres(place.x), 0, metres(place.z));
   rig.rotation.y = Math.PI;
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 60);
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 100);
   camera.position.y = 1.6;
   rig.add(camera);
   scene.add(rig);
 
   const eye = new THREE.Vector3();
   const ahead = new THREE.Vector3();
-  /** Walks the player on the way they look, no nearer to a wall than their elbows. */
+  /** Walks the player on the way they look, over the floor, the stairs and the gallery. */
   function walk(stick: { x: number; y: number }, seconds: number) {
-    camera.getWorldPosition(eye);
     camera.getWorldDirection(ahead);
     const step = stepOf(stick, Math.atan2(-ahead.x, -ahead.z), seconds);
-    const within = (value: number, by: number, low: number, high: number) =>
-      THREE.MathUtils.clamp(value + by, Math.min(low, value), Math.max(high, value)) - value;
-    const [aside, along] = [HALL.width / 2 - ELBOW_ROOM, HALL.length / 2 - ELBOW_ROOM];
-    rig.position.x += within(eye.x, metres(step.x), -aside, aside);
-    // The altar stands at the south end.
-    rig.position.z += within(eye.z, metres(step.z), -along, along - CHURCH.altar.depth);
+    if (!step.x && !step.z) return;
+    camera.getWorldPosition(eye).multiplyScalar(METRES_PER_UNIT);
+    // They may have walked about their own room too. Where that took them into a wall, they go on from where they last stood.
+    const here = walkBy({ ...place }, { x: eye.x - place.x, z: eye.z - place.z });
+    Object.assign(place, walkBy(here, step));
+    rig.position.x += metres(place.x - eye.x);
+    rig.position.z += metres(place.z - eye.z);
+    rig.position.y = metres(place.y);
   }
   /** Turns the player where they stand. */
   function turn(angle: number) {

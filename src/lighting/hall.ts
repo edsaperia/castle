@@ -1,9 +1,7 @@
 import * as THREE from 'three';
 import type { MaterialLibrary } from '../materials/library';
 import { deriveSeed } from '../materials/noise';
-import { ribVault } from '../architecture/vaults';
 import { circle, pointedArch, slab } from '../props/arches';
-import { altar } from '../props/church';
 import { chandelier, floorCandelabrum, wallTorch } from '../props/candles';
 import { contactShadowsIn } from '../props/contactShadow';
 import { banner, lectern, painting, woodenDoor } from '../props/furnishings';
@@ -32,10 +30,8 @@ export interface Hall {
   stoneOf(side: LightWindow['sides'][number]): SideStone;
 }
 
-/**
- * A closed stone hall with windows to the south, west and east, so that some are lit at any hour the sun or moon is up. As a chapel it has a
- * vault, and an altar under the great window, with the floor left empty. */
-export function buildHall(library: MaterialLibrary, { isChapel = false } = {}): Hall {
+/** A closed stone hall with windows to the south, west and east, so that some are lit at any hour the sun or moon is up. */
+export function buildHall(library: MaterialLibrary): Hall {
   const object = new THREE.Group();
   const { width, length, height } = HALL;
   const [west, east, north, south] = [-width / 2, width / 2, -length / 2, length / 2];
@@ -56,24 +52,8 @@ export function buildHall(library: MaterialLibrary, { isChapel = false } = {}): 
     { along: -middle, sill: rose.sill, outline: circle(rose.diameter / 2, rose.diameter / 2) },
   ]).rotateY(Math.PI / 2).translate(west, 0, 0));
   shell.add('Ashlar wall', wall(length, [{ along: nearSouth, ...pointed }, { along: nearNorth, ...pointed }]).rotateY(-Math.PI / 2).translate(east, 0, 0));
-  if (isChapel) {
-    // Three bays, so that a rib comes down between one window and the next.
-    const bay = length / 3;
-    for (const middleOf of [-bay, 0, bay]) {
-      const corners: [number, number][] = [[west, middleOf - bay / 2], [east, middleOf - bay / 2], [east, middleOf + bay / 2], [west, middleOf + bay / 2]];
-      for (const { tone, geometry } of ribVault(corners, [0, middleOf], { base: 0, top: height })) {
-        // The webs are made to be seen from over them, and here are only seen from under.
-        if (tone === 'web') {
-          geometry.index!.array.reverse();
-          geometry.computeVertexNormals();
-        }
-        shell.add('Carved stone', geometry.rotateX(-Math.PI / 2));
-      }
-    }
-  } else {
-    shell.add('Rough timber', box(width, 0.02, length, 0, height + 0.01, 0));
-    for (let k = 0; k < 5; k++) shell.add('Rough timber', box(width, metres(0.3), metres(0.26), 0, height - metres(0.15), north + ((k + 0.5) / 5) * length));
-  }
+  shell.add('Rough timber', box(width, 0.02, length, 0, height + 0.01, 0));
+  for (let k = 0; k < 5; k++) shell.add('Rough timber', box(width, metres(0.3), metres(0.26), 0, height - metres(0.15), north + ((k + 0.5) / 5) * length));
   object.add(shell.build('Hall'));
 
   const place = (prop: THREE.Object3D, x: number, y: number, z: number, turn = 0) => {
@@ -100,17 +80,16 @@ export function buildHall(library: MaterialLibrary, { isChapel = false } = {}): 
     lancetAt(east, nearNorth, -Math.PI / 2, 'north-east'),
   ];
 
-  place(chandelier(library), 0, height - metres(0.3), north + (isChapel ? length / 6 : metres(3.6)));
+  place(chandelier(library), 0, height - metres(0.3), north + metres(3.6));
   place(floorCandelabrum(library), east - metres(1), 0, middle, -0.6);
   for (const z of [middle - metres(1.7), middle + metres(1.7)]) place(wallTorch(library), west, metres(1.8), z, Math.PI / 2);
-  if (isChapel) place(altar(library), 0, 0, south, Math.PI);
-  else place(lectern(library), metres(0.5), 0, middle + metres(1.8), Math.PI + 0.4);
+  place(lectern(library), metres(0.5), 0, middle + metres(1.8), Math.PI + 0.4);
   place(woodenDoor(library), 0, 0, north);
   for (const side of [-1, 1]) {
     place(banner(library, { seed: seed(`banner ${side}`) }), side * metres(2.6), metres(3), north);
     place(banner(library, { seed: seed(`south banner ${side}`) }), side * metres(3), metres(2.6), south, Math.PI);
   }
-  if (!isChapel) place(painting(library, { subject: 'landscape', seed: seed('landscape') }), east, metres(1.8), middle, -Math.PI / 2);
+  place(painting(library, { subject: 'landscape', seed: seed('landscape') }), east, metres(1.8), middle, -Math.PI / 2);
 
   const shadows = contactShadowsIn(object);
   if (shadows) object.add(shadows);

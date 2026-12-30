@@ -18,13 +18,13 @@ describe('walking', () => {
     expect(step[1]).toBeCloseTo(z);
   };
   it('goes the way the player looks', () => {
-    near(walked(0, -1, 0), [0, -2]);
-    near(walked(0, -1, Math.PI / 2), [-2, 0]);
-    near(walked(1, 0, 0), [2, 0]);
-    near(walked(1, 0, Math.PI / 2), [0, -2]);
+    near(walked(0, -1, 0), [0, -3.5]);
+    near(walked(0, -1, Math.PI / 2), [-3.5, 0]);
+    near(walked(1, 0, 0), [3.5, 0]);
+    near(walked(1, 0, Math.PI / 2), [0, -3.5]);
   });
   it('stays put with the stick at rest', () => near(walked(0.1, 0.05, 0), [0, 0]));
-  it('is no faster on the slant', () => expect(Math.hypot(...walked(1, -1, 0.3))).toBeCloseTo(2));
+  it('is no faster on the slant', () => expect(Math.hypot(...walked(1, -1, 0.3))).toBeCloseTo(3.5));
 });
 
 describe('turning', () => {
