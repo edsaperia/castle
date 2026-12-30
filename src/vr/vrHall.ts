@@ -1,4 +1,4 @@
-// The hall of light.html, to stand in with a VR headset (WebXR).
+// The hall of light.html as a chapel, to stand in with a VR headset (WebXR).
 import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { buildHall, HALL } from '../lighting/hall';
@@ -7,8 +7,10 @@ import { createWindowLights } from '../lighting/windowLights';
 import type { MaterialLibrary } from '../materials/library';
 import { createFlicker } from '../props/candles';
 import { METRES_PER_UNIT, metres } from '../scale';
+import { CHURCH } from '../props/church';
 import { createSky } from '../sky/sky';
 import { createTurner, hourAfter, stepOf } from './steps';
+import { createStorm, type Storm } from './storm';
 
 export interface VrHall {
   /** Enters VR, or says that there is none. */
@@ -17,6 +19,7 @@ export interface VrHall {
   rig: THREE.Object3D;
   hour(): number;
   renderer: THREE.WebGLRenderer;
+  storm: Storm;
 }
 
 const ELBOW_ROOM = metres(0.5);
@@ -35,10 +38,11 @@ export function createVrHall(canvas: HTMLCanvasElement, library: MaterialLibrary
   renderer.xr.setFoveation(1);
 
   const scene = new THREE.Scene();
-  const hall = buildHall(library);
+  const hall = buildHall(library, { isChapel: true });
   const lights = createWindowLights(hall.windows, { stoneOf: hall.stoneOf });
   const ambient = new THREE.HemisphereLight();
-  scene.add(hall.object, lights.object, ambient);
+  const storm = createStorm({ across: 4.5, long: 9, low: 4.6, high: 5.6 });
+  scene.add(hall.object, lights.object, ambient, storm.object);
 
   // A headset measures in metres and the castle in grid units, so the player is made that much smaller. In VR, Three.js then works
   // out how far off a lamp is in metres too, and each has to reach further to look the same. On a flat screen it leaves a camera's
@@ -70,12 +74,12 @@ export function createVrHall(canvas: HTMLCanvasElement, library: MaterialLibrary
     camera.getWorldPosition(eye);
     camera.getWorldDirection(ahead);
     const step = stepOf(stick, Math.atan2(-ahead.x, -ahead.z), seconds);
-    const within = (value: number, by: number, size: number) => {
-      const reach = Math.max(size / 2 - ELBOW_ROOM, Math.abs(value));
-      return THREE.MathUtils.clamp(value + by, -reach, reach) - value;
-    };
-    rig.position.x += within(eye.x, metres(step.x), HALL.width);
-    rig.position.z += within(eye.z, metres(step.z), HALL.length);
+    const within = (value: number, by: number, low: number, high: number) =>
+      THREE.MathUtils.clamp(value + by, Math.min(low, value), Math.max(high, value)) - value;
+    const [aside, along] = [HALL.width / 2 - ELBOW_ROOM, HALL.length / 2 - ELBOW_ROOM];
+    rig.position.x += within(eye.x, metres(step.x), -aside, aside);
+    // The altar stands at the south end.
+    rig.position.z += within(eye.z, metres(step.z), -along, along - CHURCH.altar.depth);
   }
   /** Turns the player where they stand. */
   function turn(angle: number) {
@@ -97,18 +101,22 @@ export function createVrHall(canvas: HTMLCanvasElement, library: MaterialLibrary
       sticks[hand] = data.gamepad;
     });
     controller.addEventListener('disconnected', () => { delete sticks[hand]; });
+    storm.arm(controller);
+    rig.add(controller);
   }
   const turner = createTurner();
   // A thumbstick is the third and fourth of the standard axes; the first two are a touchpad's.
   const stickOf = (hand: XRHandedness) => ({ x: sticks[hand]?.axes[2] ?? 0, y: sticks[hand]?.axes[3] ?? 0 });
 
   let hour = 14.5;
+  let daylight = 1;
   function showSky() {
     const sky = createSky({ hour, season: 'autumn', weather: 'clear' });
     lights.show(sky);
     ambient.color.setHex(sky.ambient.sky);
     ambient.groundColor.setHex(sky.ambient.ground);
     ambient.intensity = eyesUsedTo(sky) * (sky.ambient.strength * DAYLIGHT_INSIDE + lights.count().shafts * sky.direct.strength * 0.02);
+    daylight = Math.min(sky.ambient.strength / 2.3, 1);
     renderer.shadowMap.needsUpdate = true;
   }
   showSky();
@@ -134,7 +142,10 @@ export function createVrHall(canvas: HTMLCanvasElement, library: MaterialLibrary
     camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(canvas);
-  renderer.xr.addEventListener('sessionstart', () => scaleLamps(METRES_PER_UNIT));
+  renderer.xr.addEventListener('sessionstart', () => {
+    scaleLamps(METRES_PER_UNIT);
+    storm.wake();
+  });
   renderer.xr.addEventListener('sessionend', () => {
     scaleLamps(1 / METRES_PER_UNIT);
     camera.position.set(0, 1.6, 0);
@@ -163,10 +174,11 @@ export function createVrHall(canvas: HTMLCanvasElement, library: MaterialLibrary
     const layer = renderer.xr.isPresenting ? renderer.xr.getBaseLayer() as XRWebGLLayer | null : null;
     camera.userData.pixelsHigh = layer ? layer.framebufferHeight * METRES_PER_UNIT : canvas.height;
     scene.updateMatrixWorld();
+    storm.draw(passed, daylight);
     flicker(seconds);
     lights.draw(seconds, camera);
     renderer.render(scene, camera);
   });
 
-  return { button: VRButton.createButton(renderer), rig, hour: () => hour, renderer };
+  return { button: VRButton.createButton(renderer), rig, hour: () => hour, renderer, storm };
 }
